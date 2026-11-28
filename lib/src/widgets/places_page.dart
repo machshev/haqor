@@ -62,6 +62,25 @@ enum PlaceKindFilter {
 /// How the gazetteer orders its places.
 enum PlaceOrder { name, mentions }
 
+/// The world before the flood as Haqor places it (haqor-core's
+/// PLACE_OVERRIDES.md, "Eden and the ark"), by TIPNR id: Eden on Mount
+/// Aragats, the garden on its east slope, the four rivers with their courses
+/// from the mountain, and Ararat, where the ark came to rest on the same
+/// mountain.
+const preFloodPlaces = {
+  3429, // Eden
+  11030, // the garden of Eden
+  3903, // Pishon
+  3531, // Gihon
+  4069, // Tigris (Hiddekel)
+  3486, // Euphrates
+  3206, // Ararat
+};
+
+/// The Armenian highlands, where the map shows the world before the flood:
+/// their south-west and north-east corners, each longitude then latitude.
+const preFloodFocus = [38.8, 38.0, 47.0, 43.3];
+
 /// Text as a search compares it: lower case, without Hebrew points and
 /// accents, hyphens, spaces or apostrophes, so "beth lehem" finds Beth-lehem
 /// and בית לחם finds בֵּית לֶ֫חֶם.
@@ -168,6 +187,9 @@ class _PlacesPageState extends State<PlacesPage> {
   Set<PlaceKindFilter> _kinds = {};
   PlaceOrder _order = PlaceOrder.name;
 
+  /// Whether only the world before the flood is shown, [preFloodPlaces].
+  bool _preFlood = false;
+
   /// The journey shown in place of the list of places, if any.
   JourneyEntry? _journey;
 
@@ -250,6 +272,7 @@ class _PlacesPageState extends State<PlacesPage> {
         if ((_kinds.isEmpty ||
                 _kinds.contains(PlaceKindFilter.of(p.location.kind))) &&
             (_region == null || p.regions.contains(_region)) &&
+            (!_preFlood || preFloodPlaces.contains(p.place.id)) &&
             (query.isEmpty || _keys[p.place.id]!.any((k) => k.contains(query))))
           p,
     ];
@@ -624,8 +647,12 @@ class _PlacesPageState extends State<PlacesPage> {
       basemap: widget.basemap,
       pins: pins,
       legs: legs,
-      focus: journey == null ? null : _journeyFocus(journey),
-      fitFocus: journey != null,
+      focus: journey != null
+          ? _journeyFocus(journey)
+          : _preFlood
+          ? preFloodFocus
+          : null,
+      fitFocus: journey != null || _preFlood,
       onPinTap: (pin) => _open(
         journey == null
             ? places.places.firstWhere((p) => p.place.id == pin.id).place
@@ -710,6 +737,16 @@ class _PlacesPageState extends State<PlacesPage> {
                   onChanged: (kinds) => setState(() => _kinds = kinds),
                   allLabel: 'All kinds',
                   plural: (n) => '$n kinds',
+                ),
+                FilterChip(
+                  key: const ValueKey('places-pre-flood'),
+                  avatar: const Icon(Icons.water_outlined),
+                  label: const Text('Before the flood'),
+                  tooltip:
+                      'Eden on Mount Aragats and the courses of its four '
+                      'rivers from the mountain',
+                  selected: _preFlood,
+                  onSelected: (on) => setState(() => _preFlood = on),
                 ),
               ],
             ],

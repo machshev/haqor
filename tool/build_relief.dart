@@ -3,9 +3,10 @@
 // others; registry.opendata.aws), into assets/map/relief/.
 //
 // The relief is a pyramid of [layers]: a coarse one over all the lands of the
-// Bible, a finer one over the Levant, and finer still over the key places,
-// the hills of Israel and Midian and then Jerusalem, Shechem, Galilee and
-// Jabal al-Lawz. The app draws each over the one below as the map zooms in.
+// Bible, finer ones over the Levant and the Armenian highlands, and finer
+// still over the key places: the hills of Israel and Midian, then Jerusalem,
+// Shechem, Galilee and Jabal al-Lawz; the Ararat plain, then Aragats. The app
+// draws each over the one below as the map zooms in.
 //
 // Each layer is a grid over its box, square on screen at the maps' reference
 // latitude. Each pixel holds, in red, the light a slope catches from the
@@ -152,6 +153,42 @@ const layers = [
     exaggeration: 1.3,
     fade: .04,
     minScale: 400,
+  ),
+  // The Armenian highlands, about 500 m a pixel: the heads of the Euphrates
+  // and the Tigris, Lake Van and the Tigris down to Cizre, the Araxes, and the
+  // Rioni down from the Caucasus to the Black Sea, about the mountains of
+  // Ararat.
+  Layer(
+    'armenia',
+    box: [38.8, 37.0, 47.0, 43.3],
+    perDegree: 220,
+    zoom: 9,
+    exaggeration: 2.5,
+    fade: .8,
+    highest: 5200,
+  ),
+  // The Ararat plain from Ararat to Aragats, about 140 m a pixel.
+  Layer(
+    'ararat',
+    box: [43.75, 39.55, 44.8, 40.8],
+    perDegree: 800,
+    zoom: 11,
+    exaggeration: 1.7,
+    fade: .15,
+    minScale: 110,
+    highest: 5200,
+  ),
+  // Aragats: the caldera, its four peaks and Tirinkatar on the south slope,
+  // about 35 m a pixel.
+  Layer(
+    'aragats',
+    box: [44.05, 40.36, 44.33, 40.6],
+    perDegree: 3200,
+    zoom: 12,
+    exaggeration: 1.3,
+    fade: .04,
+    minScale: 400,
+    highest: 5200,
   ),
 ];
 

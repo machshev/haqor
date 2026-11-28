@@ -16,7 +16,8 @@ readonly openbible="https://github.com/openbibleinfo/Bible-Geocoding-Data"
 readonly openbible_commit="7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
-for layer in ne_50m_land ne_10m_land ne_10m_lakes ne_10m_rivers_lake_centerlines; do
+for layer in ne_50m_land ne_10m_land ne_10m_lakes ne_10m_rivers_lake_centerlines \
+  ne_10m_rivers_europe; do
   curl -sS -L --fail --retry 3 --output "${work}/${layer}.geojson" "${base_url}/${layer}.geojson"
 done
 # git checks every file against the commit's hash.

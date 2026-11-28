@@ -67,7 +67,11 @@ JourneyStopEntry _stop(
 /// Where the reader was sent: book (from 0), chapter and verse.
 final _readAt = <(int, int, int)>[];
 
-Future<void> _pumpPlaces(WidgetTester tester, {int? initialJourneyId}) async {
+Future<void> _pumpPlaces(
+  WidgetTester tester, {
+  int? initialJourneyId,
+  List<PlaceListEntry> more = const [],
+}) async {
   final requests = <GetPlaces>[];
   final journeyRequests = <GetJourneys>[];
   _readAt.clear();
@@ -154,6 +158,7 @@ Future<void> _pumpPlaces(WidgetTester tester, {int? initialJourneyId}) async {
         ),
         _place(11, 'Galilee', kind: 'region'),
         _place(3, 'Jordan', kind: 'river', regions: const [10, 11]),
+        ...more,
       ],
       regions: [
         PlaceRegionEntry(id: 10, name: 'Judea', group: 'Land of Israel'),
@@ -222,6 +227,29 @@ void main() {
     await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Water'));
     await tester.pumpAndSettle();
     expect(_listed(tester), ['Jordan']);
+  });
+
+  testWidgets('before the flood shows Eden and its rivers on the mountain', (
+    tester,
+  ) async {
+    await _pumpPlaces(
+      tester,
+      more: [
+        _place(3429, 'Eden', kind: 'mountain'),
+        _place(3486, 'Euphrates', kind: 'river'),
+      ],
+    );
+    expect(_listed(tester), contains('Bethlehem'));
+    await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
+    await tester.pumpAndSettle();
+    expect(_listed(tester), ['Eden', 'Euphrates']);
+    final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
+    expect(map.focus, preFloodFocus);
+    expect(map.fitFocus, isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
+    await tester.pumpAndSettle();
+    expect(_listed(tester), contains('Bethlehem'));
   });
 
   testWidgets('the most named come first when asked', (tester) async {

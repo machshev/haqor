@@ -104,6 +104,45 @@
       "highest": 2850.0,
       "fade": 0.04,
       "minScale": 400.0
+    },
+    {
+      "file": "armenia.png",
+      "bounds": [
+        38.8,
+        37.0,
+        47.0,
+        43.3
+      ],
+      "lowest": -450.0,
+      "highest": 5200.0,
+      "fade": 0.8,
+      "minScale": 0.0
+    },
+    {
+      "file": "ararat.png",
+      "bounds": [
+        43.75,
+        39.55,
+        44.8,
+        40.8
+      ],
+      "lowest": -450.0,
+      "highest": 5200.0,
+      "fade": 0.15,
+      "minScale": 110.0
+    },
+    {
+      "file": "aragats.png",
+      "bounds": [
+        44.05,
+        40.36,
+        44.33,
+        40.6
+      ],
+      "lowest": -450.0,
+      "highest": 5200.0,
+      "fade": 0.04,
+      "minScale": 400.0
     }
   ]
 }

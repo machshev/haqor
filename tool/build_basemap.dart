@@ -4,7 +4,8 @@
 // OpenStreetMap geometry, ODbL 1.0).
 //
 // The app draws its maps offline, so the base layer is bundled: land, lakes
-// and rivers clipped to the lands of the Bible, from Spain to Persia, and
+// and rivers clipped to the lands of the Bible, from Spain to Persia (the
+// lesser rivers only over the Levant and the Armenian highlands), and
 // simplified until they weigh a few hundred kilobytes. Natural Earth's 1:10m
 // land is used over the Levant, where the maps zoom in furthest, and its
 // 1:50m land elsewhere. Over Israel and Transjordan, where they zoom in
@@ -28,6 +29,10 @@ typedef Box = List<double>;
 const Box world = [-12, 4, 64, 48];
 const Box levant = [31, 27.5, 40, 37.5];
 const Box israel = [34.2, 29.4, 36.9, 33.6];
+
+/// The Armenian highlands, where the rivers of Eden are traced: the heads of
+/// the Euphrates and the Tigris, the Araxes and the Rioni.
+const Box armenia = [38.8, 37.0, 47.0, 43.3];
 
 /// Douglas–Peucker tolerances, in degrees.
 const coarse = 0.03;
@@ -335,7 +340,8 @@ void main(List<String> args) {
   final rivers = <List<num>>[];
   for (final feature in features(dir, 'ne_10m_rivers_lake_centerlines')) {
     final properties = feature['properties'] as Map<String, dynamic>;
-    // The major rivers everywhere; every river near the Levant.
+    // The major rivers everywhere; every river near the Levant and in the
+    // Armenian highlands.
     final rank = (properties['scalerank'] as num?) ?? 10;
     final geometry = feature['geometry'] as Map<String, dynamic>?;
     if (geometry == null) continue;
@@ -345,8 +351,22 @@ void main(List<String> args) {
       for (final run in [
         if (rank <= 5) ...clipLine(line, world),
         if (rank > 5) ...clipLine(line, levant),
+        if (rank > 5) ...clipLine(line, armenia),
       ]) {
         final simple = simplify(run, rank <= 5 ? coarse / 2 : fine);
+        if (simple.length >= 2) rivers.add(flat(simple));
+      }
+    }
+  }
+  // Natural Earth leaves the Rioni out of its rivers but for its supplement
+  // over Europe, which has it and the lesser rivers of Armenia: these over
+  // the Armenian highlands.
+  for (final feature in features(dir, 'ne_10m_rivers_europe')) {
+    final geometry = feature['geometry'] as Map<String, dynamic>?;
+    if (geometry == null) continue;
+    for (final line in rings(geometry)) {
+      for (final run in clipLine(line, armenia)) {
+        final simple = simplify(run, fine);
         if (simple.length >= 2) rivers.add(flat(simple));
       }
     }
