@@ -1,14 +1,15 @@
 // Estimate the courses of the rivers of Eden before the flood, from the
 // mountain itself, over the relief in assets/map/relief/: Haqor places Eden on
-// Mount Aragats, in the middle of its caldera, and the garden on the caldera's
-// floor (haqor-core's
-// data/place_overrides.json and PLACE_OVERRIDES.md).
+// Mount Aragats, at its highest peak, and the garden in the middle of its
+// caldera (haqor-core's data/place_overrides.json and PLACE_OVERRIDES.md).
 //
 // "A river went out of Eden to water the garden; and from thence it was
-// parted, and became into four heads" (Genesis 2:10). The four heads part in
-// the caldera, among the four peaks, and run down the four ravines that carry
-// most of the water falling on the summit, after Kevin McFarland's map of the
-// four rivers of Aragats (intofarlands.com). Each is found as water finds it:
+// parted, and became into four heads" (Genesis 2:10). The one river runs from
+// the peak down into the caldera to the garden, by the way of least climbing
+// over the Aragats layer. The four heads part at the garden, in the caldera,
+// among the four peaks, and run down the four ravines that carry most of the
+// water falling on the summit, after Kevin McFarland's map of the four rivers
+// of Aragats (intofarlands.com). Each is found as water finds it:
 // over the Ararat layer, its hollows filled, every cell within three
 // kilometres of the middle of the caldera is followed downhill, and the four
 // channels most of them leave the summit by, seven kilometres out, are the
@@ -336,9 +337,10 @@ void main(List<String> args) {
     ).readAsLinesSync())
       line.split('\t')[1]: line.split('\t')[7],
   };
-  // The heads part in the middle of the caldera, Eden's point.
+  // The river goes out of Eden, at the peak, to the garden, where it parts.
   final eden = first('Eden@Gen.2.8');
-  final parting = (eden['longitude'] as double, eden['latitude'] as double);
+  final garden = first('Garden_of_Eden@Gen.2.8');
+  final parting = (garden['longitude'] as double, garden['latitude'] as double);
   final rivers = {
     'Pishon@Gen.2.11': course(first('Pishon@Gen.2.11')['shape'] as String),
     'Gihon@Gen.2.13': course(first('Gihon@Gen.2.13')['shape'] as String),
@@ -478,6 +480,35 @@ void main(List<String> args) {
   if (best == null) throw StateError('every matching crosses');
 
   final out = <String, dynamic>{};
+  final aragats = Grid('assets/map/relief/aragats.png', [
+    44.05,
+    40.36,
+    44.33,
+    40.6,
+  ], 3200);
+  final (_, toGarden) = aragats.toward({
+    aragats.cell(parting.$2, parting.$1),
+  }, {});
+  final river = [aragats.cell(eden['latitude'], eden['longitude'])];
+  while (toGarden[river.last] >= 0) {
+    river.add(toGarden[river.last]);
+  }
+  out['Eden@Gen.2.8'] = {
+    'shape': encode(
+      simplify(
+        [for (final i in river) aragats.lonLat(i)]..last = parting,
+        .0003,
+      ),
+    ),
+    'climb': climb([for (final i in river) aragats.metres[i]]).round(),
+    'km':
+        [
+          for (var i = 0; i + 1 < river.length; i++)
+            Grid.apart(aragats.lonLat(river[i]), aragats.lonLat(river[i + 1])),
+        ].fold(0.0, (a, b) => a + b) ~/
+        100 /
+        10,
+  };
   for (var h = 0; h < 4; h++) {
     final way = wayOf(h, best[h]);
     final heights = [
