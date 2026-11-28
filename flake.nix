@@ -142,6 +142,16 @@
               echo "sdk.dir=${androidSdk}/libexec/android-sdk"
             } > "$PWD/android/local.properties"
 
+            # The rustup-installed toolchain has the same failure mode: Nix's
+            # rustup patchelfs it against the glibc current at install time, so
+            # a GC leaves cargo unrunnable (and the rinf reinstall below with
+            # it). Reinstall from rust-toolchain.toml (channel + components).
+            if ! cargo --version &>/dev/null; then
+              echo "Reinstalling Rust toolchain $RUSTC_VERSION..."
+              rustup toolchain uninstall "$RUSTC_VERSION"
+              rustup toolchain install
+            fi
+
             # rinf_cli is not in nixpkgs — install via cargo if missing.
             # The CLI version should match the rinf pub package (currently ^8.6.0).
             # Test that it RUNS, not just that it is on PATH: a cargo-installed
