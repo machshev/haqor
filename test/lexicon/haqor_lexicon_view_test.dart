@@ -407,6 +407,72 @@ void main() {
     expect(find.text('What is said.'), findsNothing);
   });
 
+  testWidgets('groups the words by the older root each is formed from', (
+    tester,
+  ) async {
+    final data = jsonDecode(_entry) as Map<String, dynamic>;
+    data['origins'] = [
+      {'id': 'top', 'gloss': 'top, summit', 'note': 'Arabic ʾamara "be high".'},
+      {
+        'id': 'say',
+        'gloss': 'say, speak',
+        'sounds': {'ע': 'ʿ'},
+      },
+    ];
+    final words = data['words'] as List;
+    (words.first as Map<String, dynamic>)['origin'] = 'say';
+    words.addAll([
+      {
+        'lemma': 'אָמִיר',
+        'origin': 'top',
+        'pos': 'noun',
+        'gloss': 'summit',
+        'senses': [
+          {'gloss': 'top', 'definition': 'The top of a tree.'},
+        ],
+      },
+      {
+        'lemma': 'אֵמֶר',
+        'origin': 'say',
+        'pos': 'noun',
+        'gloss': 'utterance',
+        'senses': [
+          {'gloss': 'speech', 'definition': 'What is said.'},
+        ],
+      },
+    ]);
+    final entry = LexiconEntryDraft(id: 'amar', data: data, verses: const {});
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
+
+    Finder under(String origin, String text) => find.descendant(
+      of: find.byKey(ValueKey('haqor-origin-$origin')),
+      matching: find.text(text),
+    );
+    double top(String origin) =>
+        tester.getTopLeft(find.byKey(ValueKey('haqor-origin-$origin'))).dy;
+
+    // The overview heads each older root's words, in the order listed.
+    expect(under('top', 'top, summit'), findsOneWidget);
+    expect(under('top', 'summit'), findsOneWidget);
+    expect(under('say', 'ע ʿ'), findsOneWidget);
+    expect(under('say', 'say'), findsOneWidget);
+    expect(under('say', 'utterance'), findsOneWidget);
+    expect(under('top', 'utterance'), findsNothing);
+    expect(top('top'), lessThan(top('say')));
+    // The note is for the Words tab.
+    expect(find.text('Arabic ʾamara "be high".'), findsNothing);
+
+    // A word still opens itself, wherever its group puts it.
+    await tester.tap(find.text('utterance'));
+    await tester.pumpAndSettle();
+    expect(under('say', 'What is said.'), findsOneWidget);
+    expect(under('top', 'Arabic ʾamara "be high".'), findsOneWidget);
+    expect(top('top'), lessThan(top('say')));
+  });
+
   testWidgets('opens on the word the review assigned the occurrence', (
     tester,
   ) async {

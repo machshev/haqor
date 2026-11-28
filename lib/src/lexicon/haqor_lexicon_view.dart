@@ -549,10 +549,12 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           _OverviewSection(
             title: 'Words',
             onOpen: () => _open(_Tab.words),
-            children: [
-              for (final (i, word) in words.indexed)
-                _WordSummaryRow(word: word, onTap: () => _openWord(i)),
-            ],
+            children: _groupedWords(
+              context,
+              _wordGroups(data),
+              (i, word) =>
+                  _WordSummaryRow(word: word, onTap: () => _openWord(i)),
+            ),
           ),
         if (cognates.isNotEmpty)
           _OverviewSection(
@@ -684,8 +686,11 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
               }),
             ),
           ),
-        for (final (i, word) in words.indexed)
-          _WordCard(
+        ..._groupedWords(
+          context,
+          _wordGroups(widget.entry.data),
+          showNote: true,
+          (i, word) => _WordCard(
             key: _wordKeys.putIfAbsent(i, GlobalKey.new),
             word: word,
             support: i < widget.entry.support.length
@@ -696,6 +701,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
               if (!_expanded.remove(i)) _expanded.add(i);
             }),
           ),
+        ),
       ],
     );
   }
@@ -910,6 +916,148 @@ String _wordOutline(Map<String, dynamic> word) {
     if (senses > 0) senses == 1 ? '1 sense' : '$senses senses',
     if (_list(word, 'greek').isNotEmpty) 'NT Greek',
   ].join(' · ');
+}
+
+/// The entry's words with their indexes, grouped by the older root each is
+/// formed from (the entry's `origins`, which a word names in `origin`), in
+/// the order the origins are listed; a word naming none of them goes last,
+/// with no origin. One group with no origin when the entry lists none.
+List<({Map<String, dynamic>? origin, List<(int, Map<String, dynamic>)> words})>
+_wordGroups(Map<String, dynamic> data) {
+  final words = _list(data, 'words');
+  final origins = _list(data, 'origins');
+  if (origins.isEmpty) return [(origin: null, words: words.indexed.toList())];
+  final groups = [
+    for (final origin in origins)
+      (origin: origin, words: <(int, Map<String, dynamic>)>[]),
+  ];
+  final rest = <(int, Map<String, dynamic>)>[];
+  for (final (i, word) in words.indexed) {
+    final id = _str(word, 'origin');
+    final group = groups.where((g) => _str(g.origin, 'id') == id).firstOrNull;
+    (group?.words ?? rest).add((i, word));
+  }
+  return [
+    ...groups.where((g) => g.words.isNotEmpty),
+    if (rest.isNotEmpty) (origin: null, words: rest),
+  ];
+}
+
+/// [groups]' words, each under its origin's heading with a rule beside
+/// them; just the words when there is only the one group with no origin.
+List<Widget> _groupedWords(
+  BuildContext context,
+  List<
+    ({Map<String, dynamic>? origin, List<(int, Map<String, dynamic>)> words})
+  >
+  groups,
+  Widget Function(int index, Map<String, dynamic> word) build, {
+  bool showNote = false,
+}) {
+  if (groups.length == 1 && groups.single.origin == null) {
+    return [for (final (i, word) in groups.single.words) build(i, word)];
+  }
+  final theme = Theme.of(context);
+  return [
+    for (final group in groups)
+      Padding(
+        key: ValueKey('haqor-origin-${_str(group.origin ?? {}, 'id')}'),
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _OriginHeading(origin: group.origin, showNote: showNote),
+            Container(
+              padding: const EdgeInsetsDirectional.only(start: 12),
+              decoration: BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(
+                    color: theme.colorScheme.outlineVariant,
+                    width: 2,
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final (i, word) in group.words) build(i, word)],
+              ),
+            ),
+          ],
+        ),
+      ),
+  ];
+}
+
+/// The heading of the words formed from one of an entry's older roots: the
+/// older sound that tells it apart, if any, and its gloss.
+class _OriginHeading extends StatelessWidget {
+  const _OriginHeading({required this.origin, this.showNote = false});
+
+  /// Null for the words that name none of the entry's origins.
+  final Map<String, dynamic>? origin;
+  final bool showNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final origin = this.origin;
+    final sounds = origin?['sounds'];
+    final note = origin == null ? '' : _str(origin, 'note');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (sounds is Map)
+                for (final MapEntry(:key, :value) in sounds.entries)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: Tooltip(
+                      message: '$key from the older sound $value',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '$key $value',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              Expanded(
+                child: Text(
+                  origin == null ? 'Other words' : _str(origin, 'gloss'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (showNote && note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                note,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A word in the Overview: lemma, grammar and gloss; a tap opens it.
