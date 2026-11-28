@@ -441,11 +441,48 @@ void main() {
         ],
       },
     ]);
+    final cognates = data['cognates'] as List;
+    (cognates.first as Map<String, dynamic>)['origin'] = 'say';
+    cognates.addAll([
+      {
+        'lang': 'akk',
+        'origin': 'top',
+        'form': 'amāru',
+        'gloss': 'be high',
+        'relation': 'cognate',
+        'evidence': <Object>[],
+      },
+      {
+        'lang': 'uga',
+        'form': 'amr',
+        'gloss': 'see',
+        'relation': 'possible',
+        'evidence': <Object>[],
+      },
+    ]);
     final entry = LexiconEntryDraft(id: 'amar', data: data, verses: const {});
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
+
+    Finder cognateUnder(String origin, String text) => find.descendant(
+      of: find.byKey(ValueKey('haqor-cognate-origin-$origin')),
+      matching: find.textContaining(text),
+    );
+    void expectCognatesGrouped() {
+      expect(cognateUnder('say', 'أَمَرَ'), findsOneWidget);
+      expect(cognateUnder('top', 'amāru'), findsOneWidget);
+      expect(cognateUnder('say', 'amāru'), findsNothing);
+      expect(cognateUnder('', 'Not tied to one root'), findsOneWidget);
+      expect(cognateUnder('', 'amr'), findsOneWidget);
+    }
+
+    // The overview's cognates and the Cognates tab are grouped alike.
+    expectCognatesGrouped();
+    await _openTab(tester, 'Cognates');
+    expectCognatesGrouped();
+    await _openTab(tester, 'Overview');
 
     Finder under(String origin, String text) => find.descendant(
       of: find.byKey(ValueKey('haqor-origin-$origin')),

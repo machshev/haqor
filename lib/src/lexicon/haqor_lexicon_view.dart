@@ -451,10 +451,16 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                           tab,
                           subtitle:
                               'The same root in the other Semitic languages',
-                          children: [
-                            for (final c in _list(data, 'cognates'))
-                              _CognateRow(cognate: c),
-                          ],
+                          children: _grouped(
+                            context,
+                            _byOrigin(data, 'cognates'),
+                            keyPrefix: 'haqor-cognate-origin',
+                            other: 'Not tied to one root',
+                            (cognates) => [
+                              for (final (_, c) in cognates)
+                                _CognateRow(cognate: c),
+                            ],
+                          ),
                         ),
                         _Tab.doctrine => _tabList(
                           tab,
@@ -549,45 +555,55 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           _OverviewSection(
             title: 'Words',
             onOpen: () => _open(_Tab.words),
-            children: _groupedWords(
+            children: _grouped(
               context,
-              _wordGroups(data),
-              (i, word) =>
+              _byOrigin(data, 'words'),
+              keyPrefix: 'haqor-origin',
+              other: 'Other words',
+              (words) => [
+                for (final (i, word) in words)
                   _WordSummaryRow(word: word, onTap: () => _openWord(i)),
+              ],
             ),
           ),
         if (cognates.isNotEmpty)
           _OverviewSection(
             title: 'Cognates',
             onOpen: () => _open(_Tab.cognates),
-            children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final c in cognates)
-                    ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text:
-                                  '${cognateLanguages[_str(c, 'lang')] ?? _str(c, 'lang')} ',
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            TextSpan(
-                              text: _str(c, 'form'),
-                              style: foreignStyle(_str(c, 'form'), size: 16),
-                            ),
-                          ],
+            children: _grouped(
+              context,
+              _byOrigin(data, 'cognates'),
+              keyPrefix: 'haqor-cognate-origin',
+              other: 'Not tied to one root',
+              (cognates) => [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final (_, c) in cognates)
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text:
+                                    '${cognateLanguages[_str(c, 'lang')] ?? _str(c, 'lang')} ',
+                                style: theme.textTheme.labelMedium,
+                              ),
+                              TextSpan(
+                                text: _str(c, 'form'),
+                                style: foreignStyle(_str(c, 'form'), size: 16),
+                              ),
+                            ],
+                          ),
                         ),
+                        onPressed: () => _open(_Tab.cognates),
                       ),
-                      onPressed: () => _open(_Tab.cognates),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         if (widget.entry.names.isNotEmpty)
           _OverviewSection(
@@ -686,21 +702,26 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
               }),
             ),
           ),
-        ..._groupedWords(
+        ..._grouped(
           context,
-          _wordGroups(widget.entry.data),
+          _byOrigin(widget.entry.data, 'words'),
+          keyPrefix: 'haqor-origin',
+          other: 'Other words',
           showNote: true,
-          (i, word) => _WordCard(
-            key: _wordKeys.putIfAbsent(i, GlobalKey.new),
-            word: word,
-            support: i < widget.entry.support.length
-                ? widget.entry.support[i]
-                : null,
-            expanded: _expanded.contains(i),
-            onToggle: () => setState(() {
-              if (!_expanded.remove(i)) _expanded.add(i);
-            }),
-          ),
+          (words) => [
+            for (final (i, word) in words)
+              _WordCard(
+                key: _wordKeys.putIfAbsent(i, GlobalKey.new),
+                word: word,
+                support: i < widget.entry.support.length
+                    ? widget.entry.support[i]
+                    : null,
+                expanded: _expanded.contains(i),
+                onToggle: () => setState(() {
+                  if (!_expanded.remove(i)) _expanded.add(i);
+                }),
+              ),
+          ],
         ),
       ],
     );
@@ -918,55 +939,65 @@ String _wordOutline(Map<String, dynamic> word) {
   ].join(' · ');
 }
 
-/// The entry's words with their indexes, grouped by the older root each is
-/// formed from (the entry's `origins`, which a word names in `origin`), in
-/// the order the origins are listed; a word naming none of them goes last,
-/// with no origin. One group with no origin when the entry lists none.
-List<({Map<String, dynamic>? origin, List<(int, Map<String, dynamic>)> words})>
-_wordGroups(Map<String, dynamic> data) {
-  final words = _list(data, 'words');
+/// One of an entry's older roots (`origins`), null for no one root, with the
+/// words or cognates that name it and their indexes in the entry.
+typedef _OriginGroup = ({
+  Map<String, dynamic>? origin,
+  List<(int, Map<String, dynamic>)> items,
+});
+
+/// The entry's [key] (`words` or `cognates`) with their indexes, grouped by
+/// the older root each names in `origin` (the entry's `origins`), in the
+/// order the origins are listed; those naming none of them go last, with no
+/// origin. One group with no origin when the entry lists none.
+List<_OriginGroup> _byOrigin(Map<String, dynamic> data, String key) {
+  final items = _list(data, key);
   final origins = _list(data, 'origins');
-  if (origins.isEmpty) return [(origin: null, words: words.indexed.toList())];
+  if (origins.isEmpty) return [(origin: null, items: items.indexed.toList())];
   final groups = [
     for (final origin in origins)
-      (origin: origin, words: <(int, Map<String, dynamic>)>[]),
+      (origin: origin, items: <(int, Map<String, dynamic>)>[]),
   ];
   final rest = <(int, Map<String, dynamic>)>[];
-  for (final (i, word) in words.indexed) {
-    final id = _str(word, 'origin');
+  for (final (i, item) in items.indexed) {
+    final id = _str(item, 'origin');
     final group = groups.where((g) => _str(g.origin, 'id') == id).firstOrNull;
-    (group?.words ?? rest).add((i, word));
+    (group?.items ?? rest).add((i, item));
   }
   return [
-    ...groups.where((g) => g.words.isNotEmpty),
-    if (rest.isNotEmpty) (origin: null, words: rest),
+    ...groups.where((g) => g.items.isNotEmpty),
+    if (rest.isNotEmpty) (origin: null, items: rest),
   ];
 }
 
-/// [groups]' words, each under its origin's heading with a rule beside
-/// them; just the words when there is only the one group with no origin.
-List<Widget> _groupedWords(
+/// [groups], each under its origin's heading with a rule beside it, as
+/// [build] lays out its items; just [build]'s widgets when there is only the
+/// one group with no origin. [other] heads the items naming no origin.
+List<Widget> _grouped(
   BuildContext context,
-  List<
-    ({Map<String, dynamic>? origin, List<(int, Map<String, dynamic>)> words})
-  >
-  groups,
-  Widget Function(int index, Map<String, dynamic> word) build, {
+  List<_OriginGroup> groups,
+  List<Widget> Function(List<(int, Map<String, dynamic>)> items) build, {
+  required String keyPrefix,
+  required String other,
   bool showNote = false,
 }) {
   if (groups.length == 1 && groups.single.origin == null) {
-    return [for (final (i, word) in groups.single.words) build(i, word)];
+    return build(groups.single.items);
   }
   final theme = Theme.of(context);
   return [
     for (final group in groups)
       Padding(
-        key: ValueKey('haqor-origin-${_str(group.origin ?? {}, 'id')}'),
+        key: ValueKey('$keyPrefix-${_str(group.origin ?? {}, 'id')}'),
         padding: const EdgeInsets.only(top: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _OriginHeading(origin: group.origin, showNote: showNote),
+            _OriginHeading(
+              origin: group.origin,
+              other: other,
+              showNote: showNote,
+            ),
             Container(
               padding: const EdgeInsetsDirectional.only(start: 12),
               decoration: BoxDecoration(
@@ -979,7 +1010,7 @@ List<Widget> _groupedWords(
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [for (final (i, word) in group.words) build(i, word)],
+                children: build(group.items),
               ),
             ),
           ],
@@ -988,13 +1019,18 @@ List<Widget> _groupedWords(
   ];
 }
 
-/// The heading of the words formed from one of an entry's older roots: the
-/// older sound that tells it apart, if any, and its gloss.
+/// The heading of the words or cognates of one of an entry's older roots:
+/// the older sound that tells it apart, if any, and its gloss.
 class _OriginHeading extends StatelessWidget {
-  const _OriginHeading({required this.origin, this.showNote = false});
+  const _OriginHeading({
+    required this.origin,
+    required this.other,
+    this.showNote = false,
+  });
 
-  /// Null for the words that name none of the entry's origins.
+  /// Null for those that name none of the entry's origins, headed [other].
   final Map<String, dynamic>? origin;
+  final String other;
   final bool showNote;
 
   @override
@@ -1036,7 +1072,7 @@ class _OriginHeading extends StatelessWidget {
                   ),
               Expanded(
                 child: Text(
-                  origin == null ? 'Other words' : _str(origin, 'gloss'),
+                  origin == null ? other : _str(origin, 'gloss'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.primary,
                   ),
