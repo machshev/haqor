@@ -42,6 +42,25 @@ class _FakeStore extends HaqorLexiconStore {
   final saved = <String, Map<String, dynamic>>{};
   final loaded = <String>[];
 
+  /// A name entry, formed from the root of `changed`.
+  LexiconEntryDraft _shifrah() => LexiconEntryDraft(
+    id: 'shifrah',
+    data: {
+      'id': 'shifrah',
+      'name': 'שִׁפְרָה',
+      'english': 'Shiphrah',
+      'root': 'דבר',
+      'entry': 'changed',
+      'people': <String>[],
+      'status': 'draft',
+      'created': '2026-11-04',
+      'updated': '2026-11-02',
+      'gloss': 'midwife',
+      'summary': 'A summary.',
+    },
+    verses: const {},
+  );
+
   @override
   Future<LexiconReview> load() async => LexiconReview(
     entries: [
@@ -61,22 +80,9 @@ class _FakeStore extends HaqorLexiconStore {
                   as Map<String, dynamic>,
           verses: const {},
           uses: const {'amar': 5000, 'changed': 1000}[id] ?? 100,
+          names: includeName && id == 'changed' ? [_shifrah()] : const [],
         ),
-      if (includeName)
-        LexiconEntryDraft(
-          id: 'shifrah',
-          data: {
-            'id': 'shifrah',
-            'name': 'שִׁפְרָה',
-            'people': <String>[],
-            'status': 'draft',
-            'created': '2026-11-04',
-            'updated': '2026-11-02',
-            'gloss': 'midwife',
-            'summary': 'A summary.',
-          },
-          verses: const {},
-        ),
+      if (includeName) _shifrah(),
       if (includeSharedName)
         LexiconEntryDraft(
           id: 'amar',
@@ -388,6 +394,45 @@ void main() {
     expect(store.saved['amar']!['status'], 'draft');
     expect(store.saved['amar']!.containsKey('reviewed'), isFalse);
     expect(find.text('To review 2'), findsOneWidget);
+  });
+
+  testWidgets('the next bar links to the next entry in the filtered list', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeStore(includeName: true));
+    await tester.tap(_listed('changed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
+    await tester.pumpAndSettle();
+    expect(find.text('Next: shifrah'), findsOneWidget);
+    await tester.tap(find.text('Next: shifrah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lexicon: shifrah'), findsOneWidget);
+
+    // From the end of the list it wraps round to the start.
+    await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
+    await tester.pumpAndSettle();
+    expect(find.text('Next: amar'), findsOneWidget);
+  });
+
+  testWidgets('a name in a root overview opens its entry for review', (
+    tester,
+  ) async {
+    final store = _FakeStore(includeName: true);
+    await _pump(tester, store);
+    await tester.tap(_listed('changed'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('haqor-name-row-shifrah')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lexicon: shifrah'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
+    await tester.pumpAndSettle();
+    expect(store.saved['shifrah']!['status'], 'reviewed');
+
+    await tester.tap(find.byKey(const ValueKey('haqor-name-root')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lexicon: changed'), findsOneWidget);
   });
 
   testWidgets('a refused sign-off leaves the entry as it was', (tester) async {

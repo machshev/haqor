@@ -83,6 +83,10 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   LexiconReview? _review;
   Object? _loadError;
   int _selected = 0;
+
+  /// The root entry the selected name entry was opened from, which the
+  /// name's root link goes back to.
+  int? _nameFrom;
   bool _editing = false;
   bool _saving = false;
   final Set<String> _detailsLoaded = {};
@@ -335,6 +339,15 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       }
       return;
     }
+    // The entries after this one in the list as shown, wrapping round,
+    // taken before the sign-off can drop it from the filter.
+    final selected = _selected;
+    final visible = _visible(_review!);
+    final at = visible.indexWhere((row) => row.$1 == selected);
+    final following = [
+      ...visible.skip(at + 1),
+      ...visible.take(at < 0 ? 0 : at),
+    ];
     final before = Map<String, dynamic>.of(entry.data);
     final wasDirty = entry.dirty;
     final today = _today();
@@ -353,9 +366,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       });
       return;
     }
-    final next = _review!.entries.indexed
-        .where((e) => e.$1 != _selected && e.$2.signOff.toReview)
-        .firstOrNull;
+    final next = following.where((row) => row.$1 != selected).firstOrNull;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -505,7 +516,9 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     return discard ?? false;
   }
 
-  Future<void> _select(int index) async {
+  /// Select the entry at [index]; [from] is the root entry a name entry is
+  /// opened from.
+  Future<void> _select(int index, {int? from}) async {
     if (index == _selected) return;
     if (!await _confirmDiscard()) return;
     if (!mounted) return;
@@ -516,10 +529,29 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     if (mounted) {
       setState(() {
         _selected = index;
+        _nameFrom = from;
         _detailError = null;
       });
       unawaited(_loadDetails());
     }
+  }
+
+  /// Open a name from a root entry's overview as its own entry in review, so
+  /// it can be signed off; on a page of its own if the review lacks it.
+  void _openName(LexiconEntryDraft name, LexiconNavigate? navigate) {
+    final entries = _review?.entries ?? const [];
+    final index = entries.indexWhere((e) => e.isName && e.id == name.id);
+    if (index < 0) {
+      unawaited(
+        HaqorLexiconNamePage.open(
+          context,
+          name: name,
+          onNavigateToPassage: navigate,
+        ),
+      );
+      return;
+    }
+    unawaited(_select(index, from: _selected));
   }
 
   @override
@@ -661,6 +693,13 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       }
       return const Center(child: CircularProgressIndicator());
     }
+    final LexiconNavigate? navigate = widget.onNavigateToPassage == null
+        ? null
+        : (book, chapter, verse) {
+            Navigator.of(context).pop();
+            widget.onNavigateToPassage!(book, chapter, verse);
+          };
+    final nameFrom = _nameFrom;
     final view = HaqorLexiconEntryView(
       key: ValueKey(_detailKey(entry)),
       entry: entry,
@@ -668,12 +707,11 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       onEdit: _edit,
       onReviewNote: entry.mobileSourceHash.isEmpty ? null : _note,
       showSignOff: true,
-      onNavigateToPassage: widget.onNavigateToPassage == null
-          ? null
-          : (book, chapter, verse) {
-              Navigator.of(context).pop();
-              widget.onNavigateToPassage!(book, chapter, verse);
-            },
+      onNavigateToPassage: navigate,
+      onOpenName: (name) => _openName(name, navigate),
+      onOpenRoot: entry.isName && nameFrom != null
+          ? () => unawaited(_select(nameFrom))
+          : null,
     );
     if (!wide || review.entries.length < 2) {
       return Center(

@@ -201,6 +201,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.openOnExtraTab = false,
     this.initialWord,
     this.onOpenRoot,
+    this.onOpenName,
   });
 
   final LexiconEntryDraft entry;
@@ -233,6 +234,11 @@ class HaqorLexiconEntryView extends StatefulWidget {
   /// For a name entry, open the entry of the root it is formed from; the root
   /// is shown without a link when null.
   final VoidCallback? onOpenRoot;
+
+  /// For a root entry, open one of the names formed from it: the review page
+  /// selects the name's own entry, to review it in full. When null, the name
+  /// opens on a page of its own.
+  final ValueChanged<LexiconEntryDraft>? onOpenName;
 
   @override
   State<HaqorLexiconEntryView> createState() => _HaqorLexiconEntryViewState();
@@ -495,6 +501,18 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     );
   }
 
+  void _openName(LexiconEntryDraft name) {
+    final onOpenName = widget.onOpenName;
+    if (onOpenName != null) return onOpenName(name);
+    unawaited(
+      HaqorLexiconNamePage.open(
+        context,
+        name: name,
+        onNavigateToPassage: widget.onNavigateToPassage,
+      ),
+    );
+  }
+
   Widget _overview(BuildContext context) {
     final theme = Theme.of(context);
     final data = widget.entry.data;
@@ -572,21 +590,10 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
         if (widget.entry.names.isNotEmpty)
           _OverviewSection(
             title: 'Names',
-            onOpen: () => HaqorLexiconNamePage.open(
-              context,
-              name: widget.entry.names.first,
-              onNavigateToPassage: widget.onNavigateToPassage,
-            ),
+            onOpen: () => _openName(widget.entry.names.first),
             children: [
               for (final name in widget.entry.names)
-                _NameRow(
-                  name: name,
-                  onTap: () => HaqorLexiconNamePage.open(
-                    context,
-                    name: name,
-                    onNavigateToPassage: widget.onNavigateToPassage,
-                  ),
-                ),
+                _NameRow(name: name, onTap: () => _openName(name)),
             ],
           ),
         if (doctrine.isNotEmpty)
