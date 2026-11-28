@@ -189,8 +189,46 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     return entries.isEmpty ? null : entries[_selected];
   }
 
-  /// The entries the list shows, with their index among all of them.
+  /// For each name entry whose root has an entry in [review], the index of
+  /// that root's entry, by the name's index.
+  static Map<int, int> _nameRoots(LexiconReview review) {
+    final roots = {
+      for (final (i, e) in review.entries.indexed)
+        if (!e.isName) e.id: i,
+    };
+    return {
+      for (final (i, e) in review.entries.indexed)
+        if (e.isName && roots[e.data['entry']] != null)
+          i: roots[e.data['entry']]!,
+    };
+  }
+
+  /// The entries the list shows, with their index among all of them: in the
+  /// order chosen, but with each name after the root it is formed from, the
+  /// root and its names placed where the first of them falls.
   List<(int, LexiconEntryDraft)> _visible(LexiconReview review) {
+    final sorted = _sorted(review);
+    final rootOf = _nameRoots(review);
+    final names = <int, List<(int, LexiconEntryDraft)>>{};
+    final groupOf = <int, int>{};
+    for (final row in sorted) {
+      final root = rootOf[row.$1];
+      groupOf[row.$1] = root ?? row.$1;
+      if (root != null) (names[root] ??= []).add(row);
+    }
+    final grouped = <(int, LexiconEntryDraft)>[];
+    final placed = <int>{};
+    for (final row in sorted) {
+      final group = groupOf[row.$1]!;
+      if (!placed.add(group)) continue;
+      if (groupOf[group] == group) grouped.add((group, review.entries[group]));
+      grouped.addAll(names[group] ?? const []);
+    }
+    return grouped;
+  }
+
+  /// The entries the list shows, in the order chosen.
+  List<(int, LexiconEntryDraft)> _sorted(LexiconReview review) {
     final filter = _filter ?? _ListFilter.all;
     final query = _query.trim().toLowerCase();
     final entries = [
@@ -866,34 +904,87 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                     ),
                   ),
                 )
-              : ListView(
-                  children: [
-                    for (final (i, e) in visible)
-                      ListTile(
-                        key: ValueKey('lexicon-entry-${_detailKey(e)}'),
-                        selected: i == _selected,
-                        title: Text(
-                          _title(e),
-                          textDirection: TextDirection.rtl,
-                          style: foreignStyle(_title(e), size: 20),
-                        ),
-                        subtitle: Text(
-                          '${e.id}${e.dirty ? ' •' : ''} · '
-                          '${_sortOrder == _SortOrder.uses ? '${e.uses} uses · ' : ''}'
-                          '${(e.data['gloss'] as String?) ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: LexiconSignOffIcon(entry: e),
-                        onTap: () async {
-                          if (closeDrawer) Navigator.of(context).pop();
-                          await _select(i);
-                        },
-                      ),
-                  ],
-                ),
+              : ListView(children: _listRows(review, visible, closeDrawer)),
         ),
       ],
+    );
+  }
+
+  /// The list's rows: each name indented under the root it is formed from,
+  /// with the root shown faintly above its names when the list leaves it out.
+  List<Widget> _listRows(
+    LexiconReview review,
+    List<(int, LexiconEntryDraft)> visible,
+    bool closeDrawer,
+  ) {
+    final rootOf = _nameRoots(review);
+    final shown = {for (final (i, _) in visible) i};
+    final rows = <Widget>[];
+    int? group;
+    for (final (i, e) in visible) {
+      final root = rootOf[i];
+      if (root != null && root != group && !shown.contains(root)) {
+        rows.add(
+          _listRow(root, review.entries[root], closeDrawer, outside: true),
+        );
+      }
+      group = root ?? i;
+      rows.add(_listRow(i, e, closeDrawer, indented: root != null));
+    }
+    return rows;
+  }
+
+  Widget _listRow(
+    int index,
+    LexiconEntryDraft entry,
+    bool closeDrawer, {
+    bool indented = false,
+    bool outside = false,
+  }) {
+    final theme = Theme.of(context);
+    final faint = outside ? theme.colorScheme.onSurfaceVariant : null;
+    final title = _title(entry);
+    return ListTile(
+      key: ValueKey(
+        outside
+            ? 'lexicon-group-${_detailKey(entry)}'
+            : 'lexicon-entry-${_detailKey(entry)}',
+      ),
+      selected: index == _selected,
+      dense: indented,
+      contentPadding: EdgeInsetsDirectional.only(
+        start: indented ? 40 : 16,
+        end: 16,
+      ),
+      leading: indented
+          ? Icon(
+              Icons.subdirectory_arrow_right,
+              size: 18,
+              color: theme.colorScheme.outline,
+            )
+          : null,
+      minLeadingWidth: 0,
+      title: Text(
+        title,
+        textDirection: TextDirection.rtl,
+        style: foreignStyle(
+          title,
+          size: indented ? 18 : 20,
+        ).copyWith(color: faint),
+      ),
+      subtitle: Text(
+        '${entry.id}${entry.dirty ? ' •' : ''} · '
+        '${_sortOrder == _SortOrder.uses ? '${entry.uses} uses · ' : ''}'
+        '${(entry.data['gloss'] as String?) ?? ''}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: faint == null ? null : TextStyle(color: faint),
+      ),
+      trailing: LexiconSignOffIcon(entry: entry),
+      onTap: () async {
+        if (closeDrawer) Navigator.of(context).pop();
+        await _select(index);
+      },
     );
   }
 

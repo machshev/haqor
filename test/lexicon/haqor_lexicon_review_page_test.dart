@@ -291,6 +291,12 @@ void main() {
     expect(_listed('shifrah', name: true), findsOneWidget);
     expect(_listed('amar'), findsNothing);
     expect(find.text('Lexicon: shifrah'), findsOneWidget);
+    // The name's root, which the filter leaves out, heads it faintly.
+    expect(_listed('changed'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('lexicon-group-root:changed')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('lexicon-entry-type')));
     await tester.pumpAndSettle();
@@ -301,13 +307,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Date created').last);
     await tester.pumpAndSettle();
+    // The newest, shifrah, brings its root up with it, just above it.
+    expect(
+      find.byKey(const ValueKey('lexicon-group-root:changed')),
+      findsNothing,
+    );
+    expect(
+      tester.getTopLeft(_listed('changed')).dy,
+      lessThan(tester.getTopLeft(_listed('shifrah', name: true)).dy),
+    );
     expect(
       tester.getTopLeft(_listed('shifrah', name: true)).dy,
       lessThan(tester.getTopLeft(_listed('ashar')).dy),
     );
     expect(
       tester.getTopLeft(_listed('ashar')).dy,
-      lessThan(tester.getTopLeft(_listed('changed')).dy),
+      lessThan(tester.getTopLeft(_listed('amar')).dy),
     );
 
     await tester.tap(find.byKey(const ValueKey('lexicon-sort-order')));
