@@ -62,11 +62,11 @@ enum PlaceKindFilter {
 /// How the gazetteer orders its places.
 enum PlaceOrder { name, mentions }
 
-/// The world before the flood as Haqor places it (haqor-core's
-/// PLACE_OVERRIDES.md, "Eden and the ark"), by TIPNR id: Eden on Mount
-/// Aragats, the garden on its east slope, the four rivers with their courses
-/// from the mountain, and Ararat, where the ark came to rest on the same
-/// mountain.
+/// Eden and the ark as Haqor places them (haqor-core's PLACE_OVERRIDES.md,
+/// "Eden and the ark"), by TIPNR id or Haqor's own: Eden on Mount Aragats, the
+/// garden in its caldera, the four rivers with their courses before the flood
+/// from the mountain, the mountains of Ararat, where the ark came to rest on
+/// the same mountain, and what followed: Noah's altar, vineyard and tomb.
 const preFloodPlaces = {
   3429, // Eden
   11030, // the garden of Eden
@@ -75,9 +75,13 @@ const preFloodPlaces = {
   4069, // Tigris (Hiddekel)
   3486, // Euphrates
   3206, // Ararat
+  11031, // the resting place of the ark
+  11032, // Noah's altar
+  11033, // Noah's vineyard
+  11034, // Noah's tomb
 };
 
-/// The Armenian highlands, where the map shows the world before the flood:
+/// The Armenian highlands, where the map shows Eden and the ark:
 /// their south-west and north-east corners, each longitude then latitude.
 const preFloodFocus = [38.8, 38.0, 47.0, 43.3];
 
@@ -187,7 +191,7 @@ class _PlacesPageState extends State<PlacesPage> {
   Set<PlaceKindFilter> _kinds = {};
   PlaceOrder _order = PlaceOrder.name;
 
-  /// Whether only the world before the flood is shown, [preFloodPlaces].
+  /// Whether only Eden and the ark are shown, [preFloodPlaces].
   bool _preFlood = false;
 
   /// The journey shown in place of the list of places, if any.
@@ -741,10 +745,10 @@ class _PlacesPageState extends State<PlacesPage> {
                 FilterChip(
                   key: const ValueKey('places-pre-flood'),
                   avatar: const Icon(Icons.water_outlined),
-                  label: const Text('Before the flood'),
+                  label: const Text('Eden and the ark'),
                   tooltip:
-                      'Eden on Mount Aragats and the courses of its four '
-                      'rivers from the mountain',
+                      'Eden on Mount Aragats, its four rivers before the '
+                      'flood, and where the ark came to rest',
                   selected: _preFlood,
                   onSelected: (on) => setState(() => _preFlood = on),
                 ),

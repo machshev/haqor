@@ -229,28 +229,29 @@ void main() {
     expect(_listed(tester), ['Jordan']);
   });
 
-  testWidgets('before the flood shows Eden and its rivers on the mountain', (
-    tester,
-  ) async {
-    await _pumpPlaces(
-      tester,
-      more: [
-        _place(3429, 'Eden', kind: 'mountain'),
-        _place(3486, 'Euphrates', kind: 'river'),
-      ],
-    );
-    expect(_listed(tester), contains('Bethlehem'));
-    await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
-    await tester.pumpAndSettle();
-    expect(_listed(tester), ['Eden', 'Euphrates']);
-    final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
-    expect(map.focus, preFloodFocus);
-    expect(map.fitFocus, isTrue);
+  testWidgets(
+    'Eden and the ark shows Eden, its rivers and Noah on the mountain',
+    (tester) async {
+      await _pumpPlaces(
+        tester,
+        more: [
+          _place(3429, 'Eden', kind: 'mountain'),
+          _place(3486, 'Euphrates', kind: 'river'),
+        ],
+      );
+      expect(_listed(tester), contains('Bethlehem'));
+      await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
+      await tester.pumpAndSettle();
+      expect(_listed(tester), ['Eden', 'Euphrates']);
+      final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
+      expect(map.focus, preFloodFocus);
+      expect(map.fitFocus, isTrue);
 
-    await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
-    await tester.pumpAndSettle();
-    expect(_listed(tester), contains('Bethlehem'));
-  });
+      await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
+      await tester.pumpAndSettle();
+      expect(_listed(tester), contains('Bethlehem'));
+    },
+  );
 
   testWidgets('the most named come first when asked', (tester) async {
     await _pumpPlaces(tester);
