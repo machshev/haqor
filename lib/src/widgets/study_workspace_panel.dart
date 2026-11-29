@@ -54,6 +54,7 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.onOpenElement,
     this.onEditElement,
     this.onRemoveElement,
+    this.onAddElement,
     this.onToggleHeadings,
     this.onCreateSection,
     this.onEditSection,
@@ -121,6 +122,9 @@ class StudyWorkspacePanel extends StatelessWidget {
   final ValueChanged<ElementRef>? onOpenElement;
   final ValueChanged<StudyElement>? onEditElement;
   final ValueChanged<StudyElement>? onRemoveElement;
+
+  /// Bookmark an element in the active study, as linking another study does.
+  final ValueChanged<ElementRef>? onAddElement;
 
   /// Passage summaries and their section headings: show them in the reader,
   /// add one (a summary, or a heading when the parent is a section), edit,
@@ -209,6 +213,42 @@ class StudyWorkspacePanel extends StatelessWidget {
 
   /// Moves [value] through the workspace's own rules, so it lands last in its
   /// new place, and only where it may go, whatever changed while choosing.
+  /// Link another of the studies into [workspace], chosen from a list.
+  Future<void> _linkStudy(
+    BuildContext context,
+    StudyWorkspace workspace,
+  ) async {
+    final others = [
+      for (final w in workspaces)
+        if (w.id != workspace.id) w,
+    ];
+    final chosen = await showDialog<StudyWorkspace>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Link another study'),
+        children: [
+          for (final w in others)
+            SimpleDialogOption(
+              key: ValueKey('link-study-${w.id}'),
+              onPressed: () => Navigator.pop(dialogContext, w),
+              child: Row(
+                children: [
+                  Expanded(child: Text(w.name)),
+                  if (workspace.hasElement(
+                    ElementRef.study(w.id, name: w.name),
+                  ))
+                    const Icon(Icons.check, size: 18),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) {
+      onAddElement?.call(ElementRef.study(chosen.id, name: chosen.name));
+    }
+  }
+
   Future<void> _moveTo(
     BuildContext context,
     StudyWorkspace workspace,
@@ -1959,6 +1999,11 @@ class StudyWorkspacePanel extends StatelessWidget {
                                   onCreateTimeline: onCreateTimeline == null
                                       ? null
                                       : () => onCreateTimeline!(null),
+                                  onLinkStudy:
+                                      onAddElement == null ||
+                                          workspaces.length < 2
+                                      ? null
+                                      : () => _linkStudy(context, workspace),
                                 ),
                               ),
                             ),
@@ -2778,8 +2823,11 @@ class _OutlineHeader extends StatelessWidget {
     required this.onCreateNote,
     this.onCreateSummary,
     this.onCreateTimeline,
+    this.onLinkStudy,
   });
 
+  /// Link another of the studies into this one; null with no other.
+  final VoidCallback? onLinkStudy;
   final VoidCallback onBookmarkCurrent;
   final VoidCallback onCreateGroup;
   final VoidCallback onCreateNote;
@@ -2837,6 +2885,8 @@ class _OutlineHeader extends StatelessWidget {
                 onCreateSummary?.call();
               case _OutlineAction.createTimeline:
                 onCreateTimeline?.call();
+              case _OutlineAction.linkStudy:
+                onLinkStudy?.call();
             }
           },
           itemBuilder: (_) => [
@@ -2875,6 +2925,14 @@ class _OutlineHeader extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.timeline),
                   title: Text('New timeline'),
+                ),
+              ),
+            if (onLinkStudy != null)
+              const PopupMenuItem(
+                value: _OutlineAction.linkStudy,
+                child: ListTile(
+                  leading: Icon(Icons.folder_copy_outlined),
+                  title: Text('Link another study'),
                 ),
               ),
           ],
@@ -2967,6 +3025,7 @@ enum _WorkspaceAction {
 }
 
 enum _OutlineAction {
+  linkStudy,
   bookmarkPassage,
   createNote,
   createGroup,

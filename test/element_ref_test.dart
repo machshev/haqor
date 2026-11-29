@@ -304,4 +304,72 @@ void main() {
       expect(study.elements.single.groupId, isNull);
     });
   });
+
+  group('events, journeys, sequences, notes and studies', () {
+    test('a Bible timeline event is the same element as its parallel', () {
+      const timeline = StudyTimeline(id: bibleTimelineId, title: 'Bible');
+      final entry = StudyTimelineEntry(
+        id: '412',
+        title: 'Feeding of the five thousand',
+        timelineId: bibleTimelineId,
+        start: const TimelineTime(30),
+        verses: const [StudyPassage(bookIndex: 39, chapter: 14, verse: 13)],
+      );
+      final fromTimeline = ElementRef.timelineEntry(timeline, entry);
+      final fromParallels = ElementRef.event(
+        title: 'Feeding of the five thousand',
+      );
+      expect(fromTimeline.key, fromParallels.key);
+      expect(fromTimeline.passage?.locationKey, '39:14:13');
+    });
+
+    test('a study timeline entry is its own timeline\'s', () {
+      const timeline = StudyTimeline(id: 't1', title: 'Feasts');
+      final entry = StudyTimelineEntry(
+        id: 'e1',
+        title: 'Passover',
+        timelineId: 't1',
+        start: const TimelineTime(1),
+      );
+      final ref = ElementRef.timelineEntry(timeline, entry);
+      expect(ref.id, 't1:e1');
+      expect(ref.detail, 'Feasts');
+    });
+
+    test('journeys and sequences keep their ids through fromKey', () {
+      final journey = ElementRef.journey(name: 'Paul’s first journey');
+      expect(journey.id, elementSlug('Paul’s first journey'));
+      final sequence = ElementRef.sequence(key: 'gospels', title: 'Gospels');
+      for (final ref in [journey, sequence]) {
+        expect(ElementRef.fromKey(ref.kind, ref.id, label: ref.label), ref);
+      }
+    });
+
+    test('notes link to each other, and studies to studies', () {
+      CommentaryNote note(String id) => CommentaryNote(
+        id: id,
+        anchors: const [StudyPassage(bookIndex: 0, chapter: 2, verse: 15)],
+        text: id,
+        created: _time,
+        updated: _time,
+      );
+      final a = note(
+        'a',
+      ).linkedToElement(ElementRef.commentary('b', label: 'b'));
+      expect(
+        a.onElement(ElementRef.commentary('b', label: 'other label')),
+        isTrue,
+      );
+      final again = CommentaryNote.fromJson(
+        'a',
+        jsonDecode(jsonEncode(a.toJson())),
+      )!;
+      expect(again.refs.single.knownKind, ElementKind.commentary);
+
+      var study = const StudyWorkspace(id: 's1', name: 'Eden');
+      study = study.putElement(ElementRef.study('s2', name: 'Flood'));
+      expect(study.hasElement(ElementRef.study('s2', name: 'Flood')), isTrue);
+      expect(study.elements.single.ref.label, 'Flood');
+    });
+  });
 }

@@ -11,6 +11,81 @@ void main() {
   linkTileTests();
   sectionTileTests();
 
+  testWidgets('a study links another, and shows other elements', (
+    tester,
+  ) async {
+    final find0 = ElementRef.find(findKey: 'k', name: 'Tel Dan Stele');
+    var workspace = const StudyWorkspace(
+      id: 's1',
+      name: 'Eden',
+    ).putElement(find0);
+    const other = StudyWorkspace(id: 's2', name: 'Flood');
+    ElementRef? opened;
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 380,
+            height: 760,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                rebuild = setState;
+                return StudyWorkspacePanel(
+                  workspaces: [workspace, other],
+                  activeWorkspace: workspace,
+                  currentPassage: const StudyPassage(
+                    bookIndex: 0,
+                    chapter: 1,
+                    verse: 1,
+                  ),
+                  useEnglishBookNames: true,
+                  onCreate: () {},
+                  onSelect: (_) {},
+                  onRename: () {},
+                  onDelete: () {},
+                  onToggleHighlights: (_) {},
+                  onCreateGroup: (_) {},
+                  onEditGroup: (_) {},
+                  onDeleteGroup: (_) {},
+                  onBookmarkCurrent: (_) {},
+                  onOpenPassage: (_) {},
+                  onEditPassage: (_) {},
+                  onUpdatePassage: (_) {},
+                  onRemovePassage: (_) {},
+                  onEditWord: (_) {},
+                  onUpdateWord: (_) {},
+                  onSwitchWordKind: (_) {},
+                  onRemoveWord: (_) {},
+                  onOpenWord: (_) {},
+                  onCreateNote: (_) {},
+                  onEditNote: (_) {},
+                  onUpdateNote: (_) {},
+                  onRemoveNote: (_) {},
+                  onMoveItem: (_, _, _) {},
+                  onOpenElement: (e) => opened = e,
+                  onAddElement: (e) =>
+                      rebuild(() => workspace = workspace.putElement(e)),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Tel Dan Stele'));
+    expect(opened, find0);
+
+    await tester.tap(find.byTooltip('Add study item'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Link another study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('link-study-s2')));
+    await tester.pumpAndSettle();
+    expect(workspace.hasElement(ElementRef.study('s2', name: 'Flood')), isTrue);
+    expect(find.text('Flood'), findsOneWidget);
+  });
+
   testWidgets('a linked commentary note shows as it now is, or its copy', (
     tester,
   ) async {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
 import '../study_workspace.dart';
+import 'element_actions.dart';
 import 'event_parallels_page.dart';
 
 /// The parallel accounts of [events], from the reader at [book] (1-based):
@@ -110,6 +111,19 @@ class GospelParallelsSheet extends StatelessWidget {
           children: [
             Expanded(
               child: Text(event.title, style: theme.textTheme.titleSmall),
+            ),
+            ElementCommentButton(
+              element: ElementRef.event(
+                title: event.title,
+                detail: 'Gospel parallel',
+                passage: accounts.isEmpty
+                    ? null
+                    : StudyPassage(
+                        bookIndex: accounts.first.book - 1,
+                        chapter: accounts.first.chapter,
+                        verse: accounts.first.verse,
+                      ),
+              ),
             ),
             TextButton.icon(
               key: ValueKey('gospel-parallels-side-by-side-${event.id}'),

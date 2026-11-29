@@ -18,6 +18,7 @@ IconData elementIcon(ElementRef element) => switch (element.knownKind) {
   ElementKind.reference => Icons.school_outlined,
   ElementKind.event => Icons.event_outlined,
   ElementKind.journey => Icons.route_outlined,
+  ElementKind.sequence => Icons.account_tree_outlined,
   ElementKind.outline => Icons.list_alt,
   ElementKind.apologetics => Icons.balance_outlined,
   ElementKind.parallel => Icons.view_column_outlined,

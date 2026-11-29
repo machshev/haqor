@@ -222,6 +222,13 @@ class CommentaryMenuButton extends StatelessWidget {
         ),
       ),
       PopupMenuItem(
+        value: CommentaryAction.linkNote,
+        child: ListTile(
+          leading: Icon(Icons.link),
+          title: Text('Link to another note'),
+        ),
+      ),
+      PopupMenuItem(
         value: CommentaryAction.addToStudy,
         child: ListTile(
           leading: Icon(Icons.playlist_add),
@@ -489,12 +496,14 @@ Future<CommentaryNote?> pickCommentaryNote(
   required CommentaryStore store,
   required bool useEnglishBookNames,
   required String title,
+  String? except,
 }) => showDialog<CommentaryNote>(
   context: context,
   builder: (_) => _CommentaryPicker(
     store: store,
     useEnglishBookNames: useEnglishBookNames,
     title: title,
+    except: except,
   ),
 );
 
@@ -503,11 +512,15 @@ class _CommentaryPicker extends StatefulWidget {
     required this.store,
     required this.useEnglishBookNames,
     required this.title,
+    this.except,
   });
 
   final CommentaryStore store;
   final bool useEnglishBookNames;
   final String title;
+
+  /// A note not to offer: the one being linked.
+  final String? except;
 
   @override
   State<_CommentaryPicker> createState() => _CommentaryPickerState();
@@ -529,8 +542,11 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final notes = widget.store.notes.where(_matches).toList()
-      ..sort((a, b) => b.updated.compareTo(a.updated));
+    final notes =
+        widget.store.notes
+            .where((n) => n.id != widget.except && _matches(n))
+            .toList()
+          ..sort((a, b) => b.updated.compareTo(a.updated));
     return AlertDialog(
       title: Text(widget.title),
       content: SizedBox(

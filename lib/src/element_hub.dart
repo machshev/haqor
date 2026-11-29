@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'commentary.dart';
 
 /// What can be done with a commentary note from its menu.
-enum CommentaryAction { edit, addToStudy, delete }
+enum CommentaryAction { edit, linkNote, addToStudy, delete }
 
 /// What the app can do with any element, wherever it is shown: open it,
 /// bookmark it in the active study, write commentary on it or link it to a

@@ -3615,6 +3615,12 @@ class _ReaderSessionState extends State<_ReaderSession>
     );
   }
 
+  void _addStudyElement(ElementRef element) {
+    final workspace = _activeStudyWorkspace;
+    if (workspace == null) return;
+    _replaceStudyWorkspace(workspace.putElement(element));
+  }
+
   void _removeStudyElement(StudyElement element) {
     final workspace = _activeStudyWorkspace;
     if (workspace == null) return;
@@ -4845,6 +4851,8 @@ class _ReaderSessionState extends State<_ReaderSession>
     switch (action) {
       case CommentaryAction.edit:
         _editCommentary(note);
+      case CommentaryAction.linkNote:
+        _linkNoteToNote(note);
       case CommentaryAction.addToStudy:
         _addCommentaryToStudy(note);
       case CommentaryAction.delete:
@@ -4948,6 +4956,37 @@ class _ReaderSessionState extends State<_ReaderSession>
       ),
     );
     return true;
+  }
+
+  /// A note as an element another note can be on: its first words.
+  ElementRef _commentaryElement(CommentaryNote note) {
+    final text = markdownPlainText(note.text);
+    return ElementRef.commentary(
+      note.id,
+      label: text.length <= 48 ? text : '${text.substring(0, 47)}…',
+    ).relabelled(
+      detail: commentaryNoteLabel(note, useEnglishBookNames: _englishBookNames),
+    );
+  }
+
+  /// Link [note] to another note, chosen from a list: each is then on the
+  /// other, and opens it.
+  Future<void> _linkNoteToNote(CommentaryNote note) async {
+    final other = await pickCommentaryNote(
+      context,
+      store: widget.commentaryStore,
+      useEnglishBookNames: _englishBookNames,
+      title: 'Link to another note',
+      except: note.id,
+    );
+    if (other == null || !mounted) return;
+    final current = widget.commentaryStore.byId(note.id) ?? note;
+    widget.commentaryStore.put(
+      current.linkedToElement(_commentaryElement(other)),
+    );
+    widget.commentaryStore.put(
+      other.linkedToElement(_commentaryElement(current)),
+    );
   }
 
   Future<void> _deleteCommentary(CommentaryNote note) async {
@@ -5096,15 +5135,36 @@ class _ReaderSessionState extends State<_ReaderSession>
           useEnglishBookNames: _englishBookNames,
           onNavigateToPassage: verse,
         );
-      case ElementKind.event ||
-          ElementKind.journey ||
-          ElementKind.parallel ||
-          ElementKind.study ||
-          null:
+      case ElementKind.journey:
+        PlacesPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          ntSyriac: _ntSyriac,
+          ntGreek: _ntGreek,
+          onNtGreekChanged: _setNtGreek,
+          bookmarks: _nameBookmarks,
+          initialJourneyElementId: element.id,
+          onNavigateToPassage: verse,
+        );
+      case ElementKind.sequence:
+        _openBibleTimeline();
+      case ElementKind.study:
+        if (widget.studyStore.workspaces.any((w) => w.id == element.id)) {
+          _popToReader();
+          _selectStudyWorkspace(element.id);
+          if (!_studyWorkspaceVisible) _toggleStudyWorkspacePanel();
+        } else {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text('The study ${element.label} is gone')),
+          );
+        }
+      case ElementKind.event || ElementKind.parallel || null:
         final passage = element.passage;
         if (passage != null) {
           _popToReader();
           _openPassageOf(passage);
+        } else if (element.knownKind == ElementKind.event) {
+          _openBibleTimeline();
         } else {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             SnackBar(content: Text('${element.label} cannot be opened here')),
@@ -5379,6 +5439,10 @@ class _ReaderSessionState extends State<_ReaderSession>
             },
             onRemoveElement: (element) {
               _removeStudyElement(element);
+              setSheetState(() {});
+            },
+            onAddElement: (element) {
+              _addStudyElement(element);
               setSheetState(() {});
             },
             onToggleHeadings: (enabled) {
@@ -6636,6 +6700,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         onOpenElement: _openElement,
         onEditElement: _editStudyElement,
         onRemoveElement: _removeStudyElement,
+        onAddElement: _addStudyElement,
         onToggleHeadings: _toggleStudyHeadings,
         onCreateSection: _createStudySection,
         onEditSection: _editStudySection,

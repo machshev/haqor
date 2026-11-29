@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
 import '../study_workspace.dart';
+import 'element_actions.dart';
 import 'markdown_note.dart';
 import 'timeline_calendar.dart';
 import 'timeline_wheel.dart';
@@ -3276,6 +3277,11 @@ class _TimelinePageState extends State<TimelinePage> {
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                ),
+                ElementActions(
+                  element: ElementRef.timelineEntry(_timeline, entry),
+                  compact: true,
+                  padding: const EdgeInsets.only(top: 4),
                 ),
                 for (final line in [
                   ?_countedLength(entry),

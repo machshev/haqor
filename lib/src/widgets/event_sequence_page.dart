@@ -8,6 +8,7 @@ import '../bible_data.dart';
 import '../bindings/bindings.dart';
 import '../event_sequence.dart';
 import '../study_workspace.dart';
+import 'element_actions.dart';
 import 'event_parallels_page.dart';
 import 'markdown_note.dart';
 import 'place_map.dart' show Basemap;
@@ -1306,6 +1307,13 @@ class _EventSequencePageState extends State<EventSequencePage> {
           ],
         ),
         actions: [
+          ElementCommentButton(
+            element: ElementRef.sequence(
+              key: widget.sequence.key,
+              title: widget.sequence.title,
+              detail: 'Event sequence',
+            ),
+          ),
           IconButton(
             key: const ValueKey('sequence-search'),
             tooltip: 'Find an event',

@@ -5,6 +5,8 @@ import 'package:rinf/rinf.dart';
 
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
+import 'element_actions.dart';
 import 'multi_select_chip.dart';
 import 'name_details.dart';
 import 'place_map.dart';
@@ -112,6 +114,7 @@ class PlacesPage extends StatefulWidget {
     this.sendRequest,
     this.sendJourneysRequest,
     this.initialJourneyId,
+    this.initialJourneyElementId,
     this.basemap,
   });
 
@@ -134,6 +137,9 @@ class PlacesPage extends StatefulWidget {
 
   /// The journey shown first, by id, in place of the list of places.
   final int? initialJourneyId;
+
+  /// The journey to open on, by its element id ([ElementRef.journey]).
+  final String? initialJourneyElementId;
   final Basemap? basemap;
 
   static Future<void> open(
@@ -145,6 +151,7 @@ class PlacesPage extends StatefulWidget {
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
     NameBookmarks? bookmarks,
     int? initialJourneyId,
+    String? initialJourneyElementId,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PlacesPage(
@@ -155,6 +162,7 @@ class PlacesPage extends StatefulWidget {
         onNavigateToPassage: onNavigateToPassage,
         bookmarks: bookmarks,
         initialJourneyId: initialJourneyId,
+        initialJourneyElementId: initialJourneyElementId,
       ),
     ),
   );
@@ -216,7 +224,11 @@ class _PlacesPageState extends State<PlacesPage> {
       setState(() {
         _journeys = journeys.journeys;
         _journey ??= _journeys
-            .where((j) => j.id == widget.initialJourneyId)
+            .where(
+              (j) =>
+                  j.id == widget.initialJourneyId ||
+                  elementSlug(j.name) == widget.initialJourneyElementId,
+            )
             .firstOrNull;
         _journeysOf.clear();
         for (final journey in _journeys) {
@@ -486,6 +498,11 @@ class _PlacesPageState extends State<PlacesPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
           child: Text(journey.summary, style: theme.textTheme.bodyMedium),
+        ),
+        ElementActions(
+          element: ElementRef.journey(name: journey.name, detail: 'Journey'),
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         ),
         for (final (i, s) in stops)
           KeyedSubtree(

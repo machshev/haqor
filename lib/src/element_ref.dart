@@ -37,6 +37,9 @@ enum ElementKind {
   event('Events'),
   journey('Journeys'),
 
+  /// A sequence of events (the order of a book's events, a life's).
+  sequence('Event sequences'),
+
   /// A section of a book outline.
   outline('Outlines'),
   apologetics('Apologetics'),
@@ -248,6 +251,69 @@ class ElementRef {
     data: {'page': page, if (card.isNotEmpty) 'card': card},
   );
 
+  /// One of the Bible's events, known by its title (the same on the Bible
+  /// timeline and among the gospel parallels; its row id is renumbered by
+  /// each build), with the passage it is first told in.
+  factory ElementRef.event({
+    required String title,
+    String detail = '',
+    StudyPassage? passage,
+  }) => ElementRef(
+    kind: ElementKind.event.name,
+    id: _slug(title),
+    label: title,
+    detail: detail,
+    data: {'passage': ?(passage == null ? null : passageJson(passage))},
+  );
+
+  /// An entry of [timeline]: an event of the Bible timeline (or one of its
+  /// sub-timelines) is the Bible's event of that title; any other is the
+  /// entry of its own timeline, or of the standard timeline it comes from.
+  factory ElementRef.timelineEntry(
+    StudyTimeline timeline,
+    StudyTimelineEntry entry,
+  ) {
+    final passage = entry.verses.firstOrNull;
+    if (entry.timelineId.startsWith('bible')) {
+      return ElementRef.event(
+        title: entry.title,
+        detail: 'Bible timeline',
+        passage: passage,
+      );
+    }
+    final owner = timeline.isStandard && entry.timelineId == timeline.id
+        ? timeline.standardId!
+        : entry.timelineId;
+    return ElementRef(
+      kind: ElementKind.event.name,
+      id: '$owner:${entry.id}',
+      label: entry.title,
+      detail: timeline.title,
+      data: {'passage': ?(passage == null ? null : passageJson(passage))},
+    );
+  }
+
+  /// A journey, known by its name.
+  factory ElementRef.journey({required String name, String detail = ''}) =>
+      ElementRef(
+        kind: ElementKind.journey.name,
+        id: _slug(name),
+        label: name,
+        detail: detail,
+      );
+
+  /// An event sequence, known by its key.
+  factory ElementRef.sequence({
+    required String key,
+    required String title,
+    String detail = '',
+  }) => ElementRef(
+    kind: ElementKind.sequence.name,
+    id: key,
+    label: title,
+    detail: detail,
+  );
+
   /// A section of the book outline [outline], known by where it starts.
   factory ElementRef.outline({
     required String outline,
@@ -272,6 +338,14 @@ class ElementRef {
     id: key,
     label: title,
     detail: detail,
+  );
+
+  /// One of the reader's studies, by its id.
+  factory ElementRef.study(String id, {required String name}) => ElementRef(
+    kind: ElementKind.study.name,
+    id: id,
+    label: name,
+    detail: 'Study',
   );
 
   factory ElementRef.commentary(String id, {required String label}) =>
@@ -588,6 +662,9 @@ StudyLinkVerse? _verse(Object? value) {
   if (bookIndex < 0 || bookIndex >= kBooks.length) return null;
   return (bookIndex: bookIndex, chapter: chapter, verse: verse);
 }
+
+/// A title as an element id, as events, journeys and prophecies are known.
+String elementSlug(String title) => _slug(title);
 
 /// A title as an id: lower case, its words joined by hyphens.
 String _slug(String title) => title
