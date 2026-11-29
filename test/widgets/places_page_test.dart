@@ -258,13 +258,24 @@ void main() {
         more: [
           _place(3429, 'Eden', kind: 'mountain'),
           _place(3486, 'Euphrates', kind: 'river'),
+          _place(
+            10003,
+            'Cush',
+            kind: 'region',
+            area: const [
+              [45, 39, 49, 39, 49, 41],
+            ],
+          ),
         ],
       );
       expect(_listed(tester), contains('Bethlehem'));
       await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
       await tester.pumpAndSettle();
-      expect(_listed(tester), ['Eden', 'Euphrates']);
+      expect(_listed(tester), ['Eden', 'Euphrates', 'Cush']);
       final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
+      // Its lands are on the map too, as ground.
+      expect(map.pins.map((p) => p.label), ['Eden', 'Euphrates', 'Cush']);
+      expect(map.pins.last.area, isNotEmpty);
       expect(map.focus, preFloodFocus);
       expect(map.fitFocus, isTrue);
 

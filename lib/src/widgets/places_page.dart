@@ -367,13 +367,15 @@ class _PlacesPageState extends State<PlacesPage> {
             placePin(p.location, label: p.place.name, id: p.place.id),
       for (final p in shown)
         if (
-        // A passage's regions are among its places.
+        // A passage's regions are among its places, and so are Eden's.
         _passage != null ||
+            _preFlood ||
             _kinds.contains(PlaceKindFilter.regions) ||
             PlaceKindFilter.of(p.location.kind) != PlaceKindFilter.regions)
           // Among all kinds, the seas' outlines would cover the map: a
-          // place's ground is drawn once its kind is chosen.
-          _kinds.isEmpty
+          // place's ground is drawn once its kind is chosen. Eden's few
+          // places have no seas, so their lands are drawn as ground.
+          _kinds.isEmpty && !_preFlood
               ? placePin(
                   PlaceLocationEntry(
                     latitude: p.location.latitude,
