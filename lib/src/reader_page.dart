@@ -5545,6 +5545,16 @@ class _ReaderSessionState extends State<_ReaderSession>
               setSheetState(() {});
             },
             commentaryById: widget.commentaryStore.byId,
+            onOpenCommentary: (note) => showCommentaryNote(
+              sheetContext,
+              note: note,
+              useEnglishBookNames: _englishBookNames,
+              onOpen: (element) {
+                Navigator.pop(sheetContext);
+                _openElement(element);
+              },
+              onAction: _onCommentaryAction,
+            ),
             onMoveItem: (item, groupId, index) {
               _moveStudyItem(item, groupId, index);
               setSheetState(() {});
@@ -6841,6 +6851,16 @@ class _ReaderSessionState extends State<_ReaderSession>
         onRemoveNote: _removeStudyNote,
         onMoveItem: _moveStudyItem,
         commentaryById: widget.commentaryStore.byId,
+        onOpenCommentary: (note) => showCommentaryNote(
+          context,
+          note: note,
+          useEnglishBookNames: _englishBookNames,
+          onOpen: (element) {
+            _openElement(element);
+            if (element.knownKind == ElementKind.passage) onOpenReader?.call();
+          },
+          onAction: _onCommentaryAction,
+        ),
         onOpenLinkVerse: (link, verse) {
           _navigateTo(verse.bookIndex, verse.chapter, verse: verse.verse);
           onOpenReader?.call();

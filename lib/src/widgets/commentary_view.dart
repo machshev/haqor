@@ -20,6 +20,16 @@ String commentaryReference(
   required bool useEnglishBookNames,
 }) => passageReference(anchor, useEnglishBookNames: useEnglishBookNames);
 
+/// A note's heading, to stand for it where the whole note does not show: the
+/// bold words it opens with, or else its first line.
+String commentaryNoteTitle(CommentaryNote note) {
+  final text = note.text.trim();
+  final lead = RegExp(r'^\*\*(.+?)\*\*', dotAll: true).firstMatch(text);
+  final title = markdownPlainText(lead?.group(1) ?? text.split('\n').first);
+  // A heading closes with no stop: "Sinai repeats Eden", not "... Eden."
+  return title.replaceFirst(RegExp(r'[.:]$'), '');
+}
+
 /// What a note is first on, as a label: its first passage, or the first
 /// element it is on.
 String commentaryNoteLabel(

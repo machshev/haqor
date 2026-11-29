@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/commentary.dart';
 import 'package:haqor/src/standard_studies.dart';
 import 'package:haqor/src/study_workspace.dart';
+import 'package:haqor/src/widgets/commentary_view.dart'
+    show commentaryNoteTitle;
 
 void main() {
   test('every study that comes with the app builds whole and survives being '
@@ -77,6 +79,60 @@ void main() {
           isTrue,
           reason: '${standard.id}: ${note.id}',
         );
+      }
+    }
+  });
+
+  test('a standard study lists what its commentary is on only to say '
+      'something of its own of it', () {
+    final commentary = Directory('../haqor-core/data/commentary');
+    if (!commentary.existsSync()) {
+      markTestSkipped('haqor-core is not checked out beside the app');
+      return;
+    }
+    for (final standard in standardStudies) {
+      final study = standard.build('w');
+      final notes = [
+        for (final note in study.notes)
+          CommentaryNote.fromJson(
+            note.id,
+            jsonDecode(
+              File('${commentary.path}/${note.id}.json').readAsStringSync(),
+            ),
+          )!,
+      ];
+      final refs = {
+        for (final n in notes)
+          for (final r in n.refs) r.key,
+      };
+      // Each of its notes has a heading for the outline to show.
+      for (final note in notes) {
+        expect(note.text, startsWith('**'), reason: note.id);
+        expect(commentaryNoteTitle(note), isNotEmpty, reason: note.id);
+      }
+      for (final passage in study.passages.where((p) => p.note.isEmpty)) {
+        final linked = notes.any(
+          (n) => n.anchors.any(
+            (a) =>
+                passage.containsVerse(a.bookIndex, a.chapter, a.verse) ||
+                a.containsVerse(
+                  passage.bookIndex,
+                  passage.chapter,
+                  passage.verse,
+                ),
+          ),
+        );
+        expect(linked, isFalse, reason: passage.locationKey);
+      }
+      for (final name in study.names.where((n) => n.note.isEmpty)) {
+        expect(
+          refs,
+          isNot(contains(ElementRef.studyName(name).key)),
+          reason: name.name,
+        );
+      }
+      for (final element in study.elements.where((e) => e.note.isEmpty)) {
+        expect(refs, isNot(contains(element.ref.key)), reason: element.key);
       }
     }
   });

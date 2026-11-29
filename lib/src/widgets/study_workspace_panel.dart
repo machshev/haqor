@@ -7,7 +7,7 @@ import '../standard_studies.dart';
 import '../study_workspace.dart';
 import '../surface.dart';
 import '../element_hub.dart';
-import 'commentary_view.dart' show CommentaryReferences, elementIcon;
+import 'commentary_view.dart' show commentaryNoteTitle, elementIcon;
 import 'cross_references_sheet.dart' show crossReferenceStrength;
 import 'markdown_note.dart';
 import 'name_details.dart' show nameKindIcon;
@@ -74,6 +74,7 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.onEditTimelineEntry,
     this.onRemoveTimelineEntry,
     this.commentaryById,
+    this.onOpenCommentary,
     this.standards = const [],
     this.viewed,
     this.onViewStandard,
@@ -140,7 +141,6 @@ class StudyWorkspacePanel extends StatelessWidget {
   final ValueChanged<StudyName>? onRemoveName;
 
   /// Any other bookmarked element: open it, edit its note, remove it.
-  /// [onOpenElement] also opens what a linked commentary note is on.
   final ValueChanged<ElementRef>? onOpenElement;
   final ValueChanged<StudyElement>? onEditElement;
   final ValueChanged<StudyElement>? onRemoveElement;
@@ -179,9 +179,10 @@ class StudyWorkspacePanel extends StatelessWidget {
   final ValueChanged<StudyTimelineEntry>? onEditTimelineEntry;
   final ValueChanged<StudyTimelineEntry>? onRemoveTimelineEntry;
 
-  /// The commentary note a linked study note shows; its passages open
-  /// through [onOpenPassage].
+  /// The commentary note a linked study note stands for: the outline shows
+  /// its heading, and [onOpenCommentary] opens the whole of it.
   final CommentaryNote? Function(String id)? commentaryById;
+  final ValueChanged<CommentaryNote>? onOpenCommentary;
 
   String _reference(StudyPassage passage) =>
       '${bookDisplayName(passage.bookIndex, useEnglish: useEnglishBookNames)} '
@@ -1796,8 +1797,9 @@ class StudyWorkspacePanel extends StatelessWidget {
     );
   }
 
-  /// A study note, or a link to a commentary note showing that note as it
-  /// now is (or, deleted, the copy the study kept).
+  /// A study note, or a link to a commentary note: the heading of that note
+  /// as it now is, opening the whole of it (or, deleted, the copy the study
+  /// kept). What the note is on is linked in its text, so is not listed here.
   Widget _noteTile(
     BuildContext context,
     StudyWorkspace workspace,
@@ -1824,38 +1826,27 @@ class StudyWorkspacePanel extends StatelessWidget {
       ),
       title: !linked
           ? _OutlineNote(note.text)
+          : commentary != null
+          ? Text(
+              commentaryNoteTitle(commentary),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (commentary == null)
-                  Text(
-                    'Commentary deleted',
-                    style: TextStyle(
-                      fontStyle: FontStyle.italic,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  CommentaryReferences(
-                    elements: commentary.elements,
-                    useEnglishBookNames: useEnglishBookNames,
-                    onOpen: (element) {
-                      // A passage opens as the reader opens the study's own.
-                      final passage = commentary.anchors
-                          .where(
-                            (a) => ElementRef.passage(a).key == element.key,
-                          )
-                          .firstOrNull;
-                      if (passage != null) {
-                        onOpenPassage(passage);
-                      } else {
-                        onOpenElement?.call(element);
-                      }
-                    },
+                Text(
+                  'Commentary deleted',
+                  style: TextStyle(
+                    fontStyle: FontStyle.italic,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                _OutlineNote(commentary?.text ?? note.text),
+                ),
+                _OutlineNote(note.text),
               ],
             ),
+      onTap: commentary == null || onOpenCommentary == null
+          ? null
+          : () => onOpenCommentary!(commentary),
       trailing: readOnly
           ? null
           : _noteMenu(context, workspace, note, linked: linked),

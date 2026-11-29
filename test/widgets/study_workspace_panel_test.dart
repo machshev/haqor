@@ -86,85 +86,96 @@ void main() {
     expect(find.text('Flood'), findsOneWidget);
   });
 
-  testWidgets('a linked commentary note shows as it now is, or its copy', (
-    tester,
-  ) async {
-    const workspace = StudyWorkspace(
-      id: 's',
-      name: 'Study',
-      notes: [
-        StudyNote(id: 'live', text: 'old copy', commentaryId: 'c1'),
-        StudyNote(id: 'gone', text: 'kept copy', commentaryId: 'c2', order: 1),
-      ],
-    );
-    final time = DateTime.fromMillisecondsSinceEpoch(1);
-    final live = CommentaryNote(
-      id: 'c1',
-      anchors: const [StudyPassage(bookIndex: 0, chapter: 1, verse: 3)],
-      text: 'current text',
-      created: time,
-      updated: time,
-    );
-    StudyPassage? opened;
-    StudyNote? edited;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 380,
-            height: 760,
-            child: StudyWorkspacePanel(
-              workspaces: const [workspace],
-              activeWorkspace: workspace,
-              currentPassage: const StudyPassage(
-                bookIndex: 0,
-                chapter: 1,
-                verse: 1,
+  testWidgets(
+    'a linked commentary note shows its heading as it now is, or its copy',
+    (tester) async {
+      const workspace = StudyWorkspace(
+        id: 's',
+        name: 'Study',
+        notes: [
+          StudyNote(id: 'live', text: 'old copy', commentaryId: 'c1'),
+          StudyNote(
+            id: 'gone',
+            text: 'kept copy',
+            commentaryId: 'c2',
+            order: 1,
+          ),
+        ],
+      );
+      final time = DateTime.fromMillisecondsSinceEpoch(1);
+      final live = CommentaryNote(
+        id: 'c1',
+        anchors: const [StudyPassage(bookIndex: 0, chapter: 1, verse: 3)],
+        text: '**The heading.** And the rest of it.',
+        created: time,
+        updated: time,
+      );
+      CommentaryNote? opened;
+      StudyNote? edited;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 380,
+              height: 760,
+              child: StudyWorkspacePanel(
+                workspaces: const [workspace],
+                activeWorkspace: workspace,
+                currentPassage: const StudyPassage(
+                  bookIndex: 0,
+                  chapter: 1,
+                  verse: 1,
+                ),
+                useEnglishBookNames: true,
+                onCreate: () {},
+                onSelect: (_) {},
+                onRename: () {},
+                onDelete: () {},
+                onToggleHighlights: (_) {},
+                onCreateGroup: (_) {},
+                onEditGroup: (_) {},
+                onDeleteGroup: (_) {},
+                onBookmarkCurrent: (_) {},
+                onOpenPassage: (_) {},
+                onEditPassage: (_) {},
+                onUpdatePassage: (_) {},
+                onRemovePassage: (_) {},
+                onEditWord: (_) {},
+                onUpdateWord: (_) {},
+                onSwitchWordKind: (_) {},
+                onRemoveWord: (_) {},
+                onOpenWord: (_) {},
+                onCreateNote: (_) {},
+                onEditNote: (note) => edited = note,
+                onUpdateNote: (_) {},
+                onRemoveNote: (_) {},
+                onMoveItem: (_, _, _) {},
+                commentaryById: (id) => id == 'c1' ? live : null,
+                onOpenCommentary: (note) => opened = note,
               ),
-              useEnglishBookNames: true,
-              onCreate: () {},
-              onSelect: (_) {},
-              onRename: () {},
-              onDelete: () {},
-              onToggleHighlights: (_) {},
-              onCreateGroup: (_) {},
-              onEditGroup: (_) {},
-              onDeleteGroup: (_) {},
-              onBookmarkCurrent: (_) {},
-              onOpenPassage: (passage) => opened = passage,
-              onEditPassage: (_) {},
-              onUpdatePassage: (_) {},
-              onRemovePassage: (_) {},
-              onEditWord: (_) {},
-              onUpdateWord: (_) {},
-              onSwitchWordKind: (_) {},
-              onRemoveWord: (_) {},
-              onOpenWord: (_) {},
-              onCreateNote: (_) {},
-              onEditNote: (note) => edited = note,
-              onUpdateNote: (_) {},
-              onRemoveNote: (_) {},
-              onMoveItem: (_, _, _) {},
-              commentaryById: (id) => id == 'c1' ? live : null,
             ),
           ),
         ),
-      ),
-    );
-    expect(find.text('current text'), findsOneWidget);
-    expect(find.text('old copy'), findsNothing);
-    expect(find.text('Commentary deleted'), findsOneWidget);
-    expect(find.text('kept copy'), findsOneWidget);
-    await tester.tap(find.text('Genesis 1:3'));
-    expect(opened, same(live.anchor));
+      );
+      // The note's heading alone: what it is on is linked in its text, and
+      // the whole of it opens from the heading.
+      expect(find.text('The heading'), findsOneWidget);
+      expect(find.textContaining('the rest'), findsNothing);
+      expect(find.text('Genesis 1:3'), findsNothing);
+      expect(find.text('old copy'), findsNothing);
+      expect(find.text('Commentary deleted'), findsOneWidget);
+      expect(find.text('kept copy'), findsOneWidget);
+      await tester.tap(find.text('The heading'));
+      expect(opened, same(live));
 
-    await tester.tap(find.byTooltip('Note options').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Remove from study'), findsOneWidget);
-    await tester.tap(find.text('Edit commentary'));
-    await tester.pumpAndSettle();
-    expect(edited?.id, 'live');
-  });
+      await tester.tap(find.byTooltip('Note options').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from study'), findsOneWidget);
+      await tester.tap(find.text('Edit commentary'));
+      await tester.pumpAndSettle();
+      expect(edited?.id, 'live');
+    },
+  );
 
   testWidgets('word menu switches type and explains unavailable conversions', (
     tester,
