@@ -126,6 +126,7 @@ String otherNameLabel(String kind) => switch (kind) {
   'earlier' => 'Earlier named',
   'later' => 'Later named',
   'spelling' => 'Also spelled',
+  'perhaps' => 'Perhaps the same as',
   _ => 'Also called',
 };
 

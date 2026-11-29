@@ -1100,7 +1100,8 @@ pub struct PlaceImageEntry {
 pub struct NameOtherEntry {
     pub name: String,
     /// `earlier` (a name borne before the record's own: Abram), `later` (one
-    /// taken after it), `also` (another name borne beside it) or `spelling`.
+    /// taken after it), `also` (another name borne beside it), `spelling`,
+    /// or `perhaps` (one who may be the same person; the text does not say).
     pub kind: String,
     /// Where the text gives the name, or how; may be empty.
     pub note: String,

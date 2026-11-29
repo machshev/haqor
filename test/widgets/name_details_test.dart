@@ -1251,6 +1251,11 @@ void main() {
         ),
         NameOtherEntry(name: 'Jeshurun', kind: 'also', note: ''),
         NameOtherEntry(name: 'Yisrael', kind: 'spelling', note: ''),
+        NameOtherEntry(
+          name: 'Jeiel',
+          kind: 'perhaps',
+          note: 'the text does not say',
+        ),
       ],
       namesakes: [_summary(1350, 'Jacob', description: 'Father of Joseph')],
     );
@@ -1270,6 +1275,7 @@ void main() {
     );
     expect(line(1), 'Also called  Jeshurun');
     expect(line(2), 'Also spelled  Yisrael');
+    expect(line(3), 'Perhaps the same as  Jeiel: the text does not say');
     // The other Jacob, named as such since his name is not the page's.
     expect(find.text('Others of the same name'), findsOneWidget);
     expect(find.text('Jacob: Father of Joseph'), findsOneWidget);
