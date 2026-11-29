@@ -232,7 +232,16 @@ class _ElementPreviewDialogState extends State<ElementPreviewDialog> {
       key: const ValueKey('element-preview'),
       title: Row(
         children: [
-          Icon(elementIcon(element), color: theme.colorScheme.secondary),
+          // The record's own icon once it comes: a link to a name does not
+          // say whether it is a person or a place.
+          FutureBuilder<ElementSummary?>(
+            future: _summary,
+            builder: (context, snapshot) => Icon(
+              snapshot.data?.icon ?? elementIcon(element),
+              key: const ValueKey('element-preview-icon'),
+              color: theme.colorScheme.secondary,
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

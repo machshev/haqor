@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,5 +189,33 @@ void main() {
     expect(find.text('Matthew 22:44'), findsOneWidget);
     expect(find.text('1 text 26'), findsOneWidget);
     expect(find.text('44 text 39'), findsOneWidget);
+  });
+
+  testWidgets('a name from a link takes its icon from its record', (
+    tester,
+  ) async {
+    final eden = ElementRef.fromKey('name', '11030', label: 'Garden of Eden')!;
+    // The link does not say: neither person nor place until the record says.
+    expect(eden.data['nameKind'], '');
+    final summary = Completer<ElementSummary?>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ElementPreviewDialog(
+            element: eden,
+            fetchSummary: (_) => summary.future,
+          ),
+        ),
+      ),
+    );
+    IconData icon() => tester
+        .widget<Icon>(find.byKey(const ValueKey('element-preview-icon')))
+        .icon!;
+    expect(icon(), isNot(Icons.person_outline));
+    summary.complete(
+      const ElementSummary(kind: 'Place', icon: Icons.place_outlined),
+    );
+    await tester.pumpAndSettle();
+    expect(icon(), Icons.place_outlined);
   });
 }

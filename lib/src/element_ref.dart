@@ -408,6 +408,8 @@ class ElementRef {
             : ElementRef.name(
                 id: record,
                 name: label.isEmpty ? id : label,
+                // A link does not say whether it is a person or a place.
+                nameKind: '',
                 description: detail,
               );
       case ElementKind.prophecy:

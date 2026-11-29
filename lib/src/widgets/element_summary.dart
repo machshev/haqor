@@ -14,7 +14,7 @@ import '../request_failure.dart' show requestTimeout;
 import '../study_workspace.dart';
 import 'bible_timeline_page.dart' show bibleTimeline, bibleTimelineEntries;
 import 'prophecy_card.dart' show prophecyElement;
-import 'name_details.dart' show mentionsLabel, nameRelationLabel;
+import 'name_details.dart' show mentionsLabel, nameKindIcon, nameRelationLabel;
 import 'timeline_chart.dart' show timelineEntryTime;
 
 /// What a preview says of an element that is not a passage: what kind of
@@ -30,6 +30,7 @@ class ElementSummary {
     this.facts = const [],
     this.passages = const [],
     this.hebrew = '',
+    this.icon,
   });
 
   final String kind;
@@ -41,6 +42,10 @@ class ElementSummary {
   /// A Hebrew (or other right-to-left) word set large above the lead: a
   /// root, a letter.
   final String hebrew;
+
+  /// The icon the element is shown with, where the record knows better
+  /// than the link (a person or a place).
+  final IconData? icon;
 
   bool get isEmpty =>
       kind.isEmpty &&
@@ -416,6 +421,7 @@ ElementSummary nameSummary(NameEntityInfo info) {
       .join('\n');
   final newTestament = info.verses.where((v) => v.book >= 40).length;
   return ElementSummary(
+    icon: nameKindIcon(s.kind),
     kind: [
       if (info.category.isNotEmpty) info.category else _capital(s.kind),
       if (s.origin.isNotEmpty) s.origin,

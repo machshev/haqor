@@ -1222,9 +1222,10 @@ class StudyWorkspace {
             StudyName(
               id: record,
               name: ref.label,
-              kind: ref.data['nameKind'] is String
-                  ? ref.data['nameKind'] as String
-                  : 'person',
+              kind: switch (ref.data['nameKind']) {
+                final String kind when kind.isNotEmpty => kind,
+                _ => 'person',
+              },
               description: ref.detail,
               groupId: groupId,
             ),

@@ -6,10 +6,12 @@ import '../element_ref.dart';
 IconData elementIcon(ElementRef element) => switch (element.knownKind) {
   ElementKind.passage => Icons.menu_book_outlined,
   ElementKind.word => Icons.translate,
-  ElementKind.name =>
-    element.data['nameKind'] == 'place'
-        ? Icons.place_outlined
-        : Icons.person_outline,
+  ElementKind.name => switch (element.data['nameKind']) {
+    'place' => Icons.place_outlined,
+    'person' => Icons.person_outline,
+    // Not yet known (a link does not say): neither.
+    _ => Icons.badge_outlined,
+  },
   ElementKind.prophecy => Icons.auto_awesome_outlined,
   ElementKind.find => Icons.account_balance_outlined,
   ElementKind.doctrine => Icons.lightbulb_outline,
