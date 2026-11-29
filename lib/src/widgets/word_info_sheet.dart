@@ -1453,14 +1453,15 @@ class _WordInfoSheetState extends State<WordInfoSheet>
         onNavigateToPassage: widget.onNavigateToPassage,
         bottomInset: bottomPad,
         initialWord: info.haqorLexiconWord,
-        leading: name == null
+        leading: name == null && haqorName == null
             ? null
             : Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    NameCard(name: name, onOpen: () => _openName(name)),
+                    if (name != null)
+                      NameCard(name: name, onOpen: () => _openName(name)),
                     if (haqorName != null) ...[
                       const SizedBox(height: 8),
                       HaqorNameCard(
@@ -1530,18 +1531,17 @@ class _WordInfoSheetState extends State<WordInfoSheet>
         if (info.name case final name?) ...[
           NameCard(name: name, onOpen: () => _openName(name)),
           const SizedBox(height: 8),
-          if (haqorName != null) ...[
-            HaqorNameCard(
+        ],
+        if (haqorName != null) ...[
+          HaqorNameCard(
+            name: haqorName,
+            onOpen: () => HaqorLexiconNamePage.open(
+              context,
               name: haqorName,
-              onOpen: () => HaqorLexiconNamePage.open(
-                context,
-                name: haqorName,
-                onNavigateToPassage: widget.onNavigateToPassage,
-                rootBehind: false,
-              ),
+              onNavigateToPassage: widget.onNavigateToPassage,
+              rootBehind: false,
             ),
-            const SizedBox(height: 8),
-          ],
+          ),
           const SizedBox(height: 8),
         ],
         // A Peshitta word's Greek: the words of the TR its lexeme renders.

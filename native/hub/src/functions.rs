@@ -173,8 +173,14 @@ fn word_lexicon(
         return (lexicon_rows(bible, root, tree, sedra), None, false, None);
     };
     let keys = bible.haqor_lexicon_keys(&entry.id).unwrap_or_default();
-    // A reviewed occurrence names its own word of the entry.
-    let covers_word = lexeme.is_some() || covers(&entry, &keys);
+    // A review can reserve a lexeme index for a word the article still lacks.
+    let covers_word = match lexeme {
+        Some(index) => serde_json::from_str::<serde_json::Value>(&entry.json)
+            .ok()
+            .is_some_and(|article| article["words"].get(index as usize).is_some()),
+        None => covers(&entry, &keys),
+    };
+    let lexeme = lexeme.filter(|_| covers_word);
     let (held, rest): (Vec<_>, Vec<_>) = tree.into_iter().partition(|e| keys.contains(&e.key));
     if rest.is_empty() {
         return (Vec::new(), Some(entry), covers_word, lexeme);
@@ -1445,9 +1451,18 @@ pub async fn get_word_info(bible: SharedBible) {
                     };
                     // What the name means, where the person it names has a Haqor name
                     // entry.
-                    let haqor_name = name
-                        .as_ref()
-                        .and_then(|n| crate::haqor_lexicon::word_name(&bible, n.id, &info.word));
+                    let reviewed_name = match (req.book, req.chapter, req.verse, req.position) {
+                        (Some(book), Some(chapter), Some(verse), Some(position)) => bible
+                            .haqor_lexicon_name_at(book, chapter, verse, position)
+                            .ok()
+                            .flatten()
+                            .map(|(id, json)| crate::haqor_lexicon::name_text(&bible, id, json)),
+                        _ => None,
+                    };
+                    let haqor_name = reviewed_name.or_else(|| {
+                        name.as_ref()
+                            .and_then(|n| crate::haqor_lexicon::word_name(&bible, n.id, &info.word))
+                    });
                     WordInfo {
                         request_id: req.request_id,
                         found: true,
