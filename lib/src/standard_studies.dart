@@ -6,9 +6,10 @@ import 'study_workspace.dart';
 
 /// A study that comes with the app: an outline of Haqor's own commentary
 /// notes with the passages, people, places, finds, prophecies and timeline
-/// they turn on. A reader adds it as a study of their own, to change as any
-/// other; its notes stay linked to Haqor's commentary, which a release
-/// corrects.
+/// they turn on. It is read as it comes (see [viewOfStandardStudy]), or copied
+/// to be a study of the reader's own, changed as any other; its notes stay
+/// linked to Haqor's commentary, which a release corrects. Its timelines are
+/// standard ones, which is how one read as it comes opens them.
 @immutable
 class StandardStudy {
   const StandardStudy({
@@ -284,3 +285,16 @@ final StandardStudy _edenAndTheHeavens = StandardStudy(
     );
   },
 );
+
+/// The id a standard study is shown under while it is read as it comes,
+/// which no study of a reader's own has.
+String standardStudyViewId(String id) => 'standard:$id';
+
+/// [study] as it comes, to be read and not changed.
+StudyWorkspace viewOfStandardStudy(StandardStudy study) =>
+    study.build(standardStudyViewId(study.id));
+
+/// The standard study [workspace] is a view of (see [viewOfStandardStudy]).
+StandardStudy? standardStudyViewed(StudyWorkspace workspace) => standardStudies
+    .where((s) => standardStudyViewId(s.id) == workspace.id)
+    .firstOrNull;

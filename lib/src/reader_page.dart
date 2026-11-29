@@ -3213,13 +3213,13 @@ class _ReaderSessionState extends State<_ReaderSession>
     );
   }
 
-  /// Asks whether to start a study afresh or to add one that comes with
+  /// Asks whether to start a study afresh or to read one that comes with
   /// the app: null for neither, else the standard study chosen, or false
   /// for a new one.
   Future<Object?> _askForStudyKind() => showDialog<Object>(
     context: context,
     builder: (dialogContext) => SimpleDialog(
-      title: const Text('Add a study'),
+      title: const Text('Studies'),
       children: [
         SimpleDialogOption(
           key: const ValueKey('study-kind-new'),
@@ -3238,8 +3238,8 @@ class _ReaderSessionState extends State<_ReaderSession>
               leading: const Icon(Icons.menu_book_outlined),
               title: Text(standard.name),
               subtitle: Text(
-                '${standard.description} Comes with the app; yours to '
-                'change once added.',
+                '${standard.description} Comes with the app; opens to '
+                'read, and may be copied to change.',
               ),
             ),
           ),
@@ -3247,8 +3247,8 @@ class _ReaderSessionState extends State<_ReaderSession>
     ),
   );
 
-  /// Makes a study and opens it: with [offerStandard], perhaps one that
-  /// comes with the app, added as the reader's own.
+  /// Makes a study and opens it; with [offerStandard], one that comes with
+  /// the app may be opened to read instead, and nothing is made.
   Future<StudyWorkspace?> _createStudyWorkspace({
     bool offerStandard = false,
   }) async {
@@ -3256,12 +3256,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       final kind = await _askForStudyKind();
       if (kind == null || !mounted) return null;
       if (kind case final StandardStudy standard) {
-        final workspace = standard.build(
-          DateTime.now().microsecondsSinceEpoch.toString(),
-        );
-        widget.onWorkspaceTilesChanged();
-        await widget.studyStore.add(workspace);
-        return workspace;
+        _viewStandardStudy(standard);
+        return null;
       }
     }
     final passage = _currentStudyPassage;
@@ -3282,6 +3278,23 @@ class _ReaderSessionState extends State<_ReaderSession>
     widget.onWorkspaceTilesChanged();
     await widget.studyStore.add(workspace);
     return workspace;
+  }
+
+  /// Shows [standard], a study that comes with the app, to be read as it
+  /// is in place of the active study.
+  void _viewStandardStudy(StandardStudy standard) =>
+      widget.studyStore.view(viewOfStandardStudy(standard));
+
+  /// Makes the standard study being read a study of the reader's own, and
+  /// opens that.
+  Future<void> _copyViewedStudy() async {
+    final viewed = widget.studyStore.viewed;
+    final standard = viewed == null ? null : standardStudyViewed(viewed);
+    if (standard == null) return;
+    widget.onWorkspaceTilesChanged();
+    await widget.studyStore.add(
+      standard.build(DateTime.now().microsecondsSinceEpoch.toString()),
+    );
   }
 
   void _selectStudyWorkspace(String id) {
@@ -4169,6 +4182,27 @@ class _ReaderSessionState extends State<_ReaderSession>
     bool calendar = false,
     VoidCallback? onOpenReader,
   }) {
+    // One in a study read as it comes is read as it comes too.
+    final viewed = widget.studyStore.viewed;
+    if (viewed != null && viewed.timelineById(timeline.id) != null) {
+      final standard = standardTimelineById(timeline.standardId);
+      if (standard == null) return;
+      openStandardTimeline(
+        context,
+        standard,
+        entryId: selectedId?.split(':').last,
+        useEnglishBookNames: _englishBookNames,
+        onOpenPassage: (passage) {
+          _navigateTo(
+            passage.bookIndex,
+            passage.chapter,
+            verse: passage.wholeChapter ? null : passage.verse,
+          );
+          onOpenReader?.call();
+        },
+      );
+      return;
+    }
     final workspace = _activeStudyWorkspace;
     if (workspace == null) return;
     Navigator.of(context).push(
@@ -5405,6 +5439,16 @@ class _ReaderSessionState extends State<_ReaderSession>
           child: StudyWorkspacePanel(
             workspaces: _studyWorkspaces,
             activeWorkspace: _activeStudyWorkspace,
+            standards: standardStudies,
+            viewed: widget.studyStore.viewed,
+            onViewStandard: (standard) {
+              _viewStandardStudy(standard);
+              setSheetState(() {});
+            },
+            onCopyViewed: () async {
+              await _copyViewedStudy();
+              if (sheetContext.mounted) setSheetState(() {});
+            },
             currentPassage: _currentStudyPassage,
             useEnglishBookNames: _englishBookNames,
             onCreate: () async {
@@ -6754,6 +6798,10 @@ class _ReaderSessionState extends State<_ReaderSession>
       StudyWorkspacePanel(
         workspaces: _studyWorkspaces,
         activeWorkspace: _activeStudyWorkspace,
+        standards: standardStudies,
+        viewed: widget.studyStore.viewed,
+        onViewStandard: _viewStandardStudy,
+        onCopyViewed: _copyViewedStudy,
         currentPassage: _currentStudyPassage,
         useEnglishBookNames: _englishBookNames,
         onCreate: () => _createStudyWorkspace(offerStandard: true),

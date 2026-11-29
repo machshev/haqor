@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_settings.dart' show setStudyNotesFolded, studyNotesFolded;
 import '../bible_data.dart';
 import '../commentary.dart';
+import '../standard_studies.dart';
 import '../study_workspace.dart';
 import '../surface.dart';
 import '../element_hub.dart';
@@ -73,7 +74,28 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.onEditTimelineEntry,
     this.onRemoveTimelineEntry,
     this.commentaryById,
+    this.standards = const [],
+    this.viewed,
+    this.onViewStandard,
+    this.onCopyViewed,
   });
+
+  /// The studies that come with the app, each offered beside the reader's
+  /// own to be read as it is.
+  final List<StandardStudy> standards;
+
+  /// One of [standards] shown in place of the active study: read, its
+  /// passages and elements opened, but not changed.
+  final StudyWorkspace? viewed;
+
+  /// Shows one of [standards] to be read.
+  final ValueChanged<StandardStudy>? onViewStandard;
+
+  /// Makes [viewed] a study of the reader's own, to change as any other.
+  final VoidCallback? onCopyViewed;
+
+  /// Whether the study shown is one read as it comes, not the reader's.
+  bool get readOnly => viewed != null;
 
   final List<StudyWorkspace> workspaces;
   final StudyWorkspace? activeWorkspace;
@@ -431,7 +453,9 @@ class StudyWorkspacePanel extends StatelessWidget {
       final containerId = _containerIdOf(item);
       if (containerId != null && ancestors.contains(containerId)) continue;
       children.add(_dropGap(workspace, groupId, index: index, depth: depth));
-      final handle = _OutlineDragHandle(item: item, label: _itemLabel(item));
+      final handle = readOnly
+          ? const SizedBox.shrink()
+          : _OutlineDragHandle(item: item, label: _itemLabel(item));
       if (item.type == StudyItemType.group) {
         final group = item.value as StudyGroup;
         children.add(
@@ -584,95 +608,97 @@ class StudyWorkspacePanel extends StatelessWidget {
             ),
           ),
         ),
-        trailing: _rowDropTarget(
-          workspace,
-          item,
-          index,
-          depth: depth,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PopupMenuButton<_GroupAction>(
-                iconSize: 18,
-                padding: const EdgeInsets.all(6),
-                style: _compactMenuStyle,
-                tooltip: 'Group options',
-                onSelected: (action) {
-                  switch (action) {
-                    case _GroupAction.addPassage:
-                      onBookmarkCurrent(group.id);
-                    case _GroupAction.addNote:
-                      onCreateNote(group.id);
-                    case _GroupAction.addGroup:
-                      onCreateGroup(group.id);
-                    case _GroupAction.addSummary:
-                      onCreateSection?.call(group.id);
-                    case _GroupAction.addTimeline:
-                      onCreateTimeline?.call(group.id);
-                    case _GroupAction.edit:
-                      onEditGroup(group);
-                    case _GroupAction.delete:
-                      onDeleteGroup(group);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: _GroupAction.addNote,
-                    child: ListTile(
-                      leading: Icon(Icons.note_add_outlined),
-                      title: Text('Add note'),
+        trailing: readOnly
+            ? null
+            : _rowDropTarget(
+                workspace,
+                item,
+                index,
+                depth: depth,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PopupMenuButton<_GroupAction>(
+                      iconSize: 18,
+                      padding: const EdgeInsets.all(6),
+                      style: _compactMenuStyle,
+                      tooltip: 'Group options',
+                      onSelected: (action) {
+                        switch (action) {
+                          case _GroupAction.addPassage:
+                            onBookmarkCurrent(group.id);
+                          case _GroupAction.addNote:
+                            onCreateNote(group.id);
+                          case _GroupAction.addGroup:
+                            onCreateGroup(group.id);
+                          case _GroupAction.addSummary:
+                            onCreateSection?.call(group.id);
+                          case _GroupAction.addTimeline:
+                            onCreateTimeline?.call(group.id);
+                          case _GroupAction.edit:
+                            onEditGroup(group);
+                          case _GroupAction.delete:
+                            onDeleteGroup(group);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: _GroupAction.addNote,
+                          child: ListTile(
+                            leading: Icon(Icons.note_add_outlined),
+                            title: Text('Add note'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: _GroupAction.addPassage,
+                          child: ListTile(
+                            leading: Icon(Icons.bookmark_add_outlined),
+                            title: Text('Add current passage'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: _GroupAction.addGroup,
+                          child: ListTile(
+                            leading: Icon(Icons.create_new_folder_outlined),
+                            title: Text('Add subgroup'),
+                          ),
+                        ),
+                        if (onCreateSection != null)
+                          const PopupMenuItem(
+                            value: _GroupAction.addSummary,
+                            child: ListTile(
+                              leading: Icon(Icons.toc),
+                              title: Text('Add passage summary'),
+                            ),
+                          ),
+                        if (onCreateTimeline != null)
+                          const PopupMenuItem(
+                            value: _GroupAction.addTimeline,
+                            child: ListTile(
+                              leading: Icon(Icons.timeline),
+                              title: Text('Add timeline'),
+                            ),
+                          ),
+                        const PopupMenuItem(
+                          value: _GroupAction.edit,
+                          child: ListTile(
+                            leading: Icon(Icons.edit_note),
+                            title: Text('Edit group'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: _GroupAction.delete,
+                          child: ListTile(
+                            leading: Icon(Icons.delete_outline),
+                            title: Text('Delete group'),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: _GroupAction.addPassage,
-                    child: ListTile(
-                      leading: Icon(Icons.bookmark_add_outlined),
-                      title: Text('Add current passage'),
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: _GroupAction.addGroup,
-                    child: ListTile(
-                      leading: Icon(Icons.create_new_folder_outlined),
-                      title: Text('Add subgroup'),
-                    ),
-                  ),
-                  if (onCreateSection != null)
-                    const PopupMenuItem(
-                      value: _GroupAction.addSummary,
-                      child: ListTile(
-                        leading: Icon(Icons.toc),
-                        title: Text('Add passage summary'),
-                      ),
-                    ),
-                  if (onCreateTimeline != null)
-                    const PopupMenuItem(
-                      value: _GroupAction.addTimeline,
-                      child: ListTile(
-                        leading: Icon(Icons.timeline),
-                        title: Text('Add timeline'),
-                      ),
-                    ),
-                  const PopupMenuItem(
-                    value: _GroupAction.edit,
-                    child: ListTile(
-                      leading: Icon(Icons.edit_note),
-                      title: Text('Edit group'),
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: _GroupAction.delete,
-                    child: ListTile(
-                      leading: Icon(Icons.delete_outline),
-                      title: Text('Delete group'),
-                    ),
-                  ),
-                ],
+                    handle,
+                  ],
+                ),
               ),
-              handle,
-            ],
-          ),
-        ),
         children: [
           ...[
             for (final child in _itemsAt(
@@ -764,112 +790,118 @@ class StudyWorkspacePanel extends StatelessWidget {
               ),
             ),
           ),
-          trailing: _rowDropTarget(
-            workspace,
-            item,
-            index,
-            depth: depth,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (section.isSummary &&
-                    (!section.showInReader || !workspace.headingsEnabled))
-                  Tooltip(
-                    message: 'Not shown in the reader',
-                    child: Icon(
-                      Icons.visibility_off_outlined,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+          trailing: readOnly
+              ? null
+              : _rowDropTarget(
+                  workspace,
+                  item,
+                  index,
+                  depth: depth,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (section.isSummary &&
+                          (!section.showInReader || !workspace.headingsEnabled))
+                        Tooltip(
+                          message: 'Not shown in the reader',
+                          child: Icon(
+                            Icons.visibility_off_outlined,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      PopupMenuButton<_SectionAction>(
+                        iconSize: 18,
+                        padding: const EdgeInsets.all(6),
+                        style: _compactMenuStyle,
+                        tooltip: section.isSummary
+                            ? 'Summary options'
+                            : 'Heading options',
+                        onSelected: (action) {
+                          switch (action) {
+                            case _SectionAction.addHeading:
+                              create?.call(section.id);
+                            case _SectionAction.addPassage:
+                              onBookmarkCurrent(section.id);
+                            case _SectionAction.addNote:
+                              onCreateNote(section.id);
+                            case _SectionAction.addGroup:
+                              onCreateGroup(section.id);
+                            case _SectionAction.showInReader:
+                              onUpdateSection?.call(
+                                section.copyWith(
+                                  showInReader: !section.showInReader,
+                                ),
+                              );
+                            case _SectionAction.edit:
+                              onEditSection?.call(section);
+                            case _SectionAction.delete:
+                              onDeleteSection?.call(section);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (section.isSummary)
+                            CheckedPopupMenuItem(
+                              value: _SectionAction.showInReader,
+                              checked: section.showInReader,
+                              child: const Text('Show headings in reader'),
+                            ),
+                          const PopupMenuItem(
+                            value: _SectionAction.addHeading,
+                            child: ListTile(
+                              leading: Icon(Icons.subdirectory_arrow_right),
+                              title: Text('Add section heading'),
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: _SectionAction.addNote,
+                            child: ListTile(
+                              leading: Icon(Icons.note_add_outlined),
+                              title: Text('Add note'),
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: _SectionAction.addPassage,
+                            child: ListTile(
+                              leading: Icon(Icons.bookmark_add_outlined),
+                              title: Text('Add current passage'),
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: _SectionAction.addGroup,
+                            child: ListTile(
+                              leading: Icon(Icons.create_new_folder_outlined),
+                              title: Text('Add subgroup'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _SectionAction.edit,
+                            child: ListTile(
+                              leading: const Icon(Icons.edit_note),
+                              title: Text(
+                                section.isSummary
+                                    ? 'Edit summary'
+                                    : 'Edit heading',
+                              ),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _SectionAction.delete,
+                            child: ListTile(
+                              leading: const Icon(Icons.delete_outline),
+                              title: Text(
+                                section.isSummary
+                                    ? 'Delete summary'
+                                    : 'Delete heading',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      handle,
+                    ],
                   ),
-                PopupMenuButton<_SectionAction>(
-                  iconSize: 18,
-                  padding: const EdgeInsets.all(6),
-                  style: _compactMenuStyle,
-                  tooltip: section.isSummary
-                      ? 'Summary options'
-                      : 'Heading options',
-                  onSelected: (action) {
-                    switch (action) {
-                      case _SectionAction.addHeading:
-                        create?.call(section.id);
-                      case _SectionAction.addPassage:
-                        onBookmarkCurrent(section.id);
-                      case _SectionAction.addNote:
-                        onCreateNote(section.id);
-                      case _SectionAction.addGroup:
-                        onCreateGroup(section.id);
-                      case _SectionAction.showInReader:
-                        onUpdateSection?.call(
-                          section.copyWith(showInReader: !section.showInReader),
-                        );
-                      case _SectionAction.edit:
-                        onEditSection?.call(section);
-                      case _SectionAction.delete:
-                        onDeleteSection?.call(section);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    if (section.isSummary)
-                      CheckedPopupMenuItem(
-                        value: _SectionAction.showInReader,
-                        checked: section.showInReader,
-                        child: const Text('Show headings in reader'),
-                      ),
-                    const PopupMenuItem(
-                      value: _SectionAction.addHeading,
-                      child: ListTile(
-                        leading: Icon(Icons.subdirectory_arrow_right),
-                        title: Text('Add section heading'),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: _SectionAction.addNote,
-                      child: ListTile(
-                        leading: Icon(Icons.note_add_outlined),
-                        title: Text('Add note'),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: _SectionAction.addPassage,
-                      child: ListTile(
-                        leading: Icon(Icons.bookmark_add_outlined),
-                        title: Text('Add current passage'),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: _SectionAction.addGroup,
-                      child: ListTile(
-                        leading: Icon(Icons.create_new_folder_outlined),
-                        title: Text('Add subgroup'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _SectionAction.edit,
-                      child: ListTile(
-                        leading: const Icon(Icons.edit_note),
-                        title: Text(
-                          section.isSummary ? 'Edit summary' : 'Edit heading',
-                        ),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _SectionAction.delete,
-                      child: ListTile(
-                        leading: const Icon(Icons.delete_outline),
-                        title: Text(
-                          section.isSummary
-                              ? 'Delete summary'
-                              : 'Delete heading',
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
-                handle,
-              ],
-            ),
-          ),
           children: [
             ...[
               for (final child in _itemsAt(
@@ -970,126 +1002,129 @@ class StudyWorkspacePanel extends StatelessWidget {
               ),
             ),
           ),
-          trailing: _rowDropTarget(
-            workspace,
-            item,
-            index,
-            depth: depth,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PopupMenuButton<_TimelineAction>(
-                  iconSize: 18,
-                  padding: const EdgeInsets.all(6),
-                  style: _compactMenuStyle,
-                  tooltip: 'Timeline options',
-                  onSelected: (action) {
-                    switch (action) {
-                      case _TimelineAction.open:
-                        open?.call(timeline);
-                      case _TimelineAction.calendar:
-                        onOpenTimelineCalendar?.call(timeline);
-                      case _TimelineAction.buildOn:
-                        onBuildOnTimeline?.call(timeline);
-                      case _TimelineAction.detach:
-                        onDetachTimeline?.call(timeline);
-                      case _TimelineAction.addEvent:
-                        onCreateTimelineEntry?.call(timeline.id, false);
-                      case _TimelineAction.addSpan:
-                        onCreateTimelineEntry?.call(timeline.id, true);
-                      case _TimelineAction.addNote:
-                        onCreateNote(timeline.id);
-                      case _TimelineAction.addPassage:
-                        onBookmarkCurrent(timeline.id);
-                      case _TimelineAction.edit:
-                        onEditTimeline?.call(timeline);
-                      case _TimelineAction.delete:
-                        onDeleteTimeline?.call(timeline);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: _TimelineAction.open,
-                      child: ListTile(
-                        leading: Icon(Icons.open_in_full),
-                        title: Text('Open timeline'),
+          trailing: readOnly
+              ? null
+              : _rowDropTarget(
+                  workspace,
+                  item,
+                  index,
+                  depth: depth,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PopupMenuButton<_TimelineAction>(
+                        iconSize: 18,
+                        padding: const EdgeInsets.all(6),
+                        style: _compactMenuStyle,
+                        tooltip: 'Timeline options',
+                        onSelected: (action) {
+                          switch (action) {
+                            case _TimelineAction.open:
+                              open?.call(timeline);
+                            case _TimelineAction.calendar:
+                              onOpenTimelineCalendar?.call(timeline);
+                            case _TimelineAction.buildOn:
+                              onBuildOnTimeline?.call(timeline);
+                            case _TimelineAction.detach:
+                              onDetachTimeline?.call(timeline);
+                            case _TimelineAction.addEvent:
+                              onCreateTimelineEntry?.call(timeline.id, false);
+                            case _TimelineAction.addSpan:
+                              onCreateTimelineEntry?.call(timeline.id, true);
+                            case _TimelineAction.addNote:
+                              onCreateNote(timeline.id);
+                            case _TimelineAction.addPassage:
+                              onBookmarkCurrent(timeline.id);
+                            case _TimelineAction.edit:
+                              onEditTimeline?.call(timeline);
+                            case _TimelineAction.delete:
+                              onDeleteTimeline?.call(timeline);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: _TimelineAction.open,
+                            child: ListTile(
+                              leading: Icon(Icons.open_in_full),
+                              title: Text('Open timeline'),
+                            ),
+                          ),
+                          if (timeline.hasMonths &&
+                              onOpenTimelineCalendar != null)
+                            const PopupMenuItem(
+                              value: _TimelineAction.calendar,
+                              child: ListTile(
+                                leading: Icon(Icons.calendar_month_outlined),
+                                title: Text('Open calendar'),
+                              ),
+                            ),
+                          if (onBuildOnTimeline != null)
+                            const PopupMenuItem(
+                              value: _TimelineAction.buildOn,
+                              child: ListTile(
+                                leading: Icon(Icons.layers_outlined),
+                                title: Text('Build a timeline on this'),
+                              ),
+                            ),
+                          if (timeline.isStandard && onDetachTimeline != null)
+                            const PopupMenuItem(
+                              value: _TimelineAction.detach,
+                              child: ListTile(
+                                leading: Icon(Icons.call_split),
+                                title: Text("Make it the study's own"),
+                              ),
+                            ),
+                          // One that comes with the app is built on, not added to.
+                          if (!timeline.isStandard) ...[
+                            const PopupMenuItem(
+                              value: _TimelineAction.addEvent,
+                              child: ListTile(
+                                leading: Icon(Icons.radio_button_checked),
+                                title: Text('Add event'),
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: _TimelineAction.addSpan,
+                              child: ListTile(
+                                leading: Icon(Icons.linear_scale),
+                                title: Text('Add span'),
+                              ),
+                            ),
+                          ],
+                          PopupMenuItem(
+                            value: _TimelineAction.addNote,
+                            child: ListTile(
+                              leading: Icon(Icons.note_add_outlined),
+                              title: Text('Add note'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _TimelineAction.addPassage,
+                            child: ListTile(
+                              leading: Icon(Icons.bookmark_add_outlined),
+                              title: Text('Add current passage'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _TimelineAction.edit,
+                            child: ListTile(
+                              leading: Icon(Icons.edit_note),
+                              title: Text('Edit timeline'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _TimelineAction.delete,
+                            child: ListTile(
+                              leading: Icon(Icons.delete_outline),
+                              title: Text('Delete timeline'),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (timeline.hasMonths && onOpenTimelineCalendar != null)
-                      const PopupMenuItem(
-                        value: _TimelineAction.calendar,
-                        child: ListTile(
-                          leading: Icon(Icons.calendar_month_outlined),
-                          title: Text('Open calendar'),
-                        ),
-                      ),
-                    if (onBuildOnTimeline != null)
-                      const PopupMenuItem(
-                        value: _TimelineAction.buildOn,
-                        child: ListTile(
-                          leading: Icon(Icons.layers_outlined),
-                          title: Text('Build a timeline on this'),
-                        ),
-                      ),
-                    if (timeline.isStandard && onDetachTimeline != null)
-                      const PopupMenuItem(
-                        value: _TimelineAction.detach,
-                        child: ListTile(
-                          leading: Icon(Icons.call_split),
-                          title: Text("Make it the study's own"),
-                        ),
-                      ),
-                    // One that comes with the app is built on, not added to.
-                    if (!timeline.isStandard) ...[
-                      const PopupMenuItem(
-                        value: _TimelineAction.addEvent,
-                        child: ListTile(
-                          leading: Icon(Icons.radio_button_checked),
-                          title: Text('Add event'),
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: _TimelineAction.addSpan,
-                        child: ListTile(
-                          leading: Icon(Icons.linear_scale),
-                          title: Text('Add span'),
-                        ),
-                      ),
+                      handle,
                     ],
-                    PopupMenuItem(
-                      value: _TimelineAction.addNote,
-                      child: ListTile(
-                        leading: Icon(Icons.note_add_outlined),
-                        title: Text('Add note'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _TimelineAction.addPassage,
-                      child: ListTile(
-                        leading: Icon(Icons.bookmark_add_outlined),
-                        title: Text('Add current passage'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _TimelineAction.edit,
-                      child: ListTile(
-                        leading: Icon(Icons.edit_note),
-                        title: Text('Edit timeline'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _TimelineAction.delete,
-                      child: ListTile(
-                        leading: Icon(Icons.delete_outline),
-                        title: Text('Delete timeline'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-                handle,
-              ],
-            ),
-          ),
           children: [
             ...[
               for (final child in _itemsAt(
@@ -1172,50 +1207,52 @@ class StudyWorkspacePanel extends StatelessWidget {
       onTap: onEditTimelineEntry == null
           ? null
           : () => onEditTimelineEntry!(entry),
-      trailing: PopupMenuButton<_TimelineEntryAction>(
-        tooltip: entry.isSpan ? 'Span options' : 'Event options',
-        iconSize: 18,
-        padding: const EdgeInsets.all(6),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onSelected: (action) async {
-          switch (action) {
-            case _TimelineEntryAction.edit:
-              onEditTimelineEntry?.call(entry);
-            case _TimelineEntryAction.move:
-              await _moveTo(context, workspace, entry);
-            case _TimelineEntryAction.remove:
-              onRemoveTimelineEntry?.call(entry);
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: _TimelineEntryAction.edit,
-            child: ListTile(
-              leading: const Icon(Icons.edit_note),
-              title: Text(entry.isSpan ? 'Edit span' : 'Edit event'),
-            ),
-          ),
-          if (workspace.timelines.length > 1)
-            const PopupMenuItem(
-              value: _TimelineEntryAction.move,
-              child: ListTile(
-                leading: Icon(Icons.drive_file_move_outline),
-                title: Text('Move to timeline'),
+      trailing: readOnly
+          ? null
+          : PopupMenuButton<_TimelineEntryAction>(
+              tooltip: entry.isSpan ? 'Span options' : 'Event options',
+              iconSize: 18,
+              padding: const EdgeInsets.all(6),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+                maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              onSelected: (action) async {
+                switch (action) {
+                  case _TimelineEntryAction.edit:
+                    onEditTimelineEntry?.call(entry);
+                  case _TimelineEntryAction.move:
+                    await _moveTo(context, workspace, entry);
+                  case _TimelineEntryAction.remove:
+                    onRemoveTimelineEntry?.call(entry);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _TimelineEntryAction.edit,
+                  child: ListTile(
+                    leading: const Icon(Icons.edit_note),
+                    title: Text(entry.isSpan ? 'Edit span' : 'Edit event'),
+                  ),
+                ),
+                if (workspace.timelines.length > 1)
+                  const PopupMenuItem(
+                    value: _TimelineEntryAction.move,
+                    child: ListTile(
+                      leading: Icon(Icons.drive_file_move_outline),
+                      title: Text('Move to timeline'),
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: _TimelineEntryAction.remove,
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline),
+                    title: Text('Remove'),
+                  ),
+                ),
+              ],
             ),
-          const PopupMenuItem(
-            value: _TimelineEntryAction.remove,
-            child: ListTile(
-              leading: Icon(Icons.delete_outline),
-              title: Text('Remove'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1241,74 +1278,78 @@ class StudyWorkspacePanel extends StatelessWidget {
     ),
     subtitle: passage.note.isEmpty ? null : _OutlineNote(passage.note),
     onTap: () => onOpenPassage(passage),
-    trailing: PopupMenuButton<_ItemAction>(
-      tooltip: 'Passage options',
-      iconSize: 18,
-      padding: const EdgeInsets.all(6),
-      style: const ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-        maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onSelected: (action) async {
-        switch (action) {
-          case _ItemAction.highlight:
-            onUpdatePassage(
-              passage.copyWith(highlightEnabled: !passage.highlightEnabled),
-            );
-          case _ItemAction.note:
-            onEditPassage(passage);
-          case _ItemAction.move:
-            await _moveTo(context, workspace, passage);
-          case _ItemAction.color:
-            final color = await _pickColor(
-              context,
-              selected: passage.colorValue,
-              title: 'Passage highlight color',
-            );
-            if (color != null) {
-              onUpdatePassage(passage.copyWith(colorValue: color));
-            }
-          case _ItemAction.remove:
-            onRemovePassage(passage);
-        }
-      },
-      itemBuilder: (_) => [
-        CheckedPopupMenuItem(
-          value: _ItemAction.highlight,
-          checked: passage.highlightEnabled,
-          child: const Text('Highlight passage'),
-        ),
-        PopupMenuItem(
-          value: _ItemAction.note,
-          child: ListTile(
-            leading: Icon(Icons.note_alt_outlined),
-            title: Text('Edit reference and note'),
+    trailing: readOnly
+        ? null
+        : PopupMenuButton<_ItemAction>(
+            tooltip: 'Passage options',
+            iconSize: 18,
+            padding: const EdgeInsets.all(6),
+            style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+              maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onSelected: (action) async {
+              switch (action) {
+                case _ItemAction.highlight:
+                  onUpdatePassage(
+                    passage.copyWith(
+                      highlightEnabled: !passage.highlightEnabled,
+                    ),
+                  );
+                case _ItemAction.note:
+                  onEditPassage(passage);
+                case _ItemAction.move:
+                  await _moveTo(context, workspace, passage);
+                case _ItemAction.color:
+                  final color = await _pickColor(
+                    context,
+                    selected: passage.colorValue,
+                    title: 'Passage highlight color',
+                  );
+                  if (color != null) {
+                    onUpdatePassage(passage.copyWith(colorValue: color));
+                  }
+                case _ItemAction.remove:
+                  onRemovePassage(passage);
+              }
+            },
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(
+                value: _ItemAction.highlight,
+                checked: passage.highlightEnabled,
+                child: const Text('Highlight passage'),
+              ),
+              PopupMenuItem(
+                value: _ItemAction.note,
+                child: ListTile(
+                  leading: Icon(Icons.note_alt_outlined),
+                  title: Text('Edit reference and note'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _ItemAction.move,
+                child: ListTile(
+                  leading: Icon(Icons.drive_file_move_outline),
+                  title: Text('Move to group'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _ItemAction.color,
+                child: ListTile(
+                  leading: Icon(Icons.palette_outlined),
+                  title: Text('Highlight color'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _ItemAction.remove,
+                child: ListTile(
+                  leading: Icon(Icons.bookmark_remove_outlined),
+                  title: Text('Remove'),
+                ),
+              ),
+            ],
           ),
-        ),
-        PopupMenuItem(
-          value: _ItemAction.move,
-          child: ListTile(
-            leading: Icon(Icons.drive_file_move_outline),
-            title: Text('Move to group'),
-          ),
-        ),
-        PopupMenuItem(
-          value: _ItemAction.color,
-          child: ListTile(
-            leading: Icon(Icons.palette_outlined),
-            title: Text('Highlight color'),
-          ),
-        ),
-        PopupMenuItem(
-          value: _ItemAction.remove,
-          child: ListTile(
-            leading: Icon(Icons.bookmark_remove_outlined),
-            title: Text('Remove'),
-          ),
-        ),
-      ],
-    ),
   );
 
   Widget _wordTile(
@@ -1363,94 +1404,100 @@ class StudyWorkspacePanel extends StatelessWidget {
         ),
       ),
       subtitle: subtitle,
-      trailing: PopupMenuButton<_WordAction>(
-        tooltip: 'Word options',
-        iconSize: 18,
-        padding: const EdgeInsets.all(6),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onSelected: (action) async {
-          switch (action) {
-            case _WordAction.highlight:
-              onUpdateWord(
-                word.copyWith(highlightEnabled: !word.highlightEnabled),
-              );
-            case _WordAction.switchKind:
-              onSwitchWordKind(word);
-            case _WordAction.note:
-              onEditWord(word);
-            case _WordAction.move:
-              await _moveTo(context, workspace, word);
-            case _WordAction.color:
-              final color = await _pickColor(
-                context,
-                selected: word.colorValue,
-                title: 'Word highlight color',
-              );
-              if (color != null) {
-                onUpdateWord(word.copyWith(colorValue: color));
-              }
-            case _WordAction.remove:
-              onRemoveWord(word);
-          }
-        },
-        itemBuilder: (_) => [
-          CheckedPopupMenuItem(
-            value: _WordAction.highlight,
-            checked: word.highlightEnabled,
-            child: Text(isRoot ? 'Highlight root' : 'Highlight form'),
-          ),
-          PopupMenuItem(
-            value: _WordAction.switchKind,
-            enabled: canSwitchKind,
-            child: ListTile(
-              enabled: canSwitchKind,
-              leading: Icon(isRoot ? Icons.text_fields : Icons.park_outlined),
-              title: Text(
-                isRoot ? 'Switch to form bookmark' : 'Switch to root bookmark',
+      trailing: readOnly
+          ? null
+          : PopupMenuButton<_WordAction>(
+              tooltip: 'Word options',
+              iconSize: 18,
+              padding: const EdgeInsets.all(6),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+                maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              subtitle: canSwitchKind
-                  ? null
-                  : Text(
-                      !isRoot && word.root.isEmpty
-                          ? 'Root not resolved'
-                          : 'Already bookmarked',
+              onSelected: (action) async {
+                switch (action) {
+                  case _WordAction.highlight:
+                    onUpdateWord(
+                      word.copyWith(highlightEnabled: !word.highlightEnabled),
+                    );
+                  case _WordAction.switchKind:
+                    onSwitchWordKind(word);
+                  case _WordAction.note:
+                    onEditWord(word);
+                  case _WordAction.move:
+                    await _moveTo(context, workspace, word);
+                  case _WordAction.color:
+                    final color = await _pickColor(
+                      context,
+                      selected: word.colorValue,
+                      title: 'Word highlight color',
+                    );
+                    if (color != null) {
+                      onUpdateWord(word.copyWith(colorValue: color));
+                    }
+                  case _WordAction.remove:
+                    onRemoveWord(word);
+                }
+              },
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: _WordAction.highlight,
+                  checked: word.highlightEnabled,
+                  child: Text(isRoot ? 'Highlight root' : 'Highlight form'),
+                ),
+                PopupMenuItem(
+                  value: _WordAction.switchKind,
+                  enabled: canSwitchKind,
+                  child: ListTile(
+                    enabled: canSwitchKind,
+                    leading: Icon(
+                      isRoot ? Icons.text_fields : Icons.park_outlined,
                     ),
+                    title: Text(
+                      isRoot
+                          ? 'Switch to form bookmark'
+                          : 'Switch to root bookmark',
+                    ),
+                    subtitle: canSwitchKind
+                        ? null
+                        : Text(
+                            !isRoot && word.root.isEmpty
+                                ? 'Root not resolved'
+                                : 'Already bookmarked',
+                          ),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _WordAction.note,
+                  child: ListTile(
+                    leading: Icon(Icons.note_alt_outlined),
+                    title: Text('Edit note'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _WordAction.move,
+                  child: ListTile(
+                    leading: Icon(Icons.drive_file_move_outline),
+                    title: Text('Move to group'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _WordAction.color,
+                  child: ListTile(
+                    leading: Icon(Icons.palette_outlined),
+                    title: Text('Highlight color'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _WordAction.remove,
+                  child: ListTile(
+                    leading: Icon(Icons.bookmark_remove_outlined),
+                    title: Text('Remove'),
+                  ),
+                ),
+              ],
             ),
-          ),
-          PopupMenuItem(
-            value: _WordAction.note,
-            child: ListTile(
-              leading: Icon(Icons.note_alt_outlined),
-              title: Text('Edit note'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _WordAction.move,
-            child: ListTile(
-              leading: Icon(Icons.drive_file_move_outline),
-              title: Text('Move to group'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _WordAction.color,
-            child: ListTile(
-              leading: Icon(Icons.palette_outlined),
-              title: Text('Highlight color'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _WordAction.remove,
-            child: ListTile(
-              leading: Icon(Icons.bookmark_remove_outlined),
-              title: Text('Remove'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1496,58 +1543,60 @@ class StudyWorkspacePanel extends StatelessWidget {
         children: [verse(link.earlier), const Text('↔'), verse(link.later)],
       ),
       subtitle: subtitle,
-      trailing: PopupMenuButton<_LinkAction>(
-        tooltip: 'Link options',
-        iconSize: 18,
-        padding: const EdgeInsets.all(6),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onSelected: (action) async {
-          switch (action) {
-            case _LinkAction.show:
-              onShowLink?.call(link);
-            case _LinkAction.note:
-              onEditLink?.call(link);
-            case _LinkAction.move:
-              await _moveTo(context, workspace, link);
-            case _LinkAction.remove:
-              onRemoveLink?.call(link);
-          }
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(
-            value: _LinkAction.show,
-            child: ListTile(
-              leading: Icon(Icons.link),
-              title: Text('Show cross references'),
+      trailing: readOnly
+          ? null
+          : PopupMenuButton<_LinkAction>(
+              tooltip: 'Link options',
+              iconSize: 18,
+              padding: const EdgeInsets.all(6),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+                maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onSelected: (action) async {
+                switch (action) {
+                  case _LinkAction.show:
+                    onShowLink?.call(link);
+                  case _LinkAction.note:
+                    onEditLink?.call(link);
+                  case _LinkAction.move:
+                    await _moveTo(context, workspace, link);
+                  case _LinkAction.remove:
+                    onRemoveLink?.call(link);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _LinkAction.show,
+                  child: ListTile(
+                    leading: Icon(Icons.link),
+                    title: Text('Show cross references'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _LinkAction.note,
+                  child: ListTile(
+                    leading: Icon(Icons.note_alt_outlined),
+                    title: Text('Edit note'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _LinkAction.move,
+                  child: ListTile(
+                    leading: Icon(Icons.drive_file_move_outline),
+                    title: Text('Move to group'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _LinkAction.remove,
+                  child: ListTile(
+                    leading: Icon(Icons.bookmark_remove_outlined),
+                    title: Text('Remove'),
+                  ),
+                ),
+              ],
             ),
-          ),
-          PopupMenuItem(
-            value: _LinkAction.note,
-            child: ListTile(
-              leading: Icon(Icons.note_alt_outlined),
-              title: Text('Edit note'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _LinkAction.move,
-            child: ListTile(
-              leading: Icon(Icons.drive_file_move_outline),
-              title: Text('Move to group'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _LinkAction.remove,
-            child: ListTile(
-              leading: Icon(Icons.bookmark_remove_outlined),
-              title: Text('Remove'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1590,49 +1639,51 @@ class StudyWorkspacePanel extends StatelessWidget {
       ),
       subtitle: subtitle,
       onTap: open == null ? null : () => open(name),
-      trailing: PopupMenuButton<_NameAction>(
-        tooltip: 'Bookmark options',
-        iconSize: 18,
-        padding: const EdgeInsets.all(6),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onSelected: (action) async {
-          switch (action) {
-            case _NameAction.note:
-              onEditName?.call(name);
-            case _NameAction.move:
-              await _moveTo(context, workspace, name);
-            case _NameAction.remove:
-              onRemoveName?.call(name);
-          }
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(
-            value: _NameAction.note,
-            child: ListTile(
-              leading: Icon(Icons.note_alt_outlined),
-              title: Text('Edit note'),
+      trailing: readOnly
+          ? null
+          : PopupMenuButton<_NameAction>(
+              tooltip: 'Bookmark options',
+              iconSize: 18,
+              padding: const EdgeInsets.all(6),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+                maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onSelected: (action) async {
+                switch (action) {
+                  case _NameAction.note:
+                    onEditName?.call(name);
+                  case _NameAction.move:
+                    await _moveTo(context, workspace, name);
+                  case _NameAction.remove:
+                    onRemoveName?.call(name);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _NameAction.note,
+                  child: ListTile(
+                    leading: Icon(Icons.note_alt_outlined),
+                    title: Text('Edit note'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _NameAction.move,
+                  child: ListTile(
+                    leading: Icon(Icons.drive_file_move_outline),
+                    title: Text('Move to group'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _NameAction.remove,
+                  child: ListTile(
+                    leading: Icon(Icons.bookmark_remove_outlined),
+                    title: Text('Remove'),
+                  ),
+                ),
+              ],
             ),
-          ),
-          PopupMenuItem(
-            value: _NameAction.move,
-            child: ListTile(
-              leading: Icon(Icons.drive_file_move_outline),
-              title: Text('Move to group'),
-            ),
-          ),
-          PopupMenuItem(
-            value: _NameAction.remove,
-            child: ListTile(
-              leading: Icon(Icons.bookmark_remove_outlined),
-              title: Text('Remove'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1674,59 +1725,61 @@ class StudyWorkspacePanel extends StatelessWidget {
         element.note,
       ),
       onTap: open == null ? null : () => open(ref),
-      trailing: PopupMenuButton<_ElementAction>(
-        tooltip: 'Bookmark options',
-        iconSize: 18,
-        padding: const EdgeInsets.all(6),
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
-          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onSelected: (action) async {
-          switch (action) {
-            case _ElementAction.comment:
-              await elementHub.value?.addCommentary(ref);
-            case _ElementAction.note:
-              onEditElement?.call(element);
-            case _ElementAction.move:
-              await _moveTo(context, workspace, element);
-            case _ElementAction.remove:
-              onRemoveElement?.call(element);
-          }
-        },
-        itemBuilder: (_) => [
-          if (elementHub.value != null)
-            const PopupMenuItem(
-              value: _ElementAction.comment,
-              child: ListTile(
-                leading: Icon(Icons.add_comment_outlined),
-                title: Text('Add commentary'),
+      trailing: readOnly
+          ? null
+          : PopupMenuButton<_ElementAction>(
+              tooltip: 'Bookmark options',
+              iconSize: 18,
+              padding: const EdgeInsets.all(6),
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+                maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              onSelected: (action) async {
+                switch (action) {
+                  case _ElementAction.comment:
+                    await elementHub.value?.addCommentary(ref);
+                  case _ElementAction.note:
+                    onEditElement?.call(element);
+                  case _ElementAction.move:
+                    await _moveTo(context, workspace, element);
+                  case _ElementAction.remove:
+                    onRemoveElement?.call(element);
+                }
+              },
+              itemBuilder: (_) => [
+                if (elementHub.value != null)
+                  const PopupMenuItem(
+                    value: _ElementAction.comment,
+                    child: ListTile(
+                      leading: Icon(Icons.add_comment_outlined),
+                      title: Text('Add commentary'),
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: _ElementAction.note,
+                  child: ListTile(
+                    leading: Icon(Icons.note_alt_outlined),
+                    title: Text('Edit note'),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _ElementAction.move,
+                  child: ListTile(
+                    leading: Icon(Icons.drive_file_move_outline),
+                    title: Text('Move to group'),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _ElementAction.remove,
+                  child: ListTile(
+                    leading: Icon(Icons.bookmark_remove_outlined),
+                    title: Text('Remove'),
+                  ),
+                ),
+              ],
             ),
-          const PopupMenuItem(
-            value: _ElementAction.note,
-            child: ListTile(
-              leading: Icon(Icons.note_alt_outlined),
-              title: Text('Edit note'),
-            ),
-          ),
-          const PopupMenuItem(
-            value: _ElementAction.move,
-            child: ListTile(
-              leading: Icon(Icons.drive_file_move_outline),
-              title: Text('Move to group'),
-            ),
-          ),
-          const PopupMenuItem(
-            value: _ElementAction.remove,
-            child: ListTile(
-              leading: Icon(Icons.bookmark_remove_outlined),
-              title: Text('Remove'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1803,7 +1856,9 @@ class StudyWorkspacePanel extends StatelessWidget {
                 _OutlineNote(commentary?.text ?? note.text),
               ],
             ),
-      trailing: _noteMenu(context, workspace, note, linked: linked),
+      trailing: readOnly
+          ? null
+          : _noteMenu(context, workspace, note, linked: linked),
     );
   }
 
@@ -1860,7 +1915,7 @@ class StudyWorkspacePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final workspace = activeWorkspace;
+    final workspace = viewed ?? activeWorkspace;
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: SafeArea(
@@ -1868,7 +1923,7 @@ class StudyWorkspacePanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (workspaces.isNotEmpty)
+            if (workspaces.isNotEmpty || standards.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 0, 4),
                 child: Row(
@@ -1881,6 +1936,7 @@ class StudyWorkspacePanel extends StatelessWidget {
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           isDense: true,
+                          hintText: 'Choose a study',
                         ),
                         items: [
                           for (final candidate in workspaces)
@@ -1891,9 +1947,37 @@ class StudyWorkspacePanel extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                          for (final standard in standards)
+                            DropdownMenuItem(
+                              key: ValueKey('standard-study-${standard.id}'),
+                              value: standardStudyViewId(standard.id),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.menu_book_outlined,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      standard.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                         onChanged: (id) {
-                          if (id != null) onSelect(id);
+                          if (id == null) return;
+                          final standard = standards
+                              .where((s) => standardStudyViewId(s.id) == id)
+                              .firstOrNull;
+                          if (standard != null) {
+                            onViewStandard?.call(standard);
+                          } else {
+                            onSelect(id);
+                          }
                         },
                       ),
                     ),
@@ -1931,42 +2015,73 @@ class StudyWorkspacePanel extends StatelessWidget {
                             title: Text('New workspace'),
                           ),
                         ),
-                        if (workspace != null)
+                        if (workspace != null && !readOnly)
                           CheckedPopupMenuItem(
                             value: _WorkspaceAction.toggleHighlights,
                             checked: workspace.highlightsEnabled,
                             child: const Text('Show study highlights'),
                           ),
-                        if (workspace != null && onToggleHeadings != null)
+                        if (workspace != null &&
+                            !readOnly &&
+                            onToggleHeadings != null)
                           CheckedPopupMenuItem(
                             value: _WorkspaceAction.toggleHeadings,
                             checked: workspace.headingsEnabled,
                             child: const Text('Show study headings'),
                           ),
                         if (workspace != null &&
+                            !readOnly &&
                             onToggleTimelineMarkers != null)
                           CheckedPopupMenuItem(
                             value: _WorkspaceAction.toggleTimelineMarkers,
                             checked: workspace.timelineMarkersEnabled,
                             child: const Text('Show timeline markers'),
                           ),
-                        const PopupMenuDivider(),
-                        const PopupMenuItem(
-                          value: _WorkspaceAction.rename,
-                          child: ListTile(
-                            leading: Icon(Icons.edit_outlined),
-                            title: Text('Rename'),
+                        if (workspace != null && !readOnly) ...[
+                          const PopupMenuDivider(),
+                          const PopupMenuItem(
+                            value: _WorkspaceAction.rename,
+                            child: ListTile(
+                              leading: Icon(Icons.edit_outlined),
+                              title: Text('Rename'),
+                            ),
                           ),
-                        ),
-                        const PopupMenuItem(
-                          value: _WorkspaceAction.delete,
-                          child: ListTile(
-                            leading: Icon(Icons.delete_outline),
-                            title: Text('Delete workspace'),
+                          const PopupMenuItem(
+                            value: _WorkspaceAction.delete,
+                            child: ListTile(
+                              leading: Icon(Icons.delete_outline),
+                              title: Text('Delete workspace'),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
+                  ],
+                ),
+              ),
+            if (readOnly)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
+                // The button under the words where the panel is narrow.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      'Comes with the app, to read as it is.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (onCopyViewed != null)
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('study-copy-standard'),
+                        onPressed: onCopyViewed,
+                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        label: const Text('Copy to customise'),
+                      ),
                   ],
                 ),
               ),
@@ -1989,6 +2104,7 @@ class StudyWorkspacePanel extends StatelessWidget {
                                 workspace,
                                 null,
                                 child: _OutlineHeader(
+                                  readOnly: readOnly,
                                   onBookmarkCurrent: () =>
                                       onBookmarkCurrent(null),
                                   onCreateGroup: () => onCreateGroup(null),
@@ -2824,7 +2940,11 @@ class _OutlineHeader extends StatelessWidget {
     this.onCreateSummary,
     this.onCreateTimeline,
     this.onLinkStudy,
+    this.readOnly = false,
   });
+
+  /// Whether the study is only read: nothing is added to it.
+  final bool readOnly;
 
   /// Link another of the studies into this one; null with no other.
   final VoidCallback? onLinkStudy;
@@ -2870,73 +2990,74 @@ class _OutlineHeader extends StatelessWidget {
             );
           },
         ),
-        PopupMenuButton<_OutlineAction>(
-          tooltip: 'Add study item',
-          icon: const Icon(Icons.add),
-          onSelected: (action) {
-            switch (action) {
-              case _OutlineAction.bookmarkPassage:
-                onBookmarkCurrent();
-              case _OutlineAction.createGroup:
-                onCreateGroup();
-              case _OutlineAction.createNote:
-                onCreateNote();
-              case _OutlineAction.createSummary:
-                onCreateSummary?.call();
-              case _OutlineAction.createTimeline:
-                onCreateTimeline?.call();
-              case _OutlineAction.linkStudy:
-                onLinkStudy?.call();
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: _OutlineAction.bookmarkPassage,
-              child: ListTile(
-                leading: const Icon(Icons.bookmark_add_outlined),
-                title: const Text('Bookmark passage'),
-              ),
-            ),
-            const PopupMenuItem(
-              value: _OutlineAction.createNote,
-              child: ListTile(
-                leading: Icon(Icons.note_add_outlined),
-                title: Text('New note'),
-              ),
-            ),
-            const PopupMenuItem(
-              value: _OutlineAction.createGroup,
-              child: ListTile(
-                leading: Icon(Icons.create_new_folder_outlined),
-                title: Text('New group'),
-              ),
-            ),
-            if (onCreateSummary != null)
-              const PopupMenuItem(
-                value: _OutlineAction.createSummary,
+        if (!readOnly)
+          PopupMenuButton<_OutlineAction>(
+            tooltip: 'Add study item',
+            icon: const Icon(Icons.add),
+            onSelected: (action) {
+              switch (action) {
+                case _OutlineAction.bookmarkPassage:
+                  onBookmarkCurrent();
+                case _OutlineAction.createGroup:
+                  onCreateGroup();
+                case _OutlineAction.createNote:
+                  onCreateNote();
+                case _OutlineAction.createSummary:
+                  onCreateSummary?.call();
+                case _OutlineAction.createTimeline:
+                  onCreateTimeline?.call();
+                case _OutlineAction.linkStudy:
+                  onLinkStudy?.call();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: _OutlineAction.bookmarkPassage,
                 child: ListTile(
-                  leading: Icon(Icons.toc),
-                  title: Text('New passage summary'),
+                  leading: const Icon(Icons.bookmark_add_outlined),
+                  title: const Text('Bookmark passage'),
                 ),
               ),
-            if (onCreateTimeline != null)
               const PopupMenuItem(
-                value: _OutlineAction.createTimeline,
+                value: _OutlineAction.createNote,
                 child: ListTile(
-                  leading: Icon(Icons.timeline),
-                  title: Text('New timeline'),
+                  leading: Icon(Icons.note_add_outlined),
+                  title: Text('New note'),
                 ),
               ),
-            if (onLinkStudy != null)
               const PopupMenuItem(
-                value: _OutlineAction.linkStudy,
+                value: _OutlineAction.createGroup,
                 child: ListTile(
-                  leading: Icon(Icons.folder_copy_outlined),
-                  title: Text('Link another study'),
+                  leading: Icon(Icons.create_new_folder_outlined),
+                  title: Text('New group'),
                 ),
               ),
-          ],
-        ),
+              if (onCreateSummary != null)
+                const PopupMenuItem(
+                  value: _OutlineAction.createSummary,
+                  child: ListTile(
+                    leading: Icon(Icons.toc),
+                    title: Text('New passage summary'),
+                  ),
+                ),
+              if (onCreateTimeline != null)
+                const PopupMenuItem(
+                  value: _OutlineAction.createTimeline,
+                  child: ListTile(
+                    leading: Icon(Icons.timeline),
+                    title: Text('New timeline'),
+                  ),
+                ),
+              if (onLinkStudy != null)
+                const PopupMenuItem(
+                  value: _OutlineAction.linkStudy,
+                  child: ListTile(
+                    leading: Icon(Icons.folder_copy_outlined),
+                    title: Text('Link another study'),
+                  ),
+                ),
+            ],
+          ),
       ],
     ),
   );

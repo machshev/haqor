@@ -2331,7 +2331,7 @@ void main() {
   });
 
   testWidgets(
-    'a study that comes with the app is added as a study of the reader',
+    'a study that comes with the app is read as it is, then copied to change',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
@@ -2350,12 +2350,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Its outline, without being asked for a name.
+      // Its outline to read: nothing saved, and nothing to change it with.
       expect(find.text('Eden: one river in, four out'), findsOneWidget);
+      expect(rust.studySaves, isEmpty);
+      expect(find.byTooltip('Add study item'), findsNothing);
+      expect(find.byTooltip('Group options'), findsNothing);
+      expect(find.byIcon(Icons.drag_handle), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('study-copy-standard')));
+      await tester.pumpAndSettle();
+
+      // The reader's own now, changed as any other.
+      expect(find.byKey(const ValueKey('study-copy-standard')), findsNothing);
+      expect(find.text('Eden: one river in, four out'), findsOneWidget);
+      expect(find.byTooltip('Add study item'), findsOneWidget);
+      expect(find.byTooltip('Group options'), findsWidgets);
       expect(
         rust.studySaves.last.workspacesJson,
         contains('Three heavens and earths'),
       );
+      expect(rust.studySaves.last.workspacesJson, isNot(contains('standard:')));
     },
   );
 

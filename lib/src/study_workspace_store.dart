@@ -36,6 +36,19 @@ class StudyWorkspaceStore extends ChangeNotifier {
   List<StudyWorkspace> get workspaces => List.unmodifiable(_workspaces);
   String? get activeId => _activeId;
 
+  /// A study that comes with the app, shown to be read as it is in place of
+  /// the active one: held here and never saved.
+  StudyWorkspace? get viewed => _viewed;
+  StudyWorkspace? _viewed;
+
+  /// Shows [workspace] to be read in place of the active study, or with
+  /// null, the active study again.
+  void view(StudyWorkspace? workspace) {
+    if (_disposed || identical(_viewed, workspace)) return;
+    _viewed = workspace;
+    notifyListeners();
+  }
+
   StudyWorkspace? get active {
     for (final workspace in _workspaces) {
       if (workspace.id == _activeId) return workspace;
@@ -137,6 +150,7 @@ class StudyWorkspaceStore extends ChangeNotifier {
   /// Add [workspace] and make it the active one.
   Future<void> add(StudyWorkspace workspace) {
     _workspaces.add(workspace);
+    _viewed = null;
     _activeId = workspace.id;
     return _changed();
   }
@@ -149,6 +163,7 @@ class StudyWorkspaceStore extends ChangeNotifier {
   }
 
   Future<void> select(String? id) {
+    _viewed = null;
     _activeId = id;
     return _changed();
   }
