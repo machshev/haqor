@@ -1424,24 +1424,25 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     switch (layout) {
       case _ResolvedReaderLayout.focus:
       case _ResolvedReaderLayout.split:
-        if (!_studyWorkspaceVisible &&
-            _selectedWord == null &&
-            !_crossReferencesVisible &&
-            !_chapterContextVisible &&
-            !_commentaryVisible) {
-          return reader;
-        }
+        // The reader keeps its place in the tree with or without a panel
+        // beside it, so opening or closing the last panel only narrows or
+        // widens it rather than building the whole reader again.
         return LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              Expanded(child: reader),
-              _sidePanelResizeHandle(constraints.maxWidth),
-              SizedBox(
-                width: _resolvedSidePanelWidth(constraints.maxWidth),
-                child: _tiledAuxiliaryPanel(),
-              ),
-            ],
-          ),
+          builder: (context, constraints) {
+            final panel = _tiledAuxiliaryPanel();
+            return Row(
+              children: [
+                Expanded(child: reader),
+                if (panel != null) ...[
+                  _sidePanelResizeHandle(constraints.maxWidth),
+                  SizedBox(
+                    width: _resolvedSidePanelWidth(constraints.maxWidth),
+                    child: panel,
+                  ),
+                ],
+              ],
+            );
+          },
         );
       case _ResolvedReaderLayout.threePanel:
         return LayoutBuilder(
@@ -7215,16 +7216,19 @@ class _ReaderSessionState extends State<_ReaderSession>
   Widget _withCommentaryMargin(Widget row, List<CommentaryNote> notes) =>
       LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth < _commentaryMarginMinWidth) return row;
+          // The row keeps its place in the tree either side of the width, so
+          // a reader narrowed or widened past it lays its verses out again
+          // rather than building every one of them anew.
+          final wide = constraints.maxWidth >= _commentaryMarginMinWidth;
           return Stack(
             children: [
               Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  end: _commentaryMarginWidth + 12,
+                padding: EdgeInsetsDirectional.only(
+                  end: wide ? _commentaryMarginWidth + 12 : 0,
                 ),
                 child: row,
               ),
-              if (notes.isNotEmpty)
+              if (wide && notes.isNotEmpty)
                 PositionedDirectional(
                   top: 2,
                   bottom: 2,

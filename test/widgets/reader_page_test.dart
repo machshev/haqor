@@ -4540,6 +4540,51 @@ void commentaryTests() {
     }
   });
 
+  testWidgets('opening and closing a side panel keeps the reader and its '
+      'verses built', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pumpCommentaryReader(tester);
+    final time = DateTime.fromMillisecondsSinceEpoch(1);
+    _deliverCommentary([
+      CommentaryNote(
+        id: 'note',
+        anchors: [const study.StudyPassage(bookIndex: 0, chapter: 1, verse: 2)],
+        text: 'Margin note',
+        created: time,
+        updated: time,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('commentary-note'));
+    expect(card, findsOneWidget);
+    final pages = tester.state(find.byType(PageView));
+    final verse = tester.state(_verse(1, 1, 2));
+    final width = tester.getSize(_verse(1, 1, 2)).width;
+
+    // The panel narrows the reader past where the margin fits.
+    final studyButton = find.byWidgetPredicate(
+      (w) => w is IconButton && w.tooltip == 'Study workspace',
+    );
+    await tester.tap(studyButton.first);
+    await tester.pump();
+    expect(find.byType(StudyWorkspacePanel), findsOneWidget);
+    expect(card, findsNothing);
+    expect(tester.getSize(_verse(1, 1, 2)).width, isNot(width));
+    expect(tester.state(find.byType(PageView)), same(pages));
+    expect(tester.state(_verse(1, 1, 2)), same(verse));
+
+    await tester.tap(studyButton.first);
+    await tester.pump();
+    expect(find.byType(StudyWorkspacePanel), findsNothing);
+    expect(card, findsOneWidget);
+    expect(tester.getSize(_verse(1, 1, 2)).width, width);
+    expect(tester.state(find.byType(PageView)), same(pages));
+    expect(tester.state(_verse(1, 1, 2)), same(verse));
+  });
+
   testWidgets('a wide reader shows commentary in its margin, which the bar '
       'toggles off', (tester) async {
     tester.view.physicalSize = const Size(1800, 1000);
