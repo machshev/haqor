@@ -51,6 +51,7 @@ void _deliverEntity(
   List<ArtifactSourceEntry> artifactSources = const [],
   List<NameVerse> verses = const [],
   List<BibleEventEntry> events = const [],
+  List<NameSummaryEntry> namesakes = const [],
 }) {
   assignRustSignal['NameEntityInfo']!(
     NameEntityInfo(
@@ -73,6 +74,7 @@ void _deliverEntity(
       events: events,
       artifacts: artifacts,
       artifactSources: artifactSources,
+      namesakes: namesakes,
     ).bincodeSerialize(),
     Uint8List(0),
   );
@@ -1193,6 +1195,53 @@ void main() {
     expect(find.byKey(const ValueKey('family-open-21')), findsOneWidget);
   });
 
+  testWidgets('the overview lists the others of the name, told apart by what '
+      'they are, each opening its own page', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 851, sendRequest: requests.add)),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(851, 'Enoch', description: 'Son of Jared, who walked with God'),
+      namesakes: [
+        _summary(850, 'Enoch', description: 'Son of Cain'),
+        for (var i = 0; i < 6; i++)
+          _summary(900 + i, 'Enoch', description: 'Another Enoch $i'),
+        _summary(990, 'Enoch', kind: 'place'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Others named Enoch'), findsOneWidget);
+    expect(find.text('Son of Cain'), findsOneWidget);
+    // The first few, and the rest on asking: a place of the name among them.
+    expect(find.text('Another Enoch 5'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('name-namesakes-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Another Enoch 5'), findsOneWidget);
+    expect(find.text('A place'), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-namesakes-all')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('name-namesake-850')));
+    // Its page opens, still waiting on its record.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(requests.last.id, 850);
+  });
+
+  testWidgets('one with no namesake has no list of them', (tester) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 77, sendRequest: requests.add)),
+    );
+    _deliverEntity(requests.single, _summary(77, 'Methuselah'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Others named'), findsNothing);
+  });
+
   testWidgets('one recorded twice over is drawn once in the family tree', (
     tester,
   ) async {
@@ -1202,7 +1251,8 @@ void main() {
     );
     NameLinkEntry link(String relation, int id, String name) =>
         NameLinkEntry(relation: relation, flag: '', other: _summary(id, name));
-    // As TIPNR has it: Eve both Adam's sister and his wife.
+    // As TIPNR had it, before Haqor amended it: Eve both Adam's sister and
+    // his wife.
     _deliverEntity(
       requests.single,
       _summary(77, 'Adam'),

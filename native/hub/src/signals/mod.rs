@@ -1122,6 +1122,9 @@ pub struct NameEntityInfo {
     pub artifact_sources: Vec<ArtifactSourceEntry>,
     /// Haqor's name entry for a person, where it has one.
     pub haqor_name: Option<HaqorLexiconNameText>,
+    /// The other records of its name, those of its own kind first, so a
+    /// reader can tell them apart.
+    pub namesakes: Vec<NameSummaryEntry>,
 }
 
 /// A verse naming a person, place or other named thing, and the words in it

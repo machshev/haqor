@@ -127,6 +127,8 @@ String? _flagLabel(String flag) => switch (flag) {
   'd' => 'their descendants',
   'f' => 'founder',
   '?' => 'uncertain',
+  // Haqor's: Adam, "of God" (Luke 3:38).
+  'm' => 'his maker',
   _ => null,
 };
 
@@ -219,6 +221,10 @@ class NameDetailsPage extends StatefulWidget {
 
 class _NameDetailsPageState extends State<NameDetailsPage> {
   static int _nextRequestId = 1;
+
+  /// Whether the overview lists every other record of the name, not only
+  /// the first few.
+  bool _allNamesakes = false;
   StreamSubscription<RustSignalPack<NameEntityInfo>>? _sub;
   int? _requestId;
   NameEntityInfo? _info;
@@ -581,6 +587,52 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       if (!image.view) image,
   ];
 
+  /// The other records of its name, each told apart by what it is and opening
+  /// its own page: the first few, and the rest on asking.
+  Widget _namesakes(BuildContext context, NameEntityInfo info) {
+    final scheme = Theme.of(context).colorScheme;
+    const few = 5;
+    final all = info.namesakes;
+    final shown = _allNamesakes || all.length <= few + 1
+        ? all
+        : all.take(few).toList();
+    return _section(context, 'Others named ${info.summary.name}', [
+      for (final other in shown)
+        ListTile(
+          key: ValueKey('name-namesake-${other.id}'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(nameKindIcon(other.kind), color: scheme.secondary),
+          title: Text(
+            other.description.isNotEmpty
+                ? other.description
+                : switch (other.kind) {
+                    'person' => 'A person',
+                    'place' => 'A place',
+                    _ => 'Another of the name',
+                  },
+          ),
+          subtitle: Text(
+            [
+              if (other.origin.isNotEmpty) other.origin,
+              mentionsLabel(other.occurrences),
+            ].join(' · '),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openOther(other),
+        ),
+      if (shown.length < all.length)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('name-namesakes-all'),
+            onPressed: () => setState(() => _allNamesakes = true),
+            child: Text('Show all ${all.length}'),
+          ),
+        ),
+    ]);
+  }
+
   /// Who or what it is at a glance: its kind and description, what its name
   /// means, a map of a place, the first of what the text says, its nearest
   /// links, and how much each tab holds, each going to its tab.
@@ -776,6 +828,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             ),
           ),
         ]),
+      if (info.namesakes.isNotEmpty) _namesakes(context, info),
       if (counts.isNotEmpty) ...[
         const SizedBox(height: 12),
         for (final (key, icon, label) in counts)
@@ -851,7 +904,8 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         ),
       _footnote(
         context,
-        "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0)",
+        "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0), "
+        'amended by Haqor where the text says more or otherwise',
       ),
     ]);
   }
@@ -980,7 +1034,8 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     return _footnote(
       context,
       [
-        'From STEP Bible\'s TIPNR (Tyndale House Cambridge, CC BY 4.0)',
+        "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0), "
+            'amended by Haqor where the text says more or otherwise',
         if (info.locations.any((l) => l.confidence >= 0))
           'Locations from OpenBible.info (CC BY 4.0)',
         // Haqor's own identifications carry a label but no confidence;
