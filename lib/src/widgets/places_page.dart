@@ -86,12 +86,80 @@ const preFloodPlaces = {
   11032, // Noah's altar
   11033, // Noah's vineyard
   11034, // Noah's tomb
+  11039, // the Sakdrisi gold mine, for Havilah's gold
 };
 
 /// The Armenian highlands, where the map shows Eden and the ark, with Cush
 /// down the Araxes to the Caspian and Assyria below them: their south-west and
 /// north-east corners, each longitude then latitude.
 const preFloodFocus = [38.8, 34.8, 49.5, 43.3];
+
+/// The table of the nations (Genesis 10) on the map: the lands of the peoples
+/// descended from Noah's sons, each tied to its people in haqor-core's
+/// PLACE_OVERRIDES.md ("The table of the nations") or by TIPNR, with the
+/// cities of Nimrod's kingdom and the borders the chapter names. By TIPNR id
+/// or Haqor's own.
+const tableOfNationsPlaces = <int>{
+  3216, // Arvad: Arvadites
+  3220, // Ashkenaz
+  3226, // Assyria: Asshur
+  3329, // Beth-togarmah: Togarmah
+  3356, // Canaan
+  3358, // Caphtor: Caphtorim
+  3389, // Cush
+  3392, // Cyprus: Elishah, Kittim
+  3403, // Dedan
+  3436, // Egypt
+  3440, // Elam
+  3529, // Gibeon: Hivites
+  11035, // Gomer
+  3549, // Greece: Javan
+  3568, // Hamath: Hamathites
+  3583, // Havilah
+  11045, // Hazarmaveth
+  3676, // Jerusalem: Jebusites
+  11038, // Land of the Amorites: Amorites
+  11042, // Land of the Arkites: Arkites
+  11036, // Land of the Hittites: Heth
+  11037, // Land of the Hivites: Hivites
+  11044, // Land of the Sinites: Sinites
+  11043, // Land of the Zemarites: Zemarites
+  3745, // Libya: Put
+  11046, // Lud
+  3764, // Magog
+  3784, // Media: Madai
+  3795, // Meshech
+  3865, // Ophir
+  3870, // Paddan: Aram
+  3879, // Pathros: Pathrusim
+  3895, // Philistia: Philistine
+  3910, // Raamah
+  3934, // Rhodes: Dodanim
+  3957, // Seba
+  3986, // Sheba
+  4011, // Sidon
+  4036, // Syria: Aram
+  4051, // Tarshish
+  4090, // Tubal
+  4097, // Uzal
+  3141, // Accad, named in the chapter
+  3155, // Admah, named in the chapter
+  3255, // Babylon, named in the chapter
+  3353, // Calah, named in the chapter
+  3355, // Calneh, named in the chapter
+  3473, // Erech, named in the chapter
+  3506, // Gaza, named in the chapter
+  3517, // Gerar, named in the chapter
+  3544, // Gomorrah, named in the chapter
+  3735, // Lasha, named in the chapter
+  3794, // Mesha, named in the chapter
+  3857, // Nineveh, named in the chapter
+  3931, // Resen, named in the chapter
+  3970, // Sephar, named in the chapter
+  4000, // Shinar, named in the chapter
+  4022, // Sodom, named in the chapter
+  4117, // Zeboiim, named in the chapter
+};
 
 /// Text as a search compares it: lower case, without Hebrew points and
 /// accents, hyphens, spaces or apostrophes, so "beth lehem" finds Beth-lehem
@@ -225,6 +293,10 @@ class _PlacesPageState extends State<PlacesPage> {
   /// Whether only Eden and the ark are shown, [preFloodPlaces].
   bool _preFlood = false;
 
+  /// Whether only the table of the nations is shown,
+  /// [tableOfNationsPlaces].
+  bool _nations = false;
+
   /// The passage whose places alone are shown, if any.
   late PlacesPassage? _passage = widget.initialPassage;
 
@@ -315,6 +387,7 @@ class _PlacesPageState extends State<PlacesPage> {
                 _kinds.contains(PlaceKindFilter.of(p.location.kind))) &&
             (_region == null || p.regions.contains(_region)) &&
             (!_preFlood || preFloodPlaces.contains(p.place.id)) &&
+            (!_nations || tableOfNationsPlaces.contains(p.place.id)) &&
             (_passage == null || _passage!.placeIds.contains(p.place.id)) &&
             (query.isEmpty || _keys[p.place.id]!.any((k) => k.contains(query))))
           p,
@@ -369,14 +442,17 @@ class _PlacesPageState extends State<PlacesPage> {
             placePin(p.location, label: p.place.name, id: p.place.id),
       for (final p in shown)
         if (
-        // A passage's regions are among its places, and so are Eden's.
+        // A passage's regions are among its places, and so are Eden's and
+        // the nations'.
         _passage != null ||
             _preFlood ||
+            _nations ||
             _kinds.contains(PlaceKindFilter.regions) ||
             PlaceKindFilter.of(p.location.kind) != PlaceKindFilter.regions)
           // Among all kinds, the seas' outlines would cover the map: a
           // place's ground is drawn once its kind is chosen. Eden's few
-          // places have no seas, so their lands are drawn as ground.
+          // places have no seas, so their lands are drawn as ground; the
+          // nations' lands are many and overlap, so each is a pin.
           _kinds.isEmpty && !_preFlood
               ? placePin(
                   PlaceLocationEntry(
@@ -811,7 +887,23 @@ class _PlacesPageState extends State<PlacesPage> {
                       'Eden on Mount Aragats, its four rivers before the '
                       'flood, and where the ark came to rest',
                   selected: _preFlood,
-                  onSelected: (on) => setState(() => _preFlood = on),
+                  onSelected: (on) => setState(() {
+                    _preFlood = on;
+                    if (on) _nations = false;
+                  }),
+                ),
+                FilterChip(
+                  key: const ValueKey('places-nations'),
+                  avatar: const Icon(Icons.public_outlined),
+                  label: const Text('Table of the nations'),
+                  tooltip:
+                      'The lands of the peoples descended from Noah\'s sons '
+                      '(Genesis 10)',
+                  selected: _nations,
+                  onSelected: (on) => setState(() {
+                    _nations = on;
+                    if (on) _preFlood = false;
+                  }),
                 ),
               ],
             ],

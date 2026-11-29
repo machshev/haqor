@@ -291,6 +291,41 @@ void main() {
     },
   );
 
+  testWidgets('the table of the nations shows the lands of Noah\'s sons', (
+    tester,
+  ) async {
+    await _pumpPlaces(
+      tester,
+      more: [
+        _place(3429, 'Eden', kind: 'mountain'),
+        _place(
+          3784,
+          'Media',
+          kind: 'region',
+          area: const [
+            [46, 33, 50, 33, 50, 37],
+          ],
+        ),
+        _place(3857, 'Nineveh'),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('places-nations')));
+    await tester.pumpAndSettle();
+    expect(_listed(tester), ['Media', 'Nineveh']);
+    final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
+    // The lands are pins: their grounds overlap too much to draw.
+    expect(map.pins.map((p) => p.label), ['Media', 'Nineveh']);
+    expect(map.pins.first.area, isEmpty);
+
+    // Eden and the ark is another view, not a narrowing of this one.
+    await tester.tap(find.byKey(const ValueKey('places-pre-flood')));
+    await tester.pumpAndSettle();
+    expect(_listed(tester), ['Eden']);
+    await tester.tap(find.byKey(const ValueKey('places-nations')));
+    await tester.pumpAndSettle();
+    expect(_listed(tester), ['Media', 'Nineveh']);
+  });
+
   testWidgets('the most named come first when asked', (tester) async {
     await _pumpPlaces(tester);
     await tester.tap(find.byKey(const ValueKey('places-kinds')));
