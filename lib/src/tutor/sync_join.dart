@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import '../boot_failure.dart';
@@ -107,25 +106,6 @@ String? syncServerProblem(String server) {
 String? normaliseSyncPin(String pin) {
   final hex = pin.trim().replaceAll(':', '').toLowerCase();
   return RegExp(r'^[0-9a-f]{64}$').hasMatch(hex) ? hex : null;
-}
-
-StreamSubscription<Uri>? _linkSub;
-
-/// Listen for `haqor://join` links opened from a phone camera, a message or a
-/// browser, and offer to join with each one. Native only: the browser build
-/// does not sync.
-void listenForSyncJoinLinks() {
-  if (!progressSyncSupported || _linkSub != null) return;
-  try {
-    _linkSub = AppLinks().uriLinkStream.listen(
-      (uri) => unawaited(offerSyncJoin(uri.toString())),
-      onError: (Object error) => debugPrint('join link error: $error'),
-    );
-  } catch (error) {
-    // A platform without a link handler simply never offers joining this
-    // way; pasting the link in sync settings still works.
-    debugPrint('join links unavailable: $error');
-  }
 }
 
 /// Ask before replacing this device's sync settings with `text`'s. Returns

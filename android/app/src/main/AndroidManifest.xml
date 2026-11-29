@@ -35,6 +35,15 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="haqor" android:host="join"/>
             </intent-filter>
+            <!-- Shared links to the web app (https://machshev.github.io/haqor/#/…)
+                 open here instead, verified by the App Links statement at
+                 https://machshev.github.io/.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="machshev.github.io" android:pathPrefix="/haqor"/>
+            </intent-filter>
             <!-- app_links handles those links; Flutter's own deep linking
                  would instead try to open them as a navigator route. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>

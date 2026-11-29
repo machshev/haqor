@@ -8,6 +8,7 @@ import 'src/app_update_ui.dart';
 import 'src/app_settings.dart';
 import 'src/boot_failure.dart';
 import 'src/boot_status.dart';
+import 'src/deep_links.dart';
 import 'src/tutor/sync_join.dart';
 
 Future<void> main() async {
@@ -27,8 +28,10 @@ Future<void> main() async {
     rethrow;
   }
   await loadThemeMode();
+  // Before the app is drawn: on the web the link is the page's own address,
+  // which the first frame rewrites.
+  listenForLinks();
   runApp(Haqor(home: home));
-  listenForSyncJoinLinks();
   unawaited(checkForUpdatesOnStartup());
   // The boot screen stays up until something has actually been drawn; taking it
   // down any earlier trades a described wait for a blank one.
@@ -65,6 +68,15 @@ class Haqor extends StatelessWidget {
           useMaterial3: true,
         ),
         home: home,
+        // Always start at home. On the web a shared link's fragment
+        // (`#/Gen.1.1-3`) would otherwise be taken as a route to push;
+        // listenForLinks opens what it names instead.
+        onGenerateInitialRoutes: (_) => [
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: Navigator.defaultRouteName),
+            builder: (_) => home,
+          ),
+        ],
       ),
     );
   }

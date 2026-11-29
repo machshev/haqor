@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'bible_data.dart';
-import 'element_ref.dart';
 import 'study_workspace.dart';
 
 /// Where shared links point: the official web app. The Android app claims
@@ -16,8 +13,9 @@ final kShareBase = Uri.parse('https://machshev.github.io/haqor/');
 /// The element is carried in the fragment, so GitHub Pages serves the web
 /// app's one page whatever the element, and the web app reads it from there.
 /// A passage reads as its reference (`#/Gen.1.1-3`, `#/Ps.23`); any other
-/// element as its kind and id, with the label to show and the data the kind
-/// needs to open it (`#/name/1234?l=Shiphrah&d={...}`).
+/// element as its kind and id, with its label and detail to show before the
+/// app has looked it up (`#/name/1234?l=Shiphrah`). [ElementRef.fromKey]
+/// rebuilds the rest from the kind and id.
 Uri elementLink(ElementRef element) =>
     kShareBase.replace(fragment: elementFragment(element));
 
@@ -29,14 +27,11 @@ String elementFragment(ElementRef element) {
   if (passage != null) return '/${passageLinkPath(passage)}';
   final query = <String, String>{
     if (element.label != element.id) 'l': element.label,
-    if (element.detail.isNotEmpty) 't': element.detail,
-    if (element.data.isNotEmpty) 'd': jsonEncode(element.data),
+    if (element.detail.isNotEmpty) 'd': element.detail,
   };
   final path =
       '/${Uri.encodeComponent(element.kind)}/${Uri.encodeComponent(element.id)}';
-  return query.isEmpty
-      ? path
-      : '$path?${Uri(queryParameters: query).query}';
+  return query.isEmpty ? path : '$path?${Uri(queryParameters: query).query}';
 }
 
 /// The element a link made by [elementLink] opens, or null when [uri] is not
@@ -56,7 +51,9 @@ ElementRef? elementFromLink(Uri uri) {
 ElementRef? elementFromFragment(String fragment) {
   if (!fragment.startsWith('/')) return null;
   final queryAt = fragment.indexOf('?');
-  final path = queryAt < 0 ? fragment.substring(1) : fragment.substring(1, queryAt);
+  final path = queryAt < 0
+      ? fragment.substring(1)
+      : fragment.substring(1, queryAt);
   final query = queryAt < 0
       ? const <String, String>{}
       : _queryParameters(fragment.substring(queryAt + 1));
@@ -69,27 +66,12 @@ ElementRef? elementFromFragment(String fragment) {
   if (parts.length != 2) return null;
   final kind = _decode(parts[0]), id = _decode(parts[1]);
   if (kind == null || kind.isEmpty || id == null || id.isEmpty) return null;
-  Map<String, Object?> data = const {};
-  final encoded = query['d'];
-  if (encoded != null) {
-    try {
-      final decoded = jsonDecode(encoded);
-      if (decoded is! Map) return null;
-      data = {
-        for (final e in decoded.entries)
-          if (e.key is String) e.key as String: e.value,
-      };
-    } on FormatException {
-      return null;
-    }
-  }
-  return ElementRef.fromJson({
-    'kind': kind,
-    'id': id,
-    'label': query['l'] ?? id,
-    'detail': query['t'] ?? '',
-    'data': data,
-  });
+  return ElementRef.fromKey(
+    kind,
+    id,
+    label: query['l'] ?? '',
+    detail: query['d'] ?? '',
+  );
 }
 
 // --- passages ---------------------------------------------------------------
@@ -98,7 +80,7 @@ ElementRef? elementFromFragment(String fragment) {
 /// `Ps.23` for a whole chapter, and `Gen.1.3@2-4` for words 2–4 of a verse
 /// (`@` with the passage's word indices, from 0).
 String passageLinkPath(StudyPassage passage) {
-  final book = kEnglishBookAbbreviations[passage.bookIndex];
+  final book = kEnglishBookAbbreviations[passage.bookIndex].replaceAll(' ', '');
   if (passage.wholeChapter) return '$book.${passage.chapter}';
   final buffer = StringBuffer('$book.${passage.chapter}.${passage.verse}');
   if (passage.lastChapter != passage.chapter) {
@@ -160,7 +142,7 @@ StudyPassage? passageFromLinkPath(String path) {
 
 final Map<String, int> _bookByAbbreviation = {
   for (final (i, abbreviation) in kEnglishBookAbbreviations.indexed)
-    abbreviation.toLowerCase(): i,
+    abbreviation.replaceAll(' ', '').toLowerCase(): i,
 };
 
 String? _decode(String part) {
@@ -178,3 +160,11 @@ Map<String, String> _queryParameters(String query) {
     return const {};
   }
 }
+
+/// Whether [element] can be shared: one that a link can open on another
+/// device. The reader's own commentary notes and studies live on this device
+/// alone.
+bool isShareable(ElementRef element) => switch (element.knownKind) {
+  null || ElementKind.commentary || ElementKind.study => false,
+  _ => true,
+};

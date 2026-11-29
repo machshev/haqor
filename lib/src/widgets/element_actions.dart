@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../commentary.dart';
 import '../element_hub.dart';
+import '../element_link.dart';
+import '../element_share.dart';
 import 'commentary_view.dart';
 import 'markdown_note.dart';
 
@@ -90,6 +92,25 @@ class ElementActions extends StatelessWidget {
                   icon: const Icon(Icons.add_link, size: 18),
                   label: const Text('Link to a note'),
                 ),
+              if (isShareable(element)) ...[
+                if (element.knownKind == ElementKind.passage)
+                  TextButton.icon(
+                    key: ValueKey('element-copy-${element.key}'),
+                    style: buttonStyle,
+                    onPressed: () => copyElement(element),
+                    icon: const Icon(Icons.copy, size: 18),
+                    label: const Text('Copy'),
+                  ),
+                Builder(
+                  builder: (context) => TextButton.icon(
+                    key: ValueKey('element-share-${element.key}'),
+                    style: buttonStyle,
+                    onPressed: () => shareElement(context, element),
+                    icon: const Icon(Icons.share, size: 18),
+                    label: const Text('Share'),
+                  ),
+                ),
+              ],
             ],
           ),
           for (final note in notes)
@@ -127,14 +148,27 @@ class _OpenComment extends _CommentChoice {
   final CommentaryNote note;
 }
 
+class _ToggleStudy extends _CommentChoice {
+  const _ToggleStudy();
+}
+
 /// The commentary on an element, for a row too small for [ElementActions]:
 /// an icon, filled with a count when there are notes, whose menu adds a
-/// note, links the element to one, or opens one of those on it. Shows
-/// nothing without a reader's [elementHub].
+/// note, links the element to one, or opens one of those on it; and with
+/// [study], bookmarks it in the study. Shows nothing without a reader's
+/// [elementHub].
 class ElementCommentButton extends StatelessWidget {
-  const ElementCommentButton({super.key, required this.element});
+  const ElementCommentButton({
+    super.key,
+    required this.element,
+    this.study = true,
+  });
 
   final ElementRef element;
+
+  /// Whether the menu bookmarks it too: left out where the row has its own
+  /// bookmark.
+  final bool study;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<ElementHub?>(
@@ -173,6 +207,7 @@ class ElementCommentButton extends StatelessWidget {
                 note,
                 CommentaryAction.edit,
               ),
+              _ToggleStudy() => hub.toggleStudy(element),
             },
             itemBuilder: (_) => [
               for (final note in notes)
@@ -201,6 +236,22 @@ class ElementCommentButton extends StatelessWidget {
                   child: ListTile(
                     leading: Icon(Icons.add_link),
                     title: Text('Link to a note'),
+                  ),
+                ),
+              if (study)
+                PopupMenuItem(
+                  value: const _ToggleStudy(),
+                  child: ListTile(
+                    leading: Icon(
+                      hub.isInStudy(element)
+                          ? Icons.bookmark_remove_outlined
+                          : Icons.bookmark_add_outlined,
+                    ),
+                    title: Text(
+                      hub.isInStudy(element)
+                          ? 'Remove from ${hub.studyName?.call() ?? 'study'}'
+                          : 'Add to ${hub.studyName?.call() ?? 'study'}',
+                    ),
                   ),
                 ),
             ],
