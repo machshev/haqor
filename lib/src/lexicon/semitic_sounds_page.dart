@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../element_ref.dart';
+import '../widgets/element_actions.dart';
 import 'haqor_lexicon_view.dart';
 
 /// The Semitic sound correspondences: which older consonants sit behind each
@@ -53,6 +55,14 @@ class SemiticSoundsPage extends StatelessWidget {
             Text(
               'Semitic sound correspondences',
               style: text.headlineMedium?.copyWith(fontFamily: 'Cardo'),
+            ),
+            ElementActions(
+              element: ElementRef.reference(
+                page: 'sounds',
+                label: 'Semitic sound correspondences',
+                detail: 'Reference',
+              ),
+              padding: const EdgeInsets.only(top: 4),
             ),
             const SizedBox(height: 12),
             para(

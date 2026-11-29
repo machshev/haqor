@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../element_ref.dart';
 import '../external_link.dart';
+import '../widgets/element_actions.dart';
 
 /// Douglas Petrovich's reconstruction of the earliest alphabet: for each of
 /// the 22 Hebrew letters, the Egyptian hieroglyph he takes as its exemplar,
@@ -42,6 +44,14 @@ class EarlyAlphabetPage extends StatelessWidget {
                 Text(
                   'Hebrew’s first letters',
                   style: text.headlineMedium?.copyWith(fontFamily: 'Cardo'),
+                ),
+                ElementActions(
+                  element: ElementRef.reference(
+                    page: 'alphabet',
+                    label: 'The earliest alphabet',
+                    detail: 'Reference',
+                  ),
+                  padding: const EdgeInsets.only(top: 4),
                 ),
                 const SizedBox(height: 12),
                 para(
@@ -413,6 +423,14 @@ class _LetterCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(letter.name, style: text.titleMedium),
+                ElementCommentButton(
+                  element: ElementRef.reference(
+                    page: 'alphabet',
+                    card: letter.letter,
+                    label: '${letter.letter} ${letter.name}',
+                    detail: 'The earliest alphabet',
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 6),

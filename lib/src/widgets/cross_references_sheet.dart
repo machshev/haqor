@@ -1000,6 +1000,7 @@ class _CrossReferencesPanelState extends State<CrossReferencesPanel> {
                     ),
                   ),
                   ElementCommentButton(
+                    study: false,
                     element: ElementRef.link(
                       (
                         bookIndex: widget.book - 1,
@@ -1698,6 +1699,7 @@ class _VerseLinksState extends State<_VerseLinks> {
                   ),
                 ),
                 ElementCommentButton(
+                  study: false,
                   element: ElementRef.link(
                     (
                       bookIndex: widget.book - 1,

@@ -43,7 +43,10 @@ import 'widgets/passage_picking.dart';
 import 'widgets/bible_timeline_page.dart';
 import 'widgets/places_page.dart';
 import 'widgets/apologetics_page.dart';
+import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_review_page.dart';
+import 'lexicon/semitic_sounds_page.dart';
+import 'tutor/concept_reference.dart';
 import 'reference_page.dart';
 import 'widgets/archaeology_page.dart';
 import 'widgets/outlines_page.dart';
@@ -5065,7 +5068,19 @@ class _ReaderSessionState extends State<_ReaderSession>
           _openStudyWord(StudyWord(root: root, surface: root));
         }
       case ElementKind.reference:
-        ReferencePage.open(context, onNavigateToPassage: verse);
+        final Widget? page = switch (element.data['page']) {
+          'concept' => const ConceptReferencePage(),
+          'sounds' => SemiticSoundsPage(onNavigateToPassage: verse),
+          'alphabet' => const EarlyAlphabetPage(),
+          _ => null,
+        };
+        if (page == null) {
+          ReferencePage.open(context, onNavigateToPassage: verse);
+        } else {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => page));
+        }
       case ElementKind.commentary:
         final note = widget.commentaryStore.byId(element.id);
         if (note != null) _editCommentary(note);

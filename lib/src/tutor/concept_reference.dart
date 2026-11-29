@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:rinf/rinf.dart';
 
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
 import '../request_failure.dart';
+import '../widgets/element_actions.dart';
 import 'alphabet_data.dart';
 import 'intro_content.dart';
 
@@ -214,7 +216,19 @@ class _ConceptTile extends StatelessWidget {
               ),
         title: Text(_title, style: theme.textTheme.titleMedium),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [_body(context)],
+        children: [
+          _body(context),
+          ElementActions(
+            element: ElementRef.reference(
+              page: 'concept',
+              card: '${card.kind}:${card.key}',
+              label: _title,
+              detail: 'Tutor reference',
+            ),
+            compact: true,
+            padding: const EdgeInsets.only(top: 8),
+          ),
+        ],
       ),
     );
   }
