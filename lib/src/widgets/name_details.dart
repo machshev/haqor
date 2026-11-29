@@ -106,7 +106,7 @@ class NameBookmarks {
 }
 
 /// What a link says the other is, in the singular.
-String _relationLabel(String relation) => switch (relation) {
+String nameRelationLabel(String relation) => switch (relation) {
   'father' => 'Father',
   'mother' => 'Mother',
   'sibling' => 'Siblings',
@@ -417,110 +417,183 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             : const Center(child: Text('Nothing is known of this name.')),
       );
     }
-    final tabs = [
-      const Tab(text: 'About'),
-      if (info.verses.isNotEmpty) Tab(text: 'Verses (${info.verses.length})'),
-      if (info.events.isNotEmpty) Tab(text: 'Timeline (${info.events.length})'),
-    ];
-    final views = [
-      _about(context, info),
-      if (info.verses.isNotEmpty) _verses(context, info),
-      if (info.events.isNotEmpty) _timeline(context, info),
-    ];
-    if (tabs.length == 1) {
-      return Scaffold(appBar: _appBar(info), body: views.single);
+    final sections = _sections(context, info);
+    if (sections.length == 1) {
+      return Scaffold(appBar: _appBar(info), body: sections.single.view);
     }
     return DefaultTabController(
-      length: tabs.length,
+      length: sections.length,
       child: Scaffold(
-        appBar: _appBar(info, bottom: TabBar(tabs: tabs, isScrollable: true)),
-        body: TabBarView(children: views),
+        appBar: _appBar(
+          info,
+          bottom: TabBar(
+            tabs: [for (final s in sections) Tab(text: s.label)],
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+          ),
+        ),
+        body: TabBarView(children: [for (final s in sections) s.view]),
       ),
     );
   }
 
-  PreferredSizeWidget _appBar(
-    NameEntityInfo? info, {
-    PreferredSizeWidget? bottom,
-  }) => AppBar(
-    title: Text(info?.summary.name ?? widget.title ?? ''),
-    bottom: bottom,
-    actions: [
-      if (widget.bookmarks case final bookmarks?)
-        if (info != null && info.found)
-          bookmarks.isBookmarked(info.summary.id)
-              ? IconButton(
-                  tooltip: 'Remove from the study',
-                  icon: const Icon(Icons.bookmark),
-                  onPressed: () => _toggleBookmark(bookmarks, info.summary),
-                )
-              : IconButton(
-                  tooltip: 'Bookmark in the study',
-                  icon: const Icon(Icons.bookmark_border),
-                  onPressed: () => _toggleBookmark(bookmarks, info.summary),
-                ),
-    ],
-  );
-
-  /// The side margin keeping a readable measure on a wide window.
-  double _side(BuildContext context) =>
-      20 + math.max(0.0, (MediaQuery.sizeOf(context).width - 760) / 2);
-
-  TextStyle? _heading(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.textTheme.titleSmall?.copyWith(
-      color: theme.colorScheme.primary,
-    );
-  }
-
-  Widget _footnote(BuildContext context, String text) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+  /// The page's tabs: an overview, then one for each thing known of it.
+  List<_Section> _sections(BuildContext context, NameEntityInfo info) {
+    final person = info.summary.kind == 'person';
+    final linkGroups = _linkGroups(info);
+    final places = [
+      if (info.locations.isNotEmpty)
+        _Section(_SectionKey.where, 'Where', _where(context, info)),
+      if (info.text.isNotEmpty)
+        _Section(_SectionKey.text, 'In the text', _text(context, info)),
+      if (linkGroups.isNotEmpty)
+        _Section(
+          _SectionKey.links,
+          person ? 'Family' : 'Links',
+          _links(context, linkGroups),
+        ),
+      if (info.artifacts.isNotEmpty)
+        _Section(
+          _SectionKey.finds,
+          'Finds (${info.artifacts.length})',
+          _finds(context, info),
+        ),
+      if (info.verses.isNotEmpty)
+        _Section(
+          _SectionKey.verses,
+          'Verses (${info.verses.length})',
+          _verses(context, info),
+        ),
+      if (info.events.isNotEmpty)
+        _Section(
+          _SectionKey.timeline,
+          'Timeline (${info.events.length})',
+          _timeline(context, info),
+        ),
+      if (info.forms.isNotEmpty)
+        _Section(
+          _SectionKey.forms,
+          'Forms (${info.forms.length})',
+          _forms(context, info),
+        ),
+    ];
+    final tabs = [for (final s in places) s.key];
+    return [
+      _Section(
+        _SectionKey.overview,
+        'Overview',
+        // Beneath the tab controller, so its links can switch tabs.
+        Builder(
+          builder: (context) => _overview(context, info, linkGroups, tabs),
         ),
       ),
+      ...places,
+    ];
+  }
+
+  Map<String, List<NameLinkEntry>> _linkGroups(NameEntityInfo info) {
+    final groups = <String, List<NameLinkEntry>>{};
+    for (final link in info.links) {
+      groups.putIfAbsent(link.relation, () => []).add(link);
+    }
+    return groups;
+  }
+
+  /// A tab's page: a list at a readable measure.
+  Widget _page(BuildContext context, List<Widget> children) {
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final side = _side(context);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(side, 8, side, 24 + bottom),
+      children: children,
     );
   }
 
-  /// Who or what it is: where a place was, what the text says, its family
-  /// and other links, and the forms of its name.
-  Widget _about(BuildContext context, NameEntityInfo info) {
+  Widget _section(BuildContext context, String title, List<Widget> children) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: _heading(context)),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      );
+
+  List<PlaceImageEntry> _photos(NameEntityInfo info) => [
+    for (final image in info.images)
+      if (!image.view) image,
+  ];
+
+  /// Who or what it is at a glance: its kind and description, what its name
+  /// means, a map of a place, the first of what the text says, its nearest
+  /// links, and how much each tab holds, each going to its tab.
+  Widget _overview(
+    BuildContext context,
+    NameEntityInfo info,
+    Map<String, List<NameLinkEntry>> linkGroups,
+    List<_SectionKey> tabs,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final summary = info.summary;
-    final heading = _heading(context);
-    Widget section(String title, List<Widget> children) => Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: heading),
-          const SizedBox(height: 8),
-          ...children,
-        ],
-      ),
-    );
-
     final kind = [
       if (info.category.isNotEmpty) info.category,
       if (summary.origin.isNotEmpty) summary.origin,
     ].join(' · ');
-    final linkGroups = <String, List<NameLinkEntry>>{};
-    for (final link in info.links) {
-      linkGroups.putIfAbsent(link.relation, () => []).add(link);
+    final textLines = info.text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    void go(_SectionKey key) {
+      final i = tabs.indexOf(key);
+      if (i >= 0) DefaultTabController.maybeOf(context)?.animateTo(i + 1);
     }
-    final photos = [
-      for (final image in info.images)
-        if (!image.view) image,
-    ];
-    final bottom = MediaQuery.viewPaddingOf(context).bottom;
-    final side = _side(context);
 
-    final head = <Widget>[
+    final newTestament = info.verses.where((v) => v.book >= 40).length;
+    final counts = <(_SectionKey, IconData, String)>[
+      if (info.verses.isNotEmpty)
+        (
+          _SectionKey.verses,
+          Icons.format_quote_outlined,
+          [
+            if (summary.occurrences > 0 || newTestament == 0)
+              mentionsLabel(summary.occurrences),
+            if (newTestament > 0)
+              newTestamentLabel(newTestament, alone: summary.occurrences == 0),
+          ].join(' · '),
+        ),
+      if (info.events.isNotEmpty)
+        (
+          _SectionKey.timeline,
+          Icons.timeline,
+          info.events.length == 1
+              ? 'In 1 event of the Bible timeline'
+              : 'In ${info.events.length} events of the Bible timeline',
+        ),
+      if (info.artifacts.isNotEmpty)
+        (
+          _SectionKey.finds,
+          Icons.account_balance_outlined,
+          info.artifacts.length == 1
+              ? 'Attested by ${info.artifacts.single.name}'
+              : 'Attested by ${info.artifacts.length} finds',
+        ),
+      if (info.forms.isNotEmpty)
+        (
+          _SectionKey.forms,
+          Icons.translate,
+          info.forms.length == 1
+              ? 'Written 1 way'
+              : 'Written ${info.forms.length} ways',
+        ),
+    ];
+    final photos = _photos(info);
+
+    return _page(context, [
       Row(
         children: [
           Icon(nameKindIcon(summary.kind), color: scheme.primary),
@@ -570,114 +643,271 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       ],
       if (info.locations.isNotEmpty) ...[
         const SizedBox(height: 16),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 260,
-            child: PlaceMap(
-              basemap: widget.basemap,
-              pins: [
-                for (final (i, location) in info.locations.indexed)
-                  placePin(
-                    location,
-                    label: i == 0 ? summary.name : '',
-                    primary: i == 0,
-                  ),
-              ],
+        _map(info, height: 220),
+        if (info.locations.first.label.isNotEmpty || photos.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => go(_SectionKey.where),
+              icon: const Icon(Icons.place_outlined, size: 18),
+              label: Text(
+                [
+                  if (info.locations.first.label.isNotEmpty)
+                    info.locations.first.label
+                  else
+                    'Where it was',
+                  if (info.locations.length > 1)
+                    '${info.locations.length - 1} other '
+                        'site${info.locations.length == 2 ? '' : 's'}',
+                  if (photos.isNotEmpty)
+                    '${photos.length} photo${photos.length == 1 ? '' : 's'}',
+                ].join(' · '),
+              ),
             ),
           ),
-        ),
-        if (photos.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          PlacePhotoStrip(
-            photos: photos,
-            siteLabel: (i) =>
-                i < info.locations.length ? info.locations[i].label : '',
-          ),
-        ],
-        section('Where it was', [
-          for (final (i, location) in info.locations.indexed)
-            _LocationRow(
-              location: location,
-              likeliest: i == 0,
-              views: [
-                for (final image in info.images)
-                  if (image.view && image.location == i) image,
-              ],
-            ),
-        ]),
       ],
-      if (info.text.isNotEmpty)
-        section('In the text', [
-          for (final line in info.text.split('\n'))
+      if (textLines.isNotEmpty)
+        _section(context, 'In the text', [
+          for (final line in textLines.take(2))
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(line, style: theme.textTheme.bodyMedium),
             ),
-        ]),
-      for (final MapEntry(key: relation, value: links) in linkGroups.entries)
-        section(_relationLabel(relation), [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final link in links)
-                ActionChip(
-                  avatar: Icon(nameKindIcon(link.other.kind), size: 18),
-                  label: Text(
-                    [
-                      link.other.name,
-                      if (_flagLabel(link.flag) case final flag?) '($flag)',
-                    ].join(' '),
-                  ),
-                  tooltip: link.other.description.isEmpty
-                      ? null
-                      : link.other.description,
-                  onPressed: () => _openOther(link.other),
-                ),
-            ],
-          ),
-        ]),
-      if (info.artifacts.isNotEmpty)
-        section('Attested by', [
-          for (final artifact in info.artifacts)
-            _ArtifactRow(
-              artifact: artifact,
-              entity: summary.id,
-              onOpen: () => _openArtifact(info, artifact),
+          if (textLines.length > 2)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => go(_SectionKey.text),
+                child: Text('Read all ${textLines.length} lines'),
+              ),
             ),
         ]),
-      if (info.forms.isNotEmpty)
-        section('Forms of the name', [
-          for (final form in info.forms)
-            _FormRow(form: form, onOpen: () => _openForm(form)),
+      if (linkGroups.isNotEmpty)
+        _section(context, summary.kind == 'person' ? 'Family' : 'Links', [
+          for (final MapEntry(key: relation, value: links)
+              in linkGroups.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${nameRelationLabel(relation)}  ',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                    TextSpan(
+                      text: links.length <= 5
+                          ? links.map((l) => l.other.name).join(', ')
+                          : '${links.take(4).map((l) => l.other.name).join(', ')} '
+                                'and ${links.length - 4} more',
+                    ),
+                  ],
+                ),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => go(_SectionKey.links),
+              child: Text(
+                summary.kind == 'person' ? 'Open the family' : 'Open the links',
+              ),
+            ),
+          ),
         ]),
-    ];
-    final foot = Padding(
+      if (counts.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        for (final (key, icon, label) in counts)
+          ListTile(
+            key: ValueKey('name-overview-${key.name}'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Icon(icon, color: scheme.secondary),
+            title: Text(label),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => go(key),
+          ),
+      ],
+      _credits(context, info),
+    ]);
+  }
+
+  Widget _map(NameEntityInfo info, {required double height}) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: SizedBox(
+      height: height,
+      child: PlaceMap(
+        basemap: widget.basemap,
+        pins: [
+          for (final (i, location) in info.locations.indexed)
+            placePin(
+              location,
+              label: i == 0 ? info.summary.name : '',
+              primary: i == 0,
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// Where a place was: the sites proposed, the likeliest first, with
+  /// photographs.
+  Widget _where(BuildContext context, NameEntityInfo info) {
+    final photos = _photos(info);
+    return _page(context, [
+      _map(info, height: 300),
+      if (photos.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        PlacePhotoStrip(
+          photos: photos,
+          siteLabel: (i) =>
+              i < info.locations.length ? info.locations[i].label : '',
+        ),
+      ],
+      _section(context, 'Where it was', [
+        for (final (i, location) in info.locations.indexed)
+          _LocationRow(
+            location: location,
+            likeliest: i == 0,
+            views: [
+              for (final image in info.images)
+                if (image.view && image.location == i) image,
+            ],
+          ),
+      ]),
+      _credits(context, info),
+    ]);
+  }
+
+  /// What the text says of it.
+  Widget _text(BuildContext context, NameEntityInfo info) {
+    final theme = Theme.of(context);
+    return _page(context, [
+      for (final line in info.text.split('\n'))
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text(line, style: theme.textTheme.bodyMedium),
+        ),
+      _footnote(
+        context,
+        "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0)",
+      ),
+    ]);
+  }
+
+  /// Its family, or a place's founders and people, each opening its page.
+  Widget _links(
+    BuildContext context,
+    Map<String, List<NameLinkEntry>> linkGroups,
+  ) => _page(context, [
+    for (final MapEntry(key: relation, value: links) in linkGroups.entries)
+      _section(context, nameRelationLabel(relation), [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final link in links)
+              ActionChip(
+                avatar: Icon(nameKindIcon(link.other.kind), size: 18),
+                label: Text(
+                  [
+                    link.other.name,
+                    if (_flagLabel(link.flag) case final flag?) '($flag)',
+                  ].join(' '),
+                ),
+                tooltip: link.other.description.isEmpty
+                    ? null
+                    : link.other.description,
+                onPressed: () => _openOther(link.other),
+              ),
+          ],
+        ),
+      ]),
+  ]);
+
+  /// The finds that name it or were found there.
+  Widget _finds(BuildContext context, NameEntityInfo info) => _page(context, [
+    for (final artifact in info.artifacts)
+      _ArtifactRow(
+        artifact: artifact,
+        entity: info.summary.id,
+        onOpen: () => _openArtifact(info, artifact),
+      ),
+  ]);
+
+  /// The forms of its name, each opening its word sheet.
+  Widget _forms(BuildContext context, NameEntityInfo info) => _page(context, [
+    for (final form in info.forms)
+      _FormRow(form: form, onOpen: () => _openForm(form)),
+  ]);
+
+  Widget _credits(BuildContext context, NameEntityInfo info) {
+    final photos = _photos(info);
+    return _footnote(
+      context,
+      [
+        'From STEP Bible\'s TIPNR (Tyndale House Cambridge, CC BY 4.0)',
+        if (info.locations.any((l) => l.confidence >= 0))
+          'Locations from OpenBible.info (CC BY 4.0)',
+        // Haqor's own identifications carry a label but no confidence;
+        // TIPNR's positions carry neither.
+        if (info.locations.any((l) => l.confidence < 0 && l.label.isNotEmpty))
+          "Location as Haqor identifies it, in place of OpenBible.info's "
+              '(see About)',
+        if (photos.isNotEmpty)
+          'Photographs from Wikimedia Commons, chosen by OpenBible.info; '
+              'tap one for its credit and licence',
+      ].join('. '),
+    );
+  }
+
+  PreferredSizeWidget _appBar(
+    NameEntityInfo? info, {
+    PreferredSizeWidget? bottom,
+  }) => AppBar(
+    title: Text(info?.summary.name ?? widget.title ?? ''),
+    bottom: bottom,
+    actions: [
+      if (widget.bookmarks case final bookmarks?)
+        if (info != null && info.found)
+          bookmarks.isBookmarked(info.summary.id)
+              ? IconButton(
+                  tooltip: 'Remove from the study',
+                  icon: const Icon(Icons.bookmark),
+                  onPressed: () => _toggleBookmark(bookmarks, info.summary),
+                )
+              : IconButton(
+                  tooltip: 'Bookmark in the study',
+                  icon: const Icon(Icons.bookmark_border),
+                  onPressed: () => _toggleBookmark(bookmarks, info.summary),
+                ),
+    ],
+  );
+
+  /// The side margin keeping a readable measure on a wide window.
+  double _side(BuildContext context) =>
+      20 + math.max(0.0, (MediaQuery.sizeOf(context).width - 760) / 2);
+
+  TextStyle? _heading(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.titleSmall?.copyWith(
+      color: theme.colorScheme.primary,
+    );
+  }
+
+  Widget _footnote(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Text(
-        [
-          'From STEP Bible\'s TIPNR (Tyndale House Cambridge, CC BY 4.0)',
-          if (info.locations.any((l) => l.confidence >= 0))
-            'Locations from OpenBible.info (CC BY 4.0)',
-          // Haqor's own identifications carry a label but no confidence;
-          // TIPNR's positions carry neither.
-          if (info.locations.any((l) => l.confidence < 0 && l.label.isNotEmpty))
-            "Location as Haqor identifies it, in place of OpenBible.info's "
-                '(see About)',
-          if (photos.isNotEmpty)
-            'Photographs from Wikimedia Commons, chosen by OpenBible.info; '
-                'tap one for its credit and licence',
-        ].join('. '),
+        text,
         style: theme.textTheme.bodySmall?.copyWith(
-          color: scheme.onSurfaceVariant,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-    );
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(side, 8, side, 24 + bottom),
-      children: [...head, foot],
     );
   }
 
@@ -1423,7 +1653,7 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
       final other = byId[relation.otherId];
       if (other == null) continue;
       groups
-          .putIfAbsent(_relationLabel(relation.relation), () => [])
+          .putIfAbsent(nameRelationLabel(relation.relation), () => [])
           .add(
             [
               other.name,
@@ -1502,4 +1732,24 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
       onTap: () => _open(person),
     );
   }
+}
+
+/// The tabs of a page of names.
+enum _SectionKey {
+  overview,
+  where,
+  text,
+  links,
+  finds,
+  verses,
+  timeline,
+  forms,
+}
+
+class _Section {
+  const _Section(this.key, this.label, this.view);
+
+  final _SectionKey key;
+  final String label;
+  final Widget view;
 }

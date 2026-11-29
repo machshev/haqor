@@ -132,8 +132,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('a son of Jeroboam.'), findsOneWidget);
-    expect(find.text('Father'), findsOneWidget);
-    expect(find.text('Zechariah, Zachariah'), findsOneWidget);
+    // The overview names the family in brief; the family has its tab.
+    expect(
+      find.textContaining('Father  Jeroboam', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Family'), findsWidgets);
     // A person has no map, and no timeline without events.
     expect(find.byType(PlaceMap), findsNothing);
     expect(find.textContaining('Timeline'), findsNothing);
@@ -149,7 +153,10 @@ void main() {
     await tester.pump();
     expect(bookmarked, isEmpty);
     expect(find.byTooltip('Bookmark in the study'), findsOneWidget);
-    // A form of the name links to its word sheet.
+    // A form of the name, on its tab, links to its word sheet.
+    await tester.tap(find.text('Forms (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zechariah, Zachariah'), findsOneWidget);
     expect(find.byTooltip('Open the word'), findsOneWidget);
 
     // The verses have a tab of their own.
@@ -182,8 +189,9 @@ void main() {
     await tester.tap(find.byType(OccurrenceVerseRow).last);
     expect(navigated, [(10, 15, 8)]);
 
-    await tester.tap(find.text('About'));
+    await tester.tap(find.widgetWithText(Tab, 'Family'));
     await tester.pumpAndSettle();
+    expect(find.text('Father'), findsOneWidget);
     await tester.tap(find.widgetWithText(ActionChip, 'Jeroboam'));
     // The relative's page waits on its own reply, so it never settles.
     await tester.pump();
@@ -348,6 +356,9 @@ void main() {
     expect(map.pins, hasLength(2));
     expect(map.pins.first.primary, isTrue);
     expect(map.pins.last.primary, isFalse);
+    // The overview maps it; the sites are listed on their tab.
+    await tester.tap(find.widgetWithText(Tab, 'Where'));
+    await tester.pumpAndSettle();
     expect(find.text('Tell el-Muqayyar'), findsOneWidget);
     expect(find.text('settlement · 70% confident'), findsOneWidget);
     expect(find.text('Urfa'), findsOneWidget);
@@ -417,6 +428,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.widgetWithText(Tab, 'Where'));
+    await tester.pumpAndSettle();
     // Photos only in the strip: the view is a link.
     expect(find.byType(PlacePhotoStrip), findsOneWidget);
     expect(find.text('ruins at Tel Lachish'), findsOneWidget);
@@ -533,7 +546,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Attested by'), 200);
+    // The overview counts the finds; they are listed on their tab.
+    expect(find.text('Attested by 2 finds'), findsOneWidget);
+    await tester.tap(find.text('Attested by 2 finds'));
+    await tester.pumpAndSettle();
     expect(find.text('Royal bulla of Hezekiah'), findsOneWidget);
     // The row gives how it names him, not his father.
     expect(find.text('c. 710 BC · His own seal.'), findsOneWidget);
@@ -592,7 +608,8 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Attested by'), 200);
+    await tester.tap(find.widgetWithText(Tab, 'Finds (1)'));
+    await tester.pumpAndSettle();
     expect(find.text("c. 840 BC · Named as Mesha's city."), findsOneWidget);
   });
 

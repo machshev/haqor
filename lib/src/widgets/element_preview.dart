@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../bible_data.dart';
 import '../element_ref.dart';
 import '../element_share.dart';
 import 'element_icon.dart';
+import 'element_summary.dart';
 
 /// The most verses a passage's preview shows; a longer one ends in "…".
 const _previewVerses = 8;
@@ -21,6 +23,7 @@ Future<void> showElementPreview(
   ValueChanged<ElementRef>? onOpen,
   bool useEnglishBookNames = true,
   PreviewVerseFetch? fetchVerses,
+  ElementSummaryFetch? fetchSummary,
 }) => showDialog<void>(
   context: context,
   builder: (_) => ElementPreviewDialog(
@@ -28,6 +31,7 @@ Future<void> showElementPreview(
     onOpen: onOpen,
     useEnglishBookNames: useEnglishBookNames,
     fetchVerses: fetchVerses,
+    fetchSummary: fetchSummary,
   ),
 );
 
@@ -38,12 +42,17 @@ class ElementPreviewDialog extends StatefulWidget {
     this.onOpen,
     this.useEnglishBookNames = true,
     this.fetchVerses,
+    this.fetchSummary,
   });
 
   final ElementRef element;
   final ValueChanged<ElementRef>? onOpen;
   final bool useEnglishBookNames;
   final PreviewVerseFetch? fetchVerses;
+
+  /// How the summary of anything but a passage or a link is fetched: by
+  /// default [fetchElementSummary].
+  final ElementSummaryFetch? fetchSummary;
 
   @override
   State<ElementPreviewDialog> createState() => _ElementPreviewDialogState();
@@ -64,6 +73,44 @@ class _ElementPreviewDialogState extends State<ElementPreviewDialog> {
           _passage.bookIndex,
           _allVerses.take(_previewVerses).toList(),
         );
+
+  /// A link's two verses, each under its reference.
+  late final Future<List<(String, List<SharedVerse>)>>? _linkVerses = () {
+    final ends = widget.element.linkVerses;
+    if (ends == null) return null;
+    final fetch = widget.fetchVerses ?? fetchSharedVerses;
+    return Future.wait([
+      for (final v in [ends.$1, ends.$2])
+        fetch(v.bookIndex, [(v.chapter, v.verse)]).then(
+          (verses) => (
+            '${bookDisplayName(v.bookIndex, useEnglish: widget.useEnglishBookNames)} '
+                '${v.chapter}:${v.verse}',
+            verses,
+          ),
+        ),
+    ]);
+  }();
+
+  /// What is known of anything else; null when the core has nothing more
+  /// than its label and detail, or could not be asked.
+  late final Future<ElementSummary?>? _summary =
+      _passage != null || _linkVerses != null
+      ? null
+      : _safely(
+          () => (widget.fetchSummary ?? defaultElementSummaryFetch)(
+            widget.element,
+          ),
+        );
+
+  static Future<ElementSummary?> _safely(
+    Future<ElementSummary?> Function() fetch,
+  ) async {
+    try {
+      return await fetch();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Whether a run of verses crosses chapters, so each is numbered with its
   /// chapter.
@@ -119,6 +166,62 @@ class _ElementPreviewDialogState extends State<ElementPreviewDialog> {
     );
   }
 
+  static const _loading = SizedBox(
+    height: 60,
+    child: Center(child: CircularProgressIndicator()),
+  );
+
+  /// A link's two verses, or anything else's summary, with its detail
+  /// standing in while it comes and where nothing more is known.
+  Widget _other(BuildContext context) {
+    final theme = Theme.of(context);
+    final detail = widget.element.detail;
+    final fallback = Text(
+      detail.isEmpty ? 'Open it to see more.' : detail,
+      style: theme.textTheme.bodyMedium,
+    );
+    if (_linkVerses case final link?) {
+      return FutureBuilder(
+        future: link,
+        builder: (context, snapshot) => switch (snapshot) {
+          AsyncSnapshot(:final data?) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (detail.isNotEmpty) ...[fallback, const SizedBox(height: 12)],
+              for (final (label, verses) in data) ...[
+                Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _passageText(context, verses),
+              ],
+            ],
+          ),
+          AsyncSnapshot(hasError: true) => const Text(
+            'Could not load the verses.',
+          ),
+          _ => _loading,
+        },
+      );
+    }
+    return FutureBuilder<ElementSummary?>(
+      future: _summary,
+      builder: (context, snapshot) => switch (snapshot) {
+        AsyncSnapshot(connectionState: ConnectionState.done, :final data)
+            when data != null && !data.isEmpty =>
+          ElementSummaryView(summary: data),
+        AsyncSnapshot(connectionState: ConnectionState.done) => fallback,
+        _ => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (detail.isNotEmpty) fallback, _loading],
+        ),
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -142,12 +245,7 @@ class _ElementPreviewDialogState extends State<ElementPreviewDialog> {
         width: 480,
         child: SingleChildScrollView(
           child: verses == null
-              ? Text(
-                  element.detail.isEmpty
-                      ? 'Open it to see more.'
-                      : element.detail,
-                  style: theme.textTheme.bodyMedium,
-                )
+              ? _other(context)
               : FutureBuilder<List<SharedVerse>>(
                   future: verses,
                   builder: (context, snapshot) => switch (snapshot) {

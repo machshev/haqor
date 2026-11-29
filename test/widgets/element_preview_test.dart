@@ -5,9 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/commentary_links.dart';
 import 'package:haqor/src/study_workspace.dart';
 import 'package:haqor/src/widgets/element_preview.dart';
+import 'package:haqor/src/widgets/element_summary.dart';
 import 'package:haqor/src/widgets/markdown_note.dart';
 
 void main() {
+  // No core to ask in a test: a summary not given is not known.
+  setUp(() => defaultElementSummaryFetch = (_) async => null);
+
   testWidgets('a link in a note previews its element, and opens it on asking', (
     tester,
   ) async {
@@ -105,5 +109,83 @@ void main() {
     expect(find.text('river 10'), findsOneWidget);
     expect(find.text('river 11'), findsOneWidget);
     expect(find.text('Go to passage'), findsOneWidget);
+  });
+
+  testWidgets('a person previews what is known of them', (tester) async {
+    final asked = <ElementRef>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ElementPreviewDialog(
+            element: ElementRef.name(id: 77, name: 'Adam'),
+            fetchSummary: (element) async {
+              asked.add(element);
+              return const ElementSummary(
+                kind: 'Person · Hebrew',
+                lead: 'the first man',
+                body: 'Formed from the ground.',
+                facts: [('Children', 'Cain, Abel, Seth')],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(asked.single.key, 'name:77');
+    expect(find.byKey(const ValueKey('element-summary')), findsOneWidget);
+    expect(find.text('Person · Hebrew'), findsOneWidget);
+    expect(find.text('the first man'), findsOneWidget);
+    expect(find.text('Formed from the ground.'), findsOneWidget);
+    expect(
+      find.textContaining('Cain, Abel, Seth', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('with nothing more known, a preview shows the detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ElementPreviewDialog(
+            element: ElementRef.find(
+              findKey: 'kurkh-monolith',
+              name: 'Kurkh Monolith',
+              detail: 'Shalmaneser III',
+            ),
+            fetchSummary: (_) async => throw StateError('no core'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Shalmaneser III'), findsOneWidget);
+    expect(find.byKey(const ValueKey('element-summary')), findsNothing);
+  });
+
+  testWidgets('a link previews both its verses', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ElementPreviewDialog(
+            element: ElementRef.link(
+              const (bookIndex: 26, chapter: 110, verse: 1),
+              const (bookIndex: 39, chapter: 22, verse: 44),
+            ),
+            fetchVerses: (book, verses) async => [
+              for (final (c, v) in verses)
+                (chapter: c, verse: v, source: '', english: 'text $book'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Psalms 110:1'), findsOneWidget);
+    expect(find.text('Matthew 22:44'), findsOneWidget);
+    expect(find.text('1 text 26'), findsOneWidget);
+    expect(find.text('44 text 39'), findsOneWidget);
   });
 }
