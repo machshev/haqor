@@ -18,10 +18,15 @@ class ElementActions extends StatelessWidget {
     this.study = true,
     this.compact = false,
     this.padding = EdgeInsets.zero,
+    this.notes = true,
   });
 
   final ElementRef element;
   final bool study;
+
+  /// Whether the notes on it are shown under the buttons: left out where
+  /// the page shows them elsewhere (a name page's Commentary tab).
+  final bool notes;
 
   /// Smaller buttons and notes, for a card among others.
   final bool compact;
@@ -40,7 +45,7 @@ class ElementActions extends StatelessWidget {
   );
 
   Widget _build(BuildContext context, ElementHub hub) {
-    final notes = hub.notesOn(element);
+    final notes = this.notes ? hub.notesOn(element) : const <CommentaryNote>[];
     final inStudy = study && hub.isInStudy(element);
     final studyName = hub.studyName?.call();
     final dense = compact

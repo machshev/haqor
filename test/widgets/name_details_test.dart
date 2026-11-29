@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/commentary.dart';
+import 'package:haqor/src/element_hub.dart';
 import 'package:haqor/src/study_workspace.dart';
 import 'package:haqor/src/widgets/bible_timeline_page.dart';
 import 'package:haqor/src/widgets/name_details.dart';
@@ -1009,5 +1013,55 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('the commentary on a person has a tab, linked from the '
+      'overview, not shown in full there', (tester) async {
+    final store = CommentaryStore(sendRequest: (_) {});
+    final adam = ElementRef.name(id: 3, name: 'Adam');
+    store.receive([
+      for (final i in [1, 2])
+        CommentaryNoteEntry(
+          id: 'c$i',
+          noteJson: jsonEncode(
+            CommentaryNote(
+              id: 'c$i',
+              anchors: const [],
+              refs: [adam],
+              text: 'Note on Adam $i',
+              created: DateTime.fromMillisecondsSinceEpoch(1),
+              updated: DateTime.fromMillisecondsSinceEpoch(1),
+            ).toJson(),
+          ),
+        ),
+    ]);
+    elementHub.value = ElementHub(
+      commentary: store,
+      changes: store,
+      useEnglishBookNames: () => true,
+      open: (_) {},
+      isInStudy: (_) => false,
+      toggleStudy: (_) async => false,
+      addCommentary: (_) async => false,
+      linkCommentary: (_) async => false,
+      onCommentaryAction: (_, _) {},
+    );
+    addTearDown(() => elementHub.value = null);
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 3, sendRequest: requests.add)),
+    );
+    _deliverEntity(requests.single, _summary(3, 'Adam'));
+    await tester.pumpAndSettle();
+
+    // The overview offers to add commentary and counts the notes.
+    expect(find.text('Add commentary'), findsOneWidget);
+    expect(find.text('Note on Adam 1'), findsNothing);
+    expect(find.text('2 commentary notes'), findsOneWidget);
+    await tester.tap(find.text('2 commentary notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Note on Adam 1'), findsOneWidget);
+    expect(find.text('Note on Adam 2'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Commentary (2)'), findsOneWidget);
   });
 }

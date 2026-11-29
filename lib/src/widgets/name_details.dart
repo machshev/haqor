@@ -7,6 +7,8 @@ import 'package:rinf/rinf.dart';
 import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../commentary.dart';
+import '../element_hub.dart';
 import '../external_link.dart';
 import '../study_workspace.dart';
 import '../lexicon/haqor_lexicon_store.dart';
@@ -417,7 +419,33 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             : const Center(child: Text('Nothing is known of this name.')),
       );
     }
-    final sections = _sections(context, info);
+    // The commentary on it has a tab, so it follows the notes as they change.
+    final element = _element(info);
+    return ValueListenableBuilder<ElementHub?>(
+      valueListenable: elementHub,
+      builder: (context, hub, _) => hub == null
+          ? _tabs(context, info, const [])
+          : ListenableBuilder(
+              listenable: hub.changes,
+              builder: (context, _) =>
+                  _tabs(context, info, hub.notesOn(element)),
+            ),
+    );
+  }
+
+  ElementRef _element(NameEntityInfo info) => ElementRef.name(
+    id: info.summary.id,
+    name: info.summary.name,
+    nameKind: info.summary.kind,
+    description: info.summary.description,
+  );
+
+  Widget _tabs(
+    BuildContext context,
+    NameEntityInfo info,
+    List<CommentaryNote> notes,
+  ) {
+    final sections = _sections(context, info, notes);
     if (sections.length == 1) {
       return Scaffold(appBar: _appBar(info), body: sections.single.view);
     }
@@ -438,7 +466,11 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   }
 
   /// The page's tabs: an overview, then one for each thing known of it.
-  List<_Section> _sections(BuildContext context, NameEntityInfo info) {
+  List<_Section> _sections(
+    BuildContext context,
+    NameEntityInfo info,
+    List<CommentaryNote> notes,
+  ) {
     final person = info.summary.kind == 'person';
     final linkGroups = _linkGroups(info);
     final places = [
@@ -470,6 +502,14 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           'Timeline (${info.events.length})',
           _timeline(context, info),
         ),
+      if (notes.isNotEmpty)
+        _Section(
+          _SectionKey.commentary,
+          'Commentary (${notes.length})',
+          _page(context, [
+            ElementActions(element: _element(info), study: false),
+          ]),
+        ),
       if (info.forms.isNotEmpty)
         _Section(
           _SectionKey.forms,
@@ -484,7 +524,8 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         'Overview',
         // Beneath the tab controller, so its links can switch tabs.
         Builder(
-          builder: (context) => _overview(context, info, linkGroups, tabs),
+          builder: (context) =>
+              _overview(context, info, linkGroups, tabs, notes.length),
         ),
       ),
       ...places,
@@ -535,6 +576,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     NameEntityInfo info,
     Map<String, List<NameLinkEntry>> linkGroups,
     List<_SectionKey> tabs,
+    int notes,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -590,6 +632,12 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
               ? 'Written 1 way'
               : 'Written ${info.forms.length} ways',
         ),
+      if (notes > 0)
+        (
+          _SectionKey.commentary,
+          Icons.comment_outlined,
+          notes == 1 ? '1 commentary note' : '$notes commentary notes',
+        ),
     ];
     final photos = _photos(info);
 
@@ -612,15 +660,12 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         const SizedBox(height: 8),
         Text(summary.description, style: theme.textTheme.titleMedium),
       ],
-      // Its own bookmark is in the app bar; the commentary on it here.
+      // Its own bookmark is in the app bar; adding commentary here, the
+      // notes on their own tab.
       ElementActions(
-        element: ElementRef.name(
-          id: summary.id,
-          name: summary.name,
-          nameKind: summary.kind,
-          description: summary.description,
-        ),
+        element: _element(info),
         study: false,
+        notes: false,
         padding: const EdgeInsets.only(top: 4),
       ),
       // What the name means, from Haqor's lexicon.
@@ -1743,6 +1788,7 @@ enum _SectionKey {
   finds,
   verses,
   timeline,
+  commentary,
   forms,
 }
 
