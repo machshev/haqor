@@ -110,6 +110,7 @@ const tableOfNationsPlaces = <int>{
   3389, // Cush
   3392, // Cyprus: Elishah, Kittim
   3403, // Dedan
+  11058, // Dwelling of Joktan's sons
   3436, // Egypt
   3440, // Elam
   3529, // Gibeon: Hivites
