@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/commentary.dart';
 import 'package:haqor/src/commentary_links.dart';
 import 'package:haqor/src/study_workspace.dart';
@@ -17,6 +20,7 @@ CommentaryNote _note(String text) => CommentaryNote(
 
 void main() {
   _inlineLinkTests();
+  _panelTests();
   Future<int> linesIn(WidgetTester tester, double height) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -172,5 +176,68 @@ void _inlineLinkTests() {
     await tester.tap(find.byKey(const ValueKey('element-link-confirm')));
     await tester.pumpAndSettle();
     expect(controller.text, 'See the river ([2:10](haqor:/Gen.2.10)).');
+  });
+}
+
+void _panelTests() {
+  testWidgets('the chapter panel groups notes by the verse they start at, '
+      'stepping through several', (tester) async {
+    CommentaryNote note(String id, int verse) => CommentaryNote(
+      id: id,
+      anchors: [StudyPassage(bookIndex: 0, chapter: 2, verse: verse)],
+      text: 'Note $id',
+      created: DateTime.fromMillisecondsSinceEpoch(1),
+      updated: DateTime.fromMillisecondsSinceEpoch(1),
+    );
+    final store = CommentaryStore(sendRequest: (_) {})
+      ..receive([
+        for (final n in [
+          note('a', 8),
+          note('b', 8),
+          note('c', 8),
+          note('d', 15),
+        ])
+          CommentaryNoteEntry(id: n.id, noteJson: jsonEncode(n.toJson())),
+      ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CommentaryPanel(
+            store: store,
+            bookIndex: 0,
+            chapter: 2,
+            useEnglishBookNames: true,
+            onAdd: () {},
+            onAction: (_, _) {},
+            onOpen: (_) {},
+            onBrowse: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Verse 8 · 3 notes'), findsOneWidget);
+    expect(find.text('Verse 15'), findsOneWidget);
+    // One note of verse 8 at a time, whole.
+    expect(find.text('Note a'), findsOneWidget);
+    expect(find.text('Note b'), findsNothing);
+    expect(find.text('Note d'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('commentary-verse-2:8-next')));
+    await tester.pump();
+    expect(find.text('Note a'), findsNothing);
+    expect(find.text('Note b'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('commentary-verse-2:8-count')),
+          )
+          .data,
+      '2/3',
+    );
+    // Verse 15's single note has no arrows.
+    expect(
+      find.byKey(const ValueKey('commentary-verse-2:15-next')),
+      findsNothing,
+    );
   });
 }

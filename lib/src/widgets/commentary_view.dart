@@ -677,9 +677,17 @@ class CommentaryPanel extends StatelessWidget {
                     controller: scrollController,
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                     children: [
-                      for (final note in notes)
-                        CommentaryNoteCard(
-                          note: note,
+                      for (final (chapter, verse, group) in _byVerse(
+                        notes,
+                        last,
+                      ))
+                        _VerseNotes(
+                          key: ValueKey('commentary-verse-$chapter:$verse'),
+                          label: last == this.chapter
+                              ? 'Verse $verse'
+                              : '$chapter:$verse',
+                          keyPrefix: 'commentary-verse-$chapter:$verse',
+                          notes: group,
                           useEnglishBookNames: useEnglishBookNames,
                           contextBook: bookIndex,
                           onAction: onAction,
@@ -692,6 +700,109 @@ class CommentaryPanel extends StatelessWidget {
       );
     },
   );
+
+  /// The notes grouped by the verse each starts at (in the first of the
+  /// chapters it is in), in Bible order: (chapter, verse, notes).
+  List<(int, int, List<CommentaryNote>)> _byVerse(
+    List<CommentaryNote> notes,
+    int last,
+  ) {
+    final groups = <(int, int), List<CommentaryNote>>{};
+    for (final note in notes) {
+      for (var c = chapter; c <= last; c++) {
+        if (!note.inChapter(bookIndex, c)) continue;
+        (groups[(c, note.marginVerse(bookIndex, c))] ??= []).add(note);
+        break;
+      }
+    }
+    final keys = groups.keys.toList()
+      ..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    return [for (final k in keys) (k.$1, k.$2, groups[k]!)];
+  }
+}
+
+/// The notes starting at one verse in the chapter panel: the verse, and
+/// its notes whole, one at a time with arrows where there are several.
+class _VerseNotes extends StatefulWidget {
+  const _VerseNotes({
+    super.key,
+    required this.label,
+    required this.keyPrefix,
+    required this.notes,
+    required this.useEnglishBookNames,
+    required this.contextBook,
+    required this.onAction,
+    required this.onOpen,
+  });
+
+  final String label;
+  final String keyPrefix;
+  final List<CommentaryNote> notes;
+  final bool useEnglishBookNames;
+  final int contextBook;
+  final void Function(CommentaryNote note, CommentaryAction action) onAction;
+  final ValueChanged<ElementRef> onOpen;
+
+  @override
+  State<_VerseNotes> createState() => _VerseNotesState();
+}
+
+class _VerseNotesState extends State<_VerseNotes> {
+  /// The note shown, by id, so it stays shown as notes come and go.
+  String? _shown;
+
+  int get _index {
+    final i = widget.notes.indexWhere((n) => n.id == _shown);
+    return i < 0 ? 0 : i;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final notes = widget.notes;
+    final note = notes[_index];
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 32,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    notes.length == 1
+                        ? widget.label
+                        : '${widget.label} · ${notes.length} notes',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                if (notes.length > 1)
+                  CommentaryStepper(
+                    index: _index,
+                    count: notes.length,
+                    keyPrefix: widget.keyPrefix,
+                    onStep: (by) => setState(
+                      () => _shown = notes[(_index + by) % notes.length].id,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          CommentaryNoteCard(
+            note: note,
+            useEnglishBookNames: widget.useEnglishBookNames,
+            contextBook: widget.contextBook,
+            onAction: widget.onAction,
+            onOpen: widget.onOpen,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Every commentary note, in Bible order under its book, with a search.
