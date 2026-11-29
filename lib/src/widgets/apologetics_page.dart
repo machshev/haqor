@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../apologetics.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
 import 'chapter_span.dart';
+import 'element_actions.dart';
 
 /// Opens a passage in the reader: 0-based book index, chapter, verse.
 typedef NavigateToPassage =
@@ -160,6 +162,15 @@ class ApologeticCard extends StatelessWidget {
                 Flexible(child: Text(subjectTitle!, style: muted)),
               ],
             ],
+          ),
+          ElementActions(
+            element: ElementRef.apologetics(
+              key: e.key,
+              title: e.title,
+              detail: subjectTitle ?? 'Apologetics',
+            ),
+            compact: true,
+            padding: const EdgeInsets.only(top: 4),
           ),
           if (e.topics.isNotEmpty && onOpenTopic != null)
             Padding(

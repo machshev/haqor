@@ -248,6 +248,32 @@ class ElementRef {
     data: {'page': page, if (card.isNotEmpty) 'card': card},
   );
 
+  /// A section of the book outline [outline], known by where it starts.
+  factory ElementRef.outline({
+    required String outline,
+    required StudyPassage start,
+    required String title,
+    String detail = '',
+  }) => ElementRef(
+    kind: ElementKind.outline.name,
+    id: '$outline@${start.locationKey}',
+    label: title,
+    detail: detail,
+    data: {'outline': outline, 'passage': passageJson(start)},
+  );
+
+  /// An apologetics article, known by its key.
+  factory ElementRef.apologetics({
+    required String key,
+    required String title,
+    String detail = '',
+  }) => ElementRef(
+    kind: ElementKind.apologetics.name,
+    id: key,
+    label: title,
+    detail: detail,
+  );
+
   factory ElementRef.commentary(String id, {required String label}) =>
       ElementRef(kind: ElementKind.commentary.name, id: id, label: label);
 
@@ -331,10 +357,11 @@ class ElementRef {
 
   // --- what it is -------------------------------------------------------------
 
-  /// A passage's verses, for [ElementKind.passage].
+  /// A passage's verses, or the passage another kind is on (a prophecy's,
+  /// an outline section's start).
   StudyPassage? get passage => kind == ElementKind.passage.name
       ? StudyPassage.fromJson(data)
-      : kind == ElementKind.prophecy.name
+      : data['passage'] != null
       ? StudyPassage.fromJson(data['passage'])
       : null;
 

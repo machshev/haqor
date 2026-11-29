@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../bindings/bindings.dart';
 import '../outlines.dart';
+import '../study_workspace.dart';
 import '../verse_counts.dart';
+import 'element_actions.dart';
 
 /// Opens a passage in the reader: 0-based book index, chapter, verse.
 typedef OutlineNavigate = void Function(int bookIndex, int chapter, int verse);
@@ -161,6 +163,18 @@ class OutlineSectionTile extends StatelessWidget {
             Text(passage, style: theme.textTheme.labelSmall),
           OutlineSectionDetails(tree: tree, section: section),
         ],
+      ),
+      trailing: ElementCommentButton(
+        element: ElementRef.outline(
+          outline: tree.outline.key,
+          start: StudyPassage(
+            bookIndex: s.book - 1,
+            chapter: s.chapter,
+            verse: s.verse,
+          ),
+          title: s.title,
+          detail: passage,
+        ),
       ),
       onTap: onNavigateToPassage == null
           ? null
