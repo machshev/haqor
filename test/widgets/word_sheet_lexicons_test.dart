@@ -207,6 +207,29 @@ void tapLink(WidgetTester tester, String text) {
 }
 
 void main() {
+  testWidgets('a reviewed name opens without an entity record', (tester) async {
+    const name = HaqorLexiconNameText(
+      id: 'ya3eaqob',
+      json:
+          '{"id":"ya3eaqob","name":"יַעֲקֹב","english":"Jacob","root":"עקב","entry":"3qb","gloss":"Jacob"}',
+      verses: [],
+      uses: 0,
+    );
+    for (final root in [null, _haqorText]) {
+      await _pumpSheet(
+        tester,
+        syriac: false,
+        haqorLexicon: root,
+        haqorName: name,
+      );
+      expect(
+        find.byKey(const ValueKey('haqor-name-card-ya3eaqob')),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a Peshitta word lists the Greek words it renders', (
     tester,
   ) async {
