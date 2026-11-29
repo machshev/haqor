@@ -464,6 +464,7 @@ class _PlaceMapState extends State<PlaceMap> {
   final _reliefImages = <Relief, ui.Image>{};
   (Color, bool)? _reliefFor;
   final _reliefAsked = <Relief>{};
+  final _labels = _Labels();
   // The point at the middle of the view, in degrees, and degrees of latitude
   // to logical pixels.
   Offset _center = const Offset(35.2, 31.8);
@@ -602,6 +603,12 @@ class _PlaceMapState extends State<PlaceMap> {
         _cityLoad = null;
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _labels.dispose();
+    super.dispose();
   }
 
   @override
@@ -919,6 +926,7 @@ class _PlaceMapState extends State<PlaceMap> {
                         center: _center,
                         scale: _scale,
                         colors: colors,
+                        labels: _labels,
                         labelStyle:
                             theme.textTheme.labelSmall ??
                             const TextStyle(fontSize: 11),
@@ -1087,10 +1095,13 @@ class _MapColors {
       other.pin == pin &&
       other.route == route &&
       other.region == region &&
-      other.label == label;
+      other.pinBorder == pinBorder &&
+      other.label == label &&
+      other.halo == halo;
 
   @override
-  int get hashCode => Object.hash(sea, land, river, pin, route, region, label);
+  int get hashCode =>
+      Object.hash(sea, land, river, pin, route, region, pinBorder, label, halo);
 }
 
 /// Shapes as paths in map units (longitude shrunk by [_xScale], latitude
@@ -1112,11 +1123,24 @@ Path _path(Iterable<List<double>> shapes, {required bool close}) {
 class _BasemapPaths {
   _BasemapPaths(Basemap map)
     : land = _path(map.land, close: true),
-      lakes = _path(map.lakes, close: true),
-      rivers = _path(map.rivers, close: false),
-      wadis = _path(map.wadis, close: false);
+      lakes = _each(map.lakes, close: true),
+      rivers = _each(map.rivers, close: false),
+      wadis = _each(map.wadis, close: false);
 
-  final Path land, lakes, rivers, wadis;
+  final Path land;
+
+  /// The waters one by one, each with its bounds, so that only those in view
+  /// are drawn: most of them lie off a map zoomed in on one land.
+  final List<(Path, Rect)> lakes, rivers, wadis;
+
+  static List<(Path, Rect)> _each(
+    List<List<double>> shapes, {
+    required bool close,
+  }) => [
+    for (final shape in shapes)
+      if (_path([shape], close: close) case final path)
+        (path, path.getBounds()),
+  ];
 
   static final _cache = Expando<_BasemapPaths>();
   static _BasemapPaths of(Basemap map) => _cache[map] ??= _BasemapPaths(map);
@@ -1178,8 +1202,166 @@ class _CoursePaths {
       _cache[lines] ??= _path(lines, close: false);
 }
 
+/// How a place's name is written.
+enum _LabelKind { highlighted, primary, candidate, region, candidateRegion }
+
+/// A place's name laid out: its letters, and the outline under them that
+/// keeps it readable over the map.
+class _Label {
+  _Label(String text, TextStyle style, Color halo, double maxWidth)
+    : _text = _lay(text, style, maxWidth),
+      _halo = _lay(
+        text,
+        // The same letters, outlined: a style takes a colour or a paint,
+        // not both.
+        TextStyle(
+          inherit: false,
+          fontFamily: style.fontFamily,
+          fontFamilyFallback: style.fontFamilyFallback,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          fontStyle: style.fontStyle,
+          letterSpacing: style.letterSpacing,
+          wordSpacing: style.wordSpacing,
+          height: style.height,
+          leadingDistribution: style.leadingDistribution,
+          textBaseline: style.textBaseline,
+          fontFeatures: style.fontFeatures,
+          fontVariations: style.fontVariations,
+          foreground: Paint()
+            ..color = halo
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeJoin = StrokeJoin.round,
+        ),
+        maxWidth,
+      );
+
+  final TextPainter _text, _halo;
+
+  static TextPainter _lay(String text, TextStyle style, double maxWidth) =>
+      TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: maxWidth);
+
+  Size get size => _text.size;
+  double get width => _text.width;
+  double get height => _text.height;
+
+  void paint(Canvas canvas, Offset origin) {
+    _halo.paint(canvas, origin);
+    _text.paint(canvas, origin);
+  }
+
+  void dispose() {
+    _text.dispose();
+    _halo.dispose();
+  }
+}
+
+/// The names on a map, laid out once each and kept while the map is panned
+/// and zoomed: laying out every name in view afresh for each frame is what
+/// made a map of many places judder.
+class _Labels {
+  final _made = <(String, _LabelKind), _Label>{};
+  TextStyle? _style;
+  _MapColors? _colors;
+
+  /// Lay the names out in [style] and [colors], dropping those laid out in
+  /// any other.
+  void styledBy(TextStyle style, _MapColors colors) {
+    if (style == _style && colors == _colors) return;
+    dispose();
+    _style = style;
+    _colors = colors;
+  }
+
+  _Label of(String label, _LabelKind kind) =>
+      _made[(label, kind)] ??= _make(label, kind);
+
+  _Label _make(String label, _LabelKind kind) {
+    final style = _style!, colors = _colors!;
+    final region = Color.lerp(colors.region, colors.label, .35)!;
+    return switch (kind) {
+      _LabelKind.highlighted => _Label(
+        label,
+        style.copyWith(color: colors.route, fontWeight: FontWeight.w800),
+        colors.halo,
+        160,
+      ),
+      _LabelKind.primary => _Label(
+        label,
+        style.copyWith(color: colors.label, fontWeight: FontWeight.w600),
+        colors.halo,
+        160,
+      ),
+      _LabelKind.candidate => _Label(
+        label,
+        style.copyWith(
+          color: colors.label.withValues(alpha: .75),
+          fontWeight: FontWeight.w400,
+        ),
+        colors.halo,
+        160,
+      ),
+      _LabelKind.region || _LabelKind.candidateRegion => _Label(
+        label.toUpperCase(),
+        style.copyWith(
+          color: region.withValues(alpha: kind == _LabelKind.region ? 1 : .75),
+          fontWeight: FontWeight.w600,
+          fontStyle: FontStyle.italic,
+          letterSpacing: 1.6,
+        ),
+        colors.halo,
+        200,
+      ),
+    };
+  }
+
+  void dispose() {
+    for (final label in _made.values) {
+      label.dispose();
+    }
+    _made.clear();
+  }
+}
+
+/// The ground the names drawn so far take up, in cells, so a name is checked
+/// against its neighbours alone rather than against every name on the map.
+class _Drawn {
+  _Drawn(Size size) : _columns = (size.width / _cell).ceil() + 1;
+
+  static const _cell = 64.0;
+  final int _columns;
+  final _cells = <int, List<Rect>>{};
+
+  /// Take [box] for a name, unless it would overlap one already drawn.
+  bool take(Rect box) {
+    final left = (box.left / _cell).floor(),
+        right = (box.right / _cell).floor();
+    final top = (box.top / _cell).floor(),
+        bottom = (box.bottom / _cell).floor();
+    for (var y = top; y <= bottom; y++) {
+      for (var x = left; x <= right; x++) {
+        final taken = _cells[y * _columns + x];
+        if (taken != null && taken.any(box.overlaps)) return false;
+      }
+    }
+    for (var y = top; y <= bottom; y++) {
+      for (var x = left; x <= right; x++) {
+        (_cells[y * _columns + x] ??= []).add(box);
+      }
+    }
+    return true;
+  }
+}
+
 class _MapPainter extends CustomPainter {
   _MapPainter({
+    required this.labels,
     required this.basemap,
     required this.jerusalem,
     required this.city,
@@ -1209,6 +1391,9 @@ class _MapPainter extends CustomPainter {
   final _MapColors colors;
   final TextStyle labelStyle;
 
+  /// The names laid out, kept by the map from one frame to the next.
+  final _Labels labels;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.sea);
@@ -1226,6 +1411,21 @@ class _MapPainter extends CustomPainter {
       size.height / 2 + center.dy * scale,
     );
     canvas.scale(scale);
+    // The view in the units the paths are in.
+    final ground = Rect.fromLTRB(
+      view.left * _xScale,
+      -view.bottom,
+      view.right * _xScale,
+      -view.top,
+    );
+    void draw(List<(Path, Rect)> shapes, Paint paint) {
+      for (final (path, bounds) in shapes) {
+        // A level reach of river has bounds of no height, which overlap
+        // nothing.
+        if (bounds.inflate(1e-6).overlaps(ground)) canvas.drawPath(path, paint);
+      }
+    }
+
     final map = basemap;
     if (map != null) {
       final paths = _BasemapPaths.of(map);
@@ -1264,7 +1464,7 @@ class _MapPainter extends CustomPainter {
         canvas.restore();
       }
       if (scale >= _wadiScale) {
-        canvas.drawPath(
+        draw(
           paths.wadis,
           Paint()
             ..color = colors.river.withValues(alpha: .55)
@@ -1273,7 +1473,7 @@ class _MapPainter extends CustomPainter {
             ..strokeJoin = StrokeJoin.round,
         );
       }
-      canvas.drawPath(
+      draw(
         paths.rivers,
         Paint()
           ..color = colors.river
@@ -1282,7 +1482,7 @@ class _MapPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       );
       // Over the rivers, which run on through the lakes they feed.
-      canvas.drawPath(paths.lakes, Paint()..color = colors.sea);
+      draw(paths.lakes, Paint()..color = colors.sea);
     }
     if (city case final city?) {
       paintJerusalemImage(
@@ -1308,14 +1508,7 @@ class _MapPainter extends CustomPainter {
     for (final pin in shaped) {
       if (pin.area.isEmpty) continue;
       final path = _ShapePaths.of(pin.area).area;
-      if (!path.getBounds().overlaps(
-        Rect.fromLTRB(
-          view.left * _xScale,
-          -view.bottom,
-          view.right * _xScale,
-          -view.top,
-        ),
-      )) {
+      if (!path.getBounds().overlaps(ground)) {
         continue;
       }
       final strength = pin.strength * (pin.primary ? 1 : .6);
@@ -1440,16 +1633,8 @@ class _MapPainter extends CustomPainter {
     // Labels last, over every pin: the likeliest locations' first, then the
     // regions'; one that would overlap a label already drawn is left for
     // zooming in to show.
-    final drawn = <Rect>[];
-    List<Shadow> halo() => [
-      for (final o in const [
-        Offset(1, 0),
-        Offset(-1, 0),
-        Offset(0, 1),
-        Offset(0, -1),
-      ])
-        Shadow(color: colors.halo, offset: o, blurRadius: 1.5),
-    ];
+    labels.styledBy(labelStyle, colors);
+    final drawn = _Drawn(size);
     for (final pin in [
       ...pins.where((p) => p.highlighted && !p.isArea),
       ...pins.where((p) => !p.highlighted && p.primary && !p.isArea),
@@ -1458,27 +1643,16 @@ class _MapPainter extends CustomPainter {
       if (pin.label.isEmpty) continue;
       final point = at(pin);
       if (!(Offset.zero & size).contains(point)) continue;
-      final style = labelStyle.copyWith(
-        color: pin.highlighted
-            ? colors.route
-            : colors.label.withValues(alpha: pin.primary ? 1 : .75),
-        fontWeight: pin.highlighted
-            ? FontWeight.w800
+      final text = labels.of(
+        pin.label,
+        pin.highlighted
+            ? _LabelKind.highlighted
             : pin.primary
-            ? FontWeight.w600
-            : FontWeight.w400,
-        shadows: halo(),
+            ? _LabelKind.primary
+            : _LabelKind.candidate,
       );
-      final text = TextPainter(
-        text: TextSpan(text: pin.label, style: style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-        ellipsis: '…',
-      )..layout(maxWidth: 160);
       final origin = point + Offset(pin.highlighted ? 15 : 9, -text.height / 2);
-      final box = (origin & text.size).inflate(1);
-      if (drawn.any(box.overlaps)) continue;
-      drawn.add(box);
+      if (!drawn.take((origin & text.size).inflate(1))) continue;
       text.paint(canvas, origin);
     }
     for (final pin in pins.where((p) => p.isArea)) {
@@ -1488,27 +1662,12 @@ class _MapPainter extends CustomPainter {
           : _ShapePaths.of(pin.area).labelPoint(pin);
       final point = screen(longitude, latitude);
       if (!(Offset.zero & size).contains(point)) continue;
-      final style = labelStyle.copyWith(
-        color: Color.lerp(
-          colors.region,
-          colors.label,
-          .35,
-        )!.withValues(alpha: pin.primary ? 1 : .75),
-        fontWeight: FontWeight.w600,
-        fontStyle: FontStyle.italic,
-        letterSpacing: 1.6,
-        shadows: halo(),
+      final text = labels.of(
+        pin.label,
+        pin.primary ? _LabelKind.region : _LabelKind.candidateRegion,
       );
-      final text = TextPainter(
-        text: TextSpan(text: pin.label.toUpperCase(), style: style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-        ellipsis: '…',
-      )..layout(maxWidth: 200);
       final origin = point - Offset(text.width / 2, text.height / 2);
-      final box = (origin & text.size).inflate(1);
-      if (drawn.any(box.overlaps)) continue;
-      drawn.add(box);
+      if (!drawn.take((origin & text.size).inflate(1))) continue;
       text.paint(canvas, origin);
     }
   }
