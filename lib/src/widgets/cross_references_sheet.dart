@@ -7,6 +7,7 @@ import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
 import '../study_workspace.dart';
+import 'element_actions.dart';
 import 'prophecy_card.dart';
 import 'verse_text_cache.dart';
 import 'word_info_sheet.dart'
@@ -998,6 +999,20 @@ class _CrossReferencesPanelState extends State<CrossReferencesPanel> {
                       ),
                     ),
                   ),
+                  ElementCommentButton(
+                    element: ElementRef.link(
+                      (
+                        bookIndex: widget.book - 1,
+                        chapter: entry.chapter,
+                        verse: entry.verse,
+                      ),
+                      (
+                        bookIndex: entry.otherBook - 1,
+                        chapter: entry.otherChapter,
+                        verse: entry.otherVerse,
+                      ),
+                    ),
+                  ),
                   if (widget.isLinkBookmarked case final isBookmarked?)
                     if (widget.onToggleLinkBookmark case final onToggle?)
                       _LinkBookmarkButton(
@@ -1546,20 +1561,47 @@ class _VerseLinksState extends State<_VerseLinks> {
           );
         }
         rows.add(
-          () => OccurrenceVerseRow(
-            cache: widget.cache,
-            displayRef: _targetRef(target),
-            bookIndex: target.book - 1,
-            chapter: target.chapter,
-            verse: target.verse,
-            highlightWords: const [],
-            englishOnly: widget.englishOnly,
-            syriac: widget.ntSyriac && target.book >= 40,
-            greek: _greekRow(target.book),
-            useEnglishBookNames: widget.useEnglishBookNames,
-            onTap: navigate == null
-                ? null
-                : () => navigate(target.book - 1, target.chapter, target.verse),
+          () => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: OccurrenceVerseRow(
+                  cache: widget.cache,
+                  displayRef: _targetRef(target),
+                  bookIndex: target.book - 1,
+                  chapter: target.chapter,
+                  verse: target.verse,
+                  highlightWords: const [],
+                  englishOnly: widget.englishOnly,
+                  syriac: widget.ntSyriac && target.book >= 40,
+                  greek: _greekRow(target.book),
+                  useEnglishBookNames: widget.useEnglishBookNames,
+                  onTap: navigate == null
+                      ? null
+                      : () => navigate(
+                          target.book - 1,
+                          target.chapter,
+                          target.verse,
+                        ),
+                ),
+              ),
+              // The thematic link, between this verse and the target.
+              ElementCommentButton(
+                element: ElementRef.link(
+                  (
+                    bookIndex: widget.book - 1,
+                    chapter: widget.chapter,
+                    verse: widget.verse,
+                  ),
+                  (
+                    bookIndex: target.book - 1,
+                    chapter: target.chapter,
+                    verse: target.verse,
+                  ),
+                  detail: 'Thematic',
+                ),
+              ),
+            ],
           ),
         );
       }
@@ -1652,6 +1694,20 @@ class _VerseLinksState extends State<_VerseLinks> {
                     '${_words(entry.positions.length)}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                ElementCommentButton(
+                  element: ElementRef.link(
+                    (
+                      bookIndex: widget.book - 1,
+                      chapter: widget.chapter,
+                      verse: widget.verse,
+                    ),
+                    (
+                      bookIndex: entry.book - 1,
+                      chapter: entry.chapter,
+                      verse: entry.verse,
                     ),
                   ),
                 ),
