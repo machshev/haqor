@@ -28,9 +28,14 @@ class CommentaryNote {
     required this.updated,
     this.refs = const [],
     this.extra = const {},
+    this.builtin = false,
   });
 
   final String id;
+
+  /// Haqor's own, built into the app ([builtinCommentaryPrefix] on its id):
+  /// every reader sees it and none can change it.
+  final bool builtin;
 
   /// The passages the note is on; only their references count, not their
   /// note, colour, group or order. Kept apart from [refs] (and under the
@@ -148,6 +153,7 @@ class CommentaryNote {
     created: created,
     updated: DateTime.now(),
     extra: extra,
+    builtin: builtin,
   );
 
   /// The note on [elements], its passages among [anchors] and the rest
@@ -175,7 +181,11 @@ class CommentaryNote {
     'updated': updated.millisecondsSinceEpoch,
   };
 
-  static CommentaryNote? fromJson(String id, Object? value) {
+  static CommentaryNote? fromJson(
+    String id,
+    Object? value, {
+    bool builtin = false,
+  }) {
     if (id.isEmpty || value is! Map) return null;
     final stored = value['anchors'];
     final anchors = [
@@ -202,6 +212,7 @@ class CommentaryNote {
         : DateTime.fromMillisecondsSinceEpoch(0);
     return CommentaryNote(
       id: id,
+      builtin: builtin,
       anchors: anchors,
       refs: refs,
       text: text,
@@ -223,6 +234,9 @@ class CommentaryNote {
     );
   }
 }
+
+/// What Haqor's own notes' ids begin with, apart from the reader's.
+const builtinCommentaryPrefix = 'haqor:';
 
 /// Only the reference of [anchor], without the study's own fields.
 Map<String, Object?> commentaryAnchorJson(StudyPassage anchor) =>
@@ -314,7 +328,7 @@ class CommentaryStore extends ChangeNotifier {
 
   void start() {
     _sub = CommentaryNotes.rustSignalStream.listen((pack) {
-      receive(pack.message.notes);
+      receive(pack.message.notes, builtin: pack.message.builtin);
     });
     _failureSub = listenForFailure(requestCommentaryNotes, (_) {
       _answered = true;
@@ -331,17 +345,27 @@ class CommentaryStore extends ChangeNotifier {
 
   /// Take Rust's notes in place of the copy kept here.
   @visibleForTesting
-  void receive(List<CommentaryNoteEntry> entries) {
+  void receive(
+    List<CommentaryNoteEntry> entries, {
+    List<CommentaryNoteEntry> builtin = const [],
+  }) {
     if (_disposed) return;
     _notes.clear();
-    for (final entry in entries) {
+    for (final (entry, isBuiltin) in [
+      for (final e in builtin) (e, true),
+      for (final e in entries) (e, false),
+    ]) {
       final Object? json;
       try {
         json = jsonDecode(entry.noteJson);
       } on FormatException {
         continue;
       }
-      final note = CommentaryNote.fromJson(entry.id, json);
+      final note = CommentaryNote.fromJson(
+        isBuiltin ? '$builtinCommentaryPrefix${entry.id}' : entry.id,
+        json,
+        builtin: isBuiltin,
+      );
       if (note != null) _notes[note.id] = note;
     }
     if (!_answered) {
@@ -360,8 +384,9 @@ class CommentaryStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Add or replace [note].
+  /// Add or replace [note]: one of the reader's own, never Haqor's.
   void put(CommentaryNote note) {
+    if (note.builtin || note.id.startsWith(builtinCommentaryPrefix)) return;
     _notes[note.id] = note;
     if (!_answered) _early[note.id] = note;
     _sorted = null;
@@ -380,6 +405,7 @@ class CommentaryStore extends ChangeNotifier {
   }
 
   void remove(String id) {
+    if (id.startsWith(builtinCommentaryPrefix)) return;
     if (_notes.remove(id) == null) return;
     if (!_answered) _early[id] = null;
     _sorted = null;

@@ -3972,6 +3972,7 @@ void _deliverCommentary(List<CommentaryNote> notes) {
         for (final note in notes)
           CommentaryNoteEntry(id: note.id, noteJson: jsonEncode(note.toJson())),
       ],
+      builtin: const [],
     ).bincodeSerialize(),
     Uint8List(0),
   );

@@ -167,9 +167,26 @@ class CommentaryNoteCard extends StatelessWidget {
                         : theme.textTheme.labelLarge,
                   ),
                 ),
+                if (note.builtin)
+                  Tooltip(
+                    message: 'Haqor’s commentary, in every copy of the app',
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 4),
+                      child: Text(
+                        'Haqor',
+                        key: ValueKey('commentary-builtin-${note.id}'),
+                        style:
+                            (compact
+                                    ? theme.textTheme.labelSmall
+                                    : theme.textTheme.labelMedium)
+                                ?.copyWith(color: theme.colorScheme.tertiary),
+                      ),
+                    ),
+                  ),
                 CommentaryMenuButton(
                   onSelected: (action) => onAction(note, action),
                   compact: compact,
+                  builtin: note.builtin,
                 ),
               ],
             ),
@@ -197,10 +214,15 @@ class CommentaryMenuButton extends StatelessWidget {
     super.key,
     required this.onSelected,
     this.compact = false,
+    this.builtin = false,
   });
 
   final ValueChanged<CommentaryAction> onSelected;
   final bool compact;
+
+  /// Haqor's own note, which can be linked and added to a study but not
+  /// edited or deleted.
+  final bool builtin;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<CommentaryAction>(
@@ -213,35 +235,37 @@ class CommentaryMenuButton extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
     onSelected: onSelected,
-    itemBuilder: (_) => const [
-      PopupMenuItem(
-        value: CommentaryAction.edit,
-        child: ListTile(
-          leading: Icon(Icons.edit_note),
-          title: Text('Edit commentary'),
+    itemBuilder: (_) => [
+      if (!builtin)
+        const PopupMenuItem(
+          value: CommentaryAction.edit,
+          child: ListTile(
+            leading: Icon(Icons.edit_note),
+            title: Text('Edit commentary'),
+          ),
         ),
-      ),
-      PopupMenuItem(
+      const PopupMenuItem(
         value: CommentaryAction.linkNote,
         child: ListTile(
           leading: Icon(Icons.link),
           title: Text('Link to another note'),
         ),
       ),
-      PopupMenuItem(
+      const PopupMenuItem(
         value: CommentaryAction.addToStudy,
         child: ListTile(
           leading: Icon(Icons.playlist_add),
           title: Text('Add to study'),
         ),
       ),
-      PopupMenuItem(
-        value: CommentaryAction.delete,
-        child: ListTile(
-          leading: Icon(Icons.delete_outline),
-          title: Text('Delete'),
+      if (!builtin)
+        const PopupMenuItem(
+          value: CommentaryAction.delete,
+          child: ListTile(
+            leading: Icon(Icons.delete_outline),
+            title: Text('Delete'),
+          ),
         ),
-      ),
     ],
   );
 }
@@ -376,6 +400,10 @@ class _CommentaryPageState extends State<CommentaryPage> {
   final _search = TextEditingController();
   String _query = '';
 
+  /// Whose notes are shown: null for both, true for Haqor's, false for the
+  /// reader's own.
+  bool? _builtin;
+
   @override
   void dispose() {
     _search.dispose();
@@ -383,6 +411,7 @@ class _CommentaryPageState extends State<CommentaryPage> {
   }
 
   bool _matches(CommentaryNote note) {
+    if (_builtin != null && note.builtin != _builtin) return false;
     if (_query.isEmpty) return true;
     return note.elements.any(
           (element) =>
@@ -454,6 +483,20 @@ class _CommentaryPageState extends State<CommentaryPage> {
                     setState(() => _query = value.trim().toLowerCase()),
               ),
             ),
+            if (all.any((n) => n.builtin))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: SegmentedButton<bool?>(
+                  key: const ValueKey('commentary-whose'),
+                  segments: const [
+                    ButtonSegment(value: null, label: Text('All')),
+                    ButtonSegment(value: false, label: Text('Mine')),
+                    ButtonSegment(value: true, label: Text('Haqor')),
+                  ],
+                  selected: {_builtin},
+                  onSelectionChanged: (s) => setState(() => _builtin = s.first),
+                ),
+              ),
             Expanded(
               child: notes.isEmpty
                   ? Center(
@@ -497,6 +540,7 @@ Future<CommentaryNote?> pickCommentaryNote(
   required bool useEnglishBookNames,
   required String title,
   String? except,
+  bool ownOnly = false,
 }) => showDialog<CommentaryNote>(
   context: context,
   builder: (_) => _CommentaryPicker(
@@ -504,6 +548,7 @@ Future<CommentaryNote?> pickCommentaryNote(
     useEnglishBookNames: useEnglishBookNames,
     title: title,
     except: except,
+    ownOnly: ownOnly,
   ),
 );
 
@@ -513,6 +558,7 @@ class _CommentaryPicker extends StatefulWidget {
     required this.useEnglishBookNames,
     required this.title,
     this.except,
+    this.ownOnly = false,
   });
 
   final CommentaryStore store;
@@ -521,6 +567,9 @@ class _CommentaryPicker extends StatefulWidget {
 
   /// A note not to offer: the one being linked.
   final String? except;
+
+  /// Only the reader's own notes, for a change to the note chosen.
+  final bool ownOnly;
 
   @override
   State<_CommentaryPicker> createState() => _CommentaryPickerState();
@@ -544,7 +593,12 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
     final theme = Theme.of(context);
     final notes =
         widget.store.notes
-            .where((n) => n.id != widget.except && _matches(n))
+            .where(
+              (n) =>
+                  n.id != widget.except &&
+                  !(widget.ownOnly && n.builtin) &&
+                  _matches(n),
+            )
             .toList()
           ..sort((a, b) => b.updated.compareTo(a.updated));
     return AlertDialog(

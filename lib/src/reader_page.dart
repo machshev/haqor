@@ -4895,7 +4895,44 @@ class _ReaderSessionState extends State<_ReaderSession>
     return true;
   }
 
+  /// Haqor's own note, to read: it cannot be edited.
+  Future<void> _showBuiltinCommentary(CommentaryNote note) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Haqor commentary'),
+      content: SizedBox(
+        width: 540,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CommentaryReferences(
+                elements: note.elements,
+                useEnglishBookNames: _englishBookNames,
+                onOpen: (element) {
+                  Navigator.pop(dialogContext);
+                  _openElement(element);
+                },
+                style: Theme.of(dialogContext).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 12),
+              MarkdownNote(note.text),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _editCommentary(CommentaryNote note) async {
+    if (note.builtin) return _showBuiltinCommentary(note);
     final draft = await _passageNoteDialog(
       title: 'Edit commentary',
       confirmLabel: 'Save',
@@ -4941,6 +4978,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       store: widget.commentaryStore,
       useEnglishBookNames: _englishBookNames,
       title: 'Link $reference to a note',
+      ownOnly: true,
     );
     if (note == null || !mounted) return false;
     final linked = note.linkedToElement(element);
@@ -4978,6 +5016,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       useEnglishBookNames: _englishBookNames,
       title: 'Link to another note',
       except: note.id,
+      // Haqor's cannot be changed, so one of the two must be the reader's.
+      ownOnly: note.builtin,
     );
     if (other == null || !mounted) return;
     final current = widget.commentaryStore.byId(note.id) ?? note;
@@ -4990,6 +5030,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   }
 
   Future<void> _deleteCommentary(CommentaryNote note) async {
+    if (note.builtin) return;
     final linked = widget.studyStore.workspaces
         .where((w) => w.linksCommentary(note.id))
         .length;

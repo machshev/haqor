@@ -185,10 +185,12 @@ pub struct CommentaryNoteEntry {
     pub note_json: String,
 }
 
-/// Every commentary note not deleted, sent on request and after a sync.
+/// Every commentary note not deleted, sent on request and after a sync:
+/// the reader's own, and Haqor's, which every reader sees and none changes.
 #[derive(Debug, Serialize, RustSignal)]
 pub struct CommentaryNotes {
     pub notes: Vec<CommentaryNoteEntry>,
+    pub builtin: Vec<CommentaryNoteEntry>,
 }
 
 #[derive(Debug, Deserialize, DartSignal)]

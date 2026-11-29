@@ -14,12 +14,22 @@ use crate::signals::{
 pub const COMMENTARY_REQUEST: &str = "commentary_notes";
 
 pub fn send_commentary_notes(bible: &Bible) {
+    let entries = |rows: Vec<(String, String)>| -> Vec<CommentaryNoteEntry> {
+        rows.into_iter()
+            .map(|(id, note_json)| CommentaryNoteEntry { id, note_json })
+            .collect()
+    };
     match bible.commentary_notes() {
         Ok(notes) => CommentaryNotes {
-            notes: notes
-                .into_iter()
-                .map(|(id, note_json)| CommentaryNoteEntry { id, note_json })
-                .collect(),
+            notes: entries(notes),
+            // Haqor's own cannot hide the reader's: unread, there are none.
+            builtin: match bible.builtin_commentary() {
+                Ok(rows) => entries(rows),
+                Err(error) => {
+                    debug_print!("builtin_commentary error: {error:?}");
+                    Vec::new()
+                }
+            },
         }
         .send_signal_to_dart(),
         Err(error) => send_failure(COMMENTARY_REQUEST, "", error),

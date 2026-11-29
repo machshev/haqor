@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/commentary.dart';
 import 'package:haqor/src/study_workspace.dart';
 
 final _time = DateTime.fromMillisecondsSinceEpoch(1);
 
 void main() {
+  builtinCommentaryTests();
   group('ElementRef', () {
     test('every kind survives JSON, keyed the same however it was made', () {
       const passage = StudyPassage(bookIndex: 0, chapter: 2, verse: 15);
@@ -371,5 +373,44 @@ void main() {
       expect(study.hasElement(ElementRef.study('s2', name: 'Flood')), isTrue);
       expect(study.elements.single.ref.label, 'Flood');
     });
+  });
+}
+
+void builtinCommentaryTests() {
+  test('Haqor\'s notes come with the reader\'s, and cannot be changed', () {
+    final saved = <String>[];
+    final store = CommentaryStore(
+      sendRequest: (_) {},
+      save: (request) => saved.add(request.id),
+      delete: (request) => saved.add('-${request.id}'),
+    );
+    final json = jsonEncode({
+      'anchors': [
+        {'book': 0, 'chapter': 2, 'verse': 15},
+      ],
+      'text': 'Set down',
+      'created': 1,
+      'updated': 1,
+    });
+    store.receive(
+      [CommentaryNoteEntry(id: 'c1', noteJson: json)],
+      builtin: [CommentaryNoteEntry(id: 'gen-2-15', noteJson: json)],
+    );
+    final haqor = store.byId('haqor:gen-2-15')!;
+    expect(haqor.builtin, isTrue);
+    expect(store.byId('c1')!.builtin, isFalse);
+    expect(store.notesOn(0, 2, 15).length, 2);
+    // Neither saved nor deleted.
+    store.put(haqor.copyWith(text: 'changed'));
+    store.remove(haqor.id);
+    expect(store.byId(haqor.id)!.text, 'Set down');
+    expect(saved, isEmpty);
+    // The reader's own note may link to it.
+    store.put(
+      store
+          .byId('c1')!
+          .linkedToElement(ElementRef.commentary(haqor.id, label: 'Set down')),
+    );
+    expect(saved, ['c1']);
   });
 }
