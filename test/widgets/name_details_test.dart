@@ -196,7 +196,7 @@ void main() {
     await tester.tap(find.widgetWithText(Tab, 'Family'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('family-tree')), findsOneWidget);
-    expect(find.text('Parents'), findsOneWidget);
+    expect(find.byKey(const ValueKey('family-person')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('family-open-9')));
     // The relative's page waits on its own reply, so it never settles.
     await tester.pump();
@@ -1066,8 +1066,11 @@ void main() {
     expect(find.widgetWithText(Tab, 'Commentary (2)'), findsOneWidget);
   });
 
-  testWidgets('the family tree opens parents of parents and children of '
-      'children, each asked for as it opens', (tester) async {
+  testWidgets('the family is drawn as a family tree: generations in rows, '
+      'each opened as asked for', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final requests = <GetNameEntity>[];
     await tester.pumpWidget(
       MaterialApp(home: NameDetailsPage(id: 20, sendRequest: requests.add)),
@@ -1078,8 +1081,9 @@ void main() {
       requests.single,
       _summary(20, 'Isaac'),
       links: [
-        link('father', 10, 'Abraham'),
         link('mother', 11, 'Sarah'),
+        link('father', 10, 'Abraham'),
+        link('sibling', 12, 'Ishmael'),
         link('partner', 21, 'Rebekah'),
         link('child', 30, 'Jacob'),
         link('child', 31, 'Esau'),
@@ -1088,15 +1092,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(Tab, 'Family'));
     await tester.pumpAndSettle();
-    expect(find.text('Parents'), findsOneWidget);
-    expect(find.text('Children'), findsOneWidget);
-    // The partner beside him, not in the tree.
-    expect(find.widgetWithText(ActionChip, 'Rebekah'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    Rect at(int id) => tester.getRect(find.byKey(ValueKey('family-open-$id')));
+    final isaac = tester.getRect(find.byKey(const ValueKey('family-person')));
+    // Father and mother side by side, father first, a row above.
+    expect(at(10).center.dy, at(11).center.dy);
+    expect(at(10).bottom, lessThan(isaac.top));
+    expect(at(10).left, lessThan(at(11).left));
+    // His brother beside him, his wife on the other side.
+    expect(at(12).center.dy, isaac.center.dy);
+    expect(at(12).right, lessThan(isaac.left));
+    expect(at(21).center.dy, isaac.center.dy);
+    expect(at(21).left, greaterThan(isaac.right));
+    // His sons a row below, under him and his wife.
+    expect(at(30).top, greaterThan(isaac.bottom));
+    expect(at(30).center.dy, at(31).center.dy);
+    expect(
+      (at(30).center.dx + at(31).center.dx) / 2,
+      moreOrLessEquals((isaac.right + at(21).left) / 2, epsilon: 1),
+    );
     // Nothing more asked for until a branch opens.
     expect(requests, hasLength(1));
 
-    // Abraham's parents, asked for when his branch opens; Isaac, his child,
-    // is not among them.
+    // Abraham's parents, asked for as his arrow is tapped, a row above him.
     await tester.tap(find.byKey(const ValueKey('family-expand-10')));
     await tester.pump();
     expect(requests.last.id, 10);
@@ -1106,42 +1124,55 @@ void main() {
       links: [link('father', 5, 'Terah'), link('child', 20, 'Isaac')],
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('family-open-5')), findsOneWidget);
+    expect(at(5).bottom, lessThan(at(10).top));
+    expect(at(5).center.dx, moreOrLessEquals(at(10).center.dx, epsilon: 1));
+    // Opening a branch keeps Isaac where he was.
+    expect(
+      tester.getRect(find.byKey(const ValueKey('family-person'))).center,
+      isaac.center,
+    );
 
-    // Further up: Terah's father, on the same way.
+    // Terah has no parents recorded: once known, his arrow goes.
     await tester.tap(find.byKey(const ValueKey('family-expand-5')));
     await tester.pump();
-    expect(requests.last.id, 5);
-    _deliverEntity(
-      requests.last,
-      _summary(5, 'Terah'),
-      links: [link('father', 4, 'Nahor')],
-    );
+    _deliverEntity(requests.last, _summary(5, 'Terah'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('family-open-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('family-expand-5')), findsNothing);
 
-    // Down: Jacob's children.
-    await tester.ensureVisible(find.byKey(const ValueKey('family-expand-30')));
+    // Down: Jacob's children below him, his father not drawn again.
     await tester.tap(find.byKey(const ValueKey('family-expand-30')));
     await tester.pump();
     expect(requests.last.id, 30);
     _deliverEntity(
       requests.last,
       _summary(30, 'Jacob'),
-      links: [link('child', 40, 'Judah'), link('father', 20, 'Isaac')],
+      links: [
+        link('child', 40, 'Reuben'),
+        link('child', 41, 'Judah'),
+        link('father', 20, 'Isaac'),
+      ],
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('family-open-40')), findsOneWidget);
-    // Esau, unopened, has asked for nothing.
+    expect(at(40).top, greaterThan(at(30).bottom));
+    expect(at(40).center.dy, at(41).center.dy);
+    // Siblings never overlap their cousins: Esau moved aside for Jacob's.
+    expect(at(31).left, greaterThanOrEqualTo(at(41).right));
     expect(requests.where((r) => r.id == 31), isEmpty);
 
-    // Closed and opened again, a branch is not asked for twice.
+    // Closed and opened again, not asked for twice.
     final asked = requests.length;
     await tester.tap(find.byKey(const ValueKey('family-expand-30')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('family-open-40')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('family-expand-30')));
     await tester.pumpAndSettle();
     expect(requests, hasLength(asked));
     expect(find.byKey(const ValueKey('family-open-40')), findsOneWidget);
+
+    // A name opens its own page.
+    await tester.tap(find.byKey(const ValueKey('family-open-21')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(requests.last.id, 21);
   });
 }

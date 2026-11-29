@@ -18,6 +18,7 @@ import 'archaeology_page.dart';
 import 'bible_timeline_page.dart';
 import 'chapter_span.dart';
 import 'element_actions.dart';
+import 'family_tree.dart';
 import 'place_map.dart';
 import 'place_photos.dart';
 import 'places_page.dart';
@@ -855,18 +856,41 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     final tree =
         info.summary.kind == 'person' &&
         info.links.any((l) => _treeRelations.contains(l.relation));
-    return _page(context, [
-      if (tree)
-        FamilyTree(
-          person: info.summary,
-          links: info.links,
-          linksOf: _linksOf,
-          onOpen: _openOther,
-        ),
+    final others = [
       for (final MapEntry(key: relation, value: links) in linkGroups.entries)
         if (!tree || !FamilyTree.shows.contains(relation))
           _chips(context, relation, links),
-    ]);
+    ];
+    if (!tree) return _page(context, others);
+    // The tree fills the tab, panning and zooming on its own; any other
+    // links below it.
+    final side = _side(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ClipRect(
+            child: FamilyTree(
+              person: info.summary,
+              links: info.links,
+              linksOf: _linksOf,
+              onOpen: _openOther,
+            ),
+          ),
+        ),
+        if (others.isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 180),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: others,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   static const _treeRelations = {'father', 'mother', 'child'};
@@ -1849,307 +1873,4 @@ class _Section {
   final _SectionKey key;
   final String label;
   final Widget view;
-}
-
-/// Which way a family tree runs from the person it is drawn round.
-enum FamilyDirection {
-  /// To parents, and their parents.
-  up,
-
-  /// To children, and their children.
-  down;
-
-  bool takes(String relation) => switch (this) {
-    up => relation == 'father' || relation == 'mother',
-    down => relation == 'child',
-  };
-}
-
-/// A person's family as a tree: their parents above, each opening onto
-/// their own parents, and their children below, each onto theirs, as far
-/// as the reader cares to go. A branch is fetched ([linksOf]) only when it
-/// is opened. Siblings and partners stand beside the person.
-class FamilyTree extends StatelessWidget {
-  const FamilyTree({
-    super.key,
-    required this.person,
-    required this.links,
-    required this.linksOf,
-    required this.onOpen,
-  });
-
-  /// The relations it draws: the rest are listed apart.
-  static const shows = {'father', 'mother', 'child', 'partner', 'sibling'};
-
-  final NameSummaryEntry person;
-
-  /// The person's own links, already known.
-  final List<NameLinkEntry> links;
-
-  /// The links of another person, fetched when their branch opens.
-  final Future<List<NameLinkEntry>> Function(int id) linksOf;
-  final ValueChanged<NameSummaryEntry> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final heading = theme.textTheme.titleSmall?.copyWith(color: scheme.primary);
-    List<NameLinkEntry> of(String relation) => [
-      for (final l in links)
-        if (l.relation == relation) l,
-    ];
-    final parents = [...of('father'), ...of('mother')];
-    final children = of('child');
-    final beside = [
-      for (final relation in ['partner', 'sibling'])
-        if (of(relation).isNotEmpty) (relation, of(relation)),
-    ];
-    Widget chips(List<NameLinkEntry> links) => Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final link in links)
-          ActionChip(
-            avatar: Icon(nameKindIcon(link.other.kind), size: 18),
-            label: Text(link.other.name),
-            tooltip: link.other.description.isEmpty
-                ? null
-                : link.other.description,
-            onPressed: () => onOpen(link.other),
-          ),
-      ],
-    );
-    return Column(
-      key: const ValueKey('family-tree'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (parents.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Parents', style: heading),
-          for (final link in parents)
-            _FamilyNode(
-              link: link,
-              direction: FamilyDirection.up,
-              path: {person.id},
-              linksOf: linksOf,
-              onOpen: onOpen,
-            ),
-        ],
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(person.name, style: theme.textTheme.titleMedium),
-              if (person.description.isNotEmpty)
-                Text(person.description, style: theme.textTheme.bodySmall),
-              for (final (relation, links) in beside) ...[
-                const SizedBox(height: 8),
-                Text(
-                  nameRelationLabel(relation),
-                  style: theme.textTheme.labelMedium,
-                ),
-                const SizedBox(height: 4),
-                chips(links),
-              ],
-            ],
-          ),
-        ),
-        if (children.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Children', style: heading),
-          for (final link in children)
-            _FamilyNode(
-              link: link,
-              direction: FamilyDirection.down,
-              path: {person.id},
-              linksOf: linksOf,
-              onOpen: onOpen,
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-/// One person in a [FamilyTree]: their name, opening their page, and an
-/// arrow that opens their parents or children beneath them, fetched then.
-class _FamilyNode extends StatefulWidget {
-  const _FamilyNode({
-    super.key,
-    required this.link,
-    required this.direction,
-    required this.path,
-    required this.linksOf,
-    required this.onOpen,
-  });
-
-  final NameLinkEntry link;
-  final FamilyDirection direction;
-
-  /// Those on the way here, so a loop in the records is not followed.
-  final Set<int> path;
-  final Future<List<NameLinkEntry>> Function(int id) linksOf;
-  final ValueChanged<NameSummaryEntry> onOpen;
-
-  @override
-  State<_FamilyNode> createState() => _FamilyNodeState();
-}
-
-class _FamilyNodeState extends State<_FamilyNode> {
-  Future<List<NameLinkEntry>>? _next;
-  bool _open = false;
-
-  NameSummaryEntry get _other => widget.link.other;
-
-  void _toggle() => setState(() {
-    _open = !_open;
-    _next ??= widget
-        .linksOf(_other.id)
-        .then(
-          (links) => [
-            for (final l in links)
-              if (widget.direction.takes(l.relation) &&
-                  !widget.path.contains(l.other.id))
-                l,
-          ],
-        );
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final up = widget.direction == FamilyDirection.up;
-    final relation = switch (widget.link.relation) {
-      'father' => 'father',
-      'mother' => 'mother',
-      _ => switch (_flagLabel(widget.link.flag)) {
-        final flag? => flag,
-        null => '',
-      },
-    };
-    final next = _next;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            IconButton(
-              key: ValueKey('family-expand-${_other.id}'),
-              tooltip: _open
-                  ? 'Close'
-                  : up
-                  ? 'Show their parents'
-                  : 'Show their children',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                _open ? Icons.expand_more : Icons.chevron_right,
-                color: scheme.secondary,
-              ),
-              onPressed: _toggle,
-            ),
-            Expanded(
-              child: InkWell(
-                key: ValueKey('family-open-${_other.id}'),
-                onTap: () => widget.onOpen(_other),
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: _other.name,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        if (relation.isNotEmpty)
-                          TextSpan(
-                            text: '  $relation',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        if (_other.description.isNotEmpty)
-                          TextSpan(
-                            text: '\n${_other.description}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (_open && next != null)
-          Padding(
-            // Each generation set in under the one before, a rule down its
-            // side.
-            padding: const EdgeInsetsDirectional.only(start: 20),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: BorderDirectional(
-                  start: BorderSide(color: scheme.outlineVariant),
-                ),
-              ),
-              child: FutureBuilder<List<NameLinkEntry>>(
-                future: next,
-                builder: (context, snapshot) => switch (snapshot) {
-                  AsyncSnapshot(:final data?) when data.isEmpty => Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 0, 8),
-                    child: Text(
-                      up ? 'No parents recorded' : 'No children recorded',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  AsyncSnapshot(:final data?) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final link in data)
-                        _FamilyNode(
-                          key: ValueKey('family-${link.other.id}'),
-                          link: link,
-                          direction: widget.direction,
-                          path: {...widget.path, _other.id},
-                          linksOf: widget.linksOf,
-                          onOpen: widget.onOpen,
-                        ),
-                    ],
-                  ),
-                  AsyncSnapshot(hasError: true) => Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 0, 8),
-                    child: Text(
-                      'Could not load them',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  _ => const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  ),
-                },
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
