@@ -21,6 +21,7 @@ PlaceListEntry _place(
 }) => PlaceListEntry(
   place: NameSummaryEntry(
     id: id,
+    key: 'k$id@Gen.1.1',
     name: name,
     kind: 'place',
     description: '',

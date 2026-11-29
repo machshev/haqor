@@ -990,6 +990,7 @@ fn to_signal_tokens(
 fn name_summary_entry(s: haqor_core::names::NameSummary) -> NameSummaryEntry {
     NameSummaryEntry {
         id: s.id,
+        key: s.key,
         name: s.name,
         kind: s.kind.as_str().to_string(),
         description: s.description,
@@ -2402,16 +2403,29 @@ pub async fn get_name_entity(bible: SharedBible) {
         let req = signal_pack.message;
         debug_print!("{:?}", req);
         let bible = lock(&bible);
-        let entity = bible.name_entity(req.id).unwrap_or_else(|e| {
-            debug_print!("get_name_entity error: {:?}", e);
-            None
-        });
+        // By its key, which a study or link keeps; else by this database's id.
+        let id = if req.key.is_empty() {
+            Some(req.id)
+        } else {
+            bible.name_id(&req.key).unwrap_or_else(|e| {
+                debug_print!("get_name_entity error: {:?}", e);
+                None
+            })
+        };
+        let entity = id
+            .and_then(|id| bible.name_entity(id).transpose())
+            .transpose()
+            .unwrap_or_else(|e| {
+                debug_print!("get_name_entity error: {:?}", e);
+                None
+            });
         let Some(entity) = entity else {
             NameEntityInfo {
                 request_id: req.request_id,
                 found: false,
                 summary: NameSummaryEntry {
                     id: req.id,
+                    key: req.key,
                     name: String::new(),
                     kind: String::new(),
                     description: String::new(),
@@ -2435,10 +2449,11 @@ pub async fn get_name_entity(bible: SharedBible) {
             .send_signal_to_dart();
             continue;
         };
+        let id = entity.summary.id;
         // The finds naming a person, or found at a place.
         let artifacts = match entity.summary.kind {
-            haqor_core::names::NameKind::Person => bible.person_artifacts(req.id),
-            haqor_core::names::NameKind::Place => bible.place_artifacts(req.id),
+            haqor_core::names::NameKind::Person => bible.person_artifacts(id),
+            haqor_core::names::NameKind::Place => bible.place_artifacts(id),
             haqor_core::names::NameKind::Other => Ok(Vec::new()),
         }
         .unwrap_or_else(|e| {
@@ -2451,7 +2466,7 @@ pub async fn get_name_entity(bible: SharedBible) {
             bible.artifacts().map(|a| a.sources).unwrap_or_default()
         };
         let mut verses: Vec<NameVerse> = Vec::new();
-        for at in bible.name_occurrences(req.id).unwrap_or_default() {
+        for at in bible.name_occurrences(id).unwrap_or_default() {
             match verses.last_mut() {
                 Some(v) if (v.book, v.chapter, v.verse) == (at.book, at.chapter, at.verse) => {
                     v.positions.push(at.position);
@@ -2471,7 +2486,7 @@ pub async fn get_name_entity(bible: SharedBible) {
             .collect();
         verses.extend(
             bible
-                .name_verses(req.id)
+                .name_verses(id)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|v| !positioned.contains(&(v.book, v.chapter, v.verse)))
@@ -2524,7 +2539,7 @@ pub async fn get_name_entity(bible: SharedBible) {
             images: entity.images.into_iter().map(place_image_entry).collect(),
             verses,
             events: bible
-                .name_events(req.id)
+                .name_events(id)
                 .unwrap_or_default()
                 .into_iter()
                 .map(bible_event_entry)
@@ -2537,9 +2552,9 @@ pub async fn get_name_entity(bible: SharedBible) {
                 .into_iter()
                 .map(crate::archaeology::source)
                 .collect(),
-            haqor_name: crate::haqor_lexicon::person_name(&bible, req.id),
+            haqor_name: crate::haqor_lexicon::person_name(&bible, id),
             namesakes: bible
-                .namesakes(req.id)
+                .namesakes(id)
                 .unwrap_or_default()
                 .into_iter()
                 .map(name_summary_entry)

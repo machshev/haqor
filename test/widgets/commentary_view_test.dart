@@ -84,8 +84,8 @@ void _inlineLinkTests() {
     tester,
   ) async {
     final opened = <ElementRef>[];
-    final adam = ElementRef.name(id: 77, name: 'Adam');
-    final noah = ElementRef.name(id: 2199, name: 'Noah');
+    final adam = ElementRef.name(record: 'k77@Gen.1.1', name: 'Adam');
+    final noah = ElementRef.name(record: 'k2199@Gen.1.1', name: 'Noah');
     final note = CommentaryNote(
       id: 'n',
       anchors: const [

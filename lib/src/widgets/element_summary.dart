@@ -14,7 +14,8 @@ import '../request_failure.dart' show requestTimeout;
 import '../study_workspace.dart';
 import 'bible_timeline_page.dart' show bibleTimeline, bibleTimelineEntries;
 import 'prophecy_card.dart' show prophecyElement;
-import 'name_details.dart' show mentionsLabel, nameKindIcon, nameRelationLabel;
+import 'name_details.dart'
+    show mentionsLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
 import 'timeline_chart.dart' show timelineEntryTime;
 
 /// What a preview says of an element that is not a passage: what kind of
@@ -391,12 +392,12 @@ String _str(Map<String, dynamic> data, String key) =>
 
 // --- people and places -------------------------------------------------------
 
-Future<ElementSummary?> _name(int record) async {
+Future<ElementSummary?> _name(String record) async {
   final id = _nextRequestId++;
   final info = await _ask(
     NameEntityInfo.rustSignalStream,
     (r) => r.requestId == id,
-    () => GetNameEntity(requestId: id, id: record).sendSignalToRust(),
+    () => nameEntityRequest(id, record).sendSignalToRust(),
   );
   return info.found ? nameSummary(info) : null;
 }

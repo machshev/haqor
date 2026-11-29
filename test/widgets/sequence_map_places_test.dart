@@ -9,6 +9,7 @@ SequencePlaceEntry place(int id, String label, double lon, double lat) =>
     SequencePlaceEntry(
       place: NameSummaryEntry(
         id: id,
+        key: 'k$id@Gen.1.1',
         name: label,
         kind: 'place',
         description: '',

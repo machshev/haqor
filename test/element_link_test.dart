@@ -41,7 +41,11 @@ void main() {
           surface: 'וַיַּנִּחֵהוּ',
           wordKind: StudyWordKind.form,
         ),
-        ElementRef.name(id: 1234, name: 'Shiphrah', description: 'a midwife'),
+        ElementRef.name(
+          record: 'k1234@Gen.1.1',
+          name: 'Shiphrah',
+          description: 'a midwife',
+        ),
         ElementRef.prophecy(title: 'The seed of the woman', passage: passage),
         ElementRef.prophecy(title: '', passage: passage),
         ElementRef.find(findKey: 'tel-dan-stele', name: 'Tel Dan stele'),

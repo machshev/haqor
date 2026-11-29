@@ -765,7 +765,8 @@ typedef StudyReaderHeading = ({
 @immutable
 class StudyName {
   const StudyName({
-    required this.id,
+    required this.record,
+    this.id = 0,
     required this.name,
     this.kind = 'person',
     this.description = '',
@@ -779,7 +780,13 @@ class StudyName {
   /// fields a newer version wrote.
   final Map<String, Object?> extra;
 
-  /// The record's id, as the name signals carry it.
+  /// The record's Haqor key (`no7a@Gen.5.29`), which no new database
+  /// changes; a name kept before records had keys holds its number.
+  final String record;
+
+  /// The record's id in this database, as the name signals carry it; 0
+  /// where it is not known. A new database may change it, so a name is
+  /// matched by [record] first.
   final int id;
   final String name;
 
@@ -790,11 +797,18 @@ class StudyName {
   final String note;
   final int order;
 
-  String get key => 'name-$id';
+  String get key => 'name-$record';
+
+  /// Whether this is the record [record], of id [id] in this database: by
+  /// key, or, for a name kept before keys, by its number.
+  bool isRecord(String record, {int id = 0}) =>
+      this.record == record ||
+      (id > 0 && (this.id == id || this.record == '$id'));
 
   StudyName copyWith({String? Function()? groupId, String? note, int? order}) =>
       StudyName(
         extra: extra,
+        record: record,
         id: id,
         name: name,
         kind: kind,
@@ -806,7 +820,9 @@ class StudyName {
 
   Map<String, Object?> toJson() => {
     ...extra,
-    'id': id,
+    'record': record,
+    // Read by versions from before records had keys.
+    if (id > 0) 'id': id,
     'name': name,
     'kind': kind,
     if (description.isNotEmpty) 'description': description,
@@ -819,9 +835,14 @@ class StudyName {
     if (value is! Map) return null;
     final id = value['id'];
     final name = value['name'];
-    if (id is! int || name is! String || name.isEmpty) return null;
+    final record = switch (value['record']) {
+      final String record when record.isNotEmpty => record,
+      _ => id is int ? '$id' : null,
+    };
+    if (record == null || name is! String || name.isEmpty) return null;
     return StudyName(
       extra: _extraKeys(value, const {
+        'record',
         'id',
         'name',
         'kind',
@@ -830,7 +851,8 @@ class StudyName {
         'note',
         'order',
       }),
-      id: id,
+      record: record,
+      id: id is int ? id : 0,
       name: name,
       kind: value['kind'] is String ? value['kind'] as String : 'person',
       description: value['description'] is String
@@ -1142,17 +1164,22 @@ class StudyWorkspace {
     links: links.where((candidate) => candidate.key != link.key).toList(),
   );
 
-  /// The bookmarked person or place of record [id], if there is one.
-  StudyName? nameFor(int id) {
+  /// The bookmarked person or place [record] (of id [id] in this
+  /// database, where it is known), if there is one.
+  StudyName? nameFor(String record, {int id = 0}) {
     for (final name in names) {
-      if (name.id == id) return name;
+      if (name.isRecord(record, id: id)) return name;
     }
     return null;
   }
 
+  /// Bookmark [name], replacing the same record's bookmark, which a name
+  /// kept before keys becomes, keyed.
   StudyWorkspace putName(StudyName name) {
     final updated = List<StudyName>.of(names);
-    final index = updated.indexWhere((candidate) => candidate.id == name.id);
+    final index = updated.indexWhere(
+      (candidate) => candidate.isRecord(name.record, id: name.id),
+    );
     if (index < 0) {
       updated.add(name.copyWith(order: nextOrder(name.groupId)));
     } else {
@@ -1164,7 +1191,9 @@ class StudyWorkspace {
   }
 
   StudyWorkspace removeName(StudyName name) => copyWith(
-    names: names.where((candidate) => candidate.id != name.id).toList(),
+    names: names
+        .where((candidate) => !candidate.isRecord(name.record, id: name.id))
+        .toList(),
   );
 
   // --- any element ------------------------------------------------------------
@@ -1220,7 +1249,7 @@ class StudyWorkspace {
         if (record != null) {
           return putName(
             StudyName(
-              id: record,
+              record: record,
               name: ref.label,
               kind: switch (ref.data['nameKind']) {
                 final String kind when kind.isNotEmpty => kind,
@@ -1923,7 +1952,7 @@ class StudyWorkspace {
         StudyItemType.name => copyWith(
           names: [
             for (final name in names)
-              name.id == (item.value as StudyName).id
+              name.record == (item.value as StudyName).record
                   ? name.copyWith(groupId: () => groupId, order: order)
                   : name,
           ],

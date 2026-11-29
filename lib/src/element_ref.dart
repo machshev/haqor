@@ -133,21 +133,25 @@ class ElementRef {
     language: word.language,
   );
 
+  /// A person, place or other named record, by its Haqor key
+  /// (`no7a@Gen.5.29`), which no new database changes. A ref kept before
+  /// records had keys holds the record's number instead, which is read as
+  /// it was.
   factory ElementRef.name({
-    required int id,
+    required String record,
     required String name,
     String nameKind = 'person',
     String description = '',
   }) => ElementRef(
     kind: ElementKind.name.name,
-    id: '$id',
+    id: record,
     label: name,
     detail: description,
-    data: {'record': id, 'nameKind': nameKind},
+    data: {'record': record, 'nameKind': nameKind},
   );
 
   factory ElementRef.studyName(StudyName name) => ElementRef.name(
-    id: name.id,
+    record: name.record,
     name: name.name,
     nameKind: name.kind,
     description: name.description,
@@ -402,16 +406,14 @@ class ElementRef {
                 detail: detail,
               );
       case ElementKind.name:
-        final record = int.tryParse(id);
-        return record == null
-            ? null
-            : ElementRef.name(
-                id: record,
-                name: label.isEmpty ? id : label,
-                // A link does not say whether it is a person or a place.
-                nameKind: '',
-                description: detail,
-              );
+        if (!isNameRecord(id)) return null;
+        return ElementRef.name(
+          record: id,
+          name: label.isEmpty ? id : label,
+          // A link does not say whether it is a person or a place.
+          nameKind: '',
+          description: detail,
+        );
       case ElementKind.prophecy:
         final passage = id.startsWith('at-')
             ? passageFromLocationKey(id.substring(3))
@@ -493,9 +495,17 @@ class ElementRef {
     );
   }
 
-  /// A person or place's record id, for [ElementKind.name].
-  int? get nameRecord =>
-      kind == ElementKind.name.name ? int.tryParse(id) : null;
+  /// Whether [record] can name a person or place: a Haqor key
+  /// (`no7a@Gen.5.29`), or the number a ref kept before keys holds.
+  static bool isNameRecord(String record) =>
+      RegExp(r'^\d+$').hasMatch(record) ||
+      RegExp(
+        r'^[a-z0-9-]+@[1-3A-Z][A-Za-z]{2}\.\d+\.\d+[a-z]?$',
+      ).hasMatch(record);
+
+  /// A person or place's record, for [ElementKind.name]: its key, or the
+  /// number a ref kept before keys holds.
+  String? get nameRecord => kind == ElementKind.name.name ? id : null;
 
   /// The root of a doctrine or cognate's lexicon entry.
   String? get lexiconRoot => data['root'] is String

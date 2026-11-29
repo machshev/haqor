@@ -15,6 +15,7 @@ use crate::signals::{
 fn person(s: NameSummary) -> NameSummaryEntry {
     NameSummaryEntry {
         id: s.id,
+        key: s.key,
         name: s.name,
         kind: s.kind.as_str().to_string(),
         description: s.description,
@@ -26,6 +27,7 @@ fn person(s: NameSummary) -> NameSummaryEntry {
 fn no_place() -> NameSummaryEntry {
     NameSummaryEntry {
         id: 0,
+        key: String::new(),
         name: String::new(),
         kind: String::new(),
         description: String::new(),

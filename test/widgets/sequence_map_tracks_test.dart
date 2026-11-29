@@ -12,6 +12,7 @@ SequenceMapStop stop(int id, {bool located = true}) => (
       SequencePlaceEntry(
         place: NameSummaryEntry(
           id: id,
+          key: 'k$id@Gen.1.1',
           name: 'Place $id',
           kind: 'place',
           description: '',

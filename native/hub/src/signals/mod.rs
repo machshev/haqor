@@ -1004,7 +1004,12 @@ pub struct SenseChoice {
 /// A person, place or other named thing (STEP Bible's TIPNR), in brief.
 #[derive(Debug, Serialize, SignalPiece)]
 pub struct NameSummaryEntry {
+    /// This database's id of the record: ask for it by this, but keep
+    /// [`Self::key`], which a new database does not change.
     pub id: u32,
+    /// Haqor's key of the record (`no7a@Gen.5.29`): what a study, a share
+    /// link or a note keeps.
+    pub key: String,
     pub name: String,
     /// `person`, `place` or `other`.
     pub kind: String,
@@ -1017,12 +1022,14 @@ pub struct NameSummaryEntry {
 }
 
 /// Ask for everything known of a person, place or other named thing, by its
-/// [`NameSummaryEntry::id`].
+/// [`NameSummaryEntry::key`], or, with no key, its [`NameSummaryEntry::id`].
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetNameEntity {
     /// Echoed back, as in [`GetWordInfo::request_id`].
     pub request_id: u32,
     pub id: u32,
+    /// The record's key; empty to ask by [`Self::id`].
+    pub key: String,
 }
 
 #[derive(Debug, Serialize, SignalPiece)]

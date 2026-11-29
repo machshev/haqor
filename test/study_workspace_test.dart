@@ -566,6 +566,7 @@ void linkTests() {
 
 void nameTests() {
   const boaz = StudyName(
+    record: 'bbo3az@Rut.2.1',
     id: 1248,
     name: 'Boaz',
     description: 'Husband of Ruth',
@@ -579,9 +580,14 @@ void nameTests() {
       groups: [StudyGroup(id: 'g', name: 'Ruth')],
     ).putName(boaz);
     workspace = workspace.putName(
-      const StudyName(id: 3519, name: 'Bethlehem', kind: 'place'),
+      const StudyName(
+        record: 'bbeeyt-lae7aem@Gen.35.16',
+        id: 3519,
+        name: 'Bethlehem',
+        kind: 'place',
+      ),
     );
-    expect(workspace.nameFor(1248), isNotNull);
+    expect(workspace.nameFor('bbo3az@Rut.2.1'), isNotNull);
     expect(workspace.itemsIn(null).map((i) => i.type), [
       StudyItemType.group,
       StudyItemType.name,
@@ -591,25 +597,27 @@ void nameTests() {
     final item = workspace.itemsIn(null)[1];
     workspace = workspace.moveItem(item, 'g');
     workspace = workspace.putName(
-      workspace.nameFor(1248)!.copyWith(note: 'The kinsman-redeemer'),
+      workspace
+          .nameFor('bbo3az@Rut.2.1')!
+          .copyWith(note: 'The kinsman-redeemer'),
     );
     workspace = decodeStudyWorkspaces(
       encodeStudyWorkspaces([workspace]),
     ).single;
-    final stored = workspace.nameFor(1248)!;
+    final stored = workspace.nameFor('bbo3az@Rut.2.1')!;
     expect(stored.name, 'Boaz');
     expect(stored.kind, 'person');
     expect(stored.description, 'Husband of Ruth');
     expect(stored.groupId, 'g');
     expect(stored.note, 'The kinsman-redeemer');
-    expect(workspace.nameFor(3519)!.kind, 'place');
+    expect(workspace.nameFor('bbeeyt-lae7aem@Gen.35.16')!.kind, 'place');
     expect(workspace.itemsIn('g').single.key, boaz.key);
 
     // Removing its group keeps the bookmark at the group's level.
     workspace = workspace.removeGroup(workspace.groups.single);
-    expect(workspace.nameFor(1248)!.groupId, isNull);
+    expect(workspace.nameFor('bbo3az@Rut.2.1')!.groupId, isNull);
     workspace = workspace.removeName(stored);
-    expect(workspace.nameFor(1248), isNull);
+    expect(workspace.nameFor('bbo3az@Rut.2.1'), isNull);
   });
 
   test('a study without names stores none, and bad ones load safely', () {
@@ -630,6 +638,28 @@ void nameTests() {
     }]''').single;
     expect(workspace.names, hasLength(1));
     expect(workspace.names.single.groupId, isNull);
+  });
+
+  test('a name kept before keys is read by its number, and keyed when it '
+      'is bookmarked again', () {
+    var workspace = decodeStudyWorkspaces('''[{
+      "id": "s", "name": "Study",
+      "names": [{"id": 1248, "name": "Boaz", "note": "The redeemer"}]
+    }]''').single;
+    final old = workspace.names.single;
+    expect(old.record, '1248');
+    expect(old.id, 1248);
+    // Found by its key and this database's id, as the name page asks.
+    expect(workspace.nameFor('bbo3az@Rut.2.1', id: 1248), old);
+    expect(workspace.nameFor('bbo3az@Rut.2.1'), isNull);
+    workspace = workspace.putName(boaz.copyWith(note: old.note));
+    expect(workspace.names, hasLength(1));
+    expect(workspace.names.single.record, 'bbo3az@Rut.2.1');
+    expect(workspace.names.single.note, 'The redeemer');
+    // Stored with its key, and its id for versions from before keys.
+    final json = workspace.names.single.toJson();
+    expect(json['record'], 'bbo3az@Rut.2.1');
+    expect(json['id'], 1248);
   });
 }
 

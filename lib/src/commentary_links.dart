@@ -4,7 +4,7 @@ import 'study_workspace.dart';
 import 'verse_counts.dart';
 
 /// Links to elements inside a note's Markdown: `haqor:/Gen.2.15`,
-/// `haqor:/name/77?l=Adam`, the fragment of an element's share link
+/// `haqor:/name/2aadaam@Gen.2.19?l=Adam`, the fragment of an element's share link
 /// ([elementFragment]) after the scheme.
 const elementLinkScheme = 'haqor';
 

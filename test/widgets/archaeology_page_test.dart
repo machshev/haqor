@@ -16,6 +16,7 @@ PassageSpan _span(int book, int chapter, int verse, [int? lastVerse]) =>
 
 NameSummaryEntry _person(int id, String name) => NameSummaryEntry(
   id: id,
+  key: 'k$id@Gen.1.1',
   name: name,
   kind: 'person',
   description: 'King',

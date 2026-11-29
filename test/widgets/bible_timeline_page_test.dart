@@ -14,6 +14,7 @@ import 'package:haqor/src/widgets/timeline_wheel.dart';
 
 NameSummaryEntry _name(int id, String name, String kind) => NameSummaryEntry(
   id: id,
+  key: 'k$id@Gen.1.1',
   name: name,
   kind: kind,
   description: '',

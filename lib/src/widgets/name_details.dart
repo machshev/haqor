@@ -102,12 +102,21 @@ Uri googleEarthUri(double latitude, double longitude) => Uri.parse(
 class NameBookmarks {
   const NameBookmarks({required this.isBookmarked, required this.toggle});
 
-  final bool Function(int id) isBookmarked;
+  /// Whether the record of [key] (id [id] in this database) is bookmarked.
+  final bool Function(String key, int id) isBookmarked;
 
   /// Bookmarks the name, or removes it when it is there: true when it ends
   /// up bookmarked.
   final Future<bool> Function(StudyName name) toggle;
 }
+
+/// Ask for the record [record] names: by its key, or by its number where
+/// it is a name kept before records had keys.
+GetNameEntity nameEntityRequest(int requestId, String record) =>
+    switch (int.tryParse(record)) {
+      final int id => GetNameEntity(requestId: requestId, id: id, key: ''),
+      null => GetNameEntity(requestId: requestId, id: 0, key: record),
+    };
 
 /// What a link says the other is, in the singular.
 String nameRelationLabel(String relation) => switch (relation) {
@@ -149,7 +158,8 @@ String? _flagLabel(String flag) => switch (flag) {
 class NameDetailsPage extends StatefulWidget {
   const NameDetailsPage({
     super.key,
-    required this.id,
+    this.id = 0,
+    this.record = '',
     this.title,
     this.useEnglishBookNames = false,
     this.ntSyriac = false,
@@ -168,7 +178,13 @@ class NameDetailsPage extends StatefulWidget {
   /// opened one from another.
   static const routeName = 'name-details';
 
+  /// The record's id in this database, for a page opened from another; or 0
+  /// where it is opened by [record].
   final int id;
+
+  /// The record's key, as a study, link or note keeps it (or the number a
+  /// name kept before keys holds); empty where it is opened by [id].
+  final String record;
 
   /// Shown until the record arrives.
   final String? title;
@@ -198,10 +214,11 @@ class NameDetailsPage extends StatefulWidget {
   /// another in a family tree stays in the tree.
   final bool openOnFamily;
 
-  /// Open the page for [id] over [context].
+  /// Open the page for [id], or [record], over [context].
   static Future<void> open(
     BuildContext context, {
-    required int id,
+    int id = 0,
+    String record = '',
     String? title,
     bool useEnglishBookNames = false,
     bool ntSyriac = false,
@@ -214,6 +231,7 @@ class NameDetailsPage extends StatefulWidget {
       settings: const RouteSettings(name: routeName),
       builder: (_) => NameDetailsPage(
         id: id,
+        record: record,
         title: title,
         useEnglishBookNames: useEnglishBookNames,
         ntSyriac: ntSyriac,
@@ -261,10 +279,13 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       if (!mounted || info.requestId != _requestId) return;
       setState(() => _info = info);
     });
-    final request = GetNameEntity(
-      requestId: _requestId = _nextRequestId++,
-      id: widget.id,
-    );
+    final request = widget.record.isEmpty
+        ? GetNameEntity(
+            requestId: _requestId = _nextRequestId++,
+            id: widget.id,
+            key: '',
+          )
+        : nameEntityRequest(_requestId = _nextRequestId++, widget.record);
     final send = widget.sendRequest;
     if (send != null) {
       send(request);
@@ -346,6 +367,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   ) async {
     await bookmarks.toggle(
       StudyName(
+        record: name.key.isEmpty ? '${name.id}' : name.key,
         id: name.id,
         name: name.name,
         kind: name.kind,
@@ -459,7 +481,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   }
 
   ElementRef _element(NameEntityInfo info) => ElementRef.name(
-    id: info.summary.id,
+    record: info.summary.key.isEmpty ? '${info.summary.id}' : info.summary.key,
     name: info.summary.name,
     nameKind: info.summary.kind,
     description: info.summary.description,
@@ -1016,7 +1038,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         });
 
   Future<List<NameLinkEntry>> _fetchLinks(int id) async {
-    final request = GetNameEntity(requestId: _nextRequestId++, id: id);
+    final request = GetNameEntity(requestId: _nextRequestId++, id: id, key: '');
     final reply = NameEntityInfo.rustSignalStream
         .map((pack) => pack.message)
         .firstWhere((m) => m.requestId == request.requestId)
@@ -1103,7 +1125,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     actions: [
       if (widget.bookmarks case final bookmarks?)
         if (info != null && info.found)
-          bookmarks.isBookmarked(info.summary.id)
+          bookmarks.isBookmarked(info.summary.key, info.summary.id)
               ? IconButton(
                   tooltip: 'Remove from the study',
                   icon: const Icon(Icons.bookmark),

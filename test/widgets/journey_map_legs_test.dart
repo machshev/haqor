@@ -21,6 +21,7 @@ final voyage = JourneyEntry(
       JourneyStopEntry(
         place: NameSummaryEntry(
           id: s['id'],
+          key: 'key-${s['id']}',
           name: 'Stop ${s['id']}',
           kind: 'place',
           description: '',

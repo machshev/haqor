@@ -19,7 +19,7 @@ void main() {
   ) async {
     final opened = <ElementRef>[];
     final adam = ElementRef.name(
-      id: 77,
+      record: 'k77@Gen.1.1',
       name: 'Adam',
       description: 'the first man',
     );
@@ -53,7 +53,7 @@ void main() {
   testWidgets('while writing, a preview does not offer to open', (
     tester,
   ) async {
-    final adam = ElementRef.name(id: 77, name: 'Adam');
+    final adam = ElementRef.name(record: 'k77@Gen.1.1', name: 'Adam');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -119,7 +119,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: ElementPreviewDialog(
-            element: ElementRef.name(id: 77, name: 'Adam'),
+            element: ElementRef.name(record: 'k77@Gen.1.1', name: 'Adam'),
             fetchSummary: (element) async {
               asked.add(element);
               return const ElementSummary(
@@ -134,7 +134,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(asked.single.key, 'name:77');
+    expect(asked.single.key, 'name:k77@Gen.1.1');
     expect(find.byKey(const ValueKey('element-summary')), findsOneWidget);
     expect(find.text('Person · Hebrew'), findsOneWidget);
     expect(find.text('the first man'), findsOneWidget);

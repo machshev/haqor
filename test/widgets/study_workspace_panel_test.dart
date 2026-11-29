@@ -834,6 +834,7 @@ void linkTileTests() {
     tester,
   ) async {
     const boaz = StudyName(
+      record: 'bbo3az@Rut.2.1',
       id: 1248,
       name: 'Boaz',
       description: 'Husband of Ruth',

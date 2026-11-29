@@ -3627,7 +3627,8 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// Bookmarking a person or place, on its page, in the active study.
   NameBookmarks get _nameBookmarks => NameBookmarks(
-    isBookmarked: (id) => _activeStudyWorkspace?.nameFor(id) != null,
+    isBookmarked: (key, id) =>
+        _activeStudyWorkspace?.nameFor(key, id: id) != null,
     toggle: _toggleStudyNameBookmark,
   );
 
@@ -3636,7 +3637,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   Future<bool> _toggleStudyNameBookmark(StudyName name) async {
     final workspace = await _ensureStudyWorkspace();
     if (workspace == null || !mounted) return false;
-    final existing = workspace.nameFor(name.id);
+    final existing = workspace.nameFor(name.record, id: name.id);
     if (existing == null) {
       _replaceStudyWorkspace(workspace.putName(name));
       return true;
@@ -3693,7 +3694,7 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   void _openStudyName(StudyName name) => NameDetailsPage.open(
     context,
-    id: name.id,
+    record: name.record,
     title: name.name,
     useEnglishBookNames: _englishBookNames,
     ntSyriac: _ntSyriac,
@@ -5226,7 +5227,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         final record = element.nameRecord;
         if (record != null) {
           _openStudyName(
-            StudyName(id: record, name: element.label, kind: 'person'),
+            StudyName(record: record, name: element.label, kind: 'person'),
           );
         }
       case ElementKind.prophecy:

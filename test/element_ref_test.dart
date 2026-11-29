@@ -21,7 +21,11 @@ void main() {
           surface: 'וַיַּנִּחֵהוּ',
           wordKind: StudyWordKind.form,
         ),
-        ElementRef.name(id: 42, name: 'Noah', description: 'son of Lamech'),
+        ElementRef.name(
+          record: 'k42@Gen.1.1',
+          name: 'Noah',
+          description: 'son of Lamech',
+        ),
         ElementRef.prophecy(
           title: 'The seed of the woman will bruise the serpent’s head',
           passage: const StudyPassage(bookIndex: 0, chapter: 3, verse: 15),
@@ -95,7 +99,7 @@ void main() {
           ),
         ),
         ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ'),
-        ElementRef.name(id: 42, name: 'Noah'),
+        ElementRef.name(record: 'k42@Gen.1.1', name: 'Noah'),
         ElementRef.link(
           (bookIndex: 0, chapter: 2, verse: 15),
           (bookIndex: 0, chapter: 5, verse: 29),
@@ -152,7 +156,7 @@ void main() {
   });
 
   group('commentary on elements', () {
-    final noah = ElementRef.name(id: 7, name: 'Noah');
+    final noah = ElementRef.name(record: 'k7@Gen.1.1', name: 'Noah');
     final nuach = ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ');
 
     test('a note may be on no passage, and older versions skip it', () {
@@ -253,7 +257,7 @@ void main() {
           const StudyPassage(bookIndex: 0, chapter: 2, verse: 15),
         ),
         ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ'),
-        ElementRef.name(id: 7, name: 'Noah', nameKind: 'person'),
+        ElementRef.name(record: 'k7@Gen.1.1', name: 'Noah', nameKind: 'person'),
         ElementRef.link(
           (bookIndex: 0, chapter: 2, verse: 15),
           (bookIndex: 0, chapter: 5, verse: 29),

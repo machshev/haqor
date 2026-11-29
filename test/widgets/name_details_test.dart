@@ -34,6 +34,7 @@ NameSummaryEntry _summary(
   int occurrences = 1,
 }) => NameSummaryEntry(
   id: id,
+  key: 'k$id@Gen.1.1',
   name: name,
   kind: kind,
   description: description,
@@ -101,7 +102,7 @@ void main() {
               navigated.add((book, chapter, verse)),
           basemap: _basemap,
           bookmarks: NameBookmarks(
-            isBookmarked: bookmarked.containsKey,
+            isBookmarked: (key, id) => bookmarked.containsKey(id),
             toggle: (name) async {
               if (bookmarked.remove(name.id) != null) return false;
               bookmarked[name.id] = name;
@@ -1023,7 +1024,7 @@ void main() {
   testWidgets('the commentary on a person has a tab, linked from the '
       'overview, not shown in full there', (tester) async {
     final store = CommentaryStore(sendRequest: (_) {});
-    final adam = ElementRef.name(id: 3, name: 'Adam');
+    final adam = ElementRef.name(record: 'k3@Gen.1.1', name: 'Adam');
     store.receive([
       for (final i in [1, 2])
         CommentaryNoteEntry(

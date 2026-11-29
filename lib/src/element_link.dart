@@ -14,7 +14,7 @@ final kShareBase = Uri.parse('https://machshev.github.io/haqor/');
 /// app's one page whatever the element, and the web app reads it from there.
 /// A passage reads as its reference (`#/Gen.1.1-3`, `#/Ps.23`); any other
 /// element as its kind and id, with its label and detail to show before the
-/// app has looked it up (`#/name/1234?l=Shiphrah`). [ElementRef.fromKey]
+/// app has looked it up (`#/name/xiperaah%40Exo.1.15?l=Shiphrah`). [ElementRef.fromKey]
 /// rebuilds the rest from the kind and id.
 Uri elementLink(ElementRef element) =>
     kShareBase.replace(fragment: elementFragment(element));

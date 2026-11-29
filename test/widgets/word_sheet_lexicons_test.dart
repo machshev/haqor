@@ -348,6 +348,7 @@ void main() {
         haqorLexiconCoversWord: false,
         name: const NameSummaryEntry(
           id: 1,
+          key: 'k1@Gen.1.1',
           name: 'Shelomith',
           kind: 'person',
           description: 'Woman of Dan',

@@ -33,7 +33,7 @@ void main() {
   });
 
   test('only what the writer linked counts as linked', () {
-    final adam = ElementRef.name(id: 77, name: 'Adam');
+    final adam = ElementRef.name(record: 'k77@Gen.1.1', name: 'Adam');
     final river = ElementRef.passage(
       const StudyPassage(bookIndex: 0, chapter: 2, verse: 10),
     );
@@ -84,7 +84,10 @@ void main() {
   });
 
   test('an element href survives labels with parentheses', () {
-    final element = ElementRef.name(id: 5, name: 'Bethlehem (Judah)');
+    final element = ElementRef.name(
+      record: 'k5@Gen.1.1',
+      name: 'Bethlehem (Judah)',
+    );
     final href = elementHref(element);
     expect(href, isNot(contains('(')));
     expect(elementFromHref(href)?.label, 'Bethlehem (Judah)');
