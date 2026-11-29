@@ -61,6 +61,64 @@ void main() {
       expect(refs[1].key, isNot(refs[2].key));
     });
 
+    test('fromKey rebuilds what an element needs from its kind and id', () {
+      final made = [
+        ElementRef.passage(
+          const StudyPassage(bookIndex: 0, chapter: 2, verse: 15),
+        ),
+        ElementRef.passage(
+          const StudyPassage(
+            bookIndex: 0,
+            chapter: 1,
+            verse: 1,
+            wholeChapter: true,
+          ),
+        ),
+        ElementRef.passage(
+          const StudyPassage(
+            bookIndex: 0,
+            chapter: 2,
+            verse: 4,
+            endChapter: 3,
+            endVerse: 24,
+          ),
+        ),
+        ElementRef.passage(
+          const StudyPassage(
+            bookIndex: 0,
+            chapter: 2,
+            verse: 15,
+            startWord: 1,
+            endWord: 3,
+          ),
+        ),
+        ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ'),
+        ElementRef.name(id: 42, name: 'Noah'),
+        ElementRef.link(
+          (bookIndex: 0, chapter: 2, verse: 15),
+          (bookIndex: 0, chapter: 5, verse: 29),
+        ),
+        ElementRef.find(findKey: 'tel-dan-stele', name: 'Tel Dan Stele'),
+        ElementRef.doctrine(entry: 'kpr', root: 'כפר', topic: 'Covering'),
+      ];
+      for (final ref in made) {
+        final back = ElementRef.fromKey(
+          ref.kind,
+          ref.id,
+          label: ref.label,
+          detail: ref.detail,
+        );
+        expect(back, ref, reason: ref.key);
+        expect(back!.passage?.locationKey, ref.passage?.locationKey);
+        expect(back.linkVerses, ref.linkVerses);
+        expect(back.word?.key, ref.word?.key);
+        expect(back.nameRecord, ref.nameRecord);
+        expect(back.lexiconRoot, ref.lexiconRoot);
+      }
+      expect(ElementRef.fromKey('passage', 'nonsense'), isNull);
+      expect(ElementRef.fromKey('passage', '99:1:1'), isNull);
+    });
+
     test('a kind this version does not know is kept as it was', () {
       final raw = {
         'kind': 'hymn',
@@ -217,7 +275,10 @@ void main() {
       final again = StudyWorkspace.fromJson(
         jsonDecode(jsonEncode(study.toJson())),
       )!;
-      expect(again.elements.map((e) => e.ref), study.elements.map((e) => e.ref));
+      expect(
+        again.elements.map((e) => e.ref),
+        study.elements.map((e) => e.ref),
+      );
       for (final ref in refs) {
         expect(again.hasElement(ref), isTrue, reason: ref.key);
       }

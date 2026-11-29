@@ -5041,7 +5041,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           onNavigateToPassage: verse,
         );
       case ElementKind.doctrine || ElementKind.cognate:
-        final root = element.detail.split(' · ').first;
+        final root = element.lexiconRoot ?? '';
         if (root.isNotEmpty) {
           _popToReader();
           _openStudyWord(StudyWord(root: root, surface: root));

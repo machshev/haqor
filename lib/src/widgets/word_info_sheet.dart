@@ -1142,9 +1142,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                 element: ElementRef.studyWord(
                   _studyWord(
                     info,
-                    info.root.isEmpty
-                        ? StudyWordKind.form
-                        : StudyWordKind.root,
+                    info.root.isEmpty ? StudyWordKind.form : StudyWordKind.root,
                   ),
                 ),
                 study: false,

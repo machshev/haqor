@@ -310,8 +310,7 @@ class CommentaryStore extends ChangeNotifier {
     required StudyWordLanguage language,
   }) => [
     for (final note in notes)
-      if (note.onWordOf(root: root, surface: surface, language: language))
-        note,
+      if (note.onWordOf(root: root, surface: surface, language: language)) note,
   ];
 
   void start() {

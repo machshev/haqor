@@ -143,12 +143,7 @@ class PassageNoteSaved extends PassageNoteResult {
 /// Left to choose a passage in the reader: to replace the one at [index],
 /// or with none, to add one. The dialog opens again afterwards.
 class PassageNotePick extends PassageNoteResult {
-  const PassageNotePick(
-    super.passages,
-    super.text, {
-    this.index,
-    super.refs,
-  });
+  const PassageNotePick(super.passages, super.text, {this.index, super.refs});
 
   final int? index;
 }

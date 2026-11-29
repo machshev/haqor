@@ -188,7 +188,7 @@ class ElementRef {
     id: '$entry#${_slug(topic)}',
     label: topic,
     detail: root,
-    data: {'entry': entry},
+    data: {'entry': entry, 'root': root},
   );
 
   factory ElementRef.cognate({
@@ -202,7 +202,7 @@ class ElementRef {
     id: '$entry#${_slug(language)}:$word',
     label: '$language $word',
     detail: gloss.isEmpty ? root : '$root · $gloss',
-    data: {'entry': entry},
+    data: {'entry': entry, 'root': root},
   );
 
   /// A link between two verses, in canonical order whichever end it was
@@ -214,7 +214,8 @@ class ElementRef {
   }) {
     // StudyLink keeps the order given; put it in Bible order here.
     final (earlier, later) = _compareVerse(a, b) <= 0 ? (a, b) : (b, a);
-    String verseKey(StudyLinkVerse v) => '${v.bookIndex}:${v.chapter}:${v.verse}';
+    String verseKey(StudyLinkVerse v) =>
+        '${v.bookIndex}:${v.chapter}:${v.verse}';
     return ElementRef(
       kind: ElementKind.link.name,
       id: '${verseKey(earlier)}-${verseKey(later)}',
@@ -249,6 +250,84 @@ class ElementRef {
 
   factory ElementRef.commentary(String id, {required String label}) =>
       ElementRef(kind: ElementKind.commentary.name, id: id, label: label);
+
+  /// The element of [kind] and [id] (its [key]), rebuilt from them alone, as
+  /// a link to it carries them: what a kind needs to open is read back out
+  /// of its id where the id holds it (a passage's or a link's verses, a word's
+  /// root or form, a name's record). [label] and [detail] are shown until
+  /// the element's page says more; a doctrine or cognate opens by the root
+  /// its [detail] begins with. Null when the id cannot be read.
+  static ElementRef? fromKey(
+    String kind,
+    String id, {
+    String label = '',
+    String detail = '',
+  }) {
+    if (kind.isEmpty || id.isEmpty) return null;
+    ElementRef plain([Map<String, Object?> data = const {}]) => ElementRef(
+      kind: kind,
+      id: id,
+      label: label.isEmpty ? id : label,
+      detail: detail,
+      data: data,
+    );
+    switch (ElementKind.of(kind)) {
+      case ElementKind.passage:
+        final passage = passageFromLocationKey(id);
+        return passage == null ? null : ElementRef.passage(passage);
+      case ElementKind.link:
+        final [a, b] = [...id.split('-'), ''].take(2).toList();
+        final earlier = _verse(_ints(a)), later = _verse(_ints(b));
+        return earlier == null || later == null
+            ? null
+            : ElementRef.link(earlier, later, detail: detail);
+      case ElementKind.word:
+        final parts = id.split(':');
+        if (parts.length < 3) return null;
+        final language = StudyWordLanguage.values.asNameMap()[parts[0]];
+        final text = parts.sublist(2).join(':');
+        if (language == null || text.isEmpty) return null;
+        return parts[1] == 'form'
+            ? ElementRef.word(
+                root: '',
+                surface: text,
+                wordKind: StudyWordKind.form,
+                language: language,
+                detail: detail,
+              )
+            : ElementRef.word(
+                root: text,
+                surface: text,
+                language: language,
+                detail: detail,
+              );
+      case ElementKind.name:
+        final record = int.tryParse(id);
+        return record == null
+            ? null
+            : ElementRef.name(
+                id: record,
+                name: label.isEmpty ? id : label,
+                description: detail,
+              );
+      case ElementKind.prophecy:
+        final passage = id.startsWith('at-')
+            ? passageFromLocationKey(id.substring(3))
+            : null;
+        return plain({
+          'passage': ?(passage == null ? null : passageJson(passage)),
+        });
+      case ElementKind.doctrine || ElementKind.cognate:
+        final hash = id.indexOf('#');
+        if (hash <= 0) return null;
+        return plain({
+          'entry': id.substring(0, hash),
+          if (detail.isNotEmpty) 'root': detail.split(' · ').first,
+        });
+      default:
+        return plain();
+    }
+  }
 
   // --- what it is -------------------------------------------------------------
 
@@ -286,10 +365,16 @@ class ElementRef {
   int? get nameRecord =>
       kind == ElementKind.name.name ? int.tryParse(id) : null;
 
+  /// The root of a doctrine or cognate's lexicon entry.
+  String? get lexiconRoot => data['root'] is String
+      ? data['root'] as String
+      : detail.isEmpty
+      ? null
+      : detail.split(' · ').first;
+
   /// The lexicon entry a doctrine or cognate belongs to.
-  String? get lexiconEntry => data['entry'] is String
-      ? data['entry'] as String
-      : null;
+  String? get lexiconEntry =>
+      data['entry'] is String ? data['entry'] as String : null;
 
   /// Whether a word shown in the text — [root], the form [surface], in
   /// [language] — is this word: the same root for a root, the same form for
@@ -404,8 +489,53 @@ Map<String, Object?> passageJson(StudyPassage passage) => {
   if (passage.endWord != null) 'endWord': passage.endWord,
 };
 
+/// The passage a [StudyPassage.locationKey] names: `0:1` (a chapter),
+/// `0:1:3`, `0:1:3-2:4`, any of the verse forms with `@1-2` for a phrase.
+StudyPassage? passageFromLocationKey(String key) {
+  final at = key.indexOf('@');
+  final range = at < 0 ? key : key.substring(0, at);
+  final words = at < 0 ? null : _ints(key.substring(at + 1), '-');
+  if (words != null && words.length != 2) return null;
+  final [start, end] = [...range.split('-'), ''].take(2).toList();
+  final s = _ints(start);
+  if (s == null) return null;
+  if (s.length == 2) {
+    if (end.isNotEmpty || words != null) return null;
+    final p = StudyPassage(
+      bookIndex: s[0],
+      chapter: s[1],
+      verse: 1,
+      wholeChapter: true,
+    );
+    return p.isValid ? p : null;
+  }
+  if (s.length != 3) return null;
+  final e = end.isEmpty ? null : _ints(end);
+  if (end.isNotEmpty && (e == null || e.length != 2)) return null;
+  final p = StudyPassage(
+    bookIndex: s[0],
+    chapter: s[1],
+    verse: s[2],
+    endChapter: e?[0],
+    endVerse: e?[1],
+    startWord: words?[0],
+    endWord: words?[1],
+  );
+  return p.isValid ? p : null;
+}
+
+List<int>? _ints(String text, [String separator = ':']) {
+  final parts = text.split(separator).map(int.tryParse).toList();
+  return parts.isEmpty || parts.any((p) => p == null)
+      ? null
+      : parts.cast<int>();
+}
+
 /// "Genesis 1:3", "Genesis 1:3 · words 2–3".
-String passageLabel(StudyPassage passage, {required bool useEnglishBookNames}) =>
+String passageLabel(
+  StudyPassage passage, {
+  required bool useEnglishBookNames,
+}) =>
     '${bookDisplayName(passage.bookIndex, useEnglish: useEnglishBookNames)} '
     '${passage.reference}';
 
