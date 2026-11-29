@@ -7167,25 +7167,36 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   Widget _buildScrollView() {
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
-    return CustomScrollView(
-      key: _scrollViewKey,
-      controller: _scrollController,
-      // Anchoring on a zero-height center sliver lets sections above it grow
-      // into negative scroll offsets: prepending a chapter extends
-      // minScrollExtent instead of shifting the content the reader is looking
-      // at, so no scroll-offset correction is ever needed.
-      center: _centerKey,
-      slivers: [
-        for (int i = 0; i < _sections.length; i++) ...[
-          if (i == _centerIndex)
-            SliverToBoxAdapter(key: _centerKey, child: const SizedBox.shrink()),
-          ..._sectionSlivers(_sections[i], reverseVerseOrder: i < _centerIndex),
+    // No scrollbar: the text has no fixed length for a thumb to measure, as
+    // chapters join at either end while it scrolls.
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: CustomScrollView(
+        key: _scrollViewKey,
+        controller: _scrollController,
+        // Anchoring on a zero-height center sliver lets sections above it grow
+        // into negative scroll offsets: prepending a chapter extends
+        // minScrollExtent instead of shifting the content the reader is looking
+        // at, so no scroll-offset correction is ever needed.
+        center: _centerKey,
+        slivers: [
+          for (int i = 0; i < _sections.length; i++) ...[
+            if (i == _centerIndex)
+              SliverToBoxAdapter(
+                key: _centerKey,
+                child: const SizedBox.shrink(),
+              ),
+            ..._sectionSlivers(
+              _sections[i],
+              reverseVerseOrder: i < _centerIndex,
+            ),
+          ],
+          SliverToBoxAdapter(
+            key: const ValueKey('reader-bottom-pad'),
+            child: SizedBox(height: 88 + bottomPadding),
+          ),
         ],
-        SliverToBoxAdapter(
-          key: const ValueKey('reader-bottom-pad'),
-          child: SizedBox(height: 88 + bottomPadding),
-        ),
-      ],
+      ),
     );
   }
 
