@@ -28,13 +28,13 @@ use functions::{
     SharedBible, finish_calibration, get_bible_events, get_build_info, get_calibration_probe,
     get_chapter_people, get_chapter_places, get_chapter_text, get_chapter_translation,
     get_cross_references, get_dictionary_entry, get_greek_word, get_journeys, get_name_entity,
-    get_next_study_item, get_onboarding_status, get_places, get_quotations, get_seen_concepts,
-    get_study_state, get_syntax_trees, get_thematic_overview, get_thematic_references,
-    get_tutor_gloss_override_stats, get_tutor_settings, get_tutor_stats, get_verse_text,
-    get_verse_texts, get_word_info, get_word_occurrences, optimize_tutor_gloss_overrides,
-    reset_tutor, save_issue_report, save_lexicon_entry_override, save_study_state,
-    save_tutor_gloss, set_alphabet_known, set_corpus_reader, set_tutor_settings, submit_misreads,
-    submit_review, sync_progress,
+    get_next_study_item, get_onboarding_status, get_people, get_places, get_quotations,
+    get_seen_concepts, get_study_state, get_syntax_trees, get_thematic_overview,
+    get_thematic_references, get_tutor_gloss_override_stats, get_tutor_settings, get_tutor_stats,
+    get_verse_text, get_verse_texts, get_word_info, get_word_occurrences,
+    optimize_tutor_gloss_overrides, reset_tutor, save_issue_report, save_lexicon_entry_override,
+    save_study_state, save_tutor_gloss, set_alphabet_known, set_corpus_reader, set_tutor_settings,
+    submit_misreads, submit_review, sync_progress,
 };
 use signals::{BootStatus, SetDataDir};
 
@@ -247,6 +247,7 @@ async fn main() {
         get_name_entity,
         get_chapter_places,
         get_places,
+        get_people,
         get_journeys,
         get_bible_events,
         get_chapter_people,

@@ -21,10 +21,10 @@ use crate::signals::{
 use crate::signals::{
     BibleEventEntry, BibleEvents, ChapterPeople, ChapterPersonEntry, ChapterPlaceEntry,
     ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, GetBibleEvents, GetChapterPeople,
-    GetChapterPlaces, GetJourneys, GetNameEntity, GetPlaces, JourneyEntry, JourneyStopEntry,
-    Journeys, NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry,
-    NameVerse, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places,
-    SenseChoice, WordSenseEntry,
+    GetChapterPlaces, GetJourneys, GetNameEntity, GetPeople, GetPlaces, JourneyEntry,
+    JourneyStopEntry, Journeys, NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry,
+    NameSummaryEntry, NameVerse, People, PersonListEntry, PlaceImageEntry, PlaceListEntry,
+    PlaceLocationEntry, PlaceRegionEntry, Places, SenseChoice, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -2702,6 +2702,37 @@ pub async fn get_places(bible: SharedBible) {
                     id: r.id,
                     name: r.name,
                     group: r.group,
+                })
+                .collect(),
+        }
+        .send_signal_to_dart();
+    }
+}
+
+pub async fn get_people(bible: SharedBible) {
+    let receiver = GetPeople::get_dart_signal_receiver();
+    while let Some(signal_pack) = receiver.recv().await {
+        let req = signal_pack.message;
+        debug_print!("{:?}", req);
+        let people = lock(&bible).people().unwrap_or_else(|e| {
+            debug_print!("get_people error: {:?}", e);
+            Vec::new()
+        });
+        People {
+            request_id: req.request_id,
+            people: people
+                .into_iter()
+                .map(|p| {
+                    let (first_book, first_chapter, first_verse) = p.first.unwrap_or_default();
+                    PersonListEntry {
+                        person: name_summary_entry(p.person),
+                        sort: p.sort.as_str().to_string(),
+                        first_book,
+                        first_chapter,
+                        first_verse,
+                        other_names: p.other_names,
+                        family: p.family,
+                    }
                 })
                 .collect(),
         }

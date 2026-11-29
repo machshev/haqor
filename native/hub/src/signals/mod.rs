@@ -1236,6 +1236,37 @@ pub struct Places {
     pub regions: Vec<PlaceRegionEntry>,
 }
 
+/// Ask for every person, for a directory to search.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetPeople {
+    pub request_id: u32,
+}
+
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct PersonListEntry {
+    pub person: NameSummaryEntry,
+    /// `man`, `woman`, `people` (a people or clan named as one) or `other`.
+    pub sort: String,
+    /// The verse first naming them, Haqor's book (Tanakh order, the New
+    /// Testament from 40), chapter and verse; book 0 where it is not known.
+    pub first_book: u8,
+    pub first_chapter: u8,
+    pub first_verse: u8,
+    /// The English names translations give them and their Hebrew spellings,
+    /// besides their name, for a search to find them by.
+    pub other_names: Vec<String>,
+    /// How many parents, partners, siblings and children their record links.
+    pub family: u32,
+}
+
+/// Reply to [`GetPeople`]: every person by name. Empty for a database built
+/// before names were.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct People {
+    pub request_id: u32,
+    pub people: Vec<PersonListEntry>,
+}
+
 /// Ask for the journeys the Bible narrates, to draw on a map.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetJourneys {

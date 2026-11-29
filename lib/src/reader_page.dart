@@ -43,6 +43,7 @@ import 'widgets/name_details.dart';
 import 'widgets/passage_picking.dart';
 import 'widgets/bible_timeline_page.dart';
 import 'widgets/places_page.dart';
+import 'widgets/people_page.dart';
 import 'widgets/apologetics_page.dart';
 import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_review_page.dart';
@@ -259,6 +260,7 @@ enum _ReaderMenuAction {
   readingPlan,
   outlines,
   places,
+  people,
   timeline,
   prophecy,
   archaeology,
@@ -1489,6 +1491,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.readingPlan,
     _ReaderMenuAction.outlines,
     _ReaderMenuAction.places,
+    _ReaderMenuAction.people,
     _ReaderMenuAction.timeline,
     _ReaderMenuAction.prophecy,
     _ReaderMenuAction.archaeology,
@@ -1515,6 +1518,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       'Reading plan',
     ),
     _ReaderMenuAction.places => (Icons.travel_explore, 'Bible places'),
+    _ReaderMenuAction.people => (Icons.groups_outlined, 'Bible people'),
     _ReaderMenuAction.timeline => (Icons.timeline, 'Bible timeline'),
     _ReaderMenuAction.prophecy => (
       Icons.history_edu_outlined,
@@ -6995,6 +6999,17 @@ class _ReaderSessionState extends State<_ReaderSession>
         _showReadingPlan();
       case _ReaderMenuAction.places:
         PlacesPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          ntSyriac: _ntSyriac,
+          ntGreek: _ntGreek,
+          onNtGreekChanged: _setNtGreek,
+          bookmarks: _nameBookmarks,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
+        );
+      case _ReaderMenuAction.people:
+        PeoplePage.open(
           context,
           useEnglishBookNames: _englishBookNames,
           ntSyriac: _ntSyriac,
