@@ -1169,10 +1169,64 @@ void main() {
     expect(requests, hasLength(asked));
     expect(find.byKey(const ValueKey('family-open-40')), findsOneWidget);
 
-    // A name opens its own page.
+    // A name opens its own page, still on the family tree, drawn round her.
     await tester.tap(find.byKey(const ValueKey('family-open-21')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(requests.last.id, 21);
+    _deliverEntity(
+      requests.last,
+      _summary(21, 'Rebekah'),
+      links: [link('partner', 20, 'Isaac'), link('child', 30, 'Jacob')],
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('family-tree')), findsOneWidget);
+    final tree = find.byKey(const ValueKey('family-tree'));
+    expect(
+      find.descendant(of: tree, matching: find.text('Rebekah')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('family-open-20')), findsOneWidget);
+    // Back is Isaac's tree again.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('family-open-21')), findsOneWidget);
+  });
+
+  testWidgets('one recorded twice over is drawn once in the family tree', (
+    tester,
+  ) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 77, sendRequest: requests.add)),
+    );
+    NameLinkEntry link(String relation, int id, String name) =>
+        NameLinkEntry(relation: relation, flag: '', other: _summary(id, name));
+    // As TIPNR has it: Eve both Adam's sister and his wife.
+    _deliverEntity(
+      requests.single,
+      _summary(77, 'Adam'),
+      links: [
+        link('sibling', 889, 'Eve'),
+        link('partner', 889, 'Eve'),
+        link('child', 583, 'Cain'),
+        link('child', 12, 'Abel'),
+        link('child', 2499, 'Seth'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Family'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('family-open-889')), findsOneWidget);
+    // Beside him as his wife, to his right.
+    final adam = tester.getRect(find.byKey(const ValueKey('family-person')));
+    final eve = tester.getRect(find.byKey(const ValueKey('family-open-889')));
+    expect(eve.left, greaterThan(adam.right));
+    // The children in the order recorded.
+    final xs = [
+      for (final id in [583, 12, 2499])
+        tester.getRect(find.byKey(ValueKey('family-open-$id'))).center.dx,
+    ];
+    expect(xs, orderedEquals([...xs]..sort()));
   });
 }

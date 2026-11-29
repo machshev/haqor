@@ -122,15 +122,42 @@ class _FamilyTreeState extends State<FamilyTree> {
 
   int get _root => widget.person.id;
 
-  List<NameLinkEntry> _of(int id, Set<String> relations) =>
-      [
-        for (final l in _links[id] ?? const <NameLinkEntry>[])
-          if (relations.contains(l.relation)) l,
-        // A father before a mother.
-      ]..sort(
-        (a, b) =>
-            (a.relation == 'father' ? 0 : 1) - (b.relation == 'father' ? 0 : 1),
-      );
+  /// How strongly a relation places someone, strongest first: a person
+  /// recorded twice over (Eve as Adam's wife and his sister, Lot's
+  /// daughters as his children and his partners) is drawn once, where the
+  /// strongest puts them.
+  static const _precedence = [
+    'father',
+    'mother',
+    'child',
+    'partner',
+    'sibling',
+  ];
+
+  /// [id]'s links of [relations], each person once, by the strongest
+  /// relation they have; a father before a mother.
+  List<NameLinkEntry> _of(int id, Set<String> relations) {
+    final strongest = <int, NameLinkEntry>{};
+    for (final l in _links[id] ?? const <NameLinkEntry>[]) {
+      final rank = _precedence.indexOf(l.relation);
+      if (rank < 0) continue;
+      final had = strongest[l.other.id];
+      if (had == null || rank < _precedence.indexOf(had.relation)) {
+        strongest[l.other.id] = l;
+      }
+    }
+    final kept = [
+      for (final l in strongest.values)
+        if (relations.contains(l.relation)) l,
+    ];
+    // By relation, then in the order recorded (sort is not stable).
+    final order = {for (final (i, l) in kept.indexed) l: i};
+    return kept..sort((a, b) {
+      final byRelation =
+          _precedence.indexOf(a.relation) - _precedence.indexOf(b.relation);
+      return byRelation != 0 ? byRelation : order[a]! - order[b]!;
+    });
+  }
 
   /// [id]'s parents as drawn: the person's always, an ancestor's once
   /// opened; none already on the way to them.

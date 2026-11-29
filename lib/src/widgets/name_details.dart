@@ -149,6 +149,7 @@ class NameDetailsPage extends StatefulWidget {
     this.sendTimelineRequest,
     this.basemap,
     this.bookmarks,
+    this.openOnFamily = false,
   });
 
   /// The route's name, so going to a passage can close every page of names
@@ -180,6 +181,10 @@ class NameDetailsPage extends StatefulWidget {
 
   /// Bookmarking in the active study; without it the page has no bookmark.
   final NameBookmarks? bookmarks;
+
+  /// Open on the Family tab, where it has one: going from one person to
+  /// another in a family tree stays in the tree.
+  final bool openOnFamily;
 
   /// Open the page for [id] over [context].
   static Future<void> open(
@@ -272,25 +277,27 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     widget.onNtGreekChanged?.call(greek);
   }
 
-  void _openOther(NameSummaryEntry other) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: const RouteSettings(name: NameDetailsPage.routeName),
-      builder: (_) => NameDetailsPage(
-        id: other.id,
-        title: other.name,
-        useEnglishBookNames: widget.useEnglishBookNames,
-        ntSyriac: widget.ntSyriac,
-        ntGreek: _ntGreek,
-        onNtGreekChanged: widget.onNtGreekChanged,
-        onNavigateToPassage: widget.onNavigateToPassage,
-        sendRequest: widget.sendRequest,
-        sendVerseTextsRequest: widget.sendVerseTextsRequest,
-        sendTimelineRequest: widget.sendTimelineRequest,
-        basemap: widget.basemap,
-        bookmarks: widget.bookmarks,
-      ),
-    ),
-  );
+  void _openOther(NameSummaryEntry other, {bool family = false}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: NameDetailsPage.routeName),
+          builder: (_) => NameDetailsPage(
+            id: other.id,
+            title: other.name,
+            useEnglishBookNames: widget.useEnglishBookNames,
+            ntSyriac: widget.ntSyriac,
+            ntGreek: _ntGreek,
+            onNtGreekChanged: widget.onNtGreekChanged,
+            onNavigateToPassage: widget.onNavigateToPassage,
+            sendRequest: widget.sendRequest,
+            sendVerseTextsRequest: widget.sendVerseTextsRequest,
+            sendTimelineRequest: widget.sendTimelineRequest,
+            basemap: widget.basemap,
+            bookmarks: widget.bookmarks,
+            openOnFamily: family,
+          ),
+        ),
+      );
 
   /// A find naming it, or found there, on a page of its own.
   void _openArtifact(NameEntityInfo info, ArtifactEntry artifact) =>
@@ -451,8 +458,12 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     if (sections.length == 1) {
       return Scaffold(appBar: _appBar(info), body: sections.single.view);
     }
+    final family = widget.openOnFamily
+        ? sections.indexWhere((s) => s.key == _SectionKey.links)
+        : -1;
     return DefaultTabController(
       length: sections.length,
+      initialIndex: family < 0 ? 0 : family,
       child: Scaffold(
         appBar: _appBar(
           info,
@@ -874,7 +885,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
               person: info.summary,
               links: info.links,
               linksOf: _linksOf,
-              onOpen: _openOther,
+              onOpen: (other) => _openOther(other, family: true),
             ),
           ),
         ),
