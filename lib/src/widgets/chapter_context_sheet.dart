@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../apologetics.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../commentary.dart';
 import '../outlines.dart';
 import 'apologetics_page.dart';
 import 'archaeology_page.dart';
@@ -16,6 +17,7 @@ import 'outlines_page.dart';
 /// The tabs of [ChapterContextSheet], in the order it shows them.
 enum ChapterContextTab {
   crossReferences('Cross refs', Icons.link),
+  commentary('Commentary', Icons.comment_outlined),
   structure('Structure', Icons.toc),
   places('Places', Icons.map_outlined),
   people('People', Icons.people_outline),
@@ -75,6 +77,8 @@ class ChapterContextSheet extends StatefulWidget {
     this.sendPeopleRequest,
     this.sendArtifactsRequest,
     this.crossReferencesBuilder,
+    this.commentaryStore,
+    this.commentaryBuilder,
     this.onClose,
   });
 
@@ -111,6 +115,14 @@ class ChapterContextSheet extends StatefulWidget {
   final Widget Function(BuildContext context, int first, int last)?
   crossReferencesBuilder;
 
+  /// The commentary on the chapters [first] to [last], which the reader
+  /// builds with its own actions, and the notes it is drawn from, to grey
+  /// the tab out where there are none. Without the builder the sheet has no
+  /// commentary tab.
+  final CommentaryStore? commentaryStore;
+  final Widget Function(BuildContext context, int first, int last)?
+  commentaryBuilder;
+
   /// What its close button does: by default it leaves the sheet's route, but
   /// docked beside the reader it hides the panel.
   final VoidCallback? onClose;
@@ -121,11 +133,16 @@ class ChapterContextSheet extends StatefulWidget {
 
 class _ChapterContextSheetState extends State<ChapterContextSheet>
     with SingleTickerProviderStateMixin {
-  /// The tabs shown: cross references only where the reader builds them.
+  /// The tabs shown: cross references and commentary only where the reader
+  /// builds them.
   late final List<ChapterContextTab> _shown = [
     for (final tab in ChapterContextTab.values)
-      if (tab != ChapterContextTab.crossReferences ||
-          widget.crossReferencesBuilder != null)
+      if (switch (tab) {
+        ChapterContextTab.crossReferences =>
+          widget.crossReferencesBuilder != null,
+        ChapterContextTab.commentary => widget.commentaryBuilder != null,
+        _ => true,
+      })
         tab,
   ];
 
@@ -252,6 +269,13 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
     final book = widget.bookIndex + 1;
     return switch (tab) {
       ChapterContextTab.crossReferences => false,
+      ChapterContextTab.commentary => switch (widget.commentaryStore) {
+        final store? =>
+          store.loaded &&
+              // Commentary counts books from 0, as the reader does.
+              store.notesInChapters(widget.bookIndex, first, last).isEmpty,
+        null => false,
+      },
       ChapterContextTab.structure =>
         OutlinesStore.instance.loaded &&
             OutlinesStore.instance.touching(book, first, last).isEmpty,
@@ -271,6 +295,7 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
     super.initState();
     OutlinesStore.instance.addListener(_storeChanged);
     ApologeticsStore.instance.addListener(_storeChanged);
+    widget.commentaryStore?.addListener(_storeChanged);
     _probe();
   }
 
@@ -289,6 +314,7 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
     }
     OutlinesStore.instance.removeListener(_storeChanged);
     ApologeticsStore.instance.removeListener(_storeChanged);
+    widget.commentaryStore?.removeListener(_storeChanged);
     _tabs.dispose();
     super.dispose();
   }
@@ -302,6 +328,10 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
       ChapterContextTab.crossReferences => KeyedSubtree(
         key: key,
         child: widget.crossReferencesBuilder!(context, first, last),
+      ),
+      ChapterContextTab.commentary => KeyedSubtree(
+        key: key,
+        child: widget.commentaryBuilder!(context, first, last),
       ),
       ChapterContextTab.structure => ChapterOutlinesSheet(
         key: key,

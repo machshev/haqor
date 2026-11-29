@@ -754,6 +754,9 @@ void main() {
     final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
     expect(map.pins.single.label, 'Bethlehem');
     expect(map.pins.single.id, 5);
+    // It opens full size, as the Bible's places filtered to the chapter's.
+    expect(map.onExpand, isNotNull);
+    expect(find.byTooltip('Open the full map'), findsOneWidget);
   });
 
   testWidgets("a chapter's people say who each is to the others", (

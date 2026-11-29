@@ -291,6 +291,10 @@ class CommentaryStore extends ChangeNotifier {
   final Map<String, CommentaryNote?> _early = {};
   bool _answered = false;
 
+  /// Whether Rust has answered with the notes, or failed to: until then
+  /// an empty chapter may only be unanswered.
+  bool get loaded => _answered;
+
   /// Every note, in Bible order.
   List<CommentaryNote> get notes => _sorted ??= List.unmodifiable(
     _notes.values.toList()..sort(compareCommentaryNotes),
@@ -308,6 +312,16 @@ class CommentaryStore extends ChangeNotifier {
   List<CommentaryNote> notesInChapter(int book, int chapter) => [
     for (final note in notes)
       if (note.inChapter(book, chapter)) note,
+  ];
+
+  /// The notes anywhere in the chapters [first] to [last], in order, each
+  /// once.
+  List<CommentaryNote> notesInChapters(int book, int first, int last) => [
+    for (final note in notes)
+      if ([
+        for (var c = first; c <= last; c++) c,
+      ].any((chapter) => note.inChapter(book, chapter)))
+        note,
   ];
 
   /// The notes on an element, in order.

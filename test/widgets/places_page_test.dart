@@ -70,6 +70,7 @@ final _readAt = <(int, int, int)>[];
 Future<void> _pumpPlaces(
   WidgetTester tester, {
   int? initialJourneyId,
+  PlacesPassage? initialPassage,
   List<PlaceListEntry> more = const [],
 }) async {
   final requests = <GetPlaces>[];
@@ -85,6 +86,7 @@ Future<void> _pumpPlaces(
         sendRequest: requests.add,
         sendJourneysRequest: journeyRequests.add,
         initialJourneyId: initialJourneyId,
+        initialPassage: initialPassage,
         basemap: _basemap,
         onNavigateToPassage: (book, chapter, verse) =>
             _readAt.add((book, chapter, verse)),
@@ -179,6 +181,25 @@ void main() {
   test('a search ignores points, hyphens and case', () {
     expect(placeSearchKey('Beth-lehem'), placeSearchKey('bethlehem'));
     expect(placeSearchKey('בֵּית לֶ֫חֶם'), 'ביתלחם');
+  });
+
+  testWidgets("a passage's places are shown until its chip is cleared", (
+    tester,
+  ) async {
+    await _pumpPlaces(
+      tester,
+      initialPassage: const PlacesPassage('Matthew 4', {2, 11, 3}),
+    );
+    expect(find.text('In Matthew 4'), findsOneWidget);
+    expect(_listed(tester), ['Capernaum', 'Galilee', 'Jordan']);
+    // Its regions are among its places on the map.
+    final map = tester.widget<PlaceMap>(find.byType(PlaceMap));
+    expect(map.pins.map((p) => p.label), ['Capernaum', 'Galilee', 'Jordan']);
+
+    await tester.tap(find.byTooltip('All places'));
+    await tester.pumpAndSettle();
+    expect(find.text('In Matthew 4'), findsNothing);
+    expect(_listed(tester), hasLength(5));
   });
 
   testWidgets('places are found by name in English or Hebrew', (tester) async {

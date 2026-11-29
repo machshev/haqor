@@ -401,6 +401,7 @@ class PlaceMap extends StatefulWidget {
     this.focus,
     this.fitFocus = false,
     this.jerusalemDetail = false,
+    this.onExpand,
   });
 
   final List<MapPin> pins;
@@ -436,6 +437,10 @@ class PlaceMap extends StatefulWidget {
   /// a place picked out and the way to it fill the map. A single place is
   /// shown across a quarter of [minSpan].
   final bool fitFocus;
+
+  /// Opens the map larger, from a button under the zoom buttons; none
+  /// without it.
+  final VoidCallback? onExpand;
 
   /// Show the reconstruction of Jerusalem around AD 30 from the start, and
   /// keep it shown: for maps of Jesus' time. Otherwise it is offered, near
@@ -991,6 +996,7 @@ class _PlaceMapState extends State<PlaceMap> {
                   onFit: widget.pins.isEmpty
                       ? null
                       : () => setState(() => _fit(size)),
+                  onExpand: widget.onExpand,
                 ),
               ),
               Positioned(
@@ -1020,11 +1026,13 @@ class _ZoomButtons extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onFit,
+    this.onExpand,
   });
 
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback? onFit;
+  final VoidCallback? onExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -1046,6 +1054,8 @@ class _ZoomButtons extends StatelessWidget {
           button(Icons.remove, 'Zoom out', onZoomOut),
           if (onFit != null)
             button(Icons.center_focus_strong_outlined, 'Show all', onFit),
+          if (onExpand != null)
+            button(Icons.open_in_full, 'Open the full map', onExpand),
         ],
       ),
     );

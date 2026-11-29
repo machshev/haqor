@@ -17,6 +17,7 @@ import 'chapter_span.dart';
 import 'element_actions.dart';
 import 'place_map.dart';
 import 'place_photos.dart';
+import 'places_page.dart';
 import 'timeline_chart.dart';
 import 'verse_text_cache.dart';
 import 'word_info_sheet.dart'
@@ -1191,6 +1192,39 @@ class _ChapterPlacesSheetState extends State<ChapterPlacesSheet> {
           },
   );
 
+  /// The whole Bible's places on a page of their own, filtered at first to
+  /// the chapters', so the map can be seen full size and widened from them.
+  void _expand(ChapterPlaces places) {
+    final navigate = widget.onNavigateToPassage;
+    // Reading a verse goes back to where the sheet stands, past the places
+    // page and any place page opened from it.
+    final navigator = Navigator.of(context);
+    final here = ModalRoute.of(context);
+    PlacesPage.open(
+      context,
+      useEnglishBookNames: widget.useEnglishBookNames,
+      ntSyriac: widget.ntSyriac,
+      ntGreek: _ntGreek,
+      onNtGreekChanged: _ntGreekChanged,
+      bookmarks: widget.bookmarks,
+      onNavigateToPassage: navigate == null
+          ? null
+          : (book, chapter, verse) {
+              navigator.popUntil((route) => route == here);
+              navigate(book, chapter, verse);
+            },
+      initialPassage: PlacesPassage(
+        chapterSpanName(
+          widget.bookIndex,
+          widget.chapter,
+          widget.toChapter,
+          useEnglish: widget.useEnglishBookNames,
+        ),
+        {for (final entry in places.places) entry.place.id},
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1223,6 +1257,7 @@ class _ChapterPlacesSheetState extends State<ChapterPlacesSheet> {
                         flex: 3,
                         child: PlaceMap(
                           basemap: widget.basemap,
+                          onExpand: () => _expand(places),
                           pins: [
                             for (final entry in places.places)
                               placePin(

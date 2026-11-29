@@ -99,6 +99,16 @@ String placeSearchKey(String text) => text.toLowerCase().replaceAll(
   '',
 );
 
+/// The places a passage names, to narrow [PlacesPage] to them.
+@immutable
+class PlacesPassage {
+  const PlacesPassage(this.label, this.placeIds);
+
+  /// The passage, as the filter chip names it: "Genesis 2".
+  final String label;
+  final Set<int> placeIds;
+}
+
 /// Every place with a known position, to search by name in English or
 /// Hebrew and narrow by region and kind, on a map and in a list. Tapping a
 /// place opens its page.
@@ -115,6 +125,7 @@ class PlacesPage extends StatefulWidget {
     this.sendJourneysRequest,
     this.initialJourneyId,
     this.initialJourneyElementId,
+    this.initialPassage,
     this.basemap,
   });
 
@@ -140,6 +151,10 @@ class PlacesPage extends StatefulWidget {
 
   /// The journey to open on, by its element id ([ElementRef.journey]).
   final String? initialJourneyElementId;
+
+  /// The passage whose places are shown first, the others filtered out
+  /// until its chip is cleared.
+  final PlacesPassage? initialPassage;
   final Basemap? basemap;
 
   static Future<void> open(
@@ -152,6 +167,7 @@ class PlacesPage extends StatefulWidget {
     NameBookmarks? bookmarks,
     int? initialJourneyId,
     String? initialJourneyElementId,
+    PlacesPassage? initialPassage,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PlacesPage(
@@ -163,6 +179,7 @@ class PlacesPage extends StatefulWidget {
         bookmarks: bookmarks,
         initialJourneyId: initialJourneyId,
         initialJourneyElementId: initialJourneyElementId,
+        initialPassage: initialPassage,
       ),
     ),
   );
@@ -205,6 +222,9 @@ class _PlacesPageState extends State<PlacesPage> {
 
   /// Whether only Eden and the ark are shown, [preFloodPlaces].
   bool _preFlood = false;
+
+  /// The passage whose places alone are shown, if any.
+  late PlacesPassage? _passage = widget.initialPassage;
 
   /// The journey shown in place of the list of places, if any.
   JourneyEntry? _journey;
@@ -293,6 +313,7 @@ class _PlacesPageState extends State<PlacesPage> {
                 _kinds.contains(PlaceKindFilter.of(p.location.kind))) &&
             (_region == null || p.regions.contains(_region)) &&
             (!_preFlood || preFloodPlaces.contains(p.place.id)) &&
+            (_passage == null || _passage!.placeIds.contains(p.place.id)) &&
             (query.isEmpty || _keys[p.place.id]!.any((k) => k.contains(query))))
           p,
     ];
@@ -345,7 +366,10 @@ class _PlacesPageState extends State<PlacesPage> {
           if (p.place.id == region)
             placePin(p.location, label: p.place.name, id: p.place.id),
       for (final p in shown)
-        if (_kinds.contains(PlaceKindFilter.regions) ||
+        if (
+        // A passage's regions are among its places.
+        _passage != null ||
+            _kinds.contains(PlaceKindFilter.regions) ||
             PlaceKindFilter.of(p.location.kind) != PlaceKindFilter.regions)
           // Among all kinds, the seas' outlines would cover the map: a
           // place's ground is drawn once its kind is chosen.
@@ -750,6 +774,18 @@ class _PlacesPageState extends State<PlacesPage> {
               _journeyButton(),
               // A journey's stops are its own; the filters are for places.
               if (journey == null) ...[
+                if (_passage case final passage?)
+                  InputChip(
+                    key: const ValueKey('places-passage'),
+                    avatar: const Icon(Icons.menu_book_outlined),
+                    label: Text('In ${passage.label}'),
+                    tooltip: 'The places named in ${passage.label}',
+                    selected: true,
+                    showCheckmark: false,
+                    onPressed: () {},
+                    onDeleted: () => setState(() => _passage = null),
+                    deleteButtonTooltipMessage: 'All places',
+                  ),
                 _regionButton(places),
                 MultiSelectChip<PlaceKindFilter>(
                   key: const ValueKey('places-kinds'),

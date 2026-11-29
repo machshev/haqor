@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bible_data.dart';
 import 'package:haqor/src/apologetics.dart';
 import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/commentary.dart';
+import 'package:haqor/src/study_workspace.dart';
 import 'package:haqor/src/outlines.dart';
 import 'package:haqor/src/widgets/archaeology_page.dart';
 import 'package:haqor/src/widgets/chapter_context_sheet.dart';
@@ -23,6 +26,7 @@ List<T> _fetches<T>(List<T> requests) => [
 ];
 
 void main() {
+  _commentaryTests();
   testWidgets('a chapter sheet holds places, people and archaeology as tabs', (
     tester,
   ) async {
@@ -289,5 +293,102 @@ void main() {
       expect(tester.takeException(), isNull, reason: "$switcher at $width");
     }
     expect(find.byTooltip('People'), findsOneWidget);
+  });
+}
+
+CommentaryNoteEntry _commentaryEntry(String id, int chapter) =>
+    CommentaryNoteEntry(
+      id: id,
+      noteJson: jsonEncode(
+        CommentaryNote(
+          id: id,
+          anchors: [StudyPassage(bookIndex: 0, chapter: chapter, verse: 1)],
+          text: 'On chapter $chapter',
+          created: DateTime.fromMillisecondsSinceEpoch(1),
+          updated: DateTime.fromMillisecondsSinceEpoch(1),
+        ).toJson(),
+      ),
+    );
+
+void _commentaryTests() {
+  testWidgets('commentary is a tab over the span, greyed where there is none', (
+    tester,
+  ) async {
+    final store = CommentaryStore(sendRequest: (_) {});
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChapterContextSheet(
+            bookIndex: 0,
+            chapter: 12,
+            initialTab: ChapterContextTab.commentary,
+            commentaryStore: store,
+            commentaryBuilder: (context, first, last) => Text(
+              '${store.notesInChapters(0, first, last).length} notes '
+              '$first–$last',
+            ),
+          ),
+        ),
+      ),
+    );
+    // Not judged before Rust answers.
+    expect(find.byTooltip('Commentary'), findsOneWidget);
+    expect(find.text('0 notes 12–12'), findsOneWidget);
+
+    store.receive([_commentaryEntry('a', 11)]);
+    await tester.pump();
+    expect(find.byTooltip('Commentary: none here'), findsOneWidget);
+
+    await tester.tap(find.text('Nearby'));
+    await tester.pump();
+    expect(find.byTooltip('Commentary'), findsOneWidget);
+    expect(find.text('1 notes 10–14'), findsOneWidget);
+  });
+
+  testWidgets('without a builder there is no commentary tab', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChapterContextSheet(
+            bookIndex: 0,
+            chapter: 12,
+            initialTab: ChapterContextTab.people,
+            sendPlacesRequest: (_) {},
+            sendPeopleRequest: (_) {},
+            sendArtifactsRequest: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byKey(const ValueKey('chapter-context-commentary')),
+      findsNothing,
+    );
+  });
+
+  test('a note over several chapters is listed once', () {
+    final store = CommentaryStore(sendRequest: (_) {})
+      ..receive([
+        CommentaryNoteEntry(
+          id: 'span',
+          noteJson: jsonEncode(
+            CommentaryNote(
+              id: 'span',
+              anchors: const [
+                StudyPassage(bookIndex: 0, chapter: 2, verse: 1),
+                StudyPassage(bookIndex: 0, chapter: 3, verse: 1),
+              ],
+              text: 'Both',
+              created: DateTime.fromMillisecondsSinceEpoch(1),
+              updated: DateTime.fromMillisecondsSinceEpoch(1),
+            ).toJson(),
+          ),
+        ),
+        _commentaryEntry('later', 5),
+      ]);
+    expect(store.notesInChapters(0, 1, 4).map((n) => n.id), ['span']);
+    expect(store.notesInChapters(0, 1, 5).map((n) => n.id), ['span', 'later']);
+    store.dispose();
   });
 }

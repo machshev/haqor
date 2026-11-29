@@ -5299,6 +5299,26 @@ class _ReaderSessionState extends State<_ReaderSession>
     bookmarks: _nameBookmarks,
     onNavigateToPassage: (book, chapter, verse) =>
         _navigateTo(book, chapter, verse: verse),
+    commentaryStore: widget.commentaryStore,
+    commentaryBuilder: (context, first, last) => CommentaryPanel(
+      store: widget.commentaryStore,
+      bookIndex: _bookIndex,
+      chapter: first,
+      lastChapter: last,
+      showTitle: false,
+      useEnglishBookNames: _englishBookNames,
+      onAdd: () => _addCommentary(_currentStudyPassage),
+      onAction: _onCommentaryAction,
+      // A note's element opens in the reader, in place of a sheet.
+      onOpen: (element) {
+        if (onClose == null) Navigator.of(context).maybePop();
+        _openElement(element);
+      },
+      onBrowse: () {
+        if (onClose == null) Navigator.of(context).maybePop();
+        _browseCommentary();
+      },
+    ),
     crossReferencesBuilder: (context, first, last) => CrossReferencesPanel(
       book: _bookIndex + 1,
       chapter: _chapter,

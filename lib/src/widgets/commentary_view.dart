@@ -282,6 +282,8 @@ class CommentaryPanel extends StatelessWidget {
     required this.onAction,
     required this.onOpen,
     required this.onBrowse,
+    this.lastChapter,
+    this.showTitle = true,
     this.onClose,
     this.scrollController,
   });
@@ -289,6 +291,14 @@ class CommentaryPanel extends StatelessWidget {
   final CommentaryStore store;
   final int bookIndex;
   final int chapter;
+
+  /// The last of a run of chapters from [chapter], or none for [chapter]
+  /// alone.
+  final int? lastChapter;
+
+  /// Whether it names its chapters, as it does standing alone; a tab of
+  /// the chapter context leaves that to the tabs' own heading.
+  final bool showTitle;
   final bool useEnglishBookNames;
   final VoidCallback onAdd;
   final void Function(CommentaryNote note, CommentaryAction action) onAction;
@@ -304,8 +314,10 @@ class CommentaryPanel extends StatelessWidget {
     listenable: store,
     builder: (context, _) {
       final theme = Theme.of(context);
-      final notes = store.notesInChapter(bookIndex, chapter);
+      final last = lastChapter ?? chapter;
+      final notes = store.notesInChapters(bookIndex, chapter, last);
       final book = bookDisplayName(bookIndex, useEnglish: useEnglishBookNames);
+      final chapters = last == chapter ? '$chapter' : '$chapter–$last';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -314,10 +326,17 @@ class CommentaryPanel extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Commentary · $book $chapter',
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  child: showTitle
+                      ? Text(
+                          'Commentary · $book $chapters',
+                          style: theme.textTheme.titleMedium,
+                        )
+                      : Text(
+                          '${notes.length} note${notes.length == 1 ? '' : 's'}',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                 ),
                 IconButton(
                   tooltip: 'All commentary',
@@ -345,7 +364,7 @@ class CommentaryPanel extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'No commentary on this chapter yet. Add some here, '
+                        'No commentary on ${last == chapter ? 'this chapter' : 'these chapters'} yet. Add some here, '
                         'or from a verse number’s or a word’s menu.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
