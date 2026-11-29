@@ -3,16 +3,35 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../commentary_links.dart';
+import '../element_hub.dart';
+import '../element_link.dart';
+import '../element_ref.dart';
 import '../external_link.dart';
+import 'element_preview.dart';
 import 'side_scroll.dart';
 
 /// A study note written in Markdown, rendered in [style] (the ambient text
-/// style by default). Web and email links open outside the app.
+/// style by default). Web and email links open outside the app. A link to
+/// an element ([elementHref], or a share link) previews it over the note
+/// ([showElementPreview]), from where it can be opened by [onOpenElement]
+/// or else the reader's [elementHub], so the note is not left by a tap.
 class MarkdownNote extends StatelessWidget {
-  const MarkdownNote(this.data, {super.key, this.style});
+  const MarkdownNote(
+    this.data, {
+    super.key,
+    this.style,
+    this.onOpenElement,
+    this.openElements = true,
+  });
 
   final String data;
   final TextStyle? style;
+  final ValueChanged<ElementRef>? onOpenElement;
+
+  /// Whether a preview offers to open its element: not while the note is
+  /// being written.
+  final bool openElements;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +43,25 @@ class MarkdownNote extends StatelessWidget {
     return MarkdownBody(
       data: data,
       softLineBreak: true,
-      onTapLink: (_, href, _) => _openLink(context, href),
+      onTapLink: (_, href, _) {
+        final element =
+            elementFromHref(href) ??
+            switch (href == null ? null : Uri.tryParse(href)) {
+              final uri? => elementFromLink(uri),
+              null => null,
+            };
+        if (element == null) {
+          _openLink(context, href);
+          return;
+        }
+        final hub = elementHub.value;
+        showElementPreview(
+          context,
+          element,
+          onOpen: openElements ? onOpenElement ?? hub?.open : null,
+          useEnglishBookNames: hub?.useEnglishBookNames() ?? true,
+        );
+      },
       styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
         p: base,
         listBullet: base,
@@ -127,12 +164,22 @@ class MarkdownNoteField extends StatefulWidget {
     this.minLines = 3,
     this.maxLines = 8,
     this.autofocus = false,
+    this.linkTargets,
+    this.contextBook,
   });
 
   final TextEditingController controller;
   final String label;
   final int minLines, maxLines;
   final bool autofocus;
+
+  /// Where links to elements are offered, the elements first offered: the
+  /// note's own passages, words, names and so on. Null for a field whose
+  /// links are only to the web.
+  final List<ElementRef>? linkTargets;
+
+  /// The book a chapter and verse written alone ("2:15") is in.
+  final int? contextBook;
 
   @override
   State<MarkdownNoteField> createState() => _MarkdownNoteFieldState();
@@ -211,6 +258,32 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
           : TextSelection.collapsed(
               offset: start + label.length + 3 + address.length,
             ),
+    );
+    _focus.requestFocus();
+  }
+
+  /// Puts a link to a passage or an element, made in [ElementLinkDialog],
+  /// in place of the selection, which it offers as the link's text.
+  Future<void> _linkElement() async {
+    final value = _controller.value;
+    final text = value.text;
+    var selection = value.selection;
+    if (!selection.isValid) {
+      selection = TextSelection.collapsed(offset: text.length);
+    }
+    final start = selection.start, end = selection.end;
+    final link = await showDialog<String>(
+      context: context,
+      builder: (_) => ElementLinkDialog(
+        targets: widget.linkTargets ?? const [],
+        contextBook: widget.contextBook,
+        text: text.substring(start, end),
+      ),
+    );
+    if (link == null || !mounted) return;
+    _controller.value = TextEditingValue(
+      text: text.substring(0, start) + link + text.substring(end),
+      selection: TextSelection.collapsed(offset: start + link.length),
     );
     _focus.requestFocus();
   }
@@ -295,6 +368,12 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
                     ),
                     _button('Code', Icons.code, () => _wrap('`')),
                     _button('Link', Icons.link, _link),
+                    if (widget.linkTargets != null)
+                      _button(
+                        'Link to a verse or element',
+                        Icons.add_link,
+                        _linkElement,
+                      ),
                   ],
                 ),
               ),
@@ -329,7 +408,12 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       )
-                    : MarkdownNote(_controller.text),
+                    : MarkdownNote(
+                        _controller.text,
+                        // Its links are previewed, not followed, while
+                        // writing.
+                        openElements: false,
+                      ),
               ),
             ),
           )
@@ -360,7 +444,12 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(
                 labelText: widget.label,
-                helperText: 'Markdown: **bold**, *italic*, - list, > quote',
+                helperText: widget.linkTargets == null
+                    ? 'Markdown: **bold**, *italic*, - list, > quote'
+                    : 'Markdown: **bold**, *italic*, - list, > quote. '
+                          'Link a verse or element with the second link '
+                          'button.',
+                helperMaxLines: 2,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -434,4 +523,175 @@ class _MarkdownNoteDialogState extends State<_MarkdownNoteDialog> {
       ),
     ],
   );
+}
+
+/// Makes a link to a passage or element, returning its Markdown: the
+/// passage typed as a reference ("Gen 2:15", or "2:15" in [contextBook]),
+/// or one of [targets], the note's own passages and elements. The reference
+/// reads as typed, or as the element's name; with text (the selection, to
+/// begin with) it follows the text in brackets, "the river (Gen 2:10)", and
+/// only the reference is the link.
+class ElementLinkDialog extends StatefulWidget {
+  const ElementLinkDialog({
+    super.key,
+    required this.targets,
+    this.contextBook,
+    this.text = '',
+  });
+
+  final List<ElementRef> targets;
+  final int? contextBook;
+  final String text;
+
+  @override
+  State<ElementLinkDialog> createState() => _ElementLinkDialogState();
+}
+
+class _ElementLinkDialogState extends State<ElementLinkDialog> {
+  late final _text = TextEditingController(text: widget.text);
+  final _reference = TextEditingController();
+
+  /// One of [ElementLinkDialog.targets] picked, until a reference is typed.
+  ElementRef? _picked;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  /// The passage the whole of what is typed names, if it names one.
+  ElementRef? get _typed {
+    final text = _reference.text.trim();
+    final found = textReferences(text, contextBook: widget.contextBook);
+    if (found.length != 1) return null;
+    final ref = found.single;
+    return ref.start == 0 && ref.end == text.length
+        ? ElementRef.passage(ref.passage)
+        : null;
+  }
+
+  /// The link as it will be written, or null with nothing to link to.
+  String? get _markdown {
+    final typed = _typed;
+    final element = typed ?? _picked;
+    if (element == null) return null;
+    return elementLinkMarkdown(
+      element,
+      reference: typed != null
+          ? _reference.text.trim()
+          : element.labelFor(useEnglishBookNames: true),
+      text: _text.text,
+    );
+  }
+
+  /// [_markdown] as it reads, without the link's address.
+  String _reads(String markdown) =>
+      markdown.replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!);
+
+  void _done() {
+    final markdown = _markdown;
+    if (markdown != null) Navigator.pop(context, markdown);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final typing = _reference.text.trim().isNotEmpty;
+    final typed = _typed;
+    final markdown = _markdown;
+    return AlertDialog(
+      title: const Text('Link to a verse or element'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const ValueKey('element-link-text'),
+              controller: _text,
+              decoration: const InputDecoration(
+                labelText: 'Text (optional)',
+                helperText: 'Leave empty to write the reference alone',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('element-link-reference'),
+              controller: _reference,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Reference',
+                hintText: widget.contextBook == null
+                    ? 'Gen 2:15'
+                    : 'Gen 2:15, or 2:15 in this book',
+                helperText: !typing
+                    ? null
+                    : typed == null
+                    ? 'Not a reference this can read'
+                    : typed.labelFor(useEnglishBookNames: true),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _done(),
+            ),
+            if (widget.targets.isNotEmpty && !typing) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Or what the note is on',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final element in widget.targets)
+                      ListTile(
+                        key: ValueKey('element-link-${element.key}'),
+                        dense: true,
+                        selected: _picked?.key == element.key,
+                        title: Text(
+                          element.labelFor(useEnglishBookNames: true),
+                        ),
+                        subtitle: element.detail.isEmpty
+                            ? null
+                            : Text(element.detail),
+                        onTap: () => setState(() => _picked = element),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (markdown != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Reads: ${_reads(markdown)}',
+                key: const ValueKey('element-link-reads'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('element-link-confirm'),
+          onPressed: markdown == null ? null : _done,
+          child: const Text('Link'),
+        ),
+      ],
+    );
+  }
 }

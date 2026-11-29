@@ -309,6 +309,11 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
               minLines: 4,
               maxLines: 12,
               autofocus: true,
+              linkTargets: [
+                for (final p in _passages) ElementRef.passage(p),
+                ..._refs,
+              ],
+              contextBook: _passages.firstOrNull?.bookIndex,
             ),
             if (_error != null)
               Padding(

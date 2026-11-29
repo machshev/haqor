@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
 import '../commentary.dart';
+import '../commentary_links.dart';
 import '../element_hub.dart';
 import '../study_workspace.dart';
 import 'element_icon.dart';
@@ -131,6 +132,17 @@ class CommentaryNoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textStyle = compact ? theme.textTheme.bodySmall : null;
+    // What the text links to is left out of the line above, but for the
+    // note's first passage, which says where it stands.
+    final linked = noteLinks(note.text);
+    final heading = [
+      for (final (i, element) in note.elements.indexed)
+        if (i == 0 ||
+            !(linked.linked.contains(element.key) ||
+                (i < note.anchors.length &&
+                    anchorLinked(note.anchors[i], linked.passages))))
+          element,
+    ];
     return Card(
       key: ValueKey('commentary-${note.id}'),
       margin: EdgeInsets.symmetric(vertical: compact ? 2 : 4),
@@ -160,7 +172,7 @@ class CommentaryNoteCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: CommentaryReferences(
-                    elements: note.elements,
+                    elements: heading,
                     useEnglishBookNames: useEnglishBookNames,
                     contextBook: contextBook,
                     onOpen: onOpen,
@@ -202,7 +214,11 @@ class CommentaryNoteCard extends StatelessWidget {
                       maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                     )
-                  : MarkdownNote(note.text, style: textStyle),
+                  : MarkdownNote(
+                      note.text,
+                      style: textStyle,
+                      onOpenElement: onOpen,
+                    ),
             ),
           ],
         ),
