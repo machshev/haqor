@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
@@ -208,6 +210,135 @@ class CommentaryNoteCard extends StatelessWidget {
     );
   }
 }
+
+/// A commentary note in the reader's margin: its text alone, as many lines
+/// as fit the height it is given, the verse beside it. Tapping it opens the
+/// whole note, with what it is on and its menu, by [showCommentaryNote].
+class CommentaryNoteSummary extends StatelessWidget {
+  const CommentaryNoteSummary({
+    super.key,
+    required this.note,
+    required this.onTap,
+  });
+
+  final CommentaryNote note;
+  final VoidCallback onTap;
+
+  /// The space round the text: the edge's width and the padding.
+  static const _padding = EdgeInsetsDirectional.fromSTEB(8, 3, 6, 3);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = theme.textTheme.bodySmall!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final text = markdownPlainText(note.text).replaceAll(RegExp(r'\s+'), ' ');
+    final edge = note.builtin ? scheme.tertiary : scheme.secondary;
+    return Tooltip(
+      message: 'Open the whole note',
+      waitDuration: const Duration(milliseconds: 600),
+      child: Material(
+        key: ValueKey('commentary-${note.id}'),
+        color: scheme.surfaceContainerLow,
+        borderRadius: const BorderRadiusDirectional.horizontal(
+          end: Radius.circular(6),
+        ).resolve(Directionality.of(context)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(color: edge, width: 3),
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // As many whole lines as the height allows, and one at least:
+                // a one-line verse still shows how its note begins.
+                final line = (TextPainter(
+                  text: TextSpan(text: 'A', style: style),
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout()).height;
+                final room = constraints.maxHeight - _padding.vertical;
+                final lines = room.isFinite
+                    ? math.max(1, (room / line).floor())
+                    : 6;
+                return Padding(
+                  padding: _padding,
+                  child: Text(
+                    text,
+                    style: style,
+                    maxLines: lines,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole of [note] in a dialog: what it is on, each opening its
+/// element, its text as written and its menu. Opening an element or picking
+/// from the menu closes the dialog first.
+Future<void> showCommentaryNote(
+  BuildContext context, {
+  required CommentaryNote note,
+  required bool useEnglishBookNames,
+  required void Function(CommentaryNote note, CommentaryAction action) onAction,
+  ValueChanged<ElementRef>? onOpen,
+  int? contextBook,
+}) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) => Dialog(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: IconButton(
+              key: const ValueKey('commentary-popout-close'),
+              tooltip: 'Close',
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: CommentaryNoteCard(
+                key: ValueKey('commentary-popout-${note.id}'),
+                note: note,
+                useEnglishBookNames: useEnglishBookNames,
+                contextBook: contextBook,
+                onOpen: onOpen == null
+                    ? null
+                    : (element) {
+                        Navigator.of(dialogContext).pop();
+                        onOpen(element);
+                      },
+                onAction: (note, action) {
+                  Navigator.of(dialogContext).pop();
+                  onAction(note, action);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
 
 class CommentaryMenuButton extends StatelessWidget {
   const CommentaryMenuButton({

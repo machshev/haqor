@@ -7054,32 +7054,49 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// [row] with the commentary notes starting at its verse beside it, in a
   /// margin every verse of the chapter keeps so the text runs straight;
   /// [row] alone where the reader is too narrow.
+  ///
+  /// The verse sets the height: the notes share it, each showing as much of
+  /// its text as fits, and open whole when tapped.
   Widget _withCommentaryMargin(Widget row, List<CommentaryNote> notes) =>
       LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < _commentaryMarginMinWidth) return row;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return Stack(
             children: [
-              Expanded(child: row),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: _commentaryMarginWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final note in notes)
-                      CommentaryNoteCard(
-                        note: note,
-                        useEnglishBookNames: _englishBookNames,
-                        contextBook: _bookIndex,
-                        compact: true,
-                        onOpen: _openElement,
-                        onAction: _onCommentaryAction,
-                      ),
-                  ],
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: _commentaryMarginWidth + 12,
                 ),
+                child: row,
               ),
+              if (notes.isNotEmpty)
+                PositionedDirectional(
+                  top: 2,
+                  bottom: 2,
+                  end: 0,
+                  width: _commentaryMarginWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, note) in notes.indexed) ...[
+                        if (i > 0) const SizedBox(height: 2),
+                        Flexible(
+                          child: CommentaryNoteSummary(
+                            note: note,
+                            onTap: () => showCommentaryNote(
+                              context,
+                              note: note,
+                              useEnglishBookNames: _englishBookNames,
+                              contextBook: _bookIndex,
+                              onOpen: _openElement,
+                              onAction: _onCommentaryAction,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           );
         },

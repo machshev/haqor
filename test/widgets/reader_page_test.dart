@@ -4516,6 +4516,24 @@ void commentaryTests() {
     expect((note.top - verse.top).abs(), lessThan(8));
     expect(find.byKey(const ValueKey('verse-commentary-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('verse-commentary-3')), findsNothing);
+    // No taller than its verse, and only its text: what it is on waits
+    // for the whole note, which a tap opens.
+    expect(note.bottom, lessThanOrEqualTo(verse.bottom + 1));
+    expect(
+      find.descendant(of: card, matching: find.byType(CommentaryReferences)),
+      findsNothing,
+    );
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    final whole = find.byKey(const ValueKey('commentary-popout-range'));
+    expect(whole, findsOneWidget);
+    expect(
+      find.descendant(of: whole, matching: find.byType(CommentaryReferences)),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('commentary-popout-close')));
+    await tester.pumpAndSettle();
+    expect(whole, findsNothing);
 
     await tester.tap(
       find.byKey(const ValueKey('reader-commentary-toggle')).first,
