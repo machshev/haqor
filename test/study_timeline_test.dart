@@ -26,6 +26,13 @@ void main() {
     'every built-in has its full wheel scale, including older saved links',
     () {
       for (final standard in standardTimelines) {
+        // One on an open scale, as the heavens and the earths in calendar
+        // years, has no wheel.
+        if (standard.id == 'heavens-and-earths') {
+          expect(standard.template.extent, isNull);
+          expect(standard.template.isCalendar, isTrue);
+          continue;
+        }
         final expected = standard.id == 'moadim'
             ? TimelineExtent.year
             : TimelineExtent.hayovel;

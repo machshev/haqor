@@ -26,6 +26,7 @@ import 'prefs_read.dart';
 import 'memorise/memorise_page.dart';
 import 'passage_selection.dart';
 import 'surface.dart';
+import 'standard_studies.dart';
 import 'study_workspace.dart';
 import 'study_workspace_store.dart';
 import 'syntax_tree.dart';
@@ -3212,7 +3213,57 @@ class _ReaderSessionState extends State<_ReaderSession>
     );
   }
 
-  Future<StudyWorkspace?> _createStudyWorkspace() async {
+  /// Asks whether to start a study afresh or to add one that comes with
+  /// the app: null for neither, else the standard study chosen, or false
+  /// for a new one.
+  Future<Object?> _askForStudyKind() => showDialog<Object>(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      title: const Text('Add a study'),
+      children: [
+        SimpleDialogOption(
+          key: const ValueKey('study-kind-new'),
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const ListTile(
+            leading: Icon(Icons.note_add_outlined),
+            title: Text('New study'),
+            subtitle: Text('Of your own, empty to begin with.'),
+          ),
+        ),
+        for (final standard in standardStudies)
+          SimpleDialogOption(
+            key: ValueKey('study-kind-${standard.id}'),
+            onPressed: () => Navigator.pop(dialogContext, standard),
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(standard.name),
+              subtitle: Text(
+                '${standard.description} Comes with the app; yours to '
+                'change once added.',
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// Makes a study and opens it: with [offerStandard], perhaps one that
+  /// comes with the app, added as the reader's own.
+  Future<StudyWorkspace?> _createStudyWorkspace({
+    bool offerStandard = false,
+  }) async {
+    if (offerStandard && standardStudies.isNotEmpty) {
+      final kind = await _askForStudyKind();
+      if (kind == null || !mounted) return null;
+      if (kind case final StandardStudy standard) {
+        final workspace = standard.build(
+          DateTime.now().microsecondsSinceEpoch.toString(),
+        );
+        widget.onWorkspaceTilesChanged();
+        await widget.studyStore.add(workspace);
+        return workspace;
+      }
+    }
     final passage = _currentStudyPassage;
     final defaultName =
         '${bookDisplayName(passage.bookIndex, useEnglish: _englishBookNames)} '
@@ -5357,7 +5408,7 @@ class _ReaderSessionState extends State<_ReaderSession>
             currentPassage: _currentStudyPassage,
             useEnglishBookNames: _englishBookNames,
             onCreate: () async {
-              await _createStudyWorkspace();
+              await _createStudyWorkspace(offerStandard: true);
               setSheetState(() {});
             },
             onSelect: (id) {
@@ -6705,7 +6756,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         activeWorkspace: _activeStudyWorkspace,
         currentPassage: _currentStudyPassage,
         useEnglishBookNames: _englishBookNames,
-        onCreate: _createStudyWorkspace,
+        onCreate: () => _createStudyWorkspace(offerStandard: true),
         onSelect: (id) {
           _selectStudyWorkspace(id);
           _refreshLoadedChaptersForStudyRoots();

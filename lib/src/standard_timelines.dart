@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'standard_heavens_timeline.dart';
 import 'study_timeline.dart';
 import 'study_workspace.dart' show StudyPassage;
 
@@ -35,7 +36,7 @@ class StandardTimeline {
 }
 
 /// The standard timelines a study may add.
-final standardTimelines = [_moadim, _yovel];
+final standardTimelines = [_moadim, _yovel, heavensAndEarthsTimeline];
 
 /// The standard timeline [id], if there is one.
 StandardTimeline? standardTimelineById(String? id) =>

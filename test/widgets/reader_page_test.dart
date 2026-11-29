@@ -827,6 +827,13 @@ void main() {
 
     await tester.tap(find.text('Create workspace'));
     await tester.pumpAndSettle();
+    // A study of the reader's own, or one that comes with the app.
+    expect(
+      find.byKey(const ValueKey('study-kind-eden-and-the-heavens')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('study-kind-new')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Mobile study');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
@@ -2323,6 +2330,35 @@ void main() {
     expect(_verse(1, 8, 1), findsOneWidget);
   });
 
+  testWidgets(
+    'a study that comes with the app is added as a study of the reader',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final rust = await _pumpReader(tester, chapter: 1);
+      await tester.tap(find.byTooltip('Study workspace'));
+      await tester.pump();
+      rust.deliverAll();
+      await tester.pump();
+
+      await tester.tap(find.text('Create workspace'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('study-kind-eden-and-the-heavens')),
+      );
+      await tester.pumpAndSettle();
+
+      // Its outline, without being asked for a name.
+      expect(find.text('Eden: one river in, four out'), findsOneWidget);
+      expect(
+        rust.studySaves.last.workspacesJson,
+        contains('Three heavens and earths'),
+      );
+    },
+  );
+
   testWidgets('three-panel study notes toggle and store a grouped passage', (
     tester,
   ) async {
@@ -2372,6 +2408,8 @@ void main() {
     expect(find.text('Create workspace'), findsOneWidget);
 
     await tester.tap(find.text('Create workspace'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('study-kind-new')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
