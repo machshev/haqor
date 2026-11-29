@@ -242,21 +242,6 @@ class CommentaryNoteSummary extends StatelessWidget {
   /// The space round the text: the edge's width and the padding.
   static const _padding = EdgeInsetsDirectional.fromSTEB(8, 3, 6, 3);
 
-  /// The fewest lines a note shows when it shares its verse with others,
-  /// the verse's room growing to give them.
-  static const sharedLines = 3;
-
-  /// The height of [lines] lines of a note, with its padding.
-  static double heightOf(BuildContext context, int lines) {
-    final style = Theme.of(context).textTheme.bodySmall!;
-    final line = (TextPainter(
-      text: TextSpan(text: 'A', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout()).height;
-    return lines * line + _padding.vertical;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -311,6 +296,101 @@ class CommentaryNoteSummary extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The notes starting at one verse, in the verse's height: one alone, or
+/// several shown one at a time, with arrows to step through them, so each
+/// has the whole height rather than a sliver of it.
+class CommentaryNoteGroup extends StatefulWidget {
+  const CommentaryNoteGroup({
+    super.key,
+    required this.notes,
+    required this.onOpen,
+  });
+
+  final List<CommentaryNote> notes;
+
+  /// Open the whole of a note.
+  final ValueChanged<CommentaryNote> onOpen;
+
+  @override
+  State<CommentaryNoteGroup> createState() => _CommentaryNoteGroupState();
+}
+
+class _CommentaryNoteGroupState extends State<CommentaryNoteGroup> {
+  /// The note shown, by id, so it stays shown as notes come and go.
+  String? _shown;
+
+  int get _index {
+    final i = widget.notes.indexWhere((n) => n.id == _shown);
+    return i < 0 ? 0 : i;
+  }
+
+  void _step(int by) {
+    final n = widget.notes.length;
+    setState(() => _shown = widget.notes[(_index + by) % n].id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = widget.notes;
+    if (notes.isEmpty) return const SizedBox.shrink();
+    final note = notes[_index];
+    final summary = CommentaryNoteSummary(
+      note: note,
+      onTap: () => widget.onOpen(note),
+    );
+    if (notes.length == 1) return summary;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget arrow(IconData icon, String tooltip, int by, Key key) => Tooltip(
+      message: tooltip,
+      child: InkWell(
+        key: key,
+        onTap: () => _step(by),
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: const EdgeInsets.all(1),
+          child: Icon(icon, size: 16, color: scheme.secondary),
+        ),
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: summary),
+        Container(
+          color: scheme.surfaceContainerLow,
+          padding: const EdgeInsetsDirectional.only(start: 1, end: 2),
+          alignment: AlignmentDirectional.topCenter,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              arrow(
+                Icons.chevron_left,
+                'Previous note',
+                -1,
+                const ValueKey('commentary-group-previous'),
+              ),
+              Text(
+                '${_index + 1}/${notes.length}',
+                key: const ValueKey('commentary-group-count'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              arrow(
+                Icons.chevron_right,
+                'Next note',
+                1,
+                const ValueKey('commentary-group-next'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

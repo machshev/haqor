@@ -4587,9 +4587,8 @@ void commentaryTests() {
     );
   });
 
-  testWidgets('several notes on a short verse each get room to be read', (
-    tester,
-  ) async {
+  testWidgets('several notes on one verse are shown one at a time, stepped '
+      'through with arrows, in the verse\'s height', (tester) async {
     tester.view.physicalSize = const Size(1800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -4603,33 +4602,39 @@ void commentaryTests() {
           anchors: [
             const study.StudyPassage(bookIndex: 0, chapter: 1, verse: 2),
           ],
-          text:
-              'Note $i, long enough to run on over several lines of the '
-              'margin if it is given the room to, which it should be.',
+          text: 'Note $i',
           created: time,
           updated: time,
         ),
     ]);
     await tester.pumpAndSettle();
-    final context = tester.element(find.byKey(const ValueKey('commentary-n0')));
-    final least = CommentaryNoteSummary.heightOf(
-      context,
-      CommentaryNoteSummary.sharedLines,
-    );
-    final rects = [
-      for (var i = 0; i < 4; i++)
-        tester.getRect(find.byKey(ValueKey('commentary-n$i'))),
-    ];
-    for (final rect in rects) {
-      expect(rect.height, greaterThanOrEqualTo(least - 1));
-    }
-    // One under another, none over the next verse's notes or text.
-    for (var i = 1; i < 4; i++) {
-      expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom));
-    }
-    expect(
-      tester.getRect(_verse(1, 1, 3)).top,
-      greaterThanOrEqualTo(rects.last.bottom - 1),
-    );
+    Finder note(int i) => find.byKey(ValueKey('commentary-n$i'));
+    String count() => tester
+        .widget<Text>(find.byKey(const ValueKey('commentary-group-count')))
+        .data!;
+    expect(note(0), findsOneWidget);
+    expect(note(1), findsNothing);
+    expect(count(), '1/4');
+    // The note has the verse's height to itself, and no more.
+    final verse = tester.getRect(_verse(1, 1, 2));
+    final shown = tester.getRect(note(0));
+    expect(shown.bottom, lessThanOrEqualTo(verse.bottom + 1));
+    expect(shown.height, greaterThan(verse.height / 2));
+
+    await tester.tap(find.byKey(const ValueKey('commentary-group-next')));
+    await tester.pump();
+    expect(note(0), findsNothing);
+    expect(note(1), findsOneWidget);
+    expect(count(), '2/4');
+    // Back from the first goes round to the last.
+    await tester.tap(find.byKey(const ValueKey('commentary-group-previous')));
+    await tester.tap(find.byKey(const ValueKey('commentary-group-previous')));
+    await tester.pump();
+    expect(note(3), findsOneWidget);
+    expect(count(), '4/4');
+
+    await tester.tap(note(3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('commentary-popout-n3')), findsOneWidget);
   });
 }
