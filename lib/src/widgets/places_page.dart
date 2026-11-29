@@ -67,7 +67,8 @@ enum PlaceOrder { name, mentions }
 /// Eden and the ark as Haqor places them (haqor-core's PLACE_OVERRIDES.md,
 /// "Eden and the ark"), by TIPNR id or Haqor's own: Eden on Mount Aragats, the
 /// garden on its eastern slope, the one river into it and the four heads out of
-/// it before the flood, the lands they go around, the mountains of Ararat,
+/// it before the flood, the lands they go around, Assyria, which the Hiddekel
+/// goes east of (Genesis 2:14), the mountains of Ararat,
 /// where the ark came to rest on the same mountain, and what followed: Noah's
 /// altar, vineyard and tomb.
 const preFloodPlaces = {
@@ -79,6 +80,7 @@ const preFloodPlaces = {
   10003, // Cush of Eden, on the Araxes
   4069, // Tigris (Hiddekel)
   3486, // Euphrates
+  3226, // Assyria, east of which the Hiddekel goes
   3206, // Ararat
   11031, // the resting place of the ark
   11032, // Noah's altar
@@ -87,9 +89,9 @@ const preFloodPlaces = {
 };
 
 /// The Armenian highlands, where the map shows Eden and the ark, with Cush
-/// down the Araxes to the Caspian: their south-west and north-east corners,
-/// each longitude then latitude.
-const preFloodFocus = [38.8, 38.0, 49.5, 43.3];
+/// down the Araxes to the Caspian and Assyria below them: their south-west and
+/// north-east corners, each longitude then latitude.
+const preFloodFocus = [38.8, 34.8, 49.5, 43.3];
 
 /// Text as a search compares it: lower case, without Hebrew points and
 /// accents, hyphens, spaces or apostrophes, so "beth lehem" finds Beth-lehem
