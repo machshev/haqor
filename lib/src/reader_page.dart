@@ -4720,12 +4720,20 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// A dialog for a note on passages, which leaves to choose each passage in
   /// the reader ([_pickPassage]) and opens again with it, keeping the note
   /// as written. Null when cancelled.
-  Future<({List<StudyPassage> passages, List<ElementRef> refs, String text})?>
+  Future<
+    ({
+      List<StudyPassage> passages,
+      List<ElementRef> refs,
+      String text,
+      String title,
+    })?
+  >
   _passageNoteDialog({
     required String title,
     required String confirmLabel,
     required List<StudyPassage> passages,
     List<ElementRef> refs = const [],
+    String? heading,
     String text = '',
     String noteLabel = 'Note',
     bool noteRequired = false,
@@ -4734,6 +4742,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   }) async {
     var current = passages;
     var note = text;
+    var draftHeading = heading;
     var currentRefs = refs;
     while (mounted) {
       final result = await showPassageNoteDialog(
@@ -4744,6 +4753,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         refs: currentRefs,
         text: note,
         noteLabel: noteLabel,
+        heading: draftHeading,
         noteRequired: noteRequired,
         multiple: multiple,
         useEnglishBookNames: _englishBookNames,
@@ -4752,17 +4762,24 @@ class _ReaderSessionState extends State<_ReaderSession>
       switch (result) {
         case null:
           return null;
-        case PassageNoteSaved(:final passages, :final refs, :final text):
-          return (passages: passages, refs: refs, text: text);
+        case PassageNoteSaved(
+          :final passages,
+          :final refs,
+          :final text,
+          :final title,
+        ):
+          return (passages: passages, refs: refs, text: text, title: title);
         case PassageNotePick(
           :final passages,
           :final refs,
           :final text,
+          title: final pickedHeading,
           :final index,
         ):
           current = passages;
           currentRefs = refs;
           note = text;
+          if (draftHeading != null) draftHeading = pickedHeading;
           final picked = await _pickPassage(
             title:
                 '$title: ${index == null ? 'add a passage' : 'choose the passage'}',
@@ -4960,6 +4977,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       confirmLabel: 'Add',
       passages: [?passage],
       refs: [if (passage == null) element],
+      heading: '',
       noteLabel: 'Commentary',
       noteRequired: true,
       multiple: true,
@@ -4971,6 +4989,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       CommentaryNote(
         id: newCommentaryId(),
         anchors: draft.passages,
+        title: draft.title,
         refs: draft.refs,
         text: draft.text,
         created: now,
@@ -4984,7 +5003,9 @@ class _ReaderSessionState extends State<_ReaderSession>
   Future<void> _showBuiltinCommentary(CommentaryNote note) => showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Haqor commentary'),
+      title: Text(
+        note.title.isEmpty ? 'Haqor commentary' : markdownPlainText(note.title),
+      ),
       content: SizedBox(
         width: 540,
         child: SingleChildScrollView(
@@ -5025,6 +5046,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       refs: note.refs,
       text: note.text,
       noteLabel: 'Commentary',
+      heading: note.title,
       noteRequired: true,
       multiple: true,
     );
@@ -5036,6 +5058,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         anchors: draft.passages,
         refs: draft.refs,
         text: draft.text,
+        title: draft.title,
       ),
     );
   }
@@ -5083,7 +5106,7 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// A note as an element another note can be on: its first words.
   ElementRef _commentaryElement(CommentaryNote note) {
-    final text = markdownPlainText(note.text);
+    final text = commentaryNoteTitle(note);
     return ElementRef.commentary(
       note.id,
       label: text.length <= 48 ? text : '${text.substring(0, 47)}…',

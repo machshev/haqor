@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/commentary.dart';
 import 'package:haqor/src/study_workspace.dart';
+import 'package:haqor/src/widgets/commentary_view.dart'
+    show commentaryNoteTitle;
 
 CommentaryNote _note(
   String id,
@@ -48,6 +50,27 @@ void main() {
     ]);
     final again = CommentaryNote.fromJson('c1', jsonDecode(jsonEncode(json)))!;
     expect(again.toJson(), json);
+  });
+
+  test('a note keeps its title, and is headed by it', () {
+    final json = {
+      'anchors': [
+        {'book': 0, 'chapter': 2, 'verse': 15},
+      ],
+      'title': 'Serve and keep *her*',
+      'text': '**Bold lead.** The ground.',
+      'created': 1,
+      'updated': 1,
+    };
+    final note = CommentaryNote.fromJson('c1', json)!;
+    expect(note.title, 'Serve and keep *her*');
+    expect(note.extra.containsKey('title'), isFalse);
+    expect(note.toJson()['title'], 'Serve and keep *her*');
+    expect(commentaryNoteTitle(note), 'Serve and keep her');
+    // Without one, a note is headed by its bold opening words.
+    final untitled = note.copyWith(title: '');
+    expect(untitled.toJson().containsKey('title'), isFalse);
+    expect(commentaryNoteTitle(untitled), 'Bold lead');
   });
 
   test('a note links to more passages, each marked where it is', () {

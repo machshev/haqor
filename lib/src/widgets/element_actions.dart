@@ -5,7 +5,6 @@ import '../element_hub.dart';
 import '../element_link.dart';
 import '../element_share.dart';
 import 'commentary_view.dart';
-import 'markdown_note.dart';
 
 /// The actions every element offers where it is shown, and the commentary
 /// written on it: bookmark it in the study ([study]: left out where the page
@@ -221,7 +220,7 @@ class ElementCommentButton extends StatelessWidget {
                   child: ListTile(
                     leading: const Icon(Icons.comment_outlined),
                     title: Text(
-                      markdownPlainText(note.text),
+                      commentaryNoteTitle(note),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

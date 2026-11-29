@@ -127,23 +127,37 @@ class PassageSelectionBar extends StatelessWidget {
 
 /// How a [showPassageNoteDialog] ended, but for being cancelled.
 sealed class PassageNoteResult {
-  const PassageNoteResult(this.passages, this.text, {this.refs = const []});
+  const PassageNoteResult(
+    this.passages,
+    this.text, {
+    this.refs = const [],
+    this.title = '',
+  });
 
   /// The passages, other elements and note as the dialog left them.
   final List<StudyPassage> passages;
   final List<ElementRef> refs;
   final String text;
+
+  /// The heading, where the dialog asks for one.
+  final String title;
 }
 
 /// Saved.
 class PassageNoteSaved extends PassageNoteResult {
-  const PassageNoteSaved(super.passages, super.text, {super.refs});
+  const PassageNoteSaved(super.passages, super.text, {super.refs, super.title});
 }
 
 /// Left to choose a passage in the reader: to replace the one at [index],
 /// or with none, to add one. The dialog opens again afterwards.
 class PassageNotePick extends PassageNoteResult {
-  const PassageNotePick(super.passages, super.text, {this.index, super.refs});
+  const PassageNotePick(
+    super.passages,
+    super.text, {
+    this.index,
+    super.refs,
+    super.title,
+  });
 
   final int? index;
 }
@@ -155,6 +169,8 @@ class PassageNotePick extends PassageNoteResult {
 /// [refs] are other elements the note is on (a word, a person, a prophecy
 /// and so on), shown as chips beside the passages; with [multiple] they too
 /// can be unlinked, and the note may then be on no passage at all.
+/// With [heading] (empty for none yet) the note has a heading too, written
+/// above it.
 /// [validate] can refuse the passages, saying why.
 Future<PassageNoteResult?> showPassageNoteDialog(
   BuildContext context, {
@@ -163,6 +179,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
   required List<StudyPassage> passages,
   required bool useEnglishBookNames,
   List<ElementRef> refs = const [],
+  String? heading,
   String text = '',
   String noteLabel = 'Note',
   bool noteRequired = false,
@@ -177,6 +194,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
     refs: refs,
     text: text,
     noteLabel: noteLabel,
+    heading: heading,
     noteRequired: noteRequired,
     multiple: multiple,
     useEnglishBookNames: useEnglishBookNames,
@@ -192,6 +210,7 @@ class _PassageNoteDialog extends StatefulWidget {
     this.refs = const [],
     required this.text,
     required this.noteLabel,
+    this.heading,
     required this.noteRequired,
     required this.multiple,
     required this.useEnglishBookNames,
@@ -204,6 +223,9 @@ class _PassageNoteDialog extends StatefulWidget {
   final List<ElementRef> refs;
   final String text;
   final String noteLabel;
+
+  /// The heading, when the note has one to write.
+  final String? heading;
   final bool noteRequired;
   final bool multiple;
   final bool useEnglishBookNames;
@@ -218,17 +240,25 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
   late final List<ElementRef> _refs = List.of(widget.refs);
   int get _linked => _passages.length + _refs.length;
   late final _text = TextEditingController(text: widget.text);
+  late final _title = TextEditingController(text: widget.heading ?? '');
   String? _error;
 
   @override
   void dispose() {
     _text.dispose();
+    _title.dispose();
     super.dispose();
   }
 
   void _pick({int? index}) => Navigator.pop<PassageNoteResult>(
     context,
-    PassageNotePick(_passages, _text.text, index: index, refs: _refs),
+    PassageNotePick(
+      _passages,
+      _text.text,
+      index: index,
+      refs: _refs,
+      title: _title.text,
+    ),
   );
 
   void _save() {
@@ -242,7 +272,7 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
     }
     Navigator.pop<PassageNoteResult>(
       context,
-      PassageNoteSaved(_passages, text, refs: _refs),
+      PassageNoteSaved(_passages, text, refs: _refs, title: _title.text.trim()),
     );
   }
 
@@ -302,8 +332,21 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
                   ),
               ],
             ),
+            if (widget.heading != null) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('passage-note-title'),
+                controller: _title,
+                decoration: const InputDecoration(
+                  labelText: 'Title',
+                  hintText: 'A heading for the note (optional)',
+                ),
+                textCapitalization: TextCapitalization.sentences,
+              ),
+            ],
             const SizedBox(height: 12),
             MarkdownNoteField(
+              key: const ValueKey('passage-note-text'),
               controller: _text,
               label: widget.noteLabel,
               minLines: 4,

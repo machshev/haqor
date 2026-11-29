@@ -20,9 +20,11 @@ String commentaryReference(
   required bool useEnglishBookNames,
 }) => passageReference(anchor, useEnglishBookNames: useEnglishBookNames);
 
-/// A note's heading, to stand for it where the whole note does not show: the
-/// bold words it opens with, or else its first line.
+/// A note's heading, to stand for it where the whole note does not show:
+/// its title, or for a note written without one, the bold words it opens
+/// with, or else its first line.
 String commentaryNoteTitle(CommentaryNote note) {
+  if (note.title.isNotEmpty) return markdownPlainText(note.title);
   final text = note.text.trim();
   final lead = RegExp(r'^\*\*(.+?)\*\*', dotAll: true).firstMatch(text);
   final title = markdownPlainText(lead?.group(1) ?? text.split('\n').first);
@@ -213,6 +215,19 @@ class CommentaryNoteCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (note.title.isNotEmpty)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12, bottom: 2),
+                child: Text(
+                  markdownPlainText(note.title),
+                  key: ValueKey('commentary-title-${note.id}'),
+                  style:
+                      (compact
+                              ? theme.textTheme.bodySmall
+                              : theme.textTheme.titleSmall)
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 12),
               // In the margin a long note is cut short; its menu edits it whole.
@@ -294,8 +309,17 @@ class CommentaryNoteSummary extends StatelessWidget {
                     : 6;
                 return Padding(
                   padding: _padding,
-                  child: Text(
-                    text,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        if (note.title.isNotEmpty)
+                          TextSpan(
+                            text: '${markdownPlainText(note.title)}  ',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        TextSpan(text: text),
+                      ],
+                    ),
                     style: style,
                     maxLines: lines,
                     overflow: TextOverflow.ellipsis,
@@ -861,7 +885,9 @@ class _CommentaryPageState extends State<CommentaryPage> {
                   .contains(_query) ||
               element.detail.toLowerCase().contains(_query),
         ) ||
-        markdownPlainText(note.text).toLowerCase().contains(_query);
+        markdownPlainText(
+          '${note.title}\n${note.text}',
+        ).toLowerCase().contains(_query);
   }
 
   @override
@@ -1020,7 +1046,9 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
 
   bool _matches(CommentaryNote note) =>
       _query.isEmpty ||
-      markdownPlainText(note.text).toLowerCase().contains(_query) ||
+      markdownPlainText(
+        '${note.title}\n${note.text}',
+      ).toLowerCase().contains(_query) ||
       note.elements.any(
         (element) => element
             .labelFor(useEnglishBookNames: widget.useEnglishBookNames)
@@ -1072,7 +1100,9 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
                               style: theme.textTheme.labelLarge,
                             ),
                             subtitle: Text(
-                              markdownPlainText(note.text),
+                              note.title.isEmpty
+                                  ? markdownPlainText(note.text)
+                                  : markdownPlainText(note.title),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),

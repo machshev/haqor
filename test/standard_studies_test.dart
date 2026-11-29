@@ -105,10 +105,10 @@ void main() {
         for (final n in notes)
           for (final r in n.refs) r.key,
       };
-      // Each of its notes has a heading for the outline to show.
+      // Each of its notes has a title for the outline to show.
       for (final note in notes) {
-        expect(note.text, startsWith('**'), reason: note.id);
-        expect(commentaryNoteTitle(note), isNotEmpty, reason: note.id);
+        expect(note.title, isNotEmpty, reason: note.id);
+        expect(commentaryNoteTitle(note), note.title, reason: note.id);
       }
       for (final passage in study.passages.where((p) => p.note.isEmpty)) {
         final linked = notes.any(

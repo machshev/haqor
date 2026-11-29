@@ -4054,16 +4054,21 @@ void commentaryTests() {
     expect(find.text('Write the note.'), findsOneWidget);
     await tester.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('passage-note-text')),
         matching: find.byType(TextField),
       ),
       'Light *before* the sun',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('passage-note-title')),
+      '  The first day  ',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
 
     final json = jsonDecode(saved.single.noteJson) as Map<String, dynamic>;
     expect(json['text'], 'Light *before* the sun');
+    expect(json['title'], 'The first day');
     expect(json['anchors'], [
       {'book': 0, 'chapter': 1, 'verse': 3},
     ]);
@@ -4076,6 +4081,7 @@ void commentaryTests() {
     await tester.pumpAndSettle();
     expect(find.byType(CommentaryPanel), findsOneWidget);
     expect(find.text('Light before the sun'), findsOneWidget);
+    expect(find.text('The first day'), findsOneWidget);
     await tester.tap(find.byTooltip('Commentary options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add to study'));
@@ -4149,7 +4155,7 @@ void commentaryTests() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('passage-note-text')),
         matching: find.byType(TextField),
       ),
       'On these words',
@@ -4256,7 +4262,7 @@ void commentaryTests() {
       tester
           .widget<TextField>(
             find.descendant(
-              of: find.byType(AlertDialog),
+              of: find.byKey(const ValueKey('passage-note-text')),
               matching: find.byType(TextField),
             ),
           )
@@ -4307,7 +4313,7 @@ void commentaryTests() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('passage-note-text')),
         matching: find.byType(TextField),
       ),
       'Light, rewritten',
@@ -4474,7 +4480,7 @@ void commentaryTests() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('passage-note-text')),
         matching: find.byType(TextField),
       ),
       'Fulfilled',

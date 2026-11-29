@@ -871,6 +871,7 @@ Future<ElementSummary?> _concept(String card) async {
 /// A commentary note: its text with its links read as their words.
 ElementSummary commentarySummary(CommentaryNote note) => ElementSummary(
   kind: note.builtin ? 'Commentary · Haqor' : 'Commentary · yours',
+  lead: note.title.replaceAll(RegExp(r'[*_]'), ''),
   body: note.text
       .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
       .replaceAll(RegExp(r'[*_#>`]'), '')

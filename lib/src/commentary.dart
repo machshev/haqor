@@ -26,6 +26,7 @@ class CommentaryNote {
     required this.text,
     required this.created,
     required this.updated,
+    this.title = '',
     this.refs = const [],
     this.extra = const {},
     this.builtin = false,
@@ -55,6 +56,11 @@ class CommentaryNote {
 
   /// The first passage the note is on, if it is on any.
   StudyPassage? get anchor => anchors.firstOrNull;
+
+  /// The note's heading, shown above its text and wherever it is listed
+  /// (a study's outline); empty for a note written without one, which is
+  /// then headed by its first words ([commentaryNoteTitle]).
+  final String title;
 
   /// Markdown.
   final String text;
@@ -145,10 +151,12 @@ class CommentaryNote {
     List<StudyPassage>? anchors,
     List<ElementRef>? refs,
     String? text,
+    String? title,
   }) => CommentaryNote(
     id: id,
     anchors: anchors ?? this.anchors,
     refs: refs ?? this.refs,
+    title: title ?? this.title,
     text: text ?? this.text,
     created: created,
     updated: DateTime.now(),
@@ -176,6 +184,7 @@ class CommentaryNote {
     ...extra,
     'anchors': [for (final a in anchors) commentaryAnchorJson(a)],
     if (refs.isNotEmpty) 'refs': [for (final r in refs) r.toJson()],
+    if (title.isNotEmpty) 'title': title,
     'text': text,
     'created': created.millisecondsSinceEpoch,
     'updated': updated.millisecondsSinceEpoch,
@@ -214,6 +223,7 @@ class CommentaryNote {
       id: id,
       builtin: builtin,
       anchors: anchors,
+      title: value['title'] is String ? (value['title'] as String).trim() : '',
       refs: refs,
       text: text,
       created: time(value['created']),
@@ -226,6 +236,7 @@ class CommentaryNote {
                 'anchors',
                 'refs',
                 'text',
+                'title',
                 'created',
                 'updated',
               }.contains(entry.key))
