@@ -7107,51 +7107,74 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// [row] alone where the reader is too narrow.
   ///
   /// The verse sets the height: the notes share it, each showing as much of
-  /// its text as fits, and open whole when tapped.
-  Widget _withCommentaryMargin(Widget row, List<CommentaryNote> notes) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < _commentaryMarginMinWidth) return row;
-          return Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  end: _commentaryMarginWidth + 12,
-                ),
-                child: row,
-              ),
-              if (notes.isNotEmpty)
-                PositionedDirectional(
-                  top: 2,
-                  bottom: 2,
-                  end: 0,
-                  width: _commentaryMarginWidth,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, note) in notes.indexed) ...[
-                        if (i > 0) const SizedBox(height: 2),
-                        Flexible(
-                          child: CommentaryNoteSummary(
-                            note: note,
-                            onTap: () => showCommentaryNote(
-                              context,
-                              note: note,
-                              useEnglishBookNames: _englishBookNames,
-                              contextBook: _bookIndex,
-                              onOpen: _openElement,
-                              onAction: _onCommentaryAction,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+  /// its text as fits, and open whole when tapped. Several notes on a short
+  /// verse would get a line or less each, so where there are several the
+  /// verse's room grows to give each [CommentaryNoteSummary.sharedLines].
+  Widget _withCommentaryMargin(
+    Widget row,
+    List<CommentaryNote> notes,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < _commentaryMarginMinWidth) return row;
+      final room = notes.length < 2
+          ? 0.0
+          : notes.length *
+                    CommentaryNoteSummary.heightOf(
+                      context,
+                      CommentaryNoteSummary.sharedLines,
+                    ) +
+                (notes.length - 1) * 2 +
+                4;
+      return Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              end: _commentaryMarginWidth + 12,
+            ),
+            child: room == 0
+                ? row
+                : ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: room),
+                    // The verse at the top, as wide as before; the room below.
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [row],
+                    ),
                   ),
-                ),
-            ],
-          );
-        },
+          ),
+          if (notes.isNotEmpty)
+            PositionedDirectional(
+              top: 2,
+              bottom: 2,
+              end: 0,
+              width: _commentaryMarginWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, note) in notes.indexed) ...[
+                    if (i > 0) const SizedBox(height: 2),
+                    Flexible(
+                      child: CommentaryNoteSummary(
+                        note: note,
+                        onTap: () => showCommentaryNote(
+                          context,
+                          note: note,
+                          useEnglishBookNames: _englishBookNames,
+                          contextBook: _bookIndex,
+                          onOpen: _openElement,
+                          onAction: _onCommentaryAction,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       );
+    },
+  );
 
   List<Widget> _sectionSlivers(
     _Section section, {

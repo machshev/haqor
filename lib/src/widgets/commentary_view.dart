@@ -242,6 +242,21 @@ class CommentaryNoteSummary extends StatelessWidget {
   /// The space round the text: the edge's width and the padding.
   static const _padding = EdgeInsetsDirectional.fromSTEB(8, 3, 6, 3);
 
+  /// The fewest lines a note shows when it shares its verse with others,
+  /// the verse's room growing to give them.
+  static const sharedLines = 3;
+
+  /// The height of [lines] lines of a note, with its padding.
+  static double heightOf(BuildContext context, int lines) {
+    final style = Theme.of(context).textTheme.bodySmall!;
+    final line = (TextPainter(
+      text: TextSpan(text: 'A', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout()).height;
+    return lines * line + _padding.vertical;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

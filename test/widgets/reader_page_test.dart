@@ -4586,4 +4586,50 @@ void commentaryTests() {
       isFalse,
     );
   });
+
+  testWidgets('several notes on a short verse each get room to be read', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pumpCommentaryReader(tester);
+    final time = DateTime.fromMillisecondsSinceEpoch(1);
+    _deliverCommentary([
+      for (var i = 0; i < 4; i++)
+        CommentaryNote(
+          id: 'n$i',
+          anchors: [
+            const study.StudyPassage(bookIndex: 0, chapter: 1, verse: 2),
+          ],
+          text:
+              'Note $i, long enough to run on over several lines of the '
+              'margin if it is given the room to, which it should be.',
+          created: time,
+          updated: time,
+        ),
+    ]);
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byKey(const ValueKey('commentary-n0')));
+    final least = CommentaryNoteSummary.heightOf(
+      context,
+      CommentaryNoteSummary.sharedLines,
+    );
+    final rects = [
+      for (var i = 0; i < 4; i++)
+        tester.getRect(find.byKey(ValueKey('commentary-n$i'))),
+    ];
+    for (final rect in rects) {
+      expect(rect.height, greaterThanOrEqualTo(least - 1));
+    }
+    // One under another, none over the next verse's notes or text.
+    for (var i = 1; i < 4; i++) {
+      expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom));
+    }
+    expect(
+      tester.getRect(_verse(1, 1, 3)).top,
+      greaterThanOrEqualTo(rects.last.bottom - 1),
+    );
+  });
 }
