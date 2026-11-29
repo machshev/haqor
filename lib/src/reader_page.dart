@@ -7129,9 +7129,10 @@ class _ReaderSessionState extends State<_ReaderSession>
                   width: _commentaryMarginWidth,
                   child: CommentaryNoteGroup(
                     notes: notes,
-                    onOpen: (note) => showCommentaryNote(
+                    onOpen: (note, notes) => showCommentaryNote(
                       context,
                       note: note,
+                      group: notes,
                       useEnglishBookNames: _englishBookNames,
                       contextBook: _bookIndex,
                       onOpen: _openElement,

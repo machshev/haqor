@@ -312,8 +312,13 @@ class CommentaryNoteGroup extends StatefulWidget {
 
   final List<CommentaryNote> notes;
 
-  /// Open the whole of a note.
-  final ValueChanged<CommentaryNote> onOpen;
+  /// Open the whole of [note], one of [notes], stepping through them there
+  /// too: completes with the note last shown, which the margin then shows.
+  final Future<CommentaryNote?> Function(
+    CommentaryNote note,
+    List<CommentaryNote> notes,
+  )
+  onOpen;
 
   @override
   State<CommentaryNoteGroup> createState() => _CommentaryNoteGroupState();
@@ -333,61 +338,31 @@ class _CommentaryNoteGroupState extends State<CommentaryNoteGroup> {
     setState(() => _shown = widget.notes[(_index + by) % n].id);
   }
 
+  Future<void> _open(CommentaryNote note) async {
+    final last = await widget.onOpen(note, widget.notes);
+    if (last != null && mounted) setState(() => _shown = last.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final notes = widget.notes;
     if (notes.isEmpty) return const SizedBox.shrink();
     final note = notes[_index];
-    final summary = CommentaryNoteSummary(
-      note: note,
-      onTap: () => widget.onOpen(note),
-    );
+    final summary = CommentaryNoteSummary(note: note, onTap: () => _open(note));
     if (notes.length == 1) return summary;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    Widget arrow(IconData icon, String tooltip, int by, Key key) => Tooltip(
-      message: tooltip,
-      child: InkWell(
-        key: key,
-        onTap: () => _step(by),
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.all(1),
-          child: Icon(icon, size: 16, color: scheme.secondary),
-        ),
-      ),
-    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: summary),
         Container(
-          color: scheme.surfaceContainerLow,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           padding: const EdgeInsetsDirectional.only(start: 1, end: 2),
           alignment: AlignmentDirectional.topCenter,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              arrow(
-                Icons.chevron_left,
-                'Previous note',
-                -1,
-                const ValueKey('commentary-group-previous'),
-              ),
-              Text(
-                '${_index + 1}/${notes.length}',
-                key: const ValueKey('commentary-group-count'),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              arrow(
-                Icons.chevron_right,
-                'Next note',
-                1,
-                const ValueKey('commentary-group-next'),
-              ),
-            ],
+          child: CommentaryStepper(
+            index: _index,
+            count: notes.length,
+            onStep: _step,
+            compact: true,
           ),
         ),
       ],
@@ -397,58 +372,142 @@ class _CommentaryNoteGroupState extends State<CommentaryNoteGroup> {
 
 /// The whole of [note] in a dialog: what it is on, each opening its
 /// element, its text as written and its menu. Opening an element or picking
-/// from the menu closes the dialog first.
-Future<void> showCommentaryNote(
+/// from the menu closes the dialog first. With [group], the notes [note] is
+/// one of (those starting at one verse), arrows step through them there as
+/// in the margin. Completes with the note last shown.
+Future<CommentaryNote> showCommentaryNote(
   BuildContext context, {
   required CommentaryNote note,
   required bool useEnglishBookNames,
   required void Function(CommentaryNote note, CommentaryAction action) onAction,
   ValueChanged<ElementRef>? onOpen,
   int? contextBook,
-}) => showDialog<void>(
-  context: context,
-  builder: (dialogContext) => Dialog(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: IconButton(
-              key: const ValueKey('commentary-popout-close'),
-              tooltip: 'Close',
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.of(dialogContext).pop(),
-            ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: CommentaryNoteCard(
-                key: ValueKey('commentary-popout-${note.id}'),
-                note: note,
-                useEnglishBookNames: useEnglishBookNames,
-                contextBook: contextBook,
-                onOpen: onOpen == null
-                    ? null
-                    : (element) {
+  List<CommentaryNote> group = const [],
+}) async {
+  final shown = ValueNotifier(note);
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ValueListenableBuilder(
+          valueListenable: shown,
+          builder: (context, note, _) {
+            final i = group.indexWhere((n) => n.id == note.id);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (group.length > 1 && i >= 0)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 8),
+                        child: CommentaryStepper(
+                          index: i,
+                          count: group.length,
+                          keyPrefix: 'commentary-popout',
+                          onStep: (by) =>
+                              shown.value = group[(i + by) % group.length],
+                        ),
+                      ),
+                    const Spacer(),
+                    IconButton(
+                      key: const ValueKey('commentary-popout-close'),
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    key: ValueKey('commentary-popout-scroll-${note.id}'),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: CommentaryNoteCard(
+                      key: ValueKey('commentary-popout-${note.id}'),
+                      note: note,
+                      useEnglishBookNames: useEnglishBookNames,
+                      contextBook: contextBook,
+                      onOpen: onOpen == null
+                          ? null
+                          : (element) {
+                              Navigator.of(dialogContext).pop();
+                              onOpen(element);
+                            },
+                      onAction: (note, action) {
                         Navigator.of(dialogContext).pop();
-                        onOpen(element);
+                        onAction(note, action);
                       },
-                onAction: (note, action) {
-                  Navigator.of(dialogContext).pop();
-                  onAction(note, action);
-                },
-              ),
-            ),
-          ),
-        ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     ),
-  ),
-);
+  );
+  final last = shown.value;
+  shown.dispose();
+  return last;
+}
+
+/// ‹ n/N › arrows stepping through a group of notes; [onStep] is given -1
+/// or 1. Keys are [keyPrefix]-previous, -count and -next.
+class CommentaryStepper extends StatelessWidget {
+  const CommentaryStepper({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.onStep,
+    this.keyPrefix = 'commentary-group',
+    this.compact = false,
+  });
+
+  final int index;
+  final int count;
+  final ValueChanged<int> onStep;
+  final String keyPrefix;
+
+  /// Small, for the margin.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget arrow(IconData icon, String tooltip, int by, String name) => Tooltip(
+      message: tooltip,
+      child: InkWell(
+        key: ValueKey('$keyPrefix-$name'),
+        onTap: () => onStep(by),
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 1 : 6),
+          child: Icon(icon, size: compact ? 16 : 22, color: scheme.secondary),
+        ),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        arrow(Icons.chevron_left, 'Previous note', -1, 'previous'),
+        Text(
+          '${index + 1}/$count',
+          key: ValueKey('$keyPrefix-count'),
+          style:
+              (compact
+                      ? theme.textTheme.labelSmall
+                      : theme.textTheme.labelLarge)
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        arrow(Icons.chevron_right, 'Next note', 1, 'next'),
+      ],
+    );
+  }
+}
 
 class CommentaryMenuButton extends StatelessWidget {
   const CommentaryMenuButton({

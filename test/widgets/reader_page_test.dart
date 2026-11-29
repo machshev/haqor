@@ -4636,5 +4636,23 @@ void commentaryTests() {
     await tester.tap(note(3));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('commentary-popout-n3')), findsOneWidget);
+    // The whole notes are stepped through in the popout too.
+    String popoutCount() => tester
+        .widget<Text>(find.byKey(const ValueKey('commentary-popout-count')))
+        .data!;
+    expect(popoutCount(), '4/4');
+    await tester.tap(find.byKey(const ValueKey('commentary-popout-next')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('commentary-popout-n0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('commentary-popout-n3')), findsNothing);
+    expect(popoutCount(), '1/4');
+    await tester.tap(find.byKey(const ValueKey('commentary-popout-next')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('commentary-popout-n1')), findsOneWidget);
+    // Closed, the margin shows the note last read.
+    await tester.tap(find.byKey(const ValueKey('commentary-popout-close')));
+    await tester.pumpAndSettle();
+    expect(note(1), findsOneWidget);
+    expect(count(), '2/4');
   });
 }
