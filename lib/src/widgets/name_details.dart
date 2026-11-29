@@ -127,6 +127,7 @@ String nameRelationLabel(String relation) => switch (relation) {
   'child' => 'Children',
   'founder' => 'Founded by',
   'inhabitant' => 'People of the place',
+  'land' => 'Dwelt in',
   _ => relation,
 };
 
