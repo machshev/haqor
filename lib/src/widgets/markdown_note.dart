@@ -23,11 +23,17 @@ class MarkdownNote extends StatelessWidget {
     this.style,
     this.onOpenElement,
     this.openElements = true,
+    this.elements = const [],
   });
 
   final String data;
   final TextStyle? style;
   final ValueChanged<ElementRef>? onOpenElement;
+
+  /// What the note is on: a link to one of them previews it as the note
+  /// holds it, with all it knows (a word's pointed form and root), rather
+  /// than as the bare link names it.
+  final List<ElementRef> elements;
 
   /// Whether a preview offers to open its element: not while the note is
   /// being written.
@@ -43,17 +49,20 @@ class MarkdownNote extends StatelessWidget {
     return MarkdownBody(
       data: data,
       softLineBreak: true,
-      onTapLink: (_, href, _) {
-        final element =
+      onTapLink: (text, href, _) {
+        final linked =
             elementFromHref(href) ??
             switch (href == null ? null : Uri.tryParse(href)) {
               final uri? => elementFromLink(uri),
               null => null,
             };
-        if (element == null) {
+        if (linked == null) {
           _openLink(context, href);
           return;
         }
+        final element =
+            elements.where((e) => e.key == linked.key).firstOrNull ??
+            linked.withLinkedSurface(text);
         final hub = elementHub.value;
         showElementPreview(
           context,
@@ -413,6 +422,7 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
                         // Its links are previewed, not followed, while
                         // writing.
                         openElements: false,
+                        elements: widget.linkTargets ?? const [],
                       ),
               ),
             ),

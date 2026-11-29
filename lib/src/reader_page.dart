@@ -5023,7 +5023,7 @@ class _ReaderSessionState extends State<_ReaderSession>
                 style: Theme.of(dialogContext).textTheme.labelLarge,
               ),
               const SizedBox(height: 12),
-              MarkdownNote(note.text),
+              MarkdownNote(note.text, elements: note.elements),
             ],
           ),
         ),

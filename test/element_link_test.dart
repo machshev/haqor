@@ -1,10 +1,35 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:haqor/src/commentary_links.dart';
 import 'package:haqor/src/element_link.dart';
 import 'package:haqor/src/element_share.dart';
 import 'package:haqor/src/study_workspace.dart';
 
 void main() {
+  test('a word linked by its id alone is looked up as the link shows it', () {
+    final root = elementFromHref(
+      'haqor:/word/hebrew%3Aroot%3A%D7%A9%D7%9E%D7%A8?l=%D7%A9%D7%9E%D7%A8',
+    )!;
+    // The bare root, which is no word of the text.
+    expect(root.word!.surface, 'שמר');
+    final shown = root.withLinkedSurface('וּלְשָׁמְרָהּ');
+    expect(shown.key, root.key);
+    expect(shown.word!.surface, 'וּלְשָׁמְרָהּ');
+    expect(shown.word!.root, 'שמר');
+    expect(shown.word!.kind, StudyWordKind.root);
+    // English words, the root itself, or a word known already stay as is.
+    expect(identical(root.withLinkedSurface('keep'), root), isTrue);
+    expect(identical(root.withLinkedSurface('שמר'), root), isTrue);
+    final full = ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ');
+    expect(identical(full.withLinkedSurface('נֹחַ'), full), isTrue);
+    // A form's id keeps its pointing, and is looked up by it.
+    final form = elementFromHref(
+      'haqor:/word/${Uri.encodeComponent('hebrew:form:${studyFormKey('גַּן')}')}',
+    )!;
+    expect(form.word!.kind, StudyWordKind.form);
+    expect(identical(form.withLinkedSurface('גַּנּוֹ'), form), isTrue);
+  });
+
   group('element links', () {
     test('every shareable kind comes back from its link with the same key', () {
       const passage = StudyPassage(bookIndex: 0, chapter: 2, verse: 15);

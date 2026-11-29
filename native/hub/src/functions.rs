@@ -1476,6 +1476,64 @@ pub async fn get_word_info(bible: SharedBible) {
                     }
                     .send_signal_to_dart();
                 }
+                None if req
+                    .root
+                    .as_deref()
+                    .is_some_and(|root| !root.is_empty() && strip_trope(root) == lookup)
+                    && !bible
+                        .hebrew_bdb_by_root(&lookup)
+                        .unwrap_or_default()
+                        .is_empty() =>
+                {
+                    // A link to a root alone (`hebrew:root:שמר`) names no
+                    // surface of the text: show the root's own tree, as a
+                    // Lexicon cross-reference does.
+                    let tree = bible.hebrew_bdb_by_root(&lookup).unwrap_or_default();
+                    let gloss = tree
+                        .iter()
+                        .find(|e| e.is_root)
+                        .or(tree.first())
+                        .map(|e| e.gloss.clone())
+                        .unwrap_or_default();
+                    let (lexicon, haqor_lexicon, haqor_lexicon_covers_word, haqor_lexicon_word) =
+                        word_lexicon(
+                            &bible,
+                            &lookup,
+                            &lookup,
+                            "",
+                            tree,
+                            Vec::new(),
+                            None,
+                            |_, _| true,
+                        );
+                    WordInfo {
+                        request_id: req.request_id,
+                        found: true,
+                        word: lookup.clone(),
+                        root: lookup,
+                        gloss,
+                        part_of_speech: None,
+                        gender: None,
+                        number: None,
+                        prefix: None,
+                        suffix: None,
+                        vav_con: false,
+                        lexemes: lexicon,
+                        person: None,
+                        state: None,
+                        tense: None,
+                        form: None,
+                        roots: Vec::new(),
+                        sense: None,
+                        name: None,
+                        haqor_lexicon,
+                        haqor_lexicon_covers_word,
+                        haqor_lexicon_word,
+                        haqor_name: None,
+                        greek_equivalents: Vec::new(),
+                    }
+                    .send_signal_to_dart();
+                }
                 None => {
                     debug_print!("get_word_info: no OT parse for {:?}", lookup);
                     WordInfo {

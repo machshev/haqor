@@ -240,6 +240,7 @@ class CommentaryNoteCard extends StatelessWidget {
                     )
                   : MarkdownNote(
                       note.text,
+                      elements: note.elements,
                       style: textStyle,
                       onOpenElement: onOpen,
                     ),

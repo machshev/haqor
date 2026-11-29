@@ -464,6 +464,35 @@ class ElementRef {
     );
   }
 
+  /// A word linked by [text] (a link's words, as a note shows them). A link
+  /// to a root names it by its id alone ([fromKey]), its surface then the
+  /// bare root, which is no word of the text; the link's words, where they
+  /// are one word of its language, stand for it instead, so it is looked up
+  /// as it is written there.
+  ElementRef withLinkedSurface(String text) {
+    final word = this.word;
+    final surface = text.trim();
+    if (word == null ||
+        surface.isEmpty ||
+        surface == word.surface ||
+        surface.contains(RegExp(r'\s')) ||
+        !surface.contains(RegExp(r'[א-תܐ-ܯͰ-Ͽἀ-῿]')) ||
+        StudyWordLanguage.of(surface) != word.language) {
+      return this;
+    }
+    // A form's id keeps its pointing; only a bare root gives way.
+    if (word.kind == StudyWordKind.form || word.surface != word.root) {
+      return this;
+    }
+    return ElementRef(
+      kind: kind,
+      id: id,
+      label: label,
+      detail: detail,
+      data: {...data, 'surface': surface},
+    );
+  }
+
   /// A person or place's record id, for [ElementKind.name].
   int? get nameRecord =>
       kind == ElementKind.name.name ? int.tryParse(id) : null;
