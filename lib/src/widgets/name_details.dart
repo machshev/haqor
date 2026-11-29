@@ -127,8 +127,9 @@ String? _flagLabel(String flag) => switch (flag) {
   'd' => 'their descendants',
   'f' => 'founder',
   '?' => 'uncertain',
-  // Haqor's: Adam, "of God" (Luke 3:38).
-  'm' => 'his maker',
+  // Haqor's: Adam, "of God" (Luke 3:38), and Joseph of Jesus (Luke 3:23).
+  'm' => 'by creation',
+  's' => 'as was supposed',
   _ => null,
 };
 
