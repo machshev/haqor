@@ -1095,6 +1095,17 @@ pub struct PlaceImageEntry {
     pub placeholder: Vec<String>,
 }
 
+/// Another name a person or thing goes by.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct NameOtherEntry {
+    pub name: String,
+    /// `earlier` (a name borne before the record's own: Abram), `later` (one
+    /// taken after it), `also` (another name borne beside it) or `spelling`.
+    pub kind: String,
+    /// Where the text gives the name, or how; may be empty.
+    pub note: String,
+}
+
 /// Reply to [`GetNameEntity`].
 #[derive(Debug, Serialize, RustSignal)]
 pub struct NameEntityInfo {
@@ -1105,6 +1116,8 @@ pub struct NameEntityInfo {
     pub category: String,
     /// What the text says of it, a sentence a line.
     pub text: String,
+    /// The other names it goes by.
+    pub other_names: Vec<NameOtherEntry>,
     pub forms: Vec<NameFormEntry>,
     pub links: Vec<NameLinkEntry>,
     /// The likeliest first; empty for all but places.

@@ -52,6 +52,7 @@ void _deliverEntity(
   List<NameVerse> verses = const [],
   List<BibleEventEntry> events = const [],
   List<NameSummaryEntry> namesakes = const [],
+  List<NameOtherEntry> otherNames = const [],
 }) {
   assignRustSignal['NameEntityInfo']!(
     NameEntityInfo(
@@ -60,6 +61,7 @@ void _deliverEntity(
       summary: summary,
       category: summary.kind == 'place' ? 'Place' : 'Male',
       text: 'A king of Northern Israel\na son of Jeroboam.',
+      otherNames: otherNames,
       forms: [
         NameFormEntry(
           hebrew: 'זְכַרְיָהוּ',
@@ -1230,6 +1232,47 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(requests.last.id, 850);
+  });
+
+  testWidgets('the overview gives the other names one goes by, and finds '
+      'under them those who bear them', (tester) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 1306, sendRequest: requests.add)),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(1306, 'Israel', description: 'Jacob, son of Isaac'),
+      otherNames: [
+        NameOtherEntry(
+          name: 'Jacob',
+          kind: 'earlier',
+          note: 'his name from birth (Genesis 25:26)',
+        ),
+        NameOtherEntry(name: 'Jeshurun', kind: 'also', note: ''),
+        NameOtherEntry(name: 'Yisrael', kind: 'spelling', note: ''),
+      ],
+      namesakes: [_summary(1350, 'Jacob', description: 'Father of Joseph')],
+    );
+    await tester.pumpAndSettle();
+    String line(int i) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('name-other-$i')),
+            matching: find.byType(Text),
+          ),
+        )
+        .textSpan!
+        .toPlainText();
+    expect(
+      line(0),
+      'Earlier named  Jacob: his name from birth (Genesis 25:26)',
+    );
+    expect(line(1), 'Also called  Jeshurun');
+    expect(line(2), 'Also spelled  Yisrael');
+    // The other Jacob, named as such since his name is not the page's.
+    expect(find.text('Others of the same name'), findsOneWidget);
+    expect(find.text('Jacob: Father of Joseph'), findsOneWidget);
   });
 
   testWidgets('one with no namesake has no list of them', (tester) async {

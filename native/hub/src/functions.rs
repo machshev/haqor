@@ -22,9 +22,9 @@ use crate::signals::{
     BibleEventEntry, BibleEvents, ChapterPeople, ChapterPersonEntry, ChapterPlaceEntry,
     ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, GetBibleEvents, GetChapterPeople,
     GetChapterPlaces, GetJourneys, GetNameEntity, GetPlaces, JourneyEntry, JourneyStopEntry,
-    Journeys, NameEntityInfo, NameFormEntry, NameLinkEntry, NameSummaryEntry, NameVerse,
-    PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places, SenseChoice,
-    WordSenseEntry,
+    Journeys, NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry,
+    NameVerse, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places,
+    SenseChoice, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -2347,6 +2347,7 @@ pub async fn get_name_entity(bible: SharedBible) {
                 },
                 category: String::new(),
                 text: String::new(),
+                other_names: Vec::new(),
                 forms: Vec::new(),
                 links: Vec::new(),
                 locations: Vec::new(),
@@ -2415,6 +2416,15 @@ pub async fn get_name_entity(bible: SharedBible) {
             summary: name_summary_entry(entity.summary),
             category: entity.category,
             text: entity.text,
+            other_names: entity
+                .other_names
+                .into_iter()
+                .map(|o| NameOtherEntry {
+                    name: o.name,
+                    kind: o.kind,
+                    note: o.note,
+                })
+                .collect(),
             forms: entity
                 .forms
                 .into_iter()

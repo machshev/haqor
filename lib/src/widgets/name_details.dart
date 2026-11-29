@@ -121,6 +121,14 @@ String nameRelationLabel(String relation) => switch (relation) {
   _ => relation,
 };
 
+/// How another name stands to a record's own, in words.
+String otherNameLabel(String kind) => switch (kind) {
+  'earlier' => 'Earlier named',
+  'later' => 'Later named',
+  'spelling' => 'Also spelled',
+  _ => 'Also called',
+};
+
 /// TIPNR's flag on a link, in words.
 String? _flagLabel(String flag) => switch (flag) {
   'a' => 'ancestor',
@@ -597,7 +605,11 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     final shown = _allNamesakes || all.length <= few + 1
         ? all
         : all.take(few).toList();
-    return _section(context, 'Others named ${info.summary.name}', [
+    // One who goes by another name is found under it too: Jacob by Israel.
+    final named = all.every((o) => o.name == info.summary.name)
+        ? 'Others named ${info.summary.name}'
+        : 'Others of the same name';
+    return _section(context, named, [
       for (final other in shown)
         ListTile(
           key: ValueKey('name-namesake-${other.id}'),
@@ -605,13 +617,16 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           dense: true,
           leading: Icon(nameKindIcon(other.kind), color: scheme.secondary),
           title: Text(
-            other.description.isNotEmpty
-                ? other.description
-                : switch (other.kind) {
-                    'person' => 'A person',
-                    'place' => 'A place',
-                    _ => 'Another of the name',
-                  },
+            [
+              if (other.name != info.summary.name) other.name,
+              other.description.isNotEmpty
+                  ? other.description
+                  : switch (other.kind) {
+                      'person' => 'A person',
+                      'place' => 'A place',
+                      _ => 'Another of the name',
+                    },
+            ].join(': '),
           ),
           subtitle: Text(
             [
@@ -725,6 +740,33 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       if (summary.description.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(summary.description, style: theme.textTheme.titleMedium),
+      ],
+      // The other names it goes by, and where the text gives each.
+      if (info.otherNames.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        for (final (i, other) in info.otherNames.indexed)
+          Padding(
+            key: ValueKey('name-other-$i'),
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${otherNameLabel(other.kind)}  ',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  TextSpan(
+                    text: other.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (other.note.isNotEmpty) TextSpan(text: ': ${other.note}'),
+                ],
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
       ],
       // Its own bookmark is in the app bar; adding commentary here, the
       // notes on their own tab.
