@@ -43,6 +43,11 @@ class Haqor extends StatelessWidget {
 
   final Widget home;
 
+  Route<void> _homeRoute() => MaterialPageRoute<void>(
+    settings: const RouteSettings(name: Navigator.defaultRouteName),
+    builder: (_) => home,
+  );
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
@@ -67,16 +72,13 @@ class Haqor extends StatelessWidget {
           ),
           useMaterial3: true,
         ),
-        home: home,
-        // Always start at home. On the web a shared link's fragment
-        // (`#/Gen.1.1-3`) would otherwise be taken as a route to push;
-        // listenForLinks opens what it names instead.
-        onGenerateInitialRoutes: (_) => [
-          MaterialPageRoute<void>(
-            settings: const RouteSettings(name: Navigator.defaultRouteName),
-            builder: (_) => home,
-          ),
-        ],
+        // Always start at home, the one route. On the web a shared link's
+        // fragment (`#/Gen.1.1-3`) would otherwise be taken as a route to
+        // push; listenForLinks opens what it names instead. (`home` cannot
+        // be given alongside onGenerateInitialRoutes.)
+        onGenerateRoute: (settings) =>
+            settings.name == Navigator.defaultRouteName ? _homeRoute() : null,
+        onGenerateInitialRoutes: (_) => [_homeRoute()],
       ),
     );
   }
