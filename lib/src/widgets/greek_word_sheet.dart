@@ -10,6 +10,7 @@ import '../bindings/bindings.dart';
 import '../issue_reporting.dart';
 import '../study_workspace.dart';
 import '../word_proximity.dart';
+import 'element_actions.dart';
 import 'equivalents.dart';
 import 'lexicon_source.dart';
 import 'name_details.dart';
@@ -589,6 +590,13 @@ class _GreekWordSheetState extends State<GreekWordSheet>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ),
+              if (_studyWord(StudyWordKind.root) case final word?)
+                ElementActions(
+                  element: ElementRef.studyWord(word),
+                  study: false,
+                  compact: true,
+                  padding: const EdgeInsets.only(top: 4),
                 ),
             ],
           ),

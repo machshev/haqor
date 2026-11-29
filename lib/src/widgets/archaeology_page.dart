@@ -5,8 +5,10 @@ import 'package:rinf/rinf.dart';
 
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
 import '../external_link.dart';
 import 'chapter_span.dart';
+import 'element_actions.dart';
 import 'multi_select_chip.dart';
 import 'name_details.dart';
 
@@ -100,6 +102,13 @@ String _passage(PassageSpan s, {required bool useEnglish}) {
 /// Everything known of a find: what it is and says, the people it names
 /// and the passages it bears on, each with its strength, how it matches and
 /// its source; where it was found and is now; and its Wikipedia article.
+/// A find as an element, to bookmark or write commentary on.
+ElementRef artifactElement(ArtifactEntry a) => ElementRef.find(
+  findKey: a.key,
+  name: a.name,
+  detail: [a.kind, a.date].where((s) => s.isNotEmpty).join(' · '),
+);
+
 class ArtifactCard extends StatelessWidget {
   const ArtifactCard({
     super.key,
@@ -171,6 +180,7 @@ class ArtifactCard extends StatelessWidget {
         Text(a.name, style: theme.textTheme.titleLarge),
         if (a.otherNames.isNotEmpty)
           Text('Also: ${a.otherNames.join(', ')}', style: muted),
+        ElementActions(element: artifactElement(a), compact: true),
         const SizedBox(height: 4),
         Text(
           [a.date, a.kind, if (a.script.isNotEmpty) a.script].join(' · '),
@@ -268,7 +278,11 @@ class ArchaeologyPage extends StatefulWidget {
     this.bookmarks,
     this.onNavigateToPassage,
     this.sendRequest,
+    this.initialElementId,
   });
+
+  /// The find to show once they arrive, by its element id (its key).
+  final String? initialElementId;
 
   final bool useEnglishBookNames;
   final bool ntSyriac;
@@ -291,9 +305,11 @@ class ArchaeologyPage extends StatefulWidget {
     ValueChanged<bool>? onNtGreekChanged,
     NameBookmarks? bookmarks,
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
+    String? initialElementId,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ArchaeologyPage(
+        initialElementId: initialElementId,
         useEnglishBookNames: useEnglishBookNames,
         ntSyriac: ntSyriac,
         ntGreek: ntGreek,
@@ -324,6 +340,9 @@ class _ArchaeologyPageState extends State<ArchaeologyPage> {
 
   int? _selectedId;
 
+  /// Whether the last layout put the chosen find beside the list.
+  bool _wide = false;
+
   @override
   void initState() {
     super.initState();
@@ -331,6 +350,20 @@ class _ArchaeologyPageState extends State<ArchaeologyPage> {
       final reply = pack.message;
       if (reply.requestId != _requestId || !mounted) return;
       setState(() => _reply = reply);
+      final wanted = widget.initialElementId;
+      final a = wanted == null
+          ? null
+          : reply.entries.where((a) => a.key == wanted).firstOrNull;
+      if (a == null) return;
+      // Once laid out, so the page knows whether it is wide.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_wide) {
+          setState(() => _selectedId = a.id);
+        } else {
+          _openOwnPage(a);
+        }
+      });
     });
     final request = GetArtifacts(requestId: _requestId = _nextRequestId++);
     final send = widget.sendRequest;
@@ -442,7 +475,7 @@ class _ArchaeologyPageState extends State<ArchaeologyPage> {
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 840;
+                final wide = _wide = constraints.maxWidth >= 840;
                 final shown = all.where(_matches).toList();
                 final list = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

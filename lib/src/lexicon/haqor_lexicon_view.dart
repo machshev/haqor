@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
+import '../element_ref.dart';
+import '../widgets/element_actions.dart';
 import 'haqor_lexicon_store.dart';
 
 /// Edit the string at [node]`[key]`; [label] names it in the editor.
@@ -1656,6 +1658,21 @@ class _CognateRow extends StatelessWidget {
                   ),
                 ),
                 _Citations(evidence: _list(cognate, 'evidence')),
+                Builder(
+                  builder: (context) {
+                    final entry = _EntryScopeProvider.of(context).entry;
+                    return ElementActions(
+                      element: ElementRef.cognate(
+                        entry: entry.id,
+                        root: _str(entry.data, 'root'),
+                        language: cognateLanguages[lang] ?? lang,
+                        word: form,
+                        gloss: _str(cognate, 'gloss'),
+                      ),
+                      compact: true,
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -1682,6 +1699,14 @@ class _DoctrineItem extends StatelessWidget {
           Text(
             _topicTitle(_str(item, 'topic')),
             style: theme.textTheme.titleSmall,
+          ),
+          ElementActions(
+            element: ElementRef.doctrine(
+              entry: _EntryScopeProvider.of(context).entry.id,
+              root: _str(_EntryScopeProvider.of(context).entry.data, 'root'),
+              topic: _topicTitle(_str(item, 'topic')),
+            ),
+            compact: true,
           ),
           if (reviewNote != null)
             TextButton.icon(

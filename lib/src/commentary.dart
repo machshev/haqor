@@ -6,14 +6,19 @@ import 'package:flutter/foundation.dart';
 import 'package:rinf/rinf.dart';
 
 import 'bindings/bindings.dart';
+import 'element_ref.dart';
 import 'request_failure.dart';
 import 'study_workspace.dart';
 import 'tutor/progress_sync.dart';
 
-/// A note of the reader's own on one or more passages (verses, a range of
-/// them, a chapter or a phrase), kept apart from any study: written on one,
-/// and perhaps linked to others it bears on. A study can hold a live link to one
-/// (a [StudyNote] with its [StudyNote.commentaryId]).
+export 'element_ref.dart';
+
+/// A note of the reader's own on one or more elements, kept apart from any
+/// study: passages (verses, a range of them, a chapter or a phrase), and any
+/// other element the app shows ([ElementRef]: a word, a person or place, a
+/// prophecy, a find, a doctrine, a quotation, a reference card…). Written on
+/// one, and perhaps linked to others it bears on. A study can hold a live
+/// link to one (a [StudyNote] with its [StudyNote.commentaryId]).
 @immutable
 class CommentaryNote {
   const CommentaryNote({
@@ -22,17 +27,30 @@ class CommentaryNote {
     required this.text,
     required this.created,
     required this.updated,
+    this.refs = const [],
     this.extra = const {},
   });
 
   final String id;
 
-  /// The passages the note is on, the one it was written on first; only
-  /// their references count, not their note, colour, group or order. Never
-  /// empty.
+  /// The passages the note is on; only their references count, not their
+  /// note, colour, group or order. Kept apart from [refs] (and under the
+  /// JSON key versions before elements read) so those versions still show
+  /// the note on its passages.
   final List<StudyPassage> anchors;
 
-  StudyPassage get anchor => anchors.first;
+  /// The other elements the note is on: never passages. A note has at least
+  /// one passage or one of these.
+  final List<ElementRef> refs;
+
+  /// Every element the note is on, its passages first.
+  List<ElementRef> get elements => [
+    for (final a in anchors) ElementRef.passage(a),
+    ...refs,
+  ];
+
+  /// The first passage the note is on, if it is on any.
+  StudyPassage? get anchor => anchors.firstOrNull;
 
   /// Markdown.
   final String text;
@@ -43,10 +61,33 @@ class CommentaryNote {
   /// fields a newer version wrote.
   final Map<String, Object?> extra;
 
-  int get bookIndex => anchor.bookIndex;
+  /// The book the note is first on, or null when it is on no passage.
+  int? get bookIndex => anchor?.bookIndex;
 
   bool onVerse(int book, int chapter, int verse) =>
       anchors.any((a) => a.containsVerse(book, chapter, verse));
+
+  /// Whether the note is on [element]: the same passage, or the same
+  /// element of another kind.
+  bool onElement(ElementRef element) {
+    final passage = element.knownKind == ElementKind.passage
+        ? element.passage
+        : null;
+    if (passage != null) {
+      return anchors.any((a) => a.locationKey == passage.locationKey);
+    }
+    return refs.any((r) => r.key == element.key);
+  }
+
+  /// Whether the note is on a word shown in the text: its root, or that
+  /// form of it.
+  bool onWordOf({
+    required String root,
+    required String surface,
+    required StudyWordLanguage language,
+  }) => refs.any(
+    (r) => r.isWord(root: root, surface: surface, language: language),
+  );
 
   /// The note's passages that overlap the chapter.
   Iterable<StudyPassage> anchorsIn(int book, int chapter) => anchors.where(
@@ -80,19 +121,56 @@ class CommentaryNote {
       ? this
       : copyWith(anchors: [...anchors, anchor]);
 
-  CommentaryNote copyWith({List<StudyPassage>? anchors, String? text}) =>
-      CommentaryNote(
-        id: id,
-        anchors: anchors ?? this.anchors,
-        text: text ?? this.text,
-        created: created,
-        updated: DateTime.now(),
-        extra: extra,
-      );
+  /// The note with [element] added, unless it is already on it: a passage
+  /// among its passages, anything else among its [refs].
+  CommentaryNote linkedToElement(ElementRef element) {
+    if (onElement(element)) return this;
+    final passage = element.knownKind == ElementKind.passage
+        ? element.passage
+        : null;
+    return passage != null
+        ? linkedTo(passage)
+        : copyWith(refs: [...refs, element]);
+  }
+
+  /// Whether the note would still be on something without [element].
+  bool canUnlink(ElementRef element) =>
+      elements.where((e) => e.key != element.key).isNotEmpty;
+
+  CommentaryNote copyWith({
+    List<StudyPassage>? anchors,
+    List<ElementRef>? refs,
+    String? text,
+  }) => CommentaryNote(
+    id: id,
+    anchors: anchors ?? this.anchors,
+    refs: refs ?? this.refs,
+    text: text ?? this.text,
+    created: created,
+    updated: DateTime.now(),
+    extra: extra,
+  );
+
+  /// The note on [elements], its passages among [anchors] and the rest
+  /// among [refs].
+  CommentaryNote withElements(List<ElementRef> elements, {String? text}) {
+    final passages = <StudyPassage>[];
+    final others = <ElementRef>[];
+    for (final e in elements) {
+      final p = e.knownKind == ElementKind.passage ? e.passage : null;
+      if (p != null) {
+        passages.add(p);
+      } else {
+        others.add(e);
+      }
+    }
+    return copyWith(anchors: passages, refs: others, text: text);
+  }
 
   Map<String, Object?> toJson() => {
     ...extra,
     'anchors': [for (final a in anchors) commentaryAnchorJson(a)],
+    if (refs.isNotEmpty) 'refs': [for (final r in refs) r.toJson()],
     'text': text,
     'created': created.millisecondsSinceEpoch,
     'updated': updated.millisecondsSinceEpoch,
@@ -105,14 +183,28 @@ class CommentaryNote {
       for (final a in stored is List ? stored : [value['anchor']])
         ?StudyPassage.fromJson(a),
     ];
+    final storedRefs = value['refs'];
+    final refs = [
+      if (storedRefs is List)
+        for (final r in storedRefs)
+          // A passage is kept among the anchors, never here.
+          if (ElementRef.fromJson(r) case final ref?
+              when ref.knownKind != ElementKind.passage)
+            ref,
+    ];
     final text = value['text'];
-    if (anchors.isEmpty || text is! String || text.trim().isEmpty) return null;
+    if ((anchors.isEmpty && refs.isEmpty) ||
+        text is! String ||
+        text.trim().isEmpty) {
+      return null;
+    }
     DateTime time(Object? ms) => ms is int
         ? DateTime.fromMillisecondsSinceEpoch(ms)
         : DateTime.fromMillisecondsSinceEpoch(0);
     return CommentaryNote(
       id: id,
       anchors: anchors,
+      refs: refs,
       text: text,
       created: time(value['created']),
       updated: time(value['updated'] ?? value['created']),
@@ -122,6 +214,7 @@ class CommentaryNote {
               !const {
                 'anchor',
                 'anchors',
+                'refs',
                 'text',
                 'created',
                 'updated',
@@ -133,30 +226,32 @@ class CommentaryNote {
 }
 
 /// Only the reference of [anchor], without the study's own fields.
-Map<String, Object?> commentaryAnchorJson(StudyPassage anchor) => {
-  'book': anchor.bookIndex,
-  'chapter': anchor.chapter,
-  'verse': anchor.verse,
-  if (anchor.wholeChapter) 'wholeChapter': true,
-  // A range ending where it starts is the one verse, however the editor
-  // put it.
-  if (anchor.lastChapter != anchor.chapter) 'endChapter': anchor.lastChapter,
-  if (anchor.lastChapter != anchor.chapter || anchor.lastVerse != anchor.verse)
-    'endVerse': anchor.lastVerse,
-  if (anchor.startWord != null) 'startWord': anchor.startWord,
-  if (anchor.endWord != null) 'endWord': anchor.endWord,
-};
+Map<String, Object?> commentaryAnchorJson(StudyPassage anchor) =>
+    passageJson(anchor);
 
-/// Bible order, then the first word, then the oldest first.
+/// Bible order, then the first word, then the oldest first; notes on no
+/// passage after those, by the kind and label of what they are on.
 int compareCommentaryNotes(CommentaryNote a, CommentaryNote b) {
   final x = a.anchor, y = b.anchor;
-  for (final (p, q) in [
-    (x.bookIndex, y.bookIndex),
-    (x.chapter, y.chapter),
-    (x.wholeChapter ? 0 : x.verse, y.wholeChapter ? 0 : y.verse),
-    (x.startWord ?? -1, y.startWord ?? -1),
-  ]) {
-    if (p != q) return p.compareTo(q);
+  if (x == null || y == null) {
+    if (x != null) return -1;
+    if (y != null) return 1;
+    final r = a.refs.first, s = b.refs.first;
+    final kinds = (r.knownKind?.index ?? 1 << 20).compareTo(
+      s.knownKind?.index ?? 1 << 20,
+    );
+    if (kinds != 0) return kinds;
+    final labels = r.label.compareTo(s.label);
+    if (labels != 0) return labels;
+  } else {
+    for (final (p, q) in [
+      (x.bookIndex, y.bookIndex),
+      (x.chapter, y.chapter),
+      (x.wholeChapter ? 0 : x.verse, y.wholeChapter ? 0 : y.verse),
+      (x.startWord ?? -1, y.startWord ?? -1),
+    ]) {
+      if (p != q) return p.compareTo(q);
+    }
   }
   final byCreated = a.created.compareTo(b.created);
   return byCreated != 0 ? byCreated : a.id.compareTo(b.id);
@@ -200,6 +295,23 @@ class CommentaryStore extends ChangeNotifier {
   List<CommentaryNote> notesInChapter(int book, int chapter) => [
     for (final note in notes)
       if (note.inChapter(book, chapter)) note,
+  ];
+
+  /// The notes on an element, in order.
+  List<CommentaryNote> notesOnElement(ElementRef element) => [
+    for (final note in notes)
+      if (note.onElement(element)) note,
+  ];
+
+  /// The notes on a word shown in the text: on its root, or on that form.
+  List<CommentaryNote> notesOnWord({
+    required String root,
+    required String surface,
+    required StudyWordLanguage language,
+  }) => [
+    for (final note in notes)
+      if (note.onWordOf(root: root, surface: surface, language: language))
+        note,
   ];
 
   void start() {

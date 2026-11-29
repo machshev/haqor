@@ -1,0 +1,440 @@
+import 'package:flutter/foundation.dart';
+
+import 'bible_data.dart';
+import 'study_workspace.dart';
+
+/// The kinds of element the app shows. An [ElementRef] keeps its kind as a
+/// string, so a kind a newer version adds survives being read and saved by
+/// this one; this enum is what this version knows how to show and open.
+enum ElementKind {
+  /// Verses, a range, a chapter or a phrase.
+  passage('Passages'),
+
+  /// A root, or one form of it, in the Hebrew, Aramaic or Greek text.
+  word('Words'),
+
+  /// A person, place or other named record.
+  name('People and places'),
+  prophecy('Prophecies'),
+
+  /// An archaeological find.
+  find('Archaeology'),
+
+  /// One doctrine item of a lexicon entry.
+  doctrine('Doctrine'),
+
+  /// One cognate of a lexicon entry.
+  cognate('Cognates'),
+
+  /// A quotation, echo or thematic reference between two verses.
+  link('Quotations and references'),
+
+  /// One of the reference pages: a tutor concept card, the Semitic sounds,
+  /// the early alphabet.
+  reference('Reference'),
+
+  /// An event of a timeline.
+  event('Events'),
+  journey('Journeys'),
+
+  /// A section of a book outline.
+  outline('Outlines'),
+  apologetics('Apologetics'),
+
+  /// A pericope of the gospel parallels.
+  parallel('Gospel parallels'),
+
+  /// A commentary note of the reader's own.
+  commentary('Commentary'),
+
+  /// One of the reader's studies.
+  study('Studies');
+
+  const ElementKind(this.heading);
+
+  /// What a list of this kind is headed.
+  final String heading;
+
+  static ElementKind? of(String name) => values.asNameMap()[name];
+}
+
+/// A reference to one element of the app: a passage, a word, a person or
+/// place, a prophecy, a find, a doctrine, a quotation, a reference page and
+/// so on. Studies and commentary both hold these, so whatever can be shown
+/// can be bookmarked in a study and written on in commentary.
+///
+/// [id] is the element's identity within its [kind]: two references to the
+/// same element have the same [key] however they were made. [label] and
+/// [detail] are kept with it so it can be shown without asking the core.
+/// [data] holds what a kind needs to open the element or match it against
+/// what the reader shows (a passage's verses, a word's root and language).
+@immutable
+class ElementRef {
+  const ElementRef({
+    required this.kind,
+    required this.id,
+    required this.label,
+    this.detail = '',
+    this.data = const {},
+  });
+
+  /// An [ElementKind]'s name, or a kind this version does not know.
+  final String kind;
+  final String id;
+  final String label;
+  final String detail;
+  final Map<String, Object?> data;
+
+  ElementKind? get knownKind => ElementKind.of(kind);
+
+  String get key => '$kind:$id';
+
+  // --- making them ------------------------------------------------------------
+
+  factory ElementRef.passage(StudyPassage passage) => ElementRef(
+    kind: ElementKind.passage.name,
+    id: passage.locationKey,
+    label: passageLabel(passage, useEnglishBookNames: true),
+    data: passageJson(passage),
+  );
+
+  factory ElementRef.word({
+    required String root,
+    required String surface,
+    StudyWordKind wordKind = StudyWordKind.root,
+    StudyWordLanguage? language,
+    String detail = '',
+  }) {
+    final lang = language ?? StudyWordLanguage.of(surface);
+    final form = wordKind == StudyWordKind.form || root.isEmpty;
+    return ElementRef(
+      kind: ElementKind.word.name,
+      id: form
+          ? '${lang.name}:form:${studyFormKey(surface)}'
+          : '${lang.name}:root:$root',
+      label: form ? surface : root,
+      detail: detail,
+      data: {
+        'root': root,
+        'surface': surface,
+        if (form) 'form': true,
+        'language': lang.name,
+      },
+    );
+  }
+
+  factory ElementRef.studyWord(StudyWord word) => ElementRef.word(
+    root: word.root,
+    surface: word.surface,
+    wordKind: word.kind,
+    language: word.language,
+  );
+
+  factory ElementRef.name({
+    required int id,
+    required String name,
+    String nameKind = 'person',
+    String description = '',
+  }) => ElementRef(
+    kind: ElementKind.name.name,
+    id: '$id',
+    label: name,
+    detail: description,
+    data: {'record': id, 'nameKind': nameKind},
+  );
+
+  factory ElementRef.studyName(StudyName name) => ElementRef.name(
+    id: name.id,
+    name: name.name,
+    nameKind: name.kind,
+    description: name.description,
+  );
+
+  /// A prophecy, known by its title: its row id is renumbered by each build.
+  /// One with no title of its own (a passage the New Testament quotes as
+  /// fulfilled) is known by its passage.
+  factory ElementRef.prophecy({
+    required String title,
+    required StudyPassage passage,
+  }) => ElementRef(
+    kind: ElementKind.prophecy.name,
+    id: title.trim().isEmpty ? 'at-${passage.locationKey}' : _slug(title),
+    label: title.trim().isEmpty
+        ? 'Prophecy at ${passageLabel(passage, useEnglishBookNames: true)}'
+        : title,
+    detail: passageLabel(passage, useEnglishBookNames: true),
+    data: {'passage': passageJson(passage)},
+  );
+
+  factory ElementRef.find({
+    required String findKey,
+    required String name,
+    String detail = '',
+  }) => ElementRef(
+    kind: ElementKind.find.name,
+    id: findKey,
+    label: name,
+    detail: detail,
+  );
+
+  /// A doctrine item of the lexicon entry [entry] (the root [root]), known
+  /// by its topic.
+  factory ElementRef.doctrine({
+    required String entry,
+    required String root,
+    required String topic,
+  }) => ElementRef(
+    kind: ElementKind.doctrine.name,
+    id: '$entry#${_slug(topic)}',
+    label: topic,
+    detail: root,
+    data: {'entry': entry},
+  );
+
+  factory ElementRef.cognate({
+    required String entry,
+    required String root,
+    required String language,
+    required String word,
+    String gloss = '',
+  }) => ElementRef(
+    kind: ElementKind.cognate.name,
+    id: '$entry#${_slug(language)}:$word',
+    label: '$language $word',
+    detail: gloss.isEmpty ? root : '$root · $gloss',
+    data: {'entry': entry},
+  );
+
+  /// A link between two verses, in canonical order whichever end it was
+  /// made from.
+  factory ElementRef.link(
+    StudyLinkVerse a,
+    StudyLinkVerse b, {
+    String detail = '',
+  }) {
+    // StudyLink keeps the order given; put it in Bible order here.
+    final (earlier, later) = _compareVerse(a, b) <= 0 ? (a, b) : (b, a);
+    String verseKey(StudyLinkVerse v) => '${v.bookIndex}:${v.chapter}:${v.verse}';
+    return ElementRef(
+      kind: ElementKind.link.name,
+      id: '${verseKey(earlier)}-${verseKey(later)}',
+      label:
+          '${_verseLabel(earlier)} ↔ '
+          '${earlier.bookIndex == later.bookIndex ? '${later.chapter}:${later.verse}' : _verseLabel(later)}',
+      detail: detail,
+      data: {
+        'earlier': [earlier.bookIndex, earlier.chapter, earlier.verse],
+        'later': [later.bookIndex, later.chapter, later.verse],
+      },
+    );
+  }
+
+  factory ElementRef.studyLink(StudyLink link) =>
+      ElementRef.link(link.earlier, link.later);
+
+  /// A reference page, or one card of one (`concept`, `sounds`, `alphabet`,
+  /// with the card's id).
+  factory ElementRef.reference({
+    required String page,
+    String card = '',
+    required String label,
+    String detail = '',
+  }) => ElementRef(
+    kind: ElementKind.reference.name,
+    id: card.isEmpty ? page : '$page:$card',
+    label: label,
+    detail: detail,
+    data: {'page': page, if (card.isNotEmpty) 'card': card},
+  );
+
+  factory ElementRef.commentary(String id, {required String label}) =>
+      ElementRef(kind: ElementKind.commentary.name, id: id, label: label);
+
+  // --- what it is -------------------------------------------------------------
+
+  /// A passage's verses, for [ElementKind.passage].
+  StudyPassage? get passage => kind == ElementKind.passage.name
+      ? StudyPassage.fromJson(data)
+      : kind == ElementKind.prophecy.name
+      ? StudyPassage.fromJson(data['passage'])
+      : null;
+
+  /// A link's two verses, for [ElementKind.link].
+  (StudyLinkVerse, StudyLinkVerse)? get linkVerses {
+    if (kind != ElementKind.link.name) return null;
+    final a = _verse(data['earlier']), b = _verse(data['later']);
+    return a == null || b == null ? null : (a, b);
+  }
+
+  /// A word's bookmark, for [ElementKind.word].
+  StudyWord? get word {
+    if (kind != ElementKind.word.name) return null;
+    final surface = data['surface'];
+    if (surface is! String || surface.isEmpty) return null;
+    final root = data['root'];
+    return StudyWord(
+      root: root is String ? root : '',
+      surface: surface,
+      kind: data['form'] == true ? StudyWordKind.form : StudyWordKind.root,
+      language:
+          StudyWordLanguage.values.asNameMap()[data['language']] ??
+          StudyWordLanguage.of(surface),
+    );
+  }
+
+  /// A person or place's record id, for [ElementKind.name].
+  int? get nameRecord =>
+      kind == ElementKind.name.name ? int.tryParse(id) : null;
+
+  /// The lexicon entry a doctrine or cognate belongs to.
+  String? get lexiconEntry => data['entry'] is String
+      ? data['entry'] as String
+      : null;
+
+  /// Whether a word shown in the text — [root], the form [surface], in
+  /// [language] — is this word: the same root for a root, the same form for
+  /// a form.
+  bool isWord({
+    required String root,
+    required String surface,
+    required StudyWordLanguage language,
+  }) {
+    final w = word;
+    if (w == null || w.language != language) return false;
+    return w.kind == StudyWordKind.form || w.root.isEmpty
+        ? studyFormKey(w.surface) == studyFormKey(surface)
+        : w.root == root;
+  }
+
+  /// Whether the element touches the verse: a passage containing it, or a
+  /// link or prophecy beginning there.
+  bool onVerse(int book, int chapter, int verse) {
+    final p = passage;
+    if (p != null) return p.containsVerse(book, chapter, verse);
+    final link = linkVerses;
+    if (link == null) return false;
+    return [link.$1, link.$2].any(
+      (v) => v.bookIndex == book && v.chapter == chapter && v.verse == verse,
+    );
+  }
+
+  /// The label with its book names as the reader asks, for kinds whose
+  /// label names verses.
+  String labelFor({required bool useEnglishBookNames}) {
+    if (useEnglishBookNames) return label;
+    final p = kind == ElementKind.passage.name ? passage : null;
+    if (p != null) {
+      return passageLabel(p, useEnglishBookNames: useEnglishBookNames);
+    }
+    final link = linkVerses;
+    if (link != null) {
+      final (a, b) = link;
+      String verse(StudyLinkVerse v) =>
+          '${bookDisplayName(v.bookIndex, useEnglish: false)} '
+          '${v.chapter}:${v.verse}';
+      return '${verse(a)} ↔ '
+          '${a.bookIndex == b.bookIndex ? '${b.chapter}:${b.verse}' : verse(b)}';
+    }
+    return label;
+  }
+
+  // --- storing them -----------------------------------------------------------
+
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'id': id,
+    'label': label,
+    if (detail.isNotEmpty) 'detail': detail,
+    if (data.isNotEmpty) 'data': data,
+  };
+
+  static ElementRef? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final kind = value['kind'], id = value['id'], label = value['label'];
+    if (kind is! String || kind.isEmpty || id is! String || id.isEmpty) {
+      return null;
+    }
+    final data = value['data'];
+    return ElementRef(
+      kind: kind,
+      id: id,
+      label: label is String && label.isNotEmpty ? label : id,
+      detail: value['detail'] is String ? value['detail'] as String : '',
+      data: data is Map
+          ? {
+              for (final e in data.entries)
+                if (e.key is String) e.key as String: e.value,
+            }
+          : const {},
+    );
+  }
+
+  /// The same element with what it shows brought up to date.
+  ElementRef relabelled({String? label, String? detail}) => ElementRef(
+    kind: kind,
+    id: id,
+    label: label ?? this.label,
+    detail: detail ?? this.detail,
+    data: data,
+  );
+
+  @override
+  bool operator ==(Object other) => other is ElementRef && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+
+  @override
+  String toString() => 'ElementRef($key, $label)';
+}
+
+/// Only the reference of [passage], without a study's own fields.
+Map<String, Object?> passageJson(StudyPassage passage) => {
+  'book': passage.bookIndex,
+  'chapter': passage.chapter,
+  'verse': passage.verse,
+  if (passage.wholeChapter) 'wholeChapter': true,
+  // A range ending where it starts is the one verse, however the editor
+  // put it.
+  if (passage.lastChapter != passage.chapter) 'endChapter': passage.lastChapter,
+  if (passage.lastChapter != passage.chapter ||
+      passage.lastVerse != passage.verse)
+    'endVerse': passage.lastVerse,
+  if (passage.startWord != null) 'startWord': passage.startWord,
+  if (passage.endWord != null) 'endWord': passage.endWord,
+};
+
+/// "Genesis 1:3", "Genesis 1:3 · words 2–3".
+String passageLabel(StudyPassage passage, {required bool useEnglishBookNames}) =>
+    '${bookDisplayName(passage.bookIndex, useEnglish: useEnglishBookNames)} '
+    '${passage.reference}';
+
+String _verseLabel(StudyLinkVerse v) =>
+    '${bookDisplayName(v.bookIndex, useEnglish: true)} ${v.chapter}:${v.verse}';
+
+int _compareVerse(StudyLinkVerse a, StudyLinkVerse b) {
+  for (final (p, q) in [
+    (a.bookIndex, b.bookIndex),
+    (a.chapter, b.chapter),
+    (a.verse, b.verse),
+  ]) {
+    if (p != q) return p.compareTo(q);
+  }
+  return 0;
+}
+
+StudyLinkVerse? _verse(Object? value) {
+  if (value is! List || value.length != 3 || value.any((v) => v is! int)) {
+    return null;
+  }
+  final [bookIndex, chapter, verse] = value.cast<int>();
+  if (bookIndex < 0 || bookIndex >= kBooks.length) return null;
+  return (bookIndex: bookIndex, chapter: chapter, verse: verse);
+}
+
+/// A title as an id: lower case, its words joined by hyphens.
+String _slug(String title) => title
+    .toLowerCase()
+    .replaceAll(RegExp(r"[’']"), '')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '');

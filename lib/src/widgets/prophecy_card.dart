@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
+import '../study_workspace.dart' show StudyPassage;
+import 'element_actions.dart';
 import 'verse_text_cache.dart';
 import 'word_info_sheet.dart' show OccurrenceVerseRow;
 
@@ -73,6 +76,24 @@ String _kindLabel(String kind) => switch (kind) {
 /// opening in the reader, and the patterns it is part of. A prophecy may have
 /// no fulfilment: one still awaiting Christ's return, or one fulfilled in
 /// history the Bible does not narrate.
+/// A prophecy as an element, to bookmark or write commentary on.
+ElementRef prophecyElement(ProphecyEntry p) => ElementRef.prophecy(
+  title: p.title,
+  passage: StudyPassage(
+    bookIndex: p.passage.book - 1,
+    chapter: p.passage.chapter,
+    verse: p.passage.verse,
+    endChapter: p.passage.lastChapter == p.passage.chapter
+        ? null
+        : p.passage.lastChapter,
+    endVerse:
+        p.passage.lastChapter == p.passage.chapter &&
+            p.passage.lastVerse == p.passage.verse
+        ? null
+        : p.passage.lastVerse,
+  ),
+);
+
 class ProphecyCard extends StatelessWidget {
   const ProphecyCard({
     super.key,
@@ -199,6 +220,11 @@ class ProphecyCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
             child: Text(details, style: muted),
           ),
+        ElementActions(
+          element: prophecyElement(p),
+          compact: true,
+          padding: const EdgeInsets.fromLTRB(0, 2, 0, 2),
+        ),
         if (parallels.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),

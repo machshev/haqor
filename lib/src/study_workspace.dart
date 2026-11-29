@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'surface.dart';
 import 'bible_data.dart';
+import 'element_ref.dart';
 import 'standard_timelines.dart';
 import 'study_timeline.dart';
 
+export 'element_ref.dart';
 export 'standard_timelines.dart';
 export 'study_timeline.dart';
 
@@ -841,12 +843,72 @@ class StudyName {
   }
 }
 
+/// A bookmarked element of a kind with no item of its own in a study: a
+/// prophecy, a find, a doctrine, a reference card and so on. Passages,
+/// words, links and names keep their own items, which the reader
+/// highlights; [StudyWorkspace.putElement] files each kind where it goes.
+@immutable
+class StudyElement {
+  const StudyElement({
+    required this.ref,
+    this.groupId,
+    this.note = '',
+    this.order = 0,
+    this.extra = const {},
+  });
+
+  /// Keys this version does not know, kept so that saving does not erase
+  /// fields a newer version wrote.
+  final Map<String, Object?> extra;
+
+  final ElementRef ref;
+  final String? groupId;
+  final String note;
+  final int order;
+
+  String get key => 'element-${ref.key}';
+
+  StudyElement copyWith({
+    String? Function()? groupId,
+    String? note,
+    int? order,
+  }) => StudyElement(
+    extra: extra,
+    ref: ref,
+    groupId: groupId == null ? this.groupId : groupId(),
+    note: note ?? this.note,
+    order: order ?? this.order,
+  );
+
+  Map<String, Object?> toJson() => {
+    ...extra,
+    'ref': ref.toJson(),
+    if (groupId != null) 'group': groupId,
+    if (note.isNotEmpty) 'note': note,
+    'order': order,
+  };
+
+  static StudyElement? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final ref = ElementRef.fromJson(value['ref']);
+    if (ref == null) return null;
+    return StudyElement(
+      extra: _extraKeys(value, const {'ref', 'group', 'note', 'order'}),
+      ref: ref,
+      groupId: value['group'] is String ? value['group'] as String : null,
+      note: value['note'] is String ? value['note'] as String : '',
+      order: value['order'] is int ? value['order'] as int : 0,
+    );
+  }
+}
+
 enum StudyItemType {
   passage,
   word,
   note,
   link,
   name,
+  element,
   group,
   section,
   timeline,
@@ -861,13 +923,14 @@ class StudyItem {
   final Object value;
   final int order;
 
-  /// The item for a passage, word, note, link, name or timeline entry.
+  /// The item for a passage, word, note, link, name, element or timeline entry.
   factory StudyItem.of(Object value) => switch (value) {
     StudyPassage() => StudyItem._(StudyItemType.passage, value, value.order),
     StudyWord() => StudyItem._(StudyItemType.word, value, value.order),
     StudyNote() => StudyItem._(StudyItemType.note, value, value.order),
     StudyLink() => StudyItem._(StudyItemType.link, value, value.order),
     StudyName() => StudyItem._(StudyItemType.name, value, value.order),
+    StudyElement() => StudyItem._(StudyItemType.element, value, value.order),
     StudyTimelineEntry() => StudyItem._(
       StudyItemType.timelineEntry,
       value,
@@ -882,6 +945,7 @@ class StudyItem {
     StudyItemType.note => 'note-${(value as StudyNote).id}',
     StudyItemType.link => (value as StudyLink).key,
     StudyItemType.name => (value as StudyName).key,
+    StudyItemType.element => (value as StudyElement).key,
     StudyItemType.group => 'group-${(value as StudyGroup).id}',
     StudyItemType.section => 'section-${(value as StudySection).id}',
     StudyItemType.timeline => 'timeline-${(value as StudyTimeline).id}',
@@ -894,6 +958,7 @@ class StudyItem {
     StudyItemType.note => (value as StudyNote).groupId,
     StudyItemType.link => (value as StudyLink).groupId,
     StudyItemType.name => (value as StudyName).groupId,
+    StudyItemType.element => (value as StudyElement).groupId,
     StudyItemType.group => (value as StudyGroup).parentId,
     StudyItemType.section => (value as StudySection).parentId,
     StudyItemType.timeline => (value as StudyTimeline).parentId,
@@ -982,6 +1047,7 @@ class StudyWorkspace {
     this.notes = const [],
     this.links = const [],
     this.names = const [],
+    this.elements = const [],
     this.sections = const [],
     this.timelineMarkersEnabled = true,
     this.timelines = const [],
@@ -1006,6 +1072,9 @@ class StudyWorkspace {
   final List<StudyNote> notes;
   final List<StudyLink> links;
   final List<StudyName> names;
+
+  /// Bookmarked elements of the kinds with no item of their own.
+  final List<StudyElement> elements;
   final List<StudySection> sections;
 
   /// Keys this version does not know, kept so that saving does not erase
@@ -1022,6 +1091,7 @@ class StudyWorkspace {
     List<StudyNote>? notes,
     List<StudyLink>? links,
     List<StudyName>? names,
+    List<StudyElement>? elements,
     List<StudySection>? sections,
     bool? timelineMarkersEnabled,
     List<StudyTimeline>? timelines,
@@ -1037,6 +1107,7 @@ class StudyWorkspace {
     notes: notes ?? this.notes,
     links: links ?? this.links,
     names: names ?? this.names,
+    elements: elements ?? this.elements,
     sections: sections ?? this.sections,
     timelineMarkersEnabled:
         timelineMarkersEnabled ?? this.timelineMarkersEnabled,
@@ -1094,6 +1165,110 @@ class StudyWorkspace {
 
   StudyWorkspace removeName(StudyName name) => copyWith(
     names: names.where((candidate) => candidate.id != name.id).toList(),
+  );
+
+  // --- any element ------------------------------------------------------------
+
+  /// The study's item for [ref], whichever kind it is: a passage, word, link
+  /// or name keeps its own item, any other element a [StudyElement].
+  StudyItem? itemFor(ElementRef ref) {
+    StudyItem? of(Object? value) => value == null ? null : StudyItem.of(value);
+    switch (ref.knownKind) {
+      case ElementKind.passage:
+        final passage = ref.passage;
+        return of(
+          passage == null
+              ? null
+              : passages
+                    .where((p) => p.locationKey == passage.locationKey)
+                    .firstOrNull,
+        );
+      case ElementKind.word:
+        final word = ref.word;
+        return of(word == null ? null : wordForBookmark(word));
+      case ElementKind.name:
+        final record = ref.nameRecord;
+        return of(record == null ? null : nameFor(record));
+      case ElementKind.link:
+        return of(
+          links
+              .where((l) => ElementRef.studyLink(l).key == ref.key)
+              .firstOrNull,
+        );
+      default:
+        return of(elements.where((e) => e.ref.key == ref.key).firstOrNull);
+    }
+  }
+
+  bool hasElement(ElementRef ref) => itemFor(ref) != null;
+
+  /// Bookmark [ref] in [groupId], as the item its kind keeps; already there,
+  /// it stays as it is.
+  StudyWorkspace putElement(ElementRef ref, {String? groupId}) {
+    if (hasElement(ref)) return this;
+    switch (ref.knownKind) {
+      case ElementKind.passage:
+        final passage = ref.passage;
+        if (passage != null) {
+          return putPassage(passage.copyWith(groupId: () => groupId));
+        }
+      case ElementKind.word:
+        final word = ref.word;
+        if (word != null) return putWord(word.copyWith(groupId: () => groupId));
+      case ElementKind.name:
+        final record = ref.nameRecord;
+        if (record != null) {
+          return putName(
+            StudyName(
+              id: record,
+              name: ref.label,
+              kind: ref.data['nameKind'] is String
+                  ? ref.data['nameKind'] as String
+                  : 'person',
+              description: ref.detail,
+              groupId: groupId,
+            ),
+          );
+        }
+      case ElementKind.link:
+        final verses = ref.linkVerses;
+        if (verses != null) {
+          return putLink(
+            StudyLink(earlier: verses.$1, later: verses.$2, groupId: groupId),
+          );
+        }
+      default:
+        break;
+    }
+    return copyWith(
+      elements: [
+        ...elements,
+        StudyElement(ref: ref, groupId: groupId, order: nextOrder(groupId)),
+      ],
+    );
+  }
+
+  /// Remove the study's item for [ref], whichever kind it is.
+  StudyWorkspace removeElement(ElementRef ref) {
+    final item = itemFor(ref);
+    if (item == null) return this;
+    return switch (item.value) {
+      StudyPassage p => removePassage(p),
+      StudyWord w => removeWord(w),
+      StudyName n => removeName(n),
+      StudyLink l => removeLink(l),
+      StudyElement e => copyWith(
+        elements: elements.where((c) => c.key != e.key).toList(),
+      ),
+      _ => this,
+    };
+  }
+
+  StudyWorkspace putStudyElement(StudyElement element) => copyWith(
+    elements: [
+      for (final e in elements) e.key == element.key ? element : e,
+      if (!elements.any((e) => e.key == element.key)) element,
+    ],
   );
 
   StudyWord? wordForRoot(String root) {
@@ -1450,6 +1625,9 @@ class StudyWorkspace {
       for (final name in names)
         if (name.groupId == groupId)
           StudyItem._(StudyItemType.name, name, name.order),
+      for (final element in elements)
+        if (element.groupId == groupId)
+          StudyItem._(StudyItemType.element, element, element.order),
       for (final group in groups)
         if (group.parentId == groupId)
           StudyItem._(StudyItemType.group, group, group.order),
@@ -1514,6 +1692,9 @@ class StudyWorkspace {
     }
     for (final name in names) {
       if (name.groupId == groupId) consider(name.order);
+    }
+    for (final element in elements) {
+      if (element.groupId == groupId) consider(element.order);
     }
     for (final group in groups) {
       if (group.parentId == groupId) consider(group.order);
@@ -1746,6 +1927,14 @@ class StudyWorkspace {
                   : name,
           ],
         ),
+        StudyItemType.element => copyWith(
+          elements: [
+            for (final element in elements)
+              element.key == (item.value as StudyElement).key
+                  ? element.copyWith(groupId: () => groupId, order: order)
+                  : element,
+          ],
+        ),
         StudyItemType.group => copyWith(
           groups: [
             for (final group in groups)
@@ -1835,6 +2024,12 @@ class StudyWorkspace {
               ? name.copyWith(groupId: () => parentId)
               : name,
       ],
+      elements: [
+        for (final element in elements)
+          element.groupId == group.id
+              ? element.copyWith(groupId: () => parentId)
+              : element,
+      ],
       sections: [
         for (final section in sections)
           section.parentId == group.id
@@ -1903,6 +2098,10 @@ class StudyWorkspace {
       names: [
         for (final name in names)
           name.copyWith(groupId: () => reparent(name.groupId)),
+      ],
+      elements: [
+        for (final element in elements)
+          element.copyWith(groupId: () => reparent(element.groupId)),
       ],
       timelines: [
         for (final timeline in timelines)
@@ -2259,6 +2458,10 @@ class StudyWorkspace {
         for (final name in names)
           name.copyWith(groupId: () => reparent(name.groupId)),
       ],
+      elements: [
+        for (final element in elements)
+          element.copyWith(groupId: () => reparent(element.groupId)),
+      ],
     )._placePins();
   }
 
@@ -2321,6 +2524,8 @@ class StudyWorkspace {
     'notes': notes.map((note) => note.toJson()).toList(),
     if (links.isNotEmpty) 'links': links.map((link) => link.toJson()).toList(),
     if (names.isNotEmpty) 'names': names.map((name) => name.toJson()).toList(),
+    if (elements.isNotEmpty)
+      'elements': elements.map((element) => element.toJson()).toList(),
     if (sections.isNotEmpty)
       'sections': sections.map((section) => section.toJson()).toList(),
     if (!timelineMarkersEnabled) 'timelineMarkers': false,
@@ -2628,6 +2833,16 @@ class StudyWorkspace {
             : name.copyWith(groupId: () => null),
     ];
 
+    final elements = [
+      for (final element
+          in (value['elements'] is List ? value['elements'] as List : const [])
+              .map(StudyElement.fromJson)
+              .whereType<StudyElement>())
+        element.groupId == null || groupIds.contains(element.groupId)
+            ? element
+            : element.copyWith(groupId: () => null),
+    ];
+
     // Older data had no mixed item ordering. Preserve its visible order
     // (passages followed by words) and turn former group notes into ordinary
     // paragraph items at the start of each group.
@@ -2702,6 +2917,9 @@ class StudyWorkspace {
     for (final name in names) {
       accountFor(name.groupId, name.order);
     }
+    for (final element in elements) {
+      accountFor(element.groupId, element.order);
+    }
     for (final section in sections) {
       accountFor(section.parentId, section.order);
     }
@@ -2730,6 +2948,7 @@ class StudyWorkspace {
       notes: notes,
       links: links,
       names: names,
+      elements: elements,
       sections: sections,
       timelineMarkersEnabled:
           value['timelineMarkers'] is! bool || value['timelineMarkers'] as bool,
@@ -2747,6 +2966,7 @@ class StudyWorkspace {
         'notes',
         'links',
         'names',
+        'elements',
         'sections',
         'timelineMarkers',
         'timelines',

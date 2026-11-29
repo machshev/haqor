@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../bible_data.dart';
 import '../passage_selection.dart';
 import '../study_workspace.dart';
+import 'element_icon.dart';
 import 'markdown_note.dart';
 
 /// A passage's reference, as "Genesis 1:3 · words 2–3".
@@ -126,22 +127,28 @@ class PassageSelectionBar extends StatelessWidget {
 
 /// How a [showPassageNoteDialog] ended, but for being cancelled.
 sealed class PassageNoteResult {
-  const PassageNoteResult(this.passages, this.text);
+  const PassageNoteResult(this.passages, this.text, {this.refs = const []});
 
-  /// The passages and note as the dialog left them.
+  /// The passages, other elements and note as the dialog left them.
   final List<StudyPassage> passages;
+  final List<ElementRef> refs;
   final String text;
 }
 
 /// Saved.
 class PassageNoteSaved extends PassageNoteResult {
-  const PassageNoteSaved(super.passages, super.text);
+  const PassageNoteSaved(super.passages, super.text, {super.refs});
 }
 
 /// Left to choose a passage in the reader: to replace the one at [index],
 /// or with none, to add one. The dialog opens again afterwards.
 class PassageNotePick extends PassageNoteResult {
-  const PassageNotePick(super.passages, super.text, {this.index});
+  const PassageNotePick(
+    super.passages,
+    super.text, {
+    this.index,
+    super.refs,
+  });
 
   final int? index;
 }
@@ -150,6 +157,9 @@ class PassageNotePick extends PassageNoteResult {
 /// as chips above the note, which has the focus. Tapping a chip (or, with
 /// [multiple], "Add passage") leaves the dialog to choose the passage in the
 /// reader; with [multiple], a chip can be unlinked while others remain.
+/// [refs] are other elements the note is on (a word, a person, a prophecy
+/// and so on), shown as chips beside the passages; with [multiple] they too
+/// can be unlinked, and the note may then be on no passage at all.
 /// [validate] can refuse the passages, saying why.
 Future<PassageNoteResult?> showPassageNoteDialog(
   BuildContext context, {
@@ -157,6 +167,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
   required String confirmLabel,
   required List<StudyPassage> passages,
   required bool useEnglishBookNames,
+  List<ElementRef> refs = const [],
   String text = '',
   String noteLabel = 'Note',
   bool noteRequired = false,
@@ -168,6 +179,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
     title: title,
     confirmLabel: confirmLabel,
     passages: passages,
+    refs: refs,
     text: text,
     noteLabel: noteLabel,
     noteRequired: noteRequired,
@@ -182,6 +194,7 @@ class _PassageNoteDialog extends StatefulWidget {
     required this.title,
     required this.confirmLabel,
     required this.passages,
+    this.refs = const [],
     required this.text,
     required this.noteLabel,
     required this.noteRequired,
@@ -193,6 +206,7 @@ class _PassageNoteDialog extends StatefulWidget {
   final String title;
   final String confirmLabel;
   final List<StudyPassage> passages;
+  final List<ElementRef> refs;
   final String text;
   final String noteLabel;
   final bool noteRequired;
@@ -206,6 +220,8 @@ class _PassageNoteDialog extends StatefulWidget {
 
 class _PassageNoteDialogState extends State<_PassageNoteDialog> {
   late final List<StudyPassage> _passages = List.of(widget.passages);
+  late final List<ElementRef> _refs = List.of(widget.refs);
+  int get _linked => _passages.length + _refs.length;
   late final _text = TextEditingController(text: widget.text);
   String? _error;
 
@@ -217,7 +233,7 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
 
   void _pick({int? index}) => Navigator.pop<PassageNoteResult>(
     context,
-    PassageNotePick(_passages, _text.text, index: index),
+    PassageNotePick(_passages, _text.text, index: index, refs: _refs),
   );
 
   void _save() {
@@ -231,7 +247,7 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
     }
     Navigator.pop<PassageNoteResult>(
       context,
-      PassageNoteSaved(_passages, text),
+      PassageNoteSaved(_passages, text, refs: _refs),
     );
   }
 
@@ -261,10 +277,25 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
                     ),
                     tooltip: 'Choose this passage in the reader',
                     onPressed: () => _pick(index: i),
-                    onDeleted: widget.multiple && _passages.length > 1
+                    onDeleted: widget.multiple && _linked > 1
                         ? () => setState(() => _passages.removeAt(i))
                         : null,
                     deleteButtonTooltipMessage: 'Unlink this passage',
+                  ),
+                for (final (i, ref) in _refs.indexed)
+                  InputChip(
+                    key: ValueKey('element-chip-$i'),
+                    avatar: Icon(elementIcon(ref), size: 16),
+                    label: Text(
+                      ref.labelFor(
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      ),
+                    ),
+                    tooltip: ref.detail.isEmpty ? null : ref.detail,
+                    onDeleted: widget.multiple && _linked > 1
+                        ? () => setState(() => _refs.removeAt(i))
+                        : null,
+                    deleteButtonTooltipMessage: 'Unlink this',
                   ),
                 if (widget.multiple)
                   ActionChip(

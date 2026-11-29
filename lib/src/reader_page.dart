@@ -17,6 +17,7 @@ import 'app_settings.dart';
 import 'bible_data.dart';
 import 'christadelphian_readings.dart';
 import 'commentary.dart';
+import 'element_hub.dart';
 import 'gospel_parallels.dart';
 import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
@@ -428,6 +429,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   // The commentary notes every reader tab shares; where there is room they
   // dock beside the reader, and they can be marked in the text.
   late final CommentaryStore _commentaryStore;
+  // What any page can do with an element, through the active reader.
+  late final ElementHub _elementHub;
   // The passage being chosen, in whichever reader tab.
   final PassageChoice _passageChoice = PassageChoice();
   bool _commentaryVisible = false;
@@ -479,6 +482,24 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       delete: widget.deleteCommentaryNote,
     )..addListener(_onStudyStoreChanged);
     _commentaryStore.start();
+    _elementHub = ElementHub(
+      commentary: _commentaryStore,
+      changes: Listenable.merge([_commentaryStore, _studyStore]),
+      useEnglishBookNames: () => _activeReader?._englishBookNames ?? true,
+      open: (element) => _activeReader?._openElement(element),
+      isInStudy: (element) =>
+          _activeReader?._activeStudyWorkspace?.hasElement(element) ?? false,
+      studyName: () => _activeReader?._activeStudyWorkspace?.name,
+      toggleStudy: (element) async =>
+          await _activeReader?._toggleStudyElement(element) ?? false,
+      addCommentary: (element) async =>
+          await _activeReader?._addCommentaryOn(element) ?? false,
+      linkCommentary: (element) async =>
+          await _activeReader?._linkElementToCommentary(element) ?? false,
+      onCommentaryAction: (note, action) =>
+          _activeReader?._onCommentaryAction(note, action),
+    );
+    elementHub.value = _elementHub;
     ApologeticsStore.instance.load(send: widget.sendApologeticsRequest);
     OutlinesStore.instance.load(send: widget.sendOutlinesRequest);
     commentaryInText().then((shown) {
@@ -718,6 +739,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   void dispose() {
     adminModeChanges.removeListener(_onAdminModeChanged);
     _studyStore.dispose();
+    if (elementHub.value == _elementHub) elementHub.value = null;
     _commentaryStore.dispose();
     _passageChoice.dispose();
     _mobileBarTransitionTimer?.cancel();
@@ -3572,6 +3594,27 @@ class _ReaderSessionState extends State<_ReaderSession>
     _replaceStudyWorkspace(workspace.removeName(name));
   }
 
+  Future<void> _editStudyElement(StudyElement element) async {
+    final workspace = _activeStudyWorkspace;
+    if (workspace == null) return;
+    final note = await showMarkdownNoteDialog(
+      context,
+      title: 'Note on ${element.ref.label}',
+      initialValue: element.note,
+      label: 'Note',
+    );
+    if (note == null || !mounted) return;
+    _replaceStudyWorkspace(
+      workspace.putStudyElement(element.copyWith(note: note)),
+    );
+  }
+
+  void _removeStudyElement(StudyElement element) {
+    final workspace = _activeStudyWorkspace;
+    if (workspace == null) return;
+    _replaceStudyWorkspace(workspace.removeElement(element.ref));
+  }
+
   void _openStudyName(StudyName name) => NameDetailsPage.open(
     context,
     id: name.id,
@@ -4580,10 +4623,12 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// A dialog for a note on passages, which leaves to choose each passage in
   /// the reader ([_pickPassage]) and opens again with it, keeping the note
   /// as written. Null when cancelled.
-  Future<({List<StudyPassage> passages, String text})?> _passageNoteDialog({
+  Future<({List<StudyPassage> passages, List<ElementRef> refs, String text})?>
+  _passageNoteDialog({
     required String title,
     required String confirmLabel,
     required List<StudyPassage> passages,
+    List<ElementRef> refs = const [],
     String text = '',
     String noteLabel = 'Note',
     bool noteRequired = false,
@@ -4592,12 +4637,14 @@ class _ReaderSessionState extends State<_ReaderSession>
   }) async {
     var current = passages;
     var note = text;
+    var currentRefs = refs;
     while (mounted) {
       final result = await showPassageNoteDialog(
         context,
         title: title,
         confirmLabel: confirmLabel,
         passages: current,
+        refs: currentRefs,
         text: note,
         noteLabel: noteLabel,
         noteRequired: noteRequired,
@@ -4608,10 +4655,16 @@ class _ReaderSessionState extends State<_ReaderSession>
       switch (result) {
         case null:
           return null;
-        case PassageNoteSaved(:final passages, :final text):
-          return (passages: passages, text: text);
-        case PassageNotePick(:final passages, :final text, :final index):
+        case PassageNoteSaved(:final passages, :final refs, :final text):
+          return (passages: passages, refs: refs, text: text);
+        case PassageNotePick(
+          :final passages,
+          :final refs,
+          :final text,
+          :final index,
+        ):
           current = passages;
+          currentRefs = refs;
           note = text;
           final picked = await _pickPassage(
             title:
@@ -4739,9 +4792,9 @@ class _ReaderSessionState extends State<_ReaderSession>
     onClose: onClose,
     onAdd: () => _addCommentary(_currentStudyPassage),
     onAction: _onCommentaryAction,
-    onOpen: (anchor) {
+    onOpen: (element) {
       if (onClose == null) Navigator.of(context).maybePop();
-      _openPassageOf(anchor);
+      _openElement(element);
     },
     onBrowse: () {
       if (onClose == null) Navigator.of(context).maybePop();
@@ -4756,7 +4809,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         store: widget.commentaryStore,
         useEnglishBookNames: _englishBookNames,
         onAction: _onCommentaryAction,
-        onOpen: _openPassageOf,
+        onOpen: _openElement,
       ),
     ),
   );
@@ -4779,21 +4832,32 @@ class _ReaderSessionState extends State<_ReaderSession>
   }
 
   /// Write a commentary note on [anchor]. Whether a note was written.
-  Future<bool> _addCommentary(StudyPassage anchor) async {
+  Future<bool> _addCommentary(StudyPassage anchor) =>
+      _addCommentaryOn(ElementRef.passage(anchor));
+
+  /// Write a commentary note on [element], whatever it is. Whether a note
+  /// was written.
+  Future<bool> _addCommentaryOn(ElementRef element) async {
+    final passage = element.knownKind == ElementKind.passage
+        ? element.passage
+        : null;
     final draft = await _passageNoteDialog(
       title: 'Add commentary',
       confirmLabel: 'Add',
-      passages: [anchor],
+      passages: [?passage],
+      refs: [if (passage == null) element],
       noteLabel: 'Commentary',
       noteRequired: true,
       multiple: true,
     );
     if (draft == null || !mounted) return false;
+    if (draft.passages.isEmpty && draft.refs.isEmpty) return false;
     final now = DateTime.now();
     widget.commentaryStore.put(
       CommentaryNote(
         id: newCommentaryId(),
         anchors: draft.passages,
+        refs: draft.refs,
         text: draft.text,
         created: now,
         updated: now,
@@ -4807,15 +4871,21 @@ class _ReaderSessionState extends State<_ReaderSession>
       title: 'Edit commentary',
       confirmLabel: 'Save',
       passages: note.anchors,
+      refs: note.refs,
       text: note.text,
       noteLabel: 'Commentary',
       noteRequired: true,
       multiple: true,
     );
     if (draft == null || !mounted) return;
+    if (draft.passages.isEmpty && draft.refs.isEmpty) return;
     final current = widget.commentaryStore.byId(note.id) ?? note;
     _saveCommentary(
-      current.copyWith(anchors: draft.passages, text: draft.text),
+      current.copyWith(
+        anchors: draft.passages,
+        refs: draft.refs,
+        text: draft.text,
+      ),
     );
   }
 
@@ -4830,11 +4900,13 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// Link [anchor] to a note already written, chosen from a list. Whether it
   /// was linked.
-  Future<bool> _linkToCommentary(StudyPassage anchor) async {
-    final reference = commentaryReference(
-      anchor,
-      useEnglishBookNames: _englishBookNames,
-    );
+  Future<bool> _linkToCommentary(StudyPassage anchor) =>
+      _linkElementToCommentary(ElementRef.passage(anchor));
+
+  /// Link [element] to a note already written, chosen from a list. Whether
+  /// it was linked.
+  Future<bool> _linkElementToCommentary(ElementRef element) async {
+    final reference = element.labelFor(useEnglishBookNames: _englishBookNames);
     final note = await pickCommentaryNote(
       context,
       store: widget.commentaryStore,
@@ -4842,7 +4914,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       title: 'Link $reference to a note',
     );
     if (note == null || !mounted) return false;
-    final linked = note.linkedTo(anchor);
+    final linked = note.linkedToElement(element);
     if (!identical(linked, note)) widget.commentaryStore.put(linked);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -4850,7 +4922,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           identical(linked, note)
               ? 'That note is already on $reference'
               : 'Linked $reference to the note on '
-                    '${commentaryReference(note.anchor, useEnglishBookNames: _englishBookNames)}',
+                    '${commentaryNoteLabel(note, useEnglishBookNames: _englishBookNames)}',
         ),
       ),
     );
@@ -4861,8 +4933,8 @@ class _ReaderSessionState extends State<_ReaderSession>
     final linked = widget.studyStore.workspaces
         .where((w) => w.linksCommentary(note.id))
         .length;
-    final reference = commentaryReference(
-      note.anchor,
+    final reference = commentaryNoteLabel(
+      note,
       useEnglishBookNames: _englishBookNames,
     );
     final confirmed = await showDialog<bool>(
@@ -4890,6 +4962,128 @@ class _ReaderSessionState extends State<_ReaderSession>
       ),
     );
     if (confirmed == true && mounted) widget.commentaryStore.remove(note.id);
+  }
+
+  // --- elements ---------------------------------------------------------------
+
+  /// Bookmark [element] in the active study (making one if need be), or
+  /// remove it when it is there. True when it ends up bookmarked.
+  Future<bool> _toggleStudyElement(ElementRef element) async {
+    final workspace = await _ensureStudyWorkspace();
+    if (workspace == null || !mounted) return false;
+    if (workspace.hasElement(element)) {
+      _replaceStudyWorkspace(workspace.removeElement(element));
+      return false;
+    }
+    _replaceStudyWorkspace(workspace.putElement(element));
+    return true;
+  }
+
+  /// Show [element]: a passage, a link's verse or a prophecy's in the
+  /// reader, a word in the word inspector, anything else on its page.
+  void _openElement(ElementRef element) {
+    // Whatever page shows it, the reader is where a verse goes.
+    void verse(int book, int chapter, int verse) =>
+        _navigateTo(book, chapter, verse: verse);
+    switch (element.knownKind) {
+      case ElementKind.passage:
+        final passage = element.passage;
+        if (passage != null) {
+          _popToReader();
+          _openPassageOf(passage);
+        }
+      case ElementKind.link:
+        final verses = element.linkVerses;
+        if (verses != null) {
+          _popToReader();
+          _navigateTo(
+            verses.$1.bookIndex,
+            verses.$1.chapter,
+            verse: verses.$1.verse,
+          );
+          widget.onCrossReferencesRequested(
+            verses.$1.bookIndex,
+            verses.$1.chapter,
+            verses.$1.verse,
+          );
+        }
+      case ElementKind.word:
+        final word = element.word;
+        if (word != null) {
+          _popToReader();
+          _openStudyWord(word);
+        }
+      case ElementKind.name:
+        final record = element.nameRecord;
+        if (record != null) {
+          _openStudyName(
+            StudyName(id: record, name: element.label, kind: 'person'),
+          );
+        }
+      case ElementKind.prophecy:
+        ProphecyPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          ntSyriac: _ntSyriac,
+          ntGreek: _ntGreek,
+          initialElementId: element.id,
+          onNavigateToPassage: verse,
+        );
+      case ElementKind.find:
+        ArchaeologyPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          ntSyriac: _ntSyriac,
+          ntGreek: _ntGreek,
+          onNtGreekChanged: _setNtGreek,
+          bookmarks: _nameBookmarks,
+          initialElementId: element.id,
+          onNavigateToPassage: verse,
+        );
+      case ElementKind.doctrine || ElementKind.cognate:
+        final root = element.detail.split(' · ').first;
+        if (root.isNotEmpty) {
+          _popToReader();
+          _openStudyWord(StudyWord(root: root, surface: root));
+        }
+      case ElementKind.reference:
+        ReferencePage.open(context, onNavigateToPassage: verse);
+      case ElementKind.commentary:
+        final note = widget.commentaryStore.byId(element.id);
+        if (note != null) _editCommentary(note);
+      case ElementKind.outline:
+        OutlinesPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: verse,
+        );
+      case ElementKind.apologetics:
+        ApologeticsPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: verse,
+        );
+      case ElementKind.event ||
+          ElementKind.journey ||
+          ElementKind.parallel ||
+          ElementKind.study ||
+          null:
+        final passage = element.passage;
+        if (passage != null) {
+          _popToReader();
+          _openPassageOf(passage);
+        } else {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text('${element.label} cannot be opened here')),
+          );
+        }
+    }
+  }
+
+  /// Close the pages over the reader, so what opens shows in it.
+  void _popToReader() {
+    final route = ModalRoute.of(context);
+    if (route != null) Navigator.of(context).popUntil((r) => r == route);
   }
 
   /// Link [note] into a study: the active one, or with several, the one
@@ -5140,6 +5334,18 @@ class _ReaderSessionState extends State<_ReaderSession>
             },
             onRemoveName: (name) {
               _removeStudyName(name);
+              setSheetState(() {});
+            },
+            onOpenElement: (element) {
+              Navigator.pop(sheetContext);
+              _openElement(element);
+            },
+            onEditElement: (element) async {
+              await _editStudyElement(element);
+              if (sheetContext.mounted) setSheetState(() {});
+            },
+            onRemoveElement: (element) {
+              _removeStudyElement(element);
               setSheetState(() {});
             },
             onToggleHeadings: (enabled) {
@@ -6376,6 +6582,9 @@ class _ReaderSessionState extends State<_ReaderSession>
         onOpenName: _openStudyName,
         onEditName: _editStudyName,
         onRemoveName: _removeStudyName,
+        onOpenElement: _openElement,
+        onEditElement: _editStudyElement,
+        onRemoveElement: _removeStudyElement,
         onToggleHeadings: _toggleStudyHeadings,
         onCreateSection: _createStudySection,
         onEditSection: _editStudySection,
@@ -6688,7 +6897,7 @@ class _ReaderSessionState extends State<_ReaderSession>
                         useEnglishBookNames: _englishBookNames,
                         contextBook: _bookIndex,
                         compact: true,
-                        onOpen: _openPassageOf,
+                        onOpen: _openElement,
                         onAction: _onCommentaryAction,
                       ),
                   ],

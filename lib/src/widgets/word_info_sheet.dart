@@ -15,6 +15,7 @@ import '../surface.dart';
 import '../study_workspace.dart';
 import '../tutor/progress_sync.dart';
 import '../word_proximity.dart';
+import 'element_actions.dart';
 import 'equivalents.dart';
 import '../lexicon/haqor_lexicon_store.dart';
 import '../lexicon/haqor_lexicon_view.dart';
@@ -1135,6 +1136,21 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                 ],
               ),
               ?_senseLine(context, info),
+              // Commentary on its root (or, with none, this form); the
+              // study bookmark is the menu above.
+              ElementActions(
+                element: ElementRef.studyWord(
+                  _studyWord(
+                    info,
+                    info.root.isEmpty
+                        ? StudyWordKind.form
+                        : StudyWordKind.root,
+                  ),
+                ),
+                study: false,
+                compact: true,
+                padding: const EdgeInsets.only(top: 4),
+              ),
             ],
           ),
         ),

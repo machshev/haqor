@@ -36,7 +36,7 @@ void main() {
       'updated': 20,
       'future': [1, 2],
     })!;
-    expect(note.anchor.locationKey, '0:1:3@1-2');
+    expect(note.anchor!.locationKey, '0:1:3@1-2');
     expect(note.text, '*Light* first');
     expect(note.updated.millisecondsSinceEpoch, 20);
     final json = note.toJson();

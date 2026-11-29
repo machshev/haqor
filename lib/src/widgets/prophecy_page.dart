@@ -25,7 +25,12 @@ class ProphecyPage extends StatefulWidget {
     this.onNavigateToPassage,
     this.sendRequest,
     this.sendVerseTextsRequest,
+    this.initialElementId,
   });
+
+  /// The prophecy to show once they arrive, by its element id
+  /// ([prophecyElement]).
+  final String? initialElementId;
 
   final bool useEnglishBookNames;
 
@@ -49,9 +54,11 @@ class ProphecyPage extends StatefulWidget {
     bool ntSyriac = false,
     bool ntGreek = false,
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
+    String? initialElementId,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ProphecyPage(
+        initialElementId: initialElementId,
         useEnglishBookNames: useEnglishBookNames,
         ntSyriac: ntSyriac,
         ntGreek: ntGreek,
@@ -101,6 +108,16 @@ class _ProphecyPageState extends State<ProphecyPage> {
       final reply = pack.message;
       if (reply.requestId != _requestId || !mounted) return;
       setState(() => _all = reply.entries);
+      final wanted = widget.initialElementId;
+      if (wanted == null) return;
+      final p = reply.entries
+          .where((p) => prophecyElement(p).id == wanted)
+          .firstOrNull;
+      if (p == null) return;
+      // Once laid out, so the page knows whether it is wide.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openProphecy(p.id);
+      });
     });
     final request = GetProphecies(
       requestId: _requestId = _nextRequestId++,

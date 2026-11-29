@@ -1,0 +1,246 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:haqor/src/commentary.dart';
+import 'package:haqor/src/study_workspace.dart';
+
+final _time = DateTime.fromMillisecondsSinceEpoch(1);
+
+void main() {
+  group('ElementRef', () {
+    test('every kind survives JSON, keyed the same however it was made', () {
+      const passage = StudyPassage(bookIndex: 0, chapter: 2, verse: 15);
+      final refs = [
+        ElementRef.passage(passage),
+        ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ'),
+        ElementRef.word(
+          root: 'נוח',
+          surface: 'וַיַּנִּחֵהוּ',
+          wordKind: StudyWordKind.form,
+        ),
+        ElementRef.name(id: 42, name: 'Noah', description: 'son of Lamech'),
+        ElementRef.prophecy(
+          title: 'The seed of the woman will bruise the serpent’s head',
+          passage: const StudyPassage(bookIndex: 0, chapter: 3, verse: 15),
+        ),
+        ElementRef.find(findKey: 'tel-dan-stele', name: 'Tel Dan Stele'),
+        ElementRef.doctrine(
+          entry: 'kpr',
+          root: 'כפר',
+          topic: 'Covering of sin',
+        ),
+        ElementRef.cognate(
+          entry: 'hyh',
+          root: 'היה',
+          language: 'Syriac',
+          word: 'הַוְתָא',
+        ),
+        ElementRef.link(
+          (bookIndex: 39, chapter: 1, verse: 23),
+          (bookIndex: 11, chapter: 7, verse: 14),
+        ),
+        ElementRef.reference(page: 'concept', card: 'dagesh', label: 'Dagesh'),
+      ];
+      for (final ref in refs) {
+        final again = ElementRef.fromJson(jsonDecode(jsonEncode(ref.toJson())));
+        expect(again, ref, reason: ref.key);
+        expect(again!.label, ref.label);
+      }
+      // A link is the same whichever end it was made from.
+      expect(
+        ElementRef.link(
+          (bookIndex: 11, chapter: 7, verse: 14),
+          (bookIndex: 39, chapter: 1, verse: 23),
+        ).key,
+        refs[8].key,
+      );
+      expect(refs[8].label, 'Isaiah 7:14 ↔ Matthew 1:23');
+      expect(refs[4].id, 'the-seed-of-the-woman-will-bruise-the-serpents-head');
+      // A root and one of its forms are different elements.
+      expect(refs[1].key, isNot(refs[2].key));
+    });
+
+    test('a kind this version does not know is kept as it was', () {
+      final raw = {
+        'kind': 'hymn',
+        'id': 'psalm-23',
+        'label': 'The Lord is my shepherd',
+        'data': {'tune': 'Crimond'},
+      };
+      final ref = ElementRef.fromJson(raw)!;
+      expect(ref.knownKind, isNull);
+      expect(ref.toJson(), raw);
+    });
+
+    test('a word matches its root, or only its own form', () {
+      final root = ElementRef.word(root: 'עבד', surface: 'לְעָבְדָהּ');
+      final form = ElementRef.word(
+        root: 'עבד',
+        surface: 'לְעָבְדָהּ',
+        wordKind: StudyWordKind.form,
+      );
+      bool on(ElementRef r, String surface) => r.isWord(
+        root: 'עבד',
+        surface: surface,
+        language: StudyWordLanguage.hebrew,
+      );
+      expect(on(root, 'עֶבֶד'), isTrue);
+      expect(on(form, 'עֶבֶד'), isFalse);
+      expect(on(form, 'לְעָבְדָהּ'), isTrue);
+    });
+  });
+
+  group('commentary on elements', () {
+    final noah = ElementRef.name(id: 7, name: 'Noah');
+    final nuach = ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ');
+
+    test('a note may be on no passage, and older versions skip it', () {
+      final note = CommentaryNote(
+        id: 'c',
+        anchors: const [],
+        refs: [noah],
+        text: 'Rest',
+        created: _time,
+        updated: _time,
+      );
+      final json = jsonDecode(jsonEncode(note.toJson())) as Map;
+      // Written so that a version reading only passages finds none.
+      expect(json['anchors'], isEmpty);
+      final again = CommentaryNote.fromJson('c', json)!;
+      expect(again.refs, [noah]);
+      expect(again.anchor, isNull);
+      expect(again.onElement(noah), isTrue);
+    });
+
+    test('linking files a passage among the passages, the rest as refs', () {
+      final note = CommentaryNote(
+        id: 'c',
+        anchors: const [StudyPassage(bookIndex: 0, chapter: 2, verse: 15)],
+        text: 'Rest',
+        created: _time,
+        updated: _time,
+      );
+      final linked = note
+          .linkedToElement(nuach)
+          .linkedToElement(
+            ElementRef.passage(
+              const StudyPassage(bookIndex: 0, chapter: 8, verse: 4),
+            ),
+          );
+      expect(linked.anchors.map((a) => a.locationKey), ['0:2:15', '0:8:4']);
+      expect(linked.refs, [nuach]);
+      expect(identical(linked.linkedToElement(nuach), linked), isTrue);
+      expect(linked.elements.length, 3);
+      // A passage given as a ref is not kept twice.
+      final stored = linked.toJson()
+        ..['refs'] = [
+          ...(linked.toJson()['refs'] as List),
+          ElementRef.passage(
+            const StudyPassage(bookIndex: 0, chapter: 9, verse: 20),
+          ).toJson(),
+        ];
+      expect(CommentaryNote.fromJson('c', stored)!.refs, [nuach]);
+    });
+
+    test('the store finds the notes on an element or a word', () {
+      final store = CommentaryStore(
+        sendRequest: (_) {},
+        save: (_) {},
+        delete: (_) {},
+      );
+      store.put(
+        CommentaryNote(
+          id: 'a',
+          anchors: const [StudyPassage(bookIndex: 0, chapter: 2, verse: 15)],
+          refs: [nuach, noah],
+          text: 'Rest',
+          created: _time,
+          updated: _time,
+        ),
+      );
+      store.put(
+        CommentaryNote(
+          id: 'b',
+          anchors: const [],
+          refs: [noah],
+          text: 'Comfort',
+          created: _time,
+          updated: _time,
+        ),
+      );
+      expect(store.notesOnElement(noah).map((n) => n.id), ['a', 'b']);
+      expect(
+        store
+            .notesOnWord(
+              root: 'נוח',
+              surface: 'וַתָּנַח',
+              language: StudyWordLanguage.hebrew,
+            )
+            .map((n) => n.id),
+        ['a'],
+      );
+      // The note on a passage first, then the one on no passage.
+      expect(store.notes.map((n) => n.id), ['a', 'b']);
+    });
+  });
+
+  group('studies hold any element', () {
+    test('each kind is filed as its own item, others as elements', () {
+      var study = const StudyWorkspace(id: 's', name: 'Eden');
+      final refs = [
+        ElementRef.passage(
+          const StudyPassage(bookIndex: 0, chapter: 2, verse: 15),
+        ),
+        ElementRef.word(root: 'נוח', surface: 'וַיַּנִּחֵהוּ'),
+        ElementRef.name(id: 7, name: 'Noah', nameKind: 'person'),
+        ElementRef.link(
+          (bookIndex: 0, chapter: 2, verse: 15),
+          (bookIndex: 0, chapter: 5, verse: 29),
+        ),
+        ElementRef.find(findKey: 'tel-dan-stele', name: 'Tel Dan Stele'),
+        ElementRef.doctrine(entry: 'kpr', root: 'כפר', topic: 'Covering'),
+      ];
+      for (final ref in refs) {
+        study = study.putElement(ref);
+        expect(study.hasElement(ref), isTrue, reason: ref.key);
+        // Again changes nothing.
+        expect(identical(study.putElement(ref), study), isTrue);
+      }
+      expect(study.passages, hasLength(1));
+      expect(study.words, hasLength(1));
+      expect(study.names.single.name, 'Noah');
+      expect(study.links, hasLength(1));
+      expect(study.elements.map((e) => e.ref.kind), ['find', 'doctrine']);
+      expect(study.itemsIn(null), hasLength(6));
+
+      final again = StudyWorkspace.fromJson(
+        jsonDecode(jsonEncode(study.toJson())),
+      )!;
+      expect(again.elements.map((e) => e.ref), study.elements.map((e) => e.ref));
+      for (final ref in refs) {
+        expect(again.hasElement(ref), isTrue, reason: ref.key);
+      }
+
+      for (final ref in refs) {
+        study = study.removeElement(ref);
+        expect(study.hasElement(ref), isFalse, reason: ref.key);
+      }
+      expect(study.itemsIn(null), isEmpty);
+    });
+
+    test('an element moves between groups and goes with a deleted one', () {
+      final find = ElementRef.find(findKey: 'k', name: 'Find');
+      var study = const StudyWorkspace(
+        id: 's',
+        name: 'S',
+        groups: [StudyGroup(id: 'g', name: 'Group')],
+      ).putElement(find);
+      final item = study.itemFor(find)!;
+      study = study.moveItem(item, 'g');
+      expect(study.elements.single.groupId, 'g');
+      study = study.removeGroup(study.groups.single);
+      expect(study.elements.single.groupId, isNull);
+    });
+  });
+}

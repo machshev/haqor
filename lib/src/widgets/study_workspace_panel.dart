@@ -5,7 +5,8 @@ import '../bible_data.dart';
 import '../commentary.dart';
 import '../study_workspace.dart';
 import '../surface.dart';
-import 'commentary_view.dart' show CommentaryReferences;
+import '../element_hub.dart';
+import 'commentary_view.dart' show CommentaryReferences, elementIcon;
 import 'cross_references_sheet.dart' show crossReferenceStrength;
 import 'markdown_note.dart';
 import 'name_details.dart' show nameKindIcon;
@@ -50,6 +51,9 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.onOpenName,
     this.onEditName,
     this.onRemoveName,
+    this.onOpenElement,
+    this.onEditElement,
+    this.onRemoveElement,
     this.onToggleHeadings,
     this.onCreateSection,
     this.onEditSection,
@@ -111,6 +115,12 @@ class StudyWorkspacePanel extends StatelessWidget {
   final ValueChanged<StudyName>? onOpenName;
   final ValueChanged<StudyName>? onEditName;
   final ValueChanged<StudyName>? onRemoveName;
+
+  /// Any other bookmarked element: open it, edit its note, remove it.
+  /// [onOpenElement] also opens what a linked commentary note is on.
+  final ValueChanged<ElementRef>? onOpenElement;
+  final ValueChanged<StudyElement>? onEditElement;
+  final ValueChanged<StudyElement>? onRemoveElement;
 
   /// Passage summaries and their section headings: show them in the reader,
   /// add one (a summary, or a heading when the parent is a section), edit,
@@ -360,6 +370,7 @@ class StudyWorkspacePanel extends StatelessWidget {
     StudyItemType.note => markdownPlainText((item.value as StudyNote).text),
     StudyItemType.link => _linkLabel(item.value as StudyLink),
     StudyItemType.name => (item.value as StudyName).name,
+    StudyItemType.element => (item.value as StudyElement).ref.label,
     StudyItemType.group => (item.value as StudyGroup).name,
     StudyItemType.section => (item.value as StudySection).title,
     StudyItemType.timeline => (item.value as StudyTimeline).title,
@@ -453,6 +464,12 @@ class StudyWorkspacePanel extends StatelessWidget {
             context,
             workspace,
             item.value as StudyName,
+            depth: depth,
+          ),
+          StudyItemType.element => _elementTile(
+            context,
+            workspace,
+            item.value as StudyElement,
             depth: depth,
           ),
           StudyItemType.timelineEntry => _timelineEntryTile(
@@ -1579,6 +1596,100 @@ class StudyWorkspacePanel extends StatelessWidget {
     );
   }
 
+  /// A bookmarked element of a kind with no item of its own: a prophecy, a
+  /// find, a doctrine, a reference card and so on.
+  Widget _elementTile(
+    BuildContext context,
+    StudyWorkspace workspace,
+    StudyElement element, {
+    required int depth,
+  }) {
+    final theme = Theme.of(context);
+    final ref = element.ref;
+    final open = onOpenElement;
+    final kind = ref.knownKind;
+    return ListTile(
+      key: ValueKey(element.key),
+      dense: true,
+      titleAlignment: ListTileTitleAlignment.top,
+      minTileHeight: 32,
+      minVerticalPadding: 0,
+      contentPadding: EdgeInsetsDirectional.only(
+        start: 16 + depth * 12.0,
+        end: 0,
+      ),
+      leading: Tooltip(
+        message: kind?.heading ?? ref.kind,
+        child: Icon(elementIcon(ref), size: 18),
+      ),
+      title: Text(
+        ref.labelFor(useEnglishBookNames: useEnglishBookNames),
+        style: TextStyle(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      subtitle: _noteSubtitle(
+        ref.detail.isEmpty ? null : ref.detail,
+        element.note,
+      ),
+      onTap: open == null ? null : () => open(ref),
+      trailing: PopupMenuButton<_ElementAction>(
+        tooltip: 'Bookmark options',
+        iconSize: 18,
+        padding: const EdgeInsets.all(6),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(32, 32)),
+          maximumSize: WidgetStatePropertyAll(Size(32, 32)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onSelected: (action) async {
+          switch (action) {
+            case _ElementAction.comment:
+              await elementHub.value?.addCommentary(ref);
+            case _ElementAction.note:
+              onEditElement?.call(element);
+            case _ElementAction.move:
+              await _moveTo(context, workspace, element);
+            case _ElementAction.remove:
+              onRemoveElement?.call(element);
+          }
+        },
+        itemBuilder: (_) => [
+          if (elementHub.value != null)
+            const PopupMenuItem(
+              value: _ElementAction.comment,
+              child: ListTile(
+                leading: Icon(Icons.add_comment_outlined),
+                title: Text('Add commentary'),
+              ),
+            ),
+          const PopupMenuItem(
+            value: _ElementAction.note,
+            child: ListTile(
+              leading: Icon(Icons.note_alt_outlined),
+              title: Text('Edit note'),
+            ),
+          ),
+          const PopupMenuItem(
+            value: _ElementAction.move,
+            child: ListTile(
+              leading: Icon(Icons.drive_file_move_outline),
+              title: Text('Move to group'),
+            ),
+          ),
+          const PopupMenuItem(
+            value: _ElementAction.remove,
+            child: ListTile(
+              leading: Icon(Icons.bookmark_remove_outlined),
+              title: Text('Remove'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// A bookmark's [detail] (if any) with its Markdown [note] beneath, or
   /// null when there is neither.
   Widget? _noteSubtitle(String? detail, String note) {
@@ -1633,9 +1744,21 @@ class StudyWorkspacePanel extends StatelessWidget {
                   )
                 else
                   CommentaryReferences(
-                    anchors: commentary.anchors,
+                    elements: commentary.elements,
                     useEnglishBookNames: useEnglishBookNames,
-                    onOpen: onOpenPassage,
+                    onOpen: (element) {
+                      // A passage opens as the reader opens the study's own.
+                      final passage = commentary.anchors
+                          .where(
+                            (a) => ElementRef.passage(a).key == element.key,
+                          )
+                          .firstOrNull;
+                      if (passage != null) {
+                        onOpenPassage(passage);
+                      } else {
+                        onOpenElement?.call(element);
+                      }
+                    },
                   ),
                 _OutlineNote(commentary?.text ?? note.text),
               ],
@@ -2895,3 +3018,5 @@ enum _NoteAction { edit, move, remove }
 enum _LinkAction { show, note, move, remove }
 
 enum _NameAction { note, move, remove }
+
+enum _ElementAction { comment, note, move, remove }

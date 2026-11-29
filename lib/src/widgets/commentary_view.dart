@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
 import '../commentary.dart';
+import '../element_hub.dart';
 import '../study_workspace.dart';
+import 'element_icon.dart';
 import 'markdown_note.dart';
 import 'passage_picking.dart';
 
-/// What can be done with a commentary note from its menu.
-enum CommentaryAction { edit, addToStudy, delete }
+export '../element_hub.dart' show CommentaryAction;
+export 'element_icon.dart';
 
 /// A commentary note's reference, as "Genesis 1:3 · words 2–3".
 String commentaryReference(
@@ -15,23 +17,30 @@ String commentaryReference(
   required bool useEnglishBookNames,
 }) => passageReference(anchor, useEnglishBookNames: useEnglishBookNames);
 
-/// The passages a note is on, each opening its passage: "Genesis 1:3 ·
-/// 2:4", the book named where it changes, and not at all while it is
-/// [contextBook].
+/// What a note is first on, as a label: its first passage, or the first
+/// element it is on.
+String commentaryNoteLabel(
+  CommentaryNote note, {
+  required bool useEnglishBookNames,
+}) => note.elements.first.labelFor(useEnglishBookNames: useEnglishBookNames);
+
+/// The elements a note is on, each opening its element: "Genesis 1:3 ·
+/// 2:4 · נוח · Noah", a book named where it changes and not at all while it
+/// is [contextBook]; elements other than passages show their icon.
 class CommentaryReferences extends StatelessWidget {
   const CommentaryReferences({
     super.key,
-    required this.anchors,
+    required this.elements,
     required this.useEnglishBookNames,
     this.contextBook,
     this.onOpen,
     this.style,
   });
 
-  final List<StudyPassage> anchors;
+  final List<ElementRef> elements;
   final bool useEnglishBookNames;
   final int? contextBook;
-  final ValueChanged<StudyPassage>? onOpen;
+  final ValueChanged<ElementRef>? onOpen;
   final TextStyle? style;
 
   @override
@@ -44,24 +53,47 @@ class CommentaryReferences extends StatelessWidget {
     );
     final labels = <String>[];
     var book = contextBook;
-    for (final anchor in anchors) {
+    for (final element in elements) {
+      final passage = element.knownKind == ElementKind.passage
+          ? element.passage
+          : null;
+      if (passage == null) {
+        labels.add(element.labelFor(useEnglishBookNames: useEnglishBookNames));
+        continue;
+      }
       labels.add(
-        anchor.bookIndex == book
-            ? anchor.reference
+        passage.bookIndex == book
+            ? passage.reference
             : commentaryReference(
-                anchor,
+                passage,
                 useEnglishBookNames: useEnglishBookNames,
               ),
       );
-      book = anchor.bookIndex;
+      book = passage.bookIndex;
     }
+    final iconSize = (style?.fontSize ?? 14) + 1;
     return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        for (final (i, anchor) in anchors.indexed) ...[
+        for (final (i, element) in elements.indexed) ...[
           if (i > 0) Text(' · ', style: style),
           InkWell(
-            onTap: open == null ? null : () => open(anchor),
-            child: Text(labels[i], style: linkStyle),
+            onTap: open == null ? null : () => open(element),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (element.knownKind != ElementKind.passage)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 2),
+                    child: Icon(
+                      elementIcon(element),
+                      size: iconSize,
+                      color: linkStyle.color,
+                    ),
+                  ),
+                Flexible(child: Text(labels[i], style: linkStyle)),
+              ],
+            ),
           ),
         ],
       ],
@@ -69,7 +101,7 @@ class CommentaryReferences extends StatelessWidget {
   }
 }
 
-/// One commentary note: its passages (each opening its passage), its text
+/// One commentary note: what it is on (each opening its element), its text
 /// and its menu.
 class CommentaryNoteCard extends StatelessWidget {
   const CommentaryNoteCard({
@@ -85,7 +117,7 @@ class CommentaryNoteCard extends StatelessWidget {
   final CommentaryNote note;
   final bool useEnglishBookNames;
   final void Function(CommentaryNote note, CommentaryAction action) onAction;
-  final ValueChanged<StudyPassage>? onOpen;
+  final ValueChanged<ElementRef>? onOpen;
 
   /// The book the list is already in, whose name its passages leave out.
   final int? contextBook;
@@ -126,7 +158,7 @@ class CommentaryNoteCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: CommentaryReferences(
-                    anchors: note.anchors,
+                    elements: note.elements,
                     useEnglishBookNames: useEnglishBookNames,
                     contextBook: contextBook,
                     onOpen: onOpen,
@@ -229,7 +261,7 @@ class CommentaryPanel extends StatelessWidget {
   final bool useEnglishBookNames;
   final VoidCallback onAdd;
   final void Function(CommentaryNote note, CommentaryAction action) onAction;
-  final ValueChanged<StudyPassage> onOpen;
+  final ValueChanged<ElementRef> onOpen;
   final VoidCallback onBrowse;
 
   /// Docked, hides the panel.
@@ -326,8 +358,8 @@ class CommentaryPage extends StatefulWidget {
   final bool useEnglishBookNames;
   final void Function(CommentaryNote note, CommentaryAction action) onAction;
 
-  /// Open one of a note's passages in the reader; the page closes first.
-  final ValueChanged<StudyPassage> onOpen;
+  /// Open one of the elements a note is on; the page closes first.
+  final ValueChanged<ElementRef> onOpen;
 
   @override
   State<CommentaryPage> createState() => _CommentaryPageState();
@@ -345,11 +377,13 @@ class _CommentaryPageState extends State<CommentaryPage> {
 
   bool _matches(CommentaryNote note) {
     if (_query.isEmpty) return true;
-    return note.anchors.any(
-          (anchor) => commentaryReference(
-            anchor,
-            useEnglishBookNames: widget.useEnglishBookNames,
-          ).toLowerCase().contains(_query),
+    return note.elements.any(
+          (element) =>
+              element
+                  .labelFor(useEnglishBookNames: widget.useEnglishBookNames)
+                  .toLowerCase()
+                  .contains(_query) ||
+              element.detail.toLowerCase().contains(_query),
         ) ||
         markdownPlainText(note.text).toLowerCase().contains(_query);
   }
@@ -364,15 +398,21 @@ class _CommentaryPageState extends State<CommentaryPage> {
         final all = widget.store.notes;
         final notes = all.where(_matches).toList();
         final children = <Widget>[];
-        int? book;
+        String? heading;
         for (final note in notes) {
-          if (note.bookIndex != book) {
-            book = note.bookIndex;
+          // Under its book, or for a note on no passage, under the kind of
+          // what it is first on.
+          final book = note.bookIndex;
+          final title = book != null
+              ? bookDisplayName(book, useEnglish: widget.useEnglishBookNames)
+              : note.refs.first.knownKind?.heading ?? 'Other';
+          if (title != heading) {
+            heading = title;
             children.add(
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
                 child: Text(
-                  bookDisplayName(book, useEnglish: widget.useEnglishBookNames),
+                  title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.primary,
                   ),
@@ -386,9 +426,9 @@ class _CommentaryPageState extends State<CommentaryPage> {
               useEnglishBookNames: widget.useEnglishBookNames,
               contextBook: note.bookIndex,
               onAction: widget.onAction,
-              onOpen: (anchor) {
+              onOpen: (element) {
                 Navigator.of(context).pop();
-                widget.onOpen(anchor);
+                widget.onOpen(element);
               },
             ),
           );
@@ -415,8 +455,10 @@ class _CommentaryPageState extends State<CommentaryPage> {
                         child: Text(
                           all.isEmpty
                               ? 'No commentary yet. Add a note on a verse '
-                                    'from its number’s menu, or on a phrase '
-                                    'from a word’s menu.'
+                                    'from its number’s menu, on a phrase '
+                                    'from a word’s menu, or on a word, '
+                                    'person, place, prophecy or find from '
+                                    'its page.'
                               : 'No commentary matches.',
                           textAlign: TextAlign.center,
                         ),
@@ -477,11 +519,11 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
   bool _matches(CommentaryNote note) =>
       _query.isEmpty ||
       markdownPlainText(note.text).toLowerCase().contains(_query) ||
-      note.anchors.any(
-        (anchor) => commentaryReference(
-          anchor,
-          useEnglishBookNames: widget.useEnglishBookNames,
-        ).toLowerCase().contains(_query),
+      note.elements.any(
+        (element) => element
+            .labelFor(useEnglishBookNames: widget.useEnglishBookNames)
+            .toLowerCase()
+            .contains(_query),
       );
 
   @override
@@ -515,7 +557,7 @@ class _CommentaryPickerState extends State<_CommentaryPicker> {
                           ListTile(
                             key: ValueKey('pick-commentary-${note.id}'),
                             title: CommentaryReferences(
-                              anchors: note.anchors,
+                              elements: note.elements,
                               useEnglishBookNames: widget.useEnglishBookNames,
                               style: theme.textTheme.labelLarge,
                             ),

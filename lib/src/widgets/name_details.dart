@@ -14,6 +14,7 @@ import '../lexicon/haqor_lexicon_view.dart';
 import 'archaeology_page.dart';
 import 'bible_timeline_page.dart';
 import 'chapter_span.dart';
+import 'element_actions.dart';
 import 'place_map.dart';
 import 'place_photos.dart';
 import 'timeline_chart.dart';
@@ -537,6 +538,17 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         const SizedBox(height: 8),
         Text(summary.description, style: theme.textTheme.titleMedium),
       ],
+      // Its own bookmark is in the app bar; the commentary on it here.
+      ElementActions(
+        element: ElementRef.name(
+          id: summary.id,
+          name: summary.name,
+          nameKind: summary.kind,
+          description: summary.description,
+        ),
+        study: false,
+        padding: const EdgeInsets.only(top: 4),
+      ),
       // What the name means, from Haqor's lexicon.
       if (info.haqorName case final name?) ...[
         const SizedBox(height: 12),
