@@ -18,6 +18,7 @@ import 'bible_data.dart';
 import 'christadelphian_readings.dart';
 import 'commentary.dart';
 import 'element_hub.dart';
+import 'element_share.dart';
 import 'gospel_parallels.dart';
 import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
@@ -271,6 +272,8 @@ enum _ResolvedReaderLayout { focus, split, threePanel }
 
 /// What a verse number's menu offers.
 enum _VerseMenuAction {
+  copy,
+  share,
   crossReferences,
   chapterCrossReferences,
   parallels,
@@ -4714,6 +4717,21 @@ class _ReaderSessionState extends State<_ReaderSession>
           child: const Text('Use passage'),
         )
       else ...[
+        IconButton(
+          key: const ValueKey('word-selection-copy'),
+          tooltip: 'Copy the verses',
+          onPressed: () => copyElement(ElementRef.passage(selection.passage)),
+          icon: const Icon(Icons.copy),
+        ),
+        Builder(
+          builder: (context) => IconButton(
+            key: const ValueKey('word-selection-share'),
+            tooltip: 'Share the verses',
+            onPressed: () =>
+                shareElement(context, ElementRef.passage(selection.passage)),
+            icon: const Icon(Icons.share),
+          ),
+        ),
         if (widget.commentaryStore.notes.isNotEmpty)
           TextButton(
             key: const ValueKey('word-selection-link'),
@@ -6200,6 +6218,15 @@ class _ReaderSessionState extends State<_ReaderSession>
           ),
         ),
         const PopupMenuItem(
+          value: _VerseMenuAction.copy,
+          child: ListTile(leading: Icon(Icons.copy), title: Text('Copy')),
+        ),
+        const PopupMenuItem(
+          value: _VerseMenuAction.share,
+          child: ListTile(leading: Icon(Icons.share), title: Text('Share')),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
           value: _VerseMenuAction.crossReferences,
           child: ListTile(
             leading: Icon(Icons.link),
@@ -6271,6 +6298,15 @@ class _ReaderSessionState extends State<_ReaderSession>
     );
     if (!mounted) return;
     switch (action) {
+      case _VerseMenuAction.copy || _VerseMenuAction.share:
+        final element = ElementRef.passage(
+          StudyPassage(bookIndex: bookIndex, chapter: chapter, verse: verse),
+        );
+        if (action == _VerseMenuAction.copy) {
+          await copyElement(element);
+        } else {
+          await shareElement(context, element);
+        }
       case _VerseMenuAction.crossReferences:
         widget.onCrossReferencesRequested(bookIndex, chapter, verse);
       case _VerseMenuAction.chapterCrossReferences:
