@@ -110,9 +110,33 @@ void _inlineLinkTests() {
     final heading = tester.widget<CommentaryReferences>(
       find.byType(CommentaryReferences),
     );
-    // Its first passage stays, for where it stands, and Noah, whom the text
-    // does not link; Adam and 3:23 are linked in the text.
+    // 2:15 and Noah, which the text does not link, stay; Adam and 3:23 are
+    // linked in the text.
     expect(heading.elements.map((e) => e.label), ['Genesis 2:15', 'Noah']);
+
+    // Linking all it is on leaves the line empty.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CommentaryNoteCard(
+            note: note.copyWith(
+              text:
+                  '${note.text} [2:15](haqor:/Gen.2.15), '
+                  '[Noah](${elementHref(noah)}).',
+            ),
+            useEnglishBookNames: true,
+            onAction: (_, _) {},
+            onOpen: opened.add,
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<CommentaryReferences>(find.byType(CommentaryReferences))
+          .elements,
+      isEmpty,
+    );
 
     final body = tester.widget<MarkdownNote>(find.byType(MarkdownNote));
     body.onOpenElement!(elementFromHref(elementHref(adam))!);

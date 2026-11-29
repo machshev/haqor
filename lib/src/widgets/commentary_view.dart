@@ -132,15 +132,14 @@ class CommentaryNoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textStyle = compact ? theme.textTheme.bodySmall : null;
-    // What the text links to is left out of the line above, but for the
-    // note's first passage, which says where it stands.
+    // What the text links to is left out of the line above: a note that
+    // links all it is on has none.
     final linked = noteLinks(note.text);
     final heading = [
       for (final (i, element) in note.elements.indexed)
-        if (i == 0 ||
-            !(linked.linked.contains(element.key) ||
-                (i < note.anchors.length &&
-                    anchorLinked(note.anchors[i], linked.passages))))
+        if (!(linked.linked.contains(element.key) ||
+            (i < note.anchors.length &&
+                anchorLinked(note.anchors[i], linked.passages))))
           element,
     ];
     return Card(
