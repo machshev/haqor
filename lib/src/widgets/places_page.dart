@@ -66,8 +66,8 @@ enum PlaceOrder { name, mentions }
 
 /// Eden and the ark as Haqor places them (haqor-core's PLACE_OVERRIDES.md,
 /// "Eden and the ark"), by TIPNR id or Haqor's own: Eden on Mount Aragats, the
-/// garden in its caldera, the four rivers with their courses before the flood
-/// from the mountain and the lands they go around, the mountains of Ararat,
+/// garden on its eastern slope, the one river into it and the four heads out of
+/// it before the flood, the lands they go around, the mountains of Ararat,
 /// where the ark came to rest on the same mountain, and what followed: Noah's
 /// altar, vineyard and tomb.
 const preFloodPlaces = {

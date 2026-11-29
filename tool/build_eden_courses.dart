@@ -1,36 +1,44 @@
-// Estimate the courses of the rivers of Eden before the flood, from the
-// mountain itself, over the relief in assets/map/relief/: Haqor places Eden on
-// Mount Aragats, at its highest peak, and the garden in the middle of its
-// caldera (haqor-core's data/place_overrides.json and PLACE_OVERRIDES.md).
+// Estimate the one river of Eden and the courses of its four heads before the
+// flood, over the relief in assets/map/relief/: Haqor places Eden on Mount
+// Aragats and the garden on its eastern slope (haqor-core's
+// data/place_overrides.json and PLACE_OVERRIDES.md).
 //
-// "A river went out of Eden to water the garden; and from thence it was
-// parted, and became into four heads" (Genesis 2:10). The one river runs from
-// the peak down into the caldera to the garden, by the way of least climbing
-// over the Aragats layer. The four heads part at the garden, in the caldera,
-// among the four peaks, and run down the four ravines that carry most of the
-// water falling on the summit, after Kevin McFarland's map of the four rivers
-// of Aragats (intofarlands.com). Each is found as water finds it:
-// over the Ararat layer, its hollows filled, every cell within three
-// kilometres of the middle of the caldera is followed downhill, and the four
-// channels most of them leave the summit by, seven kilometres out, are the
-// heads. Each runs on downhill, down its ravine, to the foot of the mountain.
+// "And Yahweh Elohim planted a garden eastward in Eden" (Genesis 2:8). "A
+// river went out of Eden to water the garden; and from thence it was parted,
+// and became into four heads" (2:10). So there is one river into the garden
+// and four out of it: the river rises in Eden, runs east into the garden,
+// waters it as one stream, and parts only there. As in the house Ezekiel saw,
+// whose waters go out eastward as one river (Ezekiel 47:1-12).
 //
-// From the foot, each head goes on to where it first meets the river it
-// became, over the Armenian layer: the Pishon the Rioni, the Gihon the
-// Araxes, the Hiddekel the Tigris and the Euphrates, on the courses
-// place_overrides.json and OpenBible.info give them. That way is the way of
-// least climbing: a step costs its length in metres and fifty metres for each
-// metre it climbs, and five kilometres more for each step along another of
-// the four rivers, so as not to follow it. Which head became which river is
-// the matching that climbs least in all, among those whose courses do not
-// cross. A head that would reach its river running downhill from the foot,
-// before any other, goes as the water would instead. Today's land does not let one river run downhill from Aragats into
-// all four, so each course is reported with the height it must climb above
-// the lowest ground it has already passed: how far the land must have changed.
+// The one river runs from the highest peak down into the caldera, by the way
+// of least climbing over the Aragats layer, and from the middle of the
+// caldera as the water runs, over the Ararat layer with its hollows filled:
+// out by the east ravine, the caldera's outlet, and down the eastern slope.
+// The garden is the gentle ground on that slope: it begins where the river
+// first falls less than fifty metres in a kilometre, taken over the two
+// kilometres ahead, and ends where it first reaches level ground, at the
+// east foot of the mountain, for a river parts only on level ground. The
+// garden's pin is the middle of that stretch of the river, and the parting
+// its lower end.
+//
+// From the parting, each head goes to where it first meets the river it
+// became: the Pishon the Rioni, the Gihon the Araxes, the Hiddekel the Tigris
+// and the Euphrates, on the courses place_overrides.json and OpenBible.info
+// give them. The Gihon goes as the water runs today, downhill all the way.
+// The others go by the way of least climbing over the Armenian layer: a step
+// costs its length in metres and fifty metres for each metre it climbs, five
+// kilometres more for each step along another of the four rivers, so as not
+// to follow it, and fifty kilometres more for each step on or beside a head
+// already drawn, so that the four stay apart once they have left the
+// parting. Today's land does not let one river run downhill from Aragats
+// into all four, so each course is reported with the height it must climb
+// above the lowest ground it has already passed: how far the land must have
+// changed.
 //
 // Usage: dart run tool/build_eden_courses.dart <haqor-core>
-// Prints, as JSON, each head's course as place_overrides.json writes a shape
-// (`longitude,latitude;…`), with where it joins its river and its climb.
+// Prints, as JSON, the one river, the garden and the parting, and each head's
+// course as place_overrides.json writes a shape (`longitude,latitude;…`),
+// with where it joins its river and its climb.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -42,13 +50,19 @@ const referenceLatitude = 32.0;
 const climbCost = 50.0;
 const alongCost = 5000.0;
 
-/// The summit whose water is followed, and how far out its channels are
-/// told apart, in metres.
-const summit = 3000.0, channels = 7000.0;
+/// What a step on or beside a head already drawn costs, in metres, and how
+/// far from the parting the heads may still run together.
+const headCost = 50000.0, free = 3000.0;
 
-/// The foot of the mountain, in metres from the middle of the caldera, where
-/// a head leaves its ravine for the way to its river.
-const foot = 16000.0;
+/// The middle of the caldera of Aragats, where its water gathers.
+const caldera = (44.2, 40.505);
+
+/// The garden: the river falls less than [gentle] metres a kilometre over the
+/// [ahead] metres before it.
+const gentle = 50.0, ahead = 2000.0;
+
+/// How near its river the water of the Gihon has met it, in metres.
+const beside = 3000.0;
 
 /// A heap of cells by cost, least first.
 class Heap {
@@ -306,16 +320,49 @@ List<(double, double)> course(String shape) => [
     },
 ];
 
-Iterable<List<int>> permutations(List<int> items) sync* {
-  if (items.length <= 1) {
-    yield items;
-    return;
-  }
-  for (final first in items) {
-    for (final rest in permutations([...items]..remove(first))) {
-      yield [first, ...rest];
+/// The way of least cost over [grid] from [start] to the nearest of [to]:
+/// climbing costs [climbCost] a metre, a step on [others] [alongCost] more,
+/// and a step on [heads], beyond [free] metres of the start, [headCost] more.
+List<int> wayTo(
+  Grid grid,
+  int start,
+  Set<int> to,
+  Set<int> others,
+  Set<int> heads,
+) {
+  final cost = Float64List(grid.width * grid.height)
+    ..fillRange(0, grid.width * grid.height, double.infinity);
+  final from = Int32List(grid.width * grid.height)
+    ..fillRange(0, grid.width * grid.height, -1);
+  final heap = Heap()..add(0, start);
+  final origin = grid.lonLat(start);
+  cost[start] = 0;
+  while (!heap.isEmpty) {
+    final (k, i) = heap.take();
+    if (k > cost[i]) continue;
+    if (to.contains(i)) {
+      final way = [i];
+      while (from[way.last] >= 0) {
+        way.add(from[way.last]);
+      }
+      return way.reversed.toList();
+    }
+    for (final (n, d) in grid.around(i)) {
+      final step =
+          d +
+          climbCost * math.max(0, grid.metres[n] - grid.metres[i]) +
+          (others.contains(n) ? alongCost : 0) +
+          (heads.contains(n) && Grid.apart(grid.lonLat(n), origin) > free
+              ? headCost
+              : 0);
+      if (k + step < cost[n]) {
+        cost[n] = k + step;
+        from[n] = i;
+        heap.add(k + step, n);
+      }
     }
   }
+  throw StateError('no way to the river');
 }
 
 void main(List<String> args) {
@@ -337,18 +384,30 @@ void main(List<String> args) {
     ).readAsLinesSync())
       line.split('\t')[1]: line.split('\t')[7],
   };
-  // The river goes out of Eden, at the peak, to the garden, where it parts.
   final eden = first('Eden@Gen.2.8');
-  final garden = first('Garden_of_Eden@Gen.2.8');
-  final parting = (garden['longitude'] as double, garden['latitude'] as double);
   final rivers = {
-    'Pishon@Gen.2.11': course(first('Pishon@Gen.2.11')['shape'] as String),
     'Gihon@Gen.2.13': course(first('Gihon@Gen.2.13')['shape'] as String),
     'Tigris@Gen.2.14': course(openbible['Tigris@Gen.2.14']!),
     'Euphrates@Gen.2.14': course(openbible['Euphrates@Gen.2.14']!),
+    'Pishon@Gen.2.11': course(first('Pishon@Gen.2.11')['shape'] as String),
   };
 
-  // The heads, down the ravines.
+  // The one river: from the peak into the caldera, by the least climbing.
+  final aragats = Grid('assets/map/relief/aragats.png', [
+    44.05,
+    40.36,
+    44.33,
+    40.6,
+  ], 3200);
+  final (_, toCaldera) = aragats.toward({
+    aragats.cell(caldera.$2, caldera.$1),
+  }, {});
+  final upper = [aragats.cell(eden['latitude'], eden['longitude'])];
+  while (toCaldera[upper.last] >= 0) {
+    upper.add(toCaldera[upper.last]);
+  }
+
+  // And on from the caldera as the water runs, out by the east ravine.
   final ararat = Grid('assets/map/relief/ararat.png', [
     43.75,
     39.55,
@@ -356,40 +415,149 @@ void main(List<String> args) {
     40.8,
   ], 800);
   final to = ararat.downhill();
-  final exits = <int, List<int>>{};
-  for (var i = 0; i < ararat.width * ararat.height; i++) {
-    if (Grid.apart(ararat.lonLat(i), parting) > summit) continue;
-    var at = i;
-    while (to[at] >= 0 && Grid.apart(ararat.lonLat(at), parting) < channels) {
-      at = to[at];
-    }
-    (exits[at] ??= []).add(i);
-  }
-  final ranked = exits.keys.toList()
-    ..sort((a, b) => exits[b]!.length.compareTo(exits[a]!.length));
-  // Each channel's head, from the cell of its summit nearest the parting down
-  // to the foot; four that stay apart all the way, the most watered first.
-  List<int> wayDown(int exit) {
-    final start = exits[exit]!.reduce(
-      (a, b) =>
-          Grid.apart(ararat.lonLat(a), parting) <=
-              Grid.apart(ararat.lonLat(b), parting)
-          ? a
-          : b,
+  final water = [ararat.cell(caldera.$2, caldera.$1)];
+  final along = [0.0];
+  while (to[water.last] >= 0) {
+    along.add(
+      along.last +
+          Grid.apart(ararat.lonLat(water.last), ararat.lonLat(to[water.last])),
     );
-    final way = [start];
-    while (to[way.last] >= 0 &&
-        Grid.apart(ararat.lonLat(way.last), parting) < foot) {
-      way.add(to[way.last]);
+    water.add(to[water.last]);
+  }
+  // The fall of the river over the two kilometres ahead, in metres a
+  // kilometre.
+  double fall(int i) {
+    var j = i;
+    while (j < water.length - 1 && along[j] - along[i] < ahead) {
+      j++;
     }
-    return way;
+    return (ararat.metres[water[i]] - ararat.metres[water[j]]) /
+        (along[j] - along[i]) *
+        1000;
   }
 
-  final heads = <List<int>>[];
-  final taken = <int>{};
-  for (final e in ranked) {
-    final way = wayDown(e);
-    final (lon, lat) = ararat.lonLat(e);
+  final top = Iterable.generate(
+    water.length,
+  ).firstWhere((i) => fall(i) < gentle);
+  final parts = Iterable.generate(
+    water.length,
+  ).skip(top).firstWhere((i) => fall(i) <= 0);
+  final middle = Iterable.generate(
+    water.length,
+  ).firstWhere((i) => along[i] >= (along[top] + along[parts]) / 2);
+  final parting = ararat.lonLat(water[parts]);
+  List<double> pin(int i) {
+    final (lon, lat) = ararat.lonLat(water[i]);
+    return [(lat * 1e5).round() / 1e5, (lon * 1e5).round() / 1e5];
+  }
+
+  final out = <String, dynamic>{};
+  final one = [
+    for (final i in upper) aragats.lonLat(i),
+    for (final i in water.take(parts + 1)) ararat.lonLat(i),
+  ];
+  out['Eden@Gen.2.8'] = {
+    'shape': encode(simplify(one, .0006)),
+    'climb': climb([
+      for (final i in upper) aragats.metres[i],
+      for (final i in water.take(parts + 1)) ararat.metres[i],
+    ]).round(),
+    'km':
+        [
+          for (var i = 0; i + 1 < one.length; i++)
+            Grid.apart(one[i], one[i + 1]),
+        ].fold(0.0, (a, b) => a + b) ~/
+        100 /
+        10,
+  };
+  out['Garden_of_Eden@Gen.2.8'] = {
+    'top': pin(top),
+    'top_km': along[top] ~/ 100 / 10,
+    'top_m': ararat.metres[water[top]].round(),
+    'pin': pin(middle),
+    'pin_m': ararat.metres[water[middle]].round(),
+    'parting': pin(parts),
+    'parting_km': along[parts] ~/ 100 / 10,
+    'parting_m': ararat.metres[water[parts]].round(),
+  };
+
+  // The Gihon: on as the water runs, to the Araxes.
+  // The plain is too level for the relief to tell the last of the way, so
+  // the water has met the river once it runs within [beside] of its course.
+  final araxes = [
+    for (final i in ararat.raster(rivers['Gihon@Gen.2.13']!)) ararat.lonLat(i),
+  ];
+  bool met(int i) =>
+      araxes.any((p) => Grid.apart(p, ararat.lonLat(water[i])) < beside);
+  var meets = parts;
+  while (meets < water.length - 1 && !met(meets)) {
+    meets++;
+  }
+  if (!met(meets)) {
+    throw StateError('the water does not reach the Araxes');
+  }
+  final ways = <String, List<(double, double)>>{
+    'Gihon@Gen.2.13': [
+      for (final i in water.sublist(parts, meets + 1)) ararat.lonLat(i),
+    ],
+  };
+  final heights = <String, List<double>>{
+    'Gihon@Gen.2.13': [
+      for (final i in water.sublist(parts, meets + 1)) ararat.metres[i],
+    ],
+  };
+
+  // The other three, by the least climbing, each apart from those before.
+  final armenia = Grid('assets/map/relief/armenia.png', [
+    38.8,
+    37.0,
+    47.0,
+    43.3,
+  ], 220);
+  final keys = rivers.keys.toList();
+  final rasters = {for (final k in keys) k: armenia.raster(rivers[k]!)};
+  final heads = <int>{};
+  void keepApart(List<(double, double)> way) {
+    for (final i in armenia.raster(way)) {
+      heads.add(i);
+      for (final (n, _) in armenia.around(i)) {
+        heads.add(n);
+      }
+    }
+  }
+
+  keepApart(ways['Gihon@Gen.2.13']!);
+  for (final k in keys.skip(1)) {
+    final way = wayTo(
+      armenia,
+      armenia.cell(parting.$2, parting.$1),
+      rasters[k]!,
+      {
+        for (final o in keys)
+          if (o != k) ...rasters[o]!,
+      },
+      heads,
+    );
+    ways[k] = [parting, for (final i in way.skip(1)) armenia.lonLat(i)];
+    heights[k] = [for (final i in way) armenia.metres[i]];
+    keepApart(ways[k]!);
+  }
+  for (var a = 0; a < keys.length; a++) {
+    for (var b = a + 1; b < keys.length; b++) {
+      if (cross(ways[keys[a]]!, ways[keys[b]]!)) {
+        stderr.writeln('${keys[a]} crosses ${keys[b]}');
+      }
+    }
+  }
+
+  for (final k in keys) {
+    final way = ways[k]!;
+    var km = 0.0;
+    for (var i = 0; i + 1 < way.length; i++) {
+      km += Grid.apart(way[i], way[i + 1]) / 1000;
+    }
+    final line = simplify(way, .002);
+    final (lon, lat) = line.last;
     final bearing =
         (math.atan2(
                   (lon - parting.$1) * math.cos(lat * math.pi / 180),
@@ -399,132 +567,9 @@ void main(List<String> args) {
                 math.pi +
             360) %
         360;
-    final apart = way.skip(1).every((i) => !taken.contains(i));
-    stderr.writeln(
-      '${apart ? 'head ${heads.length + 1}' : 'joins another'}: '
-      '${exits[e]!.length} cells of the summit, bearing ${bearing.round()}°, '
-      'foot at ${ararat.lonLat(way.last)}, ${ararat.metres[way.last].round()} m',
-    );
-    if (!apart) continue;
-    heads.add(way);
-    taken.addAll(way);
-    if (heads.length == 4) break;
-  }
-
-  // From the foot of each head to each river.
-  final armenia = Grid('assets/map/relief/armenia.png', [
-    38.8,
-    37.0,
-    47.0,
-    43.3,
-  ], 220);
-  final keys = rivers.keys.toList();
-  final rasters = [for (final k in keys) armenia.raster(rivers[k]!)];
-  final fields = [
-    for (var r = 0; r < keys.length; r++)
-      armenia.toward(rasters[r], {
-        for (var o = 0; o < keys.length; o++)
-          if (o != r) ...rasters[o],
-      }),
-  ];
-  // Where water runs on the Armenian layer, for a head that reaches its river
-  // downhill from the foot, as the water would, before any other.
-  final down = armenia.downhill();
-  List<(double, double)>? downTo(int at, int river) {
-    final line = <(double, double)>[];
-    while (!rasters[river].contains(at)) {
-      for (var o = 0; o < keys.length; o++) {
-        if (o != river && rasters[o].contains(at)) return null;
-      }
-      at = down[at];
-      if (at < 0) return null;
-      line.add(armenia.lonLat(at));
-    }
-    return line;
-  }
-
-  List<(double, double)> wayOf(int head, int river) {
-    final line = [for (final i in heads[head]) ararat.lonLat(i)];
-    final (lon, lat) = line.last;
-    var at = armenia.cell(lat, lon);
-    final downhill = downTo(at, river);
-    if (downhill != null) return [parting, ...line, ...downhill];
-    final next = fields[river].$2;
-    while (next[at] >= 0) {
-      at = next[at];
-      line.add(armenia.lonLat(at));
-    }
-    return [parting, ...line];
-  }
-
-  List<int>? best;
-  var least = double.infinity;
-  for (final match in permutations([0, 1, 2, 3])) {
-    var cost = 0.0;
-    for (var h = 0; h < 4; h++) {
-      final (lon, lat) = ararat.lonLat(heads[h].last);
-      cost += fields[match[h]].$1[armenia.cell(lat, lon)];
-    }
-    if (cost >= least) continue;
-    final ways = [for (var h = 0; h < 4; h++) wayOf(h, match[h])];
-    var crossing = false;
-    for (var a = 0; a < 4 && !crossing; a++) {
-      for (var b = a + 1; b < 4 && !crossing; b++) {
-        crossing = cross(ways[a], ways[b]);
-      }
-    }
-    if (crossing) continue;
-    least = cost;
-    best = match;
-  }
-  if (best == null) throw StateError('every matching crosses');
-
-  final out = <String, dynamic>{};
-  final aragats = Grid('assets/map/relief/aragats.png', [
-    44.05,
-    40.36,
-    44.33,
-    40.6,
-  ], 3200);
-  final (_, toGarden) = aragats.toward({
-    aragats.cell(parting.$2, parting.$1),
-  }, {});
-  final river = [aragats.cell(eden['latitude'], eden['longitude'])];
-  while (toGarden[river.last] >= 0) {
-    river.add(toGarden[river.last]);
-  }
-  out['Eden@Gen.2.8'] = {
-    'shape': encode(
-      simplify(
-        [for (final i in river) aragats.lonLat(i)]..last = parting,
-        .0003,
-      ),
-    ),
-    'climb': climb([for (final i in river) aragats.metres[i]]).round(),
-    'km':
-        [
-          for (var i = 0; i + 1 < river.length; i++)
-            Grid.apart(aragats.lonLat(river[i]), aragats.lonLat(river[i + 1])),
-        ].fold(0.0, (a, b) => a + b) ~/
-        100 /
-        10,
-  };
-  for (var h = 0; h < 4; h++) {
-    final way = wayOf(h, best[h]);
-    final heights = [
-      for (final i in heads[h]) ararat.metres[i],
-      for (final p in way.skip(heads[h].length + 1))
-        armenia.metres[armenia.cell(p.$2, p.$1)],
-    ];
-    var km = 0.0;
-    for (var i = 0; i + 1 < way.length; i++) {
-      km += Grid.apart(way[i], way[i + 1]) / 1000;
-    }
-    final line = simplify(way, .002);
-    final (lon, lat) = line.last;
     // The river from where the head meets it down: what it became. Above,
     // its course today is the land's since the flood.
-    final river = rivers[keys[best[h]]]!;
+    final river = rivers[k]!;
     var meet = 0;
     for (var i = 1; i < river.length; i++) {
       if (Grid.apart(river[i], line.last) <
@@ -532,12 +577,13 @@ void main(List<String> args) {
         meet = i;
       }
     }
-    out[keys[best[h]]] = {
-      'head': h + 1,
+    out[k] = {
       'shape': encode(line),
       'below': encode([line.last, ...river.skip(meet + 1)]),
       'joins': [(lat * 1e5).round() / 1e5, (lon * 1e5).round() / 1e5],
-      'climb': climb(heights).round(),
+      'bearing': bearing.round(),
+      'climb': climb(heights[k]!).round(),
+      'highest': heights[k]!.reduce(math.max).round(),
       'km': km.round(),
     };
   }
