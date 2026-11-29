@@ -100,6 +100,7 @@ const preFloodFocus = [38.8, 34.8, 49.5, 43.3];
 /// cities of Nimrod's kingdom and the borders the chapter names. By TIPNR id
 /// or Haqor's own.
 const tableOfNationsPlaces = <int>{
+  11053, // Arpachshad
   3216, // Arvad: Arvadites
   3220, // Ashkenaz
   3226, // Assyria: Asshur
@@ -116,17 +117,24 @@ const tableOfNationsPlaces = <int>{
   3549, // Greece: Javan
   3568, // Hamath: Hamathites
   3583, // Havilah
+  11057, // Hadoram
   11045, // Hazarmaveth
+  11055, // Hul
   3676, // Jerusalem: Jebusites
   11038, // Land of the Amorites: Amorites
   11042, // Land of the Arkites: Arkites
   11036, // Land of the Hittites: Heth
+  11052, // Land of the Casluhim: Casluhim
+  11049, // Land of the Girgashites: Girgashites
   11037, // Land of the Hivites: Hivites
+  11050, // Land of the Lehabim: Lehabim
+  11051, // Land of the Naphtuhim: Naphtuhim
   11044, // Land of the Sinites: Sinites
   11043, // Land of the Zemarites: Zemarites
   3745, // Libya: Put
   11046, // Lud
   3764, // Magog
+  11054, // Mash
   3784, // Media: Madai
   3795, // Meshech
   3865, // Ophir
@@ -135,11 +143,14 @@ const tableOfNationsPlaces = <int>{
   3895, // Philistia: Philistine
   3910, // Raamah
   3934, // Rhodes: Dodanim
+  11048, // Sabtah
   3957, // Seba
   3986, // Sheba
+  11056, // Sheleph
   4011, // Sidon
   4036, // Syria: Aram
   4051, // Tarshish
+  11047, // Tiras
   4090, // Tubal
   4097, // Uzal
   3141, // Accad, named in the chapter
