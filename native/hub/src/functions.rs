@@ -1252,7 +1252,7 @@ pub async fn get_word_info(bible: SharedBible) {
                 _ => None,
             };
             let haqor_name = name.as_ref().and_then(|entity| {
-                crate::haqor_lexicon::word_name(
+                crate::haqor_lexicon::syriac_word_name(
                     &bible,
                     entity.id,
                     &haqor_core::transliterate::syriac_to_hebrew(&lookup),

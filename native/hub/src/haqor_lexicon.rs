@@ -157,6 +157,23 @@ pub(crate) fn word_name(
     }
 }
 
+/// The name entry for the Peshitta word `surface` (in Hebrew letters), which
+/// names the person `entity_id`: the Syriac name article spelled so, or the
+/// person's Hebrew one where they have no Syriac article.
+pub(crate) fn syriac_word_name(
+    bible: &Bible,
+    entity_id: u32,
+    surface: &str,
+) -> Option<HaqorLexiconNameText> {
+    match bible.haqor_lexicon_name_for_syriac_word(entity_id.into(), surface) {
+        Ok(found) => found.map(|(id, json)| name_text(bible, id, json)),
+        Err(error) => {
+            debug_print!("haqor_lexicon_name_for_syriac_word({entity_id}) error: {error:?}");
+            None
+        }
+    }
+}
+
 /// An entry as the app shows it: its JSON, the text of the verses it cites,
 /// its words' evidence counted, and `names`, the name entries formed from it
 /// as id and JSON.
