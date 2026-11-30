@@ -48,6 +48,16 @@ String personOrigin(String origin) => origin.endsWith('(?)')
     ? origin.substring(0, origin.length - 3).trimRight()
     : origin;
 
+/// The people a passage names, to narrow [PeoplePage] to them.
+@immutable
+class PeoplePassage {
+  const PeoplePassage(this.label, this.personIds);
+
+  /// The passage, as the filter chip names it: "Genesis 5".
+  final String label;
+  final Set<int> personIds;
+}
+
 /// Every person of the Bible, to search by name in English or Hebrew and
 /// narrow by sort, testament and tribe or nation. Tapping a person opens
 /// their page, with their family tree.
@@ -61,6 +71,7 @@ class PeoplePage extends StatefulWidget {
     this.onNavigateToPassage,
     this.bookmarks,
     this.sendRequest,
+    this.initialPassage,
   });
 
   final bool useEnglishBookNames;
@@ -79,6 +90,10 @@ class PeoplePage extends StatefulWidget {
   /// Stands in for the signal to Rust, for tests.
   final void Function(GetPeople)? sendRequest;
 
+  /// The passage whose people are shown first, the others filtered out
+  /// until its chip is cleared.
+  final PeoplePassage? initialPassage;
+
   static Future<void> open(
     BuildContext context, {
     bool useEnglishBookNames = false,
@@ -87,6 +102,8 @@ class PeoplePage extends StatefulWidget {
     ValueChanged<bool>? onNtGreekChanged,
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
     NameBookmarks? bookmarks,
+    PeoplePassage? initialPassage,
+    void Function(GetPeople)? sendRequest,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PeoplePage(
@@ -96,6 +113,8 @@ class PeoplePage extends StatefulWidget {
         onNtGreekChanged: onNtGreekChanged,
         onNavigateToPassage: onNavigateToPassage,
         bookmarks: bookmarks,
+        initialPassage: initialPassage,
+        sendRequest: sendRequest,
       ),
     ),
   );
@@ -134,6 +153,9 @@ class _PeoplePageState extends State<PeoplePage> {
   /// The tribe or nation alone shown, if any.
   String? _origin;
   PeopleOrder _order = PeopleOrder.name;
+
+  /// The passage whose people alone are shown, if any.
+  late PeoplePassage? _passage = widget.initialPassage;
 
   @override
   void initState() {
@@ -188,6 +210,7 @@ class _PeoplePageState extends State<PeoplePage> {
               PeopleTestament.newer => p.firstBook >= 40,
             } &&
             (_origin == null || personOrigin(p.person.origin) == _origin) &&
+            (_passage == null || _passage!.personIds.contains(p.person.id)) &&
             (query.isEmpty ||
                 _keys[p.person.id]!.any((k) => k.contains(query))))
           p,
@@ -347,6 +370,18 @@ class _PeoplePageState extends State<PeoplePage> {
             spacing: 8,
             runSpacing: 4,
             children: [
+              if (_passage case final passage?)
+                InputChip(
+                  key: const ValueKey('people-passage'),
+                  avatar: const Icon(Icons.menu_book_outlined),
+                  label: Text('In ${passage.label}'),
+                  tooltip: 'The people named in ${passage.label}',
+                  selected: true,
+                  showCheckmark: false,
+                  onPressed: () {},
+                  onDeleted: () => setState(() => _passage = null),
+                  deleteButtonTooltipMessage: 'All people',
+                ),
               MultiSelectChip<PersonSortFilter>(
                 key: const ValueKey('people-sorts'),
                 icon: Icons.people_outline,

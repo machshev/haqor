@@ -11,6 +11,7 @@ import 'package:haqor/src/element_hub.dart';
 import 'package:haqor/src/study_workspace.dart';
 import 'package:haqor/src/widgets/bible_timeline_page.dart';
 import 'package:haqor/src/widgets/name_details.dart';
+import 'package:haqor/src/widgets/people_page.dart';
 import 'package:haqor/src/widgets/place_map.dart';
 import 'package:haqor/src/widgets/place_photos.dart';
 import 'package:haqor/src/widgets/word_info_sheet.dart';
@@ -798,6 +799,7 @@ void main() {
             chapter: 4,
             useEnglishBookNames: true,
             sendRequest: requests.add,
+            sendPeopleRequest: (_) {},
           ),
         ),
       ),
@@ -850,6 +852,15 @@ void main() {
       find.text('Father: Boaz · Mother: Ruth\nverses 17, 21, 22'),
       findsOneWidget,
     );
+
+    // They open in Bible people, filtered to the chapter's.
+    await tester.tap(find.byKey(const ValueKey('chapter-people-open-all')));
+    // Its spinner turns until Rust answers, so the page never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final page = tester.widget<PeoplePage>(find.byType(PeoplePage));
+    expect(page.initialPassage?.label, 'Ruth 4');
+    expect(page.initialPassage?.personIds, {1, 2, 3});
   });
 
   testWidgets('tapping a pin reports it', (tester) async {

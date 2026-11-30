@@ -21,6 +21,7 @@ import 'element_actions.dart';
 import 'family_tree.dart';
 import 'place_map.dart';
 import 'place_photos.dart';
+import 'people_page.dart';
 import 'places_page.dart';
 import 'timeline_chart.dart';
 import 'verse_text_cache.dart';
@@ -1804,6 +1805,7 @@ class ChapterPeopleSheet extends StatefulWidget {
     this.onNtGreekChanged,
     this.onNavigateToPassage,
     this.sendRequest,
+    this.sendPeopleRequest,
     this.bookmarks,
     this.showTitle = true,
   });
@@ -1827,6 +1829,10 @@ class ChapterPeopleSheet extends StatefulWidget {
   final void Function(int bookIndex, int chapter, int verse)?
   onNavigateToPassage;
   final void Function(GetChapterPeople)? sendRequest;
+
+  /// Stands in for the signal to Rust of the Bible people page it opens,
+  /// for tests.
+  final void Function(GetPeople)? sendPeopleRequest;
   final NameBookmarks? bookmarks;
 
   /// Whether the sheet names its chapter, as it does standing alone; a
@@ -1896,6 +1902,39 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
           },
   );
 
+  /// Opens Bible people narrowed to the people of these chapters.
+  void _openAll(ChapterPeople people) {
+    final navigate = widget.onNavigateToPassage;
+    // Reading a verse goes back to where the sheet stands, past the people
+    // page and any name page opened from it.
+    final navigator = Navigator.of(context);
+    final here = ModalRoute.of(context);
+    PeoplePage.open(
+      context,
+      useEnglishBookNames: widget.useEnglishBookNames,
+      ntSyriac: widget.ntSyriac,
+      ntGreek: _ntGreek,
+      onNtGreekChanged: _ntGreekChanged,
+      bookmarks: widget.bookmarks,
+      onNavigateToPassage: navigate == null
+          ? null
+          : (book, chapter, verse) {
+              navigator.popUntil((route) => route == here);
+              navigate(book, chapter, verse);
+            },
+      initialPassage: PeoplePassage(
+        chapterSpanName(
+          widget.bookIndex,
+          widget.chapter,
+          widget.toChapter,
+          useEnglish: widget.useEnglishBookNames,
+        ),
+        {for (final entry in people.people) entry.person.id},
+      ),
+      sendRequest: widget.sendPeopleRequest,
+    );
+  }
+
   /// How [entry] is related to the others, by kind: "Father: Lamech".
   static String _relations(
     ChapterPersonEntry entry,
@@ -1951,6 +1990,18 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
                   )
                 : ListView(
                     children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                          child: TextButton.icon(
+                            key: const ValueKey('chapter-people-open-all'),
+                            icon: const Icon(Icons.groups_outlined),
+                            label: const Text('Open in Bible people'),
+                            onPressed: () => _openAll(people),
+                          ),
+                        ),
+                      ),
                       for (final entry in people.people)
                         _personTile(theme, entry, byId),
                     ],
