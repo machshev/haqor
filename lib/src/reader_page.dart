@@ -747,6 +747,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   @override
   void dispose() {
     adminModeChanges.removeListener(_onAdminModeChanged);
+    _wordToolbarActions.dispose();
     _studyStore.dispose();
     if (elementHub.value == _elementHub) elementHub.value = null;
     _commentaryStore.dispose();
@@ -1090,6 +1091,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     });
   }
 
+  /// The shown word pane's header icons (study bookmark, commentary, share,
+  /// admin tools), which the docked [WordInfoSheet] hands up to sit beside
+  /// the history arrows rather than take a header row of their own.
+  final WordToolbarActions _wordToolbarActions = WordToolbarActions();
+
   /// The side panel's header: a switcher between the open [views] when there
   /// are several, and the word history arrows while a word is shown. Without
   /// [views] it is the word inspector's own header.
@@ -1156,6 +1162,12 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         else
           const Spacer(),
         if (current == _SidePanelView.word) ...[
+          ListenableBuilder(
+            listenable: _wordToolbarActions,
+            builder: (context, _) =>
+                _wordToolbarActions.builder?.call(context) ??
+                const SizedBox.shrink(),
+          ),
           IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _canGoBackWord ? () => _moveInspectorHistory(-1) : null,
@@ -1342,6 +1354,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         '${selected.verse}:${selected.position}:${selected.word}:${selected.root}:${selected.bdbId}',
       ),
       docked: true,
+      toolbarActions: _wordToolbarActions,
       proximity: _proximity,
       proximityId: pane.id,
       word: selected.word,

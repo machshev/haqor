@@ -27,6 +27,7 @@ Future<void> _pumpSheet(
   int lexemes = 2,
   double? width,
   HaqorLexiconEntryText? haqor,
+  WordToolbarActions? toolbar,
 }) async {
   SharedPreferences.setMockInitialValues({
     'occurrence_verse_english_only': false,
@@ -35,20 +36,41 @@ Future<void> _pumpSheet(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            height: 900,
-            width: width,
-            child: WordInfoSheet(
-              word: 'שָׁלוֹם',
-              syriac: false,
-              useEnglishBookNames: true,
-              sendInfoRequest: requests.add,
-              sendOccurrencesRequest: (_) {},
-              sendVerseTextsRequest: (_) {},
+        body: Column(
+          children: [
+            if (toolbar != null)
+              Row(
+                key: const ValueKey('toolbar'),
+                children: [
+                  ListenableBuilder(
+                    listenable: toolbar,
+                    builder: (context, _) =>
+                        toolbar.builder?.call(context) ??
+                        const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  height: 900,
+                  width: width,
+                  child: WordInfoSheet(
+                    docked: toolbar != null,
+                    toolbarActions: toolbar,
+                    onToggleStudyBookmark: (_) async => true,
+                    word: 'שָׁלוֹם',
+                    syriac: false,
+                    useEnglishBookNames: true,
+                    sendInfoRequest: requests.add,
+                    sendOccurrencesRequest: (_) {},
+                    sendVerseTextsRequest: (_) {},
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     ),
@@ -141,6 +163,32 @@ void main() {
     await tester.drag(find.byType(TabBarView).last, const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(_chip, findsNothing);
+  });
+
+  testWidgets('a docked sheet hands its icons to the panel toolbar', (
+    tester,
+  ) async {
+    final toolbar = WordToolbarActions();
+    addTearDown(toolbar.dispose);
+    await _pumpSheet(tester, toolbar: toolbar);
+    final bookmark = find.byTooltip('Study bookmarks');
+    expect(bookmark, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('toolbar')),
+        matching: bookmark,
+      ),
+      findsOneWidget,
+    );
+
+    // A closed sheet takes its icons with it.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(toolbar.builder, isNull);
+
+    // Without a toolbar the sheet keeps them in its title row.
+    await _pumpSheet(tester);
+    expect(bookmark, findsOneWidget);
   });
 }
 

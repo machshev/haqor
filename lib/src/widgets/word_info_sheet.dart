@@ -142,6 +142,7 @@ class WordInfoSheet extends StatefulWidget {
     this.sendVerseTextsRequest,
     this.sendDictionaryRequest,
     this.docked = false,
+    this.toolbarActions,
     this.proximity,
     this.proximityId,
     this.openOccurrences = false,
@@ -178,6 +179,11 @@ class WordInfoSheet extends StatefulWidget {
 
   /// Renders as a bounded side-panel body instead of a draggable bottom sheet.
   final bool docked;
+
+  /// Where a docked sheet puts its header icons (study bookmark, commentary,
+  /// share, admin tools) when the panel around it has a toolbar for them.
+  /// Null keeps them in the sheet's own title row.
+  final WordToolbarActions? toolbarActions;
 
   /// The open word panes this sheet can search near, and this sheet's pane id
   /// among them. The sheet contributes its filtered occurrences under that id
@@ -224,6 +230,39 @@ class WordInfoSheet extends StatefulWidget {
 
   @override
   State<WordInfoSheet> createState() => _WordInfoSheetState();
+}
+
+/// The header icons a docked [WordInfoSheet] hands to the panel around it, as a
+/// builder that reads the sheet's current state. Each sheet publishes after it
+/// builds and releases what it published once disposed; a sheet that replaced
+/// it in the meantime keeps its own.
+class WordToolbarActions extends ChangeNotifier {
+  WidgetBuilder? _builder;
+  Object? _owner;
+  bool _disposed = false;
+
+  /// Builds the icons, or null with no sheet publishing.
+  WidgetBuilder? get builder => _builder;
+
+  void _publish(Object owner, WidgetBuilder? builder) {
+    if (_disposed) return;
+    _owner = owner;
+    _builder = builder;
+    notifyListeners();
+  }
+
+  void _release(Object owner) {
+    if (_disposed || _owner != owner) return;
+    _owner = null;
+    _builder = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 class _WordInfoSheetState extends State<WordInfoSheet>
@@ -768,6 +807,13 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     _tabController.removeListener(_onTabIndexChanged);
     _tabController.dispose();
     _dockedScrollController.dispose();
+    final toolbar = widget.toolbarActions;
+    if (toolbar != null) {
+      // Not now: the reader would rebuild while the tree is being torn down.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => toolbar._release(this),
+      );
+    }
     _sub?.cancel();
     _occSub?.cancel();
     _verseTexts.dispose();
@@ -862,6 +908,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final info = _info;
+    _publishToolbarActions(info);
 
     if (widget.docked) {
       return ColoredBox(
@@ -1123,14 +1170,26 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     ),
   );
 
-  /// The word, its root and its gloss, with the header's icon buttons.
-  ///
-  /// The gloss sits beside the word where there is room. In a narrow pane it
-  /// would be squeezed between the icons and the word to a word a line, so it
-  /// takes its own line under them instead.
-  Widget _titleRow(BuildContext context, WordInfo info) {
-    final theme = Theme.of(context);
-    final icons = <Widget>[
+  /// Hand the header icons to the panel's toolbar, when it has one: after
+  /// this build, so they read the state it shows, and with nothing until the
+  /// word's lexicon reply lands.
+  void _publishToolbarActions(WordInfo? info) {
+    final toolbar = widget.toolbarActions;
+    if (toolbar == null) return;
+    final WidgetBuilder? builder = info == null || !info.found
+        ? null
+        : (_) => mounted ? _headerIcons(info) : const SizedBox.shrink();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) toolbar._publish(this, builder);
+    });
+  }
+
+  /// The header's icon buttons: the study bookmark, admin tools and the
+  /// commentary actions.
+  Widget _headerIcons(WordInfo info) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 2,
+    children: [
       if (widget.onToggleStudyBookmark != null) _studyBookmarkMenu(info),
       if (_adminMode) ...[
         if (!widget.syriac && widget.bdbId == null)
@@ -1159,7 +1218,17 @@ class _WordInfoSheetState extends State<WordInfoSheet>
         notes: false,
         iconsOnly: true,
       ),
-    ];
+    ],
+  );
+
+  /// The word, its root and its gloss, with the header's icon buttons unless
+  /// the panel around a docked sheet shows them (see [WordInfoSheet.toolbarActions]).
+  ///
+  /// The gloss sits beside the word where there is room. In a narrow pane with
+  /// the icons it would be squeezed between them and the word to a word a
+  /// line, so it takes its own line under them instead.
+  Widget _titleRow(BuildContext context, WordInfo info) {
+    final theme = Theme.of(context);
     final gloss = info.gloss.isEmpty
         ? null
         : Text(
@@ -1198,11 +1267,16 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           ),
       ],
     );
-    final iconWrap = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 2,
-      children: icons,
-    );
+    if (widget.toolbarActions != null) {
+      return Row(
+        children: [
+          Expanded(child: gloss ?? const SizedBox.shrink()),
+          const SizedBox(width: 12),
+          word,
+        ],
+      );
+    }
+    final iconWrap = _headerIcons(info);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 480) {

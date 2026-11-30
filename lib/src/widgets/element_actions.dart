@@ -130,6 +130,19 @@ class ElementActions extends StatelessWidget {
         ),
       ],
     ];
+    // Buttons alone lay out at their own size, so a row of icons can sit in a
+    // toolbar, which has no width to stretch them across.
+    if (notes.isEmpty) {
+      return Padding(
+        key: ValueKey('element-actions-${element.key}'),
+        padding: padding,
+        child: !buttons
+            ? const SizedBox.shrink()
+            : iconsOnly
+            ? Row(mainAxisSize: MainAxisSize.min, children: actions)
+            : Wrap(spacing: 4, runSpacing: 0, children: actions),
+      );
+    }
     return Padding(
       key: ValueKey('element-actions-${element.key}'),
       padding: padding,
