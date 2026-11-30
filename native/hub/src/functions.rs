@@ -2732,6 +2732,7 @@ pub async fn get_people(bible: SharedBible) {
                         first_verse,
                         other_names: p.other_names,
                         family: p.family,
+                        new_testament_verses: p.new_testament_verses,
                     }
                 })
                 .collect(),

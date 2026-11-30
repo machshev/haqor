@@ -15,6 +15,7 @@ PersonListEntry _person(
   int occurrences = 1,
   (int, int, int) first = (1, 1, 1),
   int family = 0,
+  int newTestamentVerses = 0,
 }) => PersonListEntry(
   person: NameSummaryEntry(
     id: id,
@@ -31,6 +32,7 @@ PersonListEntry _person(
   firstVerse: first.$3,
   otherNames: otherNames,
   family: family,
+  newTestamentVerses: newTestamentVerses,
 );
 
 Future<void> _pumpPeople(WidgetTester tester) async {
@@ -63,6 +65,7 @@ Future<void> _pumpPeople(WidgetTester tester) async {
           origin: 'Tribe of Benjamin',
           occurrences: 0,
           first: (44, 7, 58),
+          newTestamentVerses: 150,
         ),
         _person(
           3,
@@ -134,6 +137,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_listed(tester), ['Paul']);
+    expect(
+      find.textContaining('Named in 150 New Testament verses'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a tribe narrows the list, its uncertain members too', (
@@ -163,7 +170,8 @@ void main() {
     }
 
     await order('Most named first');
-    expect(_listed(tester), ['David', 'Ruth', 'Kenites', 'Paul']);
+    // Paul's New Testament verses count, though his words are not tagged.
+    expect(_listed(tester), ['David', 'Paul', 'Ruth', 'Kenites']);
     await order('In the order the Bible names them');
     expect(_listed(tester), ['Kenites', 'Ruth', 'David', 'Paul']);
   });

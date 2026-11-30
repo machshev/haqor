@@ -1257,6 +1257,9 @@ pub struct PersonListEntry {
     pub other_names: Vec<String>,
     /// How many parents, partners, siblings and children their record links.
     pub family: u32,
+    /// How many New Testament verses name them, which `person.occurrences`
+    /// (the Hebrew alone) leaves out.
+    pub new_testament_verses: u32,
 }
 
 /// Reply to [`GetPeople`]: every person by name. Empty for a database built
