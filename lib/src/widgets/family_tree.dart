@@ -13,10 +13,13 @@ typedef FamilyLinks = Future<List<NameLinkEntry>> Function(int id);
 /// them under that bar, their partners beside them joined by a line, and
 /// their children below.
 ///
-/// An arrow on an ancestor opens their parents above them, and on a child
-/// their children below, as far as the reader goes; each is fetched
-/// ([linksOf]) only when first opened. The chart pans and zooms, and keeps
-/// still where it is when a branch opens.
+/// An arrow on an ancestor opens their parents above them, with their
+/// brothers and sisters, and on a child their children below, as far as the
+/// reader goes. Each person drawn has their links fetched ([linksOf]), so an
+/// arrow shows only where there is more to open. Everyone is drawn once:
+/// where branches meet, a line joins the one already drawn. With several
+/// wives, each one's children hang from her own line. The chart pans and
+/// zooms, and keeps still where it is when a branch opens.
 class FamilyTree extends StatefulWidget {
   const FamilyTree({
     super.key,
@@ -94,6 +97,24 @@ class _Layout {
   late final Size size;
 }
 
+/// An ancestor as drawn: their brothers and sisters beside them and their
+/// parents above, once opened.
+class _UpNode {
+  _UpNode(this.entry);
+
+  final NameSummaryEntry entry;
+  final siblings = <NameSummaryEntry>[];
+  final parents = <_UpNode>[];
+}
+
+/// A descendant as drawn: their children below, once opened.
+class _DownNode {
+  _DownNode(this.entry);
+
+  final NameSummaryEntry entry;
+  final children = <_DownNode>[];
+}
+
 class _FamilyTreeState extends State<FamilyTree> {
   /// Each person's links, as far as they have been fetched.
   final Map<int, List<NameLinkEntry>> _links = {};
@@ -112,6 +133,7 @@ class _FamilyTreeState extends State<FamilyTree> {
     super.initState();
     _links[widget.person.id] = widget.links;
     _layout = _compute();
+    _prefetch();
   }
 
   @override
@@ -159,72 +181,157 @@ class _FamilyTreeState extends State<FamilyTree> {
     });
   }
 
-  /// [id]'s parents as drawn: the person's always, an ancestor's once
-  /// opened; none already on the way to them.
-  List<NameLinkEntry> _parents(int id, Set<int> path) =>
-      id == _root || _openUp.contains(id)
-      ? [
-          for (final l in _of(id, const {'father', 'mother'}))
-            if (!path.contains(l.other.id)) l,
-        ]
-      : const [];
-
-  List<NameLinkEntry> _children(int id, Set<int> path) =>
-      id == _root || _openDown.contains(id)
-      ? [
-          for (final l in _of(id, const {'child'}))
-            if (!path.contains(l.other.id)) l,
-        ]
-      : const [];
-
+  /// Lays the tree out with each person once: the person's row (brothers
+  /// and sisters to the left, partners to the right), ancestors above as
+  /// far as opened, each opened one with their brothers and sisters, and
+  /// descendants below. Someone reached a second time, where branches
+  /// meet, is not drawn again but joined to where they already are.
   _Layout _compute() {
-    final boxes = <_Box>[_Box(widget.person, Offset.zero, _Role.person)];
+    final boxes = <_Box>[];
     final lines = <_Line>[];
+    final at = <int, Offset>{};
+    // Joins from a parent to a child drawn under another branch.
+    final joins = <(int, int)>[];
     double y(int row) => row * _rowPitch;
+    void place(NameSummaryEntry entry, double x, int row, _Role role) {
+      boxes.add(_Box(entry, Offset(x, y(row)), role));
+      at[entry.id] = Offset(x, y(row));
+    }
 
-    /// A line down from [from] to a bar half way to the row below, and down
-    /// from the bar to the top of each box at [xs] on that row.
-    void drop(Offset from, List<double> xs, double childTop) {
+    /// A line down from [from] to a bar at [bar], along it, and down from
+    /// it to the top of each box at [xs] on the row whose tops are at
+    /// [childTop].
+    void drop(Offset from, List<double> xs, double childTop, {double? bar}) {
       if (xs.isEmpty) return;
-      final bar = childTop - (_rowPitch - _boxHeight) / 2;
-      lines.add(_Line([from, Offset(from.dx, bar)]));
+      final barY = bar ?? childTop - (_rowPitch - _boxHeight) / 2;
+      lines.add(_Line([from, Offset(from.dx, barY)]));
       final left = math.min(from.dx, xs.reduce(math.min));
       final right = math.max(from.dx, xs.reduce(math.max));
       if (right > left) {
-        lines.add(_Line([Offset(left, bar), Offset(right, bar)]));
+        lines.add(_Line([Offset(left, barY), Offset(right, barY)]));
       }
       for (final x in xs) {
-        lines.add(_Line([Offset(x, bar), Offset(x, childTop)]));
+        lines.add(_Line([Offset(x, barY), Offset(x, childTop)]));
       }
     }
 
-    // Ancestors: each one's parents centred over them, as wide as theirs.
-    double upWidth(int id, Set<int> path) {
-      final parents = _parents(id, path);
-      if (parents.isEmpty) return _boxWidth;
-      final sum = parents
-          .map((p) => upWidth(p.other.id, {...path, p.other.id}))
-          .fold(0.0, (a, b) => a + b);
-      return math.max(_boxWidth, sum + _gap * (parents.length - 1));
+    final drawn = <int>{_root};
+    final root = widget.person;
+    final siblings = [
+      for (final l in _of(_root, const {'sibling'}))
+        if (drawn.add(l.other.id)) l.other,
+    ];
+    final partners = [
+      for (final l in _of(_root, const {'partner'}))
+        if (drawn.add(l.other.id)) l.other,
+    ];
+
+    // Ancestors. A node's parents are claimed before any of them is
+    // followed, so a mother is drawn as the mother and not as her
+    // husband's sister.
+    _UpNode upTree(NameSummaryEntry entry, {bool isRoot = false}) {
+      final node = _UpNode(entry);
+      final id = entry.id;
+      if (!isRoot && !_openUp.contains(id)) return node;
+      if (!isRoot) {
+        for (final l in _of(id, const {'sibling'})) {
+          if (drawn.add(l.other.id)) node.siblings.add(l.other);
+        }
+      }
+      final fresh = <NameSummaryEntry>[];
+      for (final l in _of(id, const {'father', 'mother'})) {
+        if (drawn.add(l.other.id)) {
+          fresh.add(l.other);
+        } else {
+          joins.add((l.other.id, id));
+        }
+      }
+      node.parents.addAll(fresh.map(upTree));
+      return node;
     }
 
-    /// The parents of [id] (centred at [x] on [row]) above it; [xs] the
-    /// boxes on [row] their line comes down to.
-    void up(int id, double x, int row, Set<int> path, List<double> xs) {
-      final parents = _parents(id, path);
-      if (parents.isEmpty) return;
-      final widths = [
-        for (final p in parents) upWidth(p.other.id, {...path, p.other.id}),
-      ];
+    final rootUp = upTree(root, isRoot: true);
+
+    // Descendants.
+    _DownNode downTree(NameSummaryEntry entry, {bool isRoot = false}) {
+      final node = _DownNode(entry);
+      final id = entry.id;
+      if (!isRoot && !_openDown.contains(id)) return node;
+      final fresh = <NameSummaryEntry>[];
+      for (final l in _of(id, const {'child'})) {
+        if (drawn.add(l.other.id)) {
+          fresh.add(l.other);
+        } else {
+          joins.add((id, l.other.id));
+        }
+      }
+      node.children.addAll(fresh.map(downTree));
+      return node;
+    }
+
+    final rootDown = downTree(root, isRoot: true);
+
+    double block(int siblings) => (1 + siblings) * _boxWidth + siblings * _gap;
+    double upWidth(_UpNode n) {
+      final own = block(n.siblings.length);
+      if (n.parents.isEmpty) return own;
+      final parents =
+          n.parents.map(upWidth).fold(0.0, (a, b) => a + b) +
+          _gap * (n.parents.length - 1);
+      return math.max(own, parents);
+    }
+
+    double downWidth(_DownNode n) {
+      if (n.children.isEmpty) return _boxWidth;
+      final sum =
+          n.children.map(downWidth).fold(0.0, (a, b) => a + b) +
+          _gap * (n.children.length - 1);
+      return math.max(_boxWidth, sum);
+    }
+
+    // The person's row.
+    place(root, 0, 0, _Role.person);
+    final siblingXs = [
+      for (var i = 0; i < siblings.length; i++)
+        -(siblings.length - i) * (_boxWidth + _gap),
+    ];
+    for (final (i, s) in siblings.indexed) {
+      place(s, siblingXs[i], 0, _Role.sibling);
+    }
+    for (final (i, p) in partners.indexed) {
+      place(p, (i + 1) * (_boxWidth + _gap), 0, _Role.partner);
+    }
+
+    /// [n]'s parents above it, [n] at [x] on [row] among its brothers and
+    /// sisters at [blockXs]: each parent in a slot as wide as their own
+    /// ancestors, their brothers and sisters on the outer side so the
+    /// couple stays side by side.
+    void up(_UpNode n, int row, List<double> blockXs) {
+      if (n.parents.isEmpty) return;
+      final centre = (blockXs.reduce(math.min) + blockXs.reduce(math.max)) / 2;
+      final widths = [for (final p in n.parents) upWidth(p)];
       final total =
-          widths.fold(0.0, (a, b) => a + b) + _gap * (parents.length - 1);
-      var start = x - total / 2;
+          widths.fold(0.0, (a, b) => a + b) + _gap * (n.parents.length - 1);
+      var start = centre - total / 2;
       final centres = <double>[];
-      for (final (i, p) in parents.indexed) {
-        final cx = start + widths[i] / 2;
-        centres.add(cx);
-        boxes.add(_Box(p.other, Offset(cx, y(row - 1)), _Role.ancestor));
-        up(p.other.id, cx, row - 1, {...path, p.other.id}, [cx]);
+      for (final (i, p) in n.parents.indexed) {
+        final slot = start + widths[i] / 2;
+        final outerLeft = i == 0;
+        final own = block(p.siblings.length);
+        final px = outerLeft
+            ? slot + own / 2 - _boxWidth / 2
+            : slot - own / 2 + _boxWidth / 2;
+        place(p.entry, px, row - 1, _Role.ancestor);
+        final xs = [px];
+        for (final (k, s) in p.siblings.indexed) {
+          final sx = outerLeft
+              ? px - (k + 1) * (_boxWidth + _gap)
+              : px + (k + 1) * (_boxWidth + _gap);
+          place(s, sx, row - 1, _Role.sibling);
+          xs.add(sx);
+        }
+        centres.add(px);
+        up(p, row - 1, xs);
         start += widths[i] + _gap;
       }
       final py = y(row - 1);
@@ -241,108 +348,164 @@ class _FamilyTreeState extends State<FamilyTree> {
       } else {
         from = Offset(centres.single, py + _boxHeight / 2);
       }
-      drop(from, xs, y(row) - _boxHeight / 2);
+      drop(from, blockXs, y(row) - _boxHeight / 2);
     }
 
-    // The person's row: brothers and sisters to the left, under the same
-    // bar from the parents; partners to the right, joined to them.
-    final siblings = _of(_root, const {'sibling'});
-    final siblingXs = [
-      for (var i = 0; i < siblings.length; i++)
-        -(siblings.length - i) * (_boxWidth + _gap),
-    ];
-    for (final (i, s) in siblings.indexed) {
-      boxes.add(_Box(s.other, Offset(siblingXs[i], 0), _Role.sibling));
-    }
-    final partners = _of(_root, const {'partner'});
-    for (final (i, p) in partners.indexed) {
-      final x = (i + 1) * (_boxWidth + _gap);
-      boxes.add(_Box(p.other, Offset(x, 0), _Role.partner));
-      lines.add(
-        _Line([
-          Offset(x - _boxWidth / 2 - _gap, 0),
-          Offset(x - _boxWidth / 2, 0),
-        ], couple: true),
-      );
-    }
-    final hasParents = _parents(_root, {_root}).isNotEmpty;
-    up(_root, 0, 0, {_root}, [if (hasParents) ...siblingXs, 0]);
+    up(rootUp, 0, [...siblingXs, 0]);
 
-    // Descendants: each one's children centred under them.
-    double downWidth(int id, Set<int> path) {
-      final children = _children(id, path);
-      if (children.isEmpty) return _boxWidth;
-      final sum = children
-          .map((c) => downWidth(c.other.id, {...path, c.other.id}))
-          .fold(0.0, (a, b) => a + b);
-      return math.max(_boxWidth, sum + _gap * (children.length - 1));
+    /// [n]'s children centred under [x] on [row], each under their own.
+    void down(_DownNode n, double x, int row) {
+      if (n.children.isEmpty) return;
+      final widths = [for (final c in n.children) downWidth(c)];
+      final total =
+          widths.fold(0.0, (a, b) => a + b) + _gap * (n.children.length - 1);
+      var start = x - total / 2;
+      final xs = <double>[];
+      for (final (i, c) in n.children.indexed) {
+        final cx = start + widths[i] / 2;
+        xs.add(cx);
+        place(c.entry, cx, row + 1, _Role.descendant);
+        down(c, cx, row + 1);
+        start += widths[i] + _gap;
+      }
+      drop(Offset(x, y(row) + _boxHeight / 2), xs, y(row + 1) - _boxHeight / 2);
     }
 
-    // [from], where the line to the children starts: below [id], or for
-    // the person with a partner, the line joining them.
-    void down(int id, double x, int row, Set<int> path, {Offset? from}) {
-      final children = _children(id, path);
-      if (children.isEmpty) return;
-      final widths = [
-        for (final c in children) downWidth(c.other.id, {...path, c.other.id}),
-      ];
+    // The person's children, each under the couple they were born to: with
+    // one partner all under the line joining them, with more each wife's
+    // under her own line, and those of no partner drawn under the person.
+    final half = (_boxWidth + _gap) / 2;
+    final groups = <(Offset, List<_DownNode>)>[];
+    if (partners.length <= 1) {
+      groups.add((
+        partners.isEmpty ? const Offset(0, _boxHeight / 2) : Offset(half, 0),
+        rootDown.children,
+      ));
+    } else {
+      final byPartner = <int, List<_DownNode>>{};
+      for (final c in rootDown.children) {
+        final parents = {
+          for (final l in _links[c.entry.id] ?? const <NameLinkEntry>[])
+            if (l.relation == 'father' || l.relation == 'mother') l.other.id,
+        };
+        final i = partners.indexWhere((p) => parents.contains(p.id));
+        (byPartner[i] ??= []).add(c);
+      }
+      if (byPartner[-1] case final alone?) {
+        groups.add((const Offset(0, _boxHeight / 2), alone));
+      }
+      for (var i = 0; i < partners.length; i++) {
+        final px = (i + 1) * (_boxWidth + _gap);
+        final Offset anchor;
+        if (i == 0) {
+          anchor = Offset(half, 0);
+        } else {
+          // A later wife joined below the row, under any between.
+          final depth = _boxHeight / 2 + 5.0 * i;
+          lines.add(
+            _Line([
+              const Offset(0, _boxHeight / 2),
+              Offset(0, depth),
+              Offset(px, depth),
+              Offset(px, _boxHeight / 2),
+            ], couple: true),
+          );
+          anchor = Offset(px / 2, depth);
+        }
+        if (byPartner[i] case final children?) groups.add((anchor, children));
+      }
+    }
+    // Each group under its couple where there is room, else beside the one
+    // before; each with its own bar, so the groups' lines stay apart.
+    var right = double.negativeInfinity;
+    final childTop = y(1) - _boxHeight / 2;
+    for (final (k, (anchor, children)) in groups.indexed) {
+      if (children.isEmpty) continue;
+      final widths = [for (final c in children) downWidth(c)];
       final total =
           widths.fold(0.0, (a, b) => a + b) + _gap * (children.length - 1);
-      var start = x - total / 2;
+      var start = math.max(anchor.dx - total / 2, right + _gap);
+      right = start + total;
       final xs = <double>[];
       for (final (i, c) in children.indexed) {
         final cx = start + widths[i] / 2;
         xs.add(cx);
-        boxes.add(_Box(c.other, Offset(cx, y(row + 1)), _Role.descendant));
-        down(c.other.id, cx, row + 1, {...path, c.other.id});
+        place(c.entry, cx, 1, _Role.descendant);
+        down(c, cx, 1);
         start += widths[i] + _gap;
       }
       drop(
-        from ?? Offset(x, y(row) + _boxHeight / 2),
+        anchor,
         xs,
-        y(row + 1) - _boxHeight / 2,
+        childTop,
+        bar: groups.length == 1 ? null : childTop - 8 - 5.0 * k,
       );
     }
 
-    // The person's children under them and their first partner, from the
-    // line between them.
-    final couple = partners.isEmpty ? 0.0 : (_boxWidth + _gap) / 2;
-    down(_root, couple, 0, {
-      _root,
-    }, from: partners.isEmpty ? null : Offset(couple, 0));
+    // Where branches meet: from the parent down to the child drawn
+    // elsewhere.
+    for (final (parent, child) in joins) {
+      final p = at[parent], c = at[child];
+      if (p == null || c == null) continue;
+      final top = c.dy - _boxHeight / 2;
+      final bar = top - 12;
+      lines.add(
+        _Line([
+          Offset(p.dx, p.dy + _boxHeight / 2),
+          Offset(p.dx, bar),
+          Offset(c.dx, bar),
+          Offset(c.dx, top),
+        ]),
+      );
+    }
     return _Layout(boxes, lines);
   }
 
   /// Change what is open and lay the tree out again, keeping the person
-  /// where they were on the screen.
-  void _relayout(VoidCallback change) => setState(() {
-    change();
-    final before = _layout.origin;
-    _layout = _compute();
-    final shift = _layout.origin - before;
-    if (shift != Offset.zero) {
-      _view.value = _view.value.clone()
-        ..translateByDouble(-shift.dx, -shift.dy, 0, 1);
-    }
-  });
-
-  Future<void> _toggle(int id, {required bool up}) async {
-    final open = up ? _openUp : _openDown;
-    if (open.contains(id)) return _relayout(() => open.remove(id));
-    if (!_links.containsKey(id)) {
-      setState(() => _loading.add(id));
-      try {
-        final links = await widget.linksOf(id);
-        if (!mounted) return;
-        _links[id] = links;
-      } catch (_) {
-        if (mounted) setState(() => _loading.remove(id));
-        return;
-      } finally {
-        _loading.remove(id);
+  /// where they were on the screen; then fetch the links of anyone newly
+  /// drawn, to know whether they have more to show.
+  void _relayout(VoidCallback change) {
+    setState(() {
+      change();
+      final before = _layout.origin;
+      _layout = _compute();
+      final shift = _layout.origin - before;
+      if (shift != Offset.zero) {
+        _view.value = _view.value.clone()
+          ..translateByDouble(-shift.dx, -shift.dy, 0, 1);
       }
+    });
+    _prefetch();
+  }
+
+  /// Fetches the links of each ancestor and descendant drawn, so an arrow
+  /// shows only where there is more to open, and a person's children can
+  /// be put under the wife who bore them.
+  void _prefetch() {
+    for (final box in _layout.boxes) {
+      if (box.role != _Role.ancestor && box.role != _Role.descendant) {
+        continue;
+      }
+      final id = box.entry.id;
+      if (_links.containsKey(id) || !_loading.add(id)) continue;
+      widget
+          .linksOf(id)
+          .then(
+            (links) {
+              if (!mounted) return;
+              _loading.remove(id);
+              _relayout(() => _links[id] = links);
+            },
+            onError: (Object _) {
+              if (mounted) setState(() => _loading.remove(id));
+            },
+          );
     }
-    _relayout(() => open.add(id));
+  }
+
+  void _toggle(int id, {required bool up}) {
+    final open = up ? _openUp : _openDown;
+    _relayout(() => open.contains(id) ? open.remove(id) : open.add(id));
   }
 
   /// Put the person in the middle of [viewport].
@@ -430,8 +593,9 @@ class _FamilyTreeState extends State<FamilyTree> {
     );
   }
 
-  /// The arrow on [box]: an ancestor's opens their parents, a child's their
-  /// children; none where they are known to have none.
+  /// The arrow on [box]: an ancestor's opens their parents and their
+  /// brothers and sisters, a child's their children; none until their
+  /// links are known, nor where there is nothing more to show.
   _Toggle? _toggleFor(_Box box) {
     final id = box.entry.id;
     final up = switch (box.role) {
@@ -441,15 +605,21 @@ class _FamilyTreeState extends State<FamilyTree> {
     };
     if (up == null) return null;
     final open = (up ? _openUp : _openDown).contains(id);
-    final known = _links[id];
-    if (known != null &&
-        _of(id, up ? const {'father', 'mother'} : const {'child'}).isEmpty) {
-      return null;
+    if (!open) {
+      if (!_links.containsKey(id)) return null;
+      final drawn = {for (final b in _layout.boxes) b.entry.id};
+      final more = up
+          ? _of(id, const {'father', 'mother'}).isNotEmpty ||
+                _of(id, const {
+                  'sibling',
+                }).any((l) => !drawn.contains(l.other.id))
+          : _of(id, const {'child'}).isNotEmpty;
+      if (!more) return null;
     }
     return _Toggle(
       up: up,
       open: open,
-      loading: _loading.contains(id),
+      loading: false,
       onTap: () => _toggle(id, up: up),
     );
   }
