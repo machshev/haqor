@@ -229,6 +229,7 @@ pub(crate) fn word_entry_at(
     root: &str,
     word: &str,
     prefix: &str,
+    sedra_root: Option<i64>,
     context: Option<(u8, u8, u8, u32)>,
 ) -> Option<(HaqorLexiconEntryText, Option<u32>)> {
     let found = context
@@ -239,11 +240,15 @@ pub(crate) fn word_entry_at(
                 .flatten()
         })
         .or_else(|| {
-            bible
-                .haqor_lexicon_entry(root, word, prefix)
-                .ok()
-                .flatten()
-                .map(|(id, json)| (id, json, None))
+            // A Peshitta word goes by its SEDRA root id: SEDRA spells some
+            // roots alike (ܒܪ son and ܒܪ outside), and only one is the entry's.
+            match sedra_root {
+                Some(key_root) => bible.haqor_lexicon_entry_for_sedra_root(key_root),
+                None => bible.haqor_lexicon_entry(root, word, prefix),
+            }
+            .ok()
+            .flatten()
+            .map(|(id, json)| (id, json, None))
         });
     found.map(|(id, json, lexeme)| {
         let names = bible.haqor_lexicon_names_of(&id).unwrap_or_default();

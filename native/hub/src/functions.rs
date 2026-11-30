@@ -158,6 +158,7 @@ fn word_lexicon(
     root: &str,
     word: &str,
     prefix: &str,
+    sedra_root: Option<i64>,
     tree: Vec<BdbEntry>,
     sedra: Vec<SedraLexemeSummary>,
     context: Option<(u8, u8, u8, u32)>,
@@ -169,7 +170,7 @@ fn word_lexicon(
     Option<u32>,
 ) {
     let Some((entry, lexeme)) =
-        crate::haqor_lexicon::word_entry_at(bible, root, word, prefix, context)
+        crate::haqor_lexicon::word_entry_at(bible, root, word, prefix, sedra_root, context)
     else {
         return (lexicon_rows(bible, root, tree, sedra), None, false, None);
     };
@@ -1171,6 +1172,7 @@ pub async fn get_word_info(bible: SharedBible) {
                             &entry.root,
                             &entry.headword,
                             "",
+                            None,
                             tree,
                             Vec::new(),
                             None,
@@ -1280,6 +1282,7 @@ pub async fn get_word_info(bible: SharedBible) {
                             &first.root,
                             "",
                             "",
+                            Some(first.key_root),
                             bible
                                 .hebrew_bdb_by_syriac_root(&first.root)
                                 .unwrap_or_default(),
@@ -1413,6 +1416,7 @@ pub async fn get_word_info(bible: SharedBible) {
                             &selected,
                             &info.word,
                             info.prefix.as_deref().unwrap_or(""),
+                            None,
                             tree,
                             sedra,
                             match (req.book, req.chapter, req.verse, req.position) {
@@ -1518,6 +1522,7 @@ pub async fn get_word_info(bible: SharedBible) {
                             &lookup,
                             &lookup,
                             "",
+                            None,
                             tree,
                             Vec::new(),
                             None,
