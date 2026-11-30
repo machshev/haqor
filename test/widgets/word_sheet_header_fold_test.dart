@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +22,12 @@ BdbSummary _entry(int i) => BdbSummary(
   homograph: '$i',
 );
 
-Future<void> _pumpSheet(WidgetTester tester, {required int lexemes}) async {
+Future<void> _pumpSheet(
+  WidgetTester tester, {
+  int lexemes = 2,
+  double? width,
+  HaqorLexiconEntryText? haqor,
+}) async {
   SharedPreferences.setMockInitialValues({
     'occurrence_verse_english_only': false,
   });
@@ -28,15 +35,19 @@ Future<void> _pumpSheet(WidgetTester tester, {required int lexemes}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: SizedBox(
-          height: 900,
-          child: WordInfoSheet(
-            word: 'שָׁלוֹם',
-            syriac: false,
-            useEnglishBookNames: true,
-            sendInfoRequest: requests.add,
-            sendOccurrencesRequest: (_) {},
-            sendVerseTextsRequest: (_) {},
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            height: 900,
+            width: width,
+            child: WordInfoSheet(
+              word: 'שָׁלוֹם',
+              syriac: false,
+              useEnglishBookNames: true,
+              sendInfoRequest: requests.add,
+              sendOccurrencesRequest: (_) {},
+              sendVerseTextsRequest: (_) {},
+            ),
           ),
         ),
       ),
@@ -71,8 +82,8 @@ Future<void> _pumpSheet(WidgetTester tester, {required int lexemes}) async {
       form: null,
       roots: const [],
       greekEquivalents: const [],
-      haqorLexicon: null,
-      haqorLexiconCoversWord: false,
+      haqorLexicon: haqor,
+      haqorLexiconCoversWord: haqor != null,
       name: null,
       haqorName: null,
     ).bincodeSerialize(),
@@ -108,4 +119,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(_chip, findsOneWidget);
   });
+
+  testWidgets('a narrow pane puts the gloss under the word', (tester) async {
+    await _pumpSheet(tester, width: 320);
+    final word = tester.getRect(find.text('שָׁלוֹם').first);
+    final gloss = tester.getRect(find.text('peace'));
+    expect(gloss.top, greaterThanOrEqualTo(word.bottom));
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpSheet(tester, width: 800);
+    final wideWord = tester.getRect(find.text('שָׁלוֹם').first);
+    final wideGloss = tester.getRect(find.text('peace'));
+    expect(wideGloss.top, lessThan(wideWord.bottom));
+  });
+
+  testWidgets('scrolling a Haqor entry folds the header', (tester) async {
+    await _pumpSheet(tester, haqor: _haqorEntry(40));
+    expect(_chip, findsOneWidget);
+    await tester.tap(find.text('Words (40)'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(TabBarView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(_chip, findsNothing);
+  });
 }
+
+/// A Haqor entry with [words] words, long enough to scroll its Words tab.
+HaqorLexiconEntryText _haqorEntry(int words) => HaqorLexiconEntryText(
+  id: 'shalam',
+  json: jsonEncode({
+    'id': 'shalam',
+    'root': 'שלם',
+    'status': 'draft',
+    'updated': '2026-11-30',
+    'gloss': 'completeness, peace',
+    'summary': 'Whole, sound, at peace.',
+    'words': [
+      for (var i = 0; i < words; i++)
+        {
+          'lemma': 'שָׁלוֹם',
+          'pos': 'noun',
+          'gloss': 'word $i',
+          'senses': [
+            {'gloss': 'sense $i', 'definition': 'Definition $i.'},
+          ],
+        },
+    ],
+  }),
+  verses: const [],
+  support: '',
+  uses: 0,
+  names: const [],
+);

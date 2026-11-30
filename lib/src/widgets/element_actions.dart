@@ -18,6 +18,8 @@ class ElementActions extends StatelessWidget {
     this.compact = false,
     this.padding = EdgeInsets.zero,
     this.notes = true,
+    this.buttons = true,
+    this.iconsOnly = false,
   });
 
   final ElementRef element;
@@ -29,6 +31,15 @@ class ElementActions extends StatelessWidget {
 
   /// Smaller buttons and notes, for a card among others.
   final bool compact;
+
+  /// Whether the action buttons are shown: left out where a page shows them
+  /// elsewhere, with a second instance showing only the notes.
+  final bool buttons;
+
+  /// Icon buttons with the labels as tooltips, for a header with no room for a
+  /// row of labelled buttons. The buttons then lay out in a [Row], to sit
+  /// among other icons.
+  final bool iconsOnly;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -47,7 +58,7 @@ class ElementActions extends StatelessWidget {
     final notes = this.notes ? hub.notesOn(element) : const <CommentaryNote>[];
     final inStudy = study && hub.isInStudy(element);
     final studyName = hub.studyName?.call();
-    final dense = compact
+    final dense = compact || iconsOnly
         ? const VisualDensity(horizontal: -2, vertical: -3)
         : VisualDensity.compact;
     final buttonStyle = ButtonStyle(
@@ -55,6 +66,70 @@ class ElementActions extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     final english = hub.useEnglishBookNames();
+
+    // One action, labelled or as an icon with its label as the tooltip. The
+    // callback takes the button's own context: sharing anchors its popover
+    // there.
+    Widget action(
+      String id,
+      IconData icon,
+      String label,
+      void Function(BuildContext context) onPressed,
+    ) => Builder(
+      builder: (context) => iconsOnly
+          ? IconButton(
+              key: ValueKey('element-$id-${element.key}'),
+              tooltip: label,
+              style: buttonStyle,
+              iconSize: 20,
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(),
+              onPressed: () => onPressed(context),
+              icon: Icon(icon),
+            )
+          : TextButton.icon(
+              key: ValueKey('element-$id-${element.key}'),
+              style: buttonStyle,
+              onPressed: () => onPressed(context),
+              icon: Icon(icon, size: 18),
+              label: Text(label),
+            ),
+    );
+
+    final actions = [
+      if (study)
+        action(
+          'study',
+          inStudy ? Icons.bookmark : Icons.bookmark_add_outlined,
+          inStudy
+              ? 'In ${studyName ?? 'study'}'
+              : 'Add to ${studyName ?? 'study'}',
+          (_) => hub.toggleStudy(element),
+        ),
+      action(
+        'comment',
+        Icons.add_comment_outlined,
+        'Add commentary',
+        (_) => hub.addCommentary(element),
+      ),
+      if (hub.commentary.notes.isNotEmpty)
+        action(
+          'link',
+          Icons.add_link,
+          'Link to a note',
+          (_) => hub.linkCommentary(element),
+        ),
+      if (isShareable(element)) ...[
+        if (element.knownKind == ElementKind.passage)
+          action('copy', Icons.copy, 'Copy', (_) => copyElement(element)),
+        action(
+          'share',
+          Icons.share,
+          'Share',
+          (context) => shareElement(context, element),
+        ),
+      ],
+    ];
     return Padding(
       key: ValueKey('element-actions-${element.key}'),
       padding: padding,
@@ -62,61 +137,10 @@ class ElementActions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Wrap(
-            spacing: 4,
-            runSpacing: 0,
-            children: [
-              if (study)
-                TextButton.icon(
-                  key: ValueKey('element-study-${element.key}'),
-                  style: buttonStyle,
-                  onPressed: () => hub.toggleStudy(element),
-                  icon: Icon(
-                    inStudy ? Icons.bookmark : Icons.bookmark_add_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    inStudy
-                        ? 'In ${studyName ?? 'study'}'
-                        : 'Add to ${studyName ?? 'study'}',
-                  ),
-                ),
-              TextButton.icon(
-                key: ValueKey('element-comment-${element.key}'),
-                style: buttonStyle,
-                onPressed: () => hub.addCommentary(element),
-                icon: const Icon(Icons.add_comment_outlined, size: 18),
-                label: const Text('Add commentary'),
-              ),
-              if (hub.commentary.notes.isNotEmpty)
-                TextButton.icon(
-                  key: ValueKey('element-link-${element.key}'),
-                  style: buttonStyle,
-                  onPressed: () => hub.linkCommentary(element),
-                  icon: const Icon(Icons.add_link, size: 18),
-                  label: const Text('Link to a note'),
-                ),
-              if (isShareable(element)) ...[
-                if (element.knownKind == ElementKind.passage)
-                  TextButton.icon(
-                    key: ValueKey('element-copy-${element.key}'),
-                    style: buttonStyle,
-                    onPressed: () => copyElement(element),
-                    icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('Copy'),
-                  ),
-                Builder(
-                  builder: (context) => TextButton.icon(
-                    key: ValueKey('element-share-${element.key}'),
-                    style: buttonStyle,
-                    onPressed: () => shareElement(context, element),
-                    icon: const Icon(Icons.share, size: 18),
-                    label: const Text('Share'),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          if (buttons)
+            iconsOnly
+                ? Row(mainAxisSize: MainAxisSize.min, children: actions)
+                : Wrap(spacing: 4, runSpacing: 0, children: actions),
           for (final note in notes)
             CommentaryNoteCard(
               note: note,

@@ -1046,82 +1046,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  if (widget.onToggleStudyBookmark != null) ...[
-                    _studyBookmarkMenu(info),
-                    const SizedBox(width: 8),
-                  ],
-                  if (_adminMode) ...[
-                    if (!widget.syriac && widget.bdbId == null) ...[
-                      IconButton(
-                        onPressed: () => _openLexiconEditor(info),
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: 'Edit this lexicon override',
-                        iconSize: 20,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    IssueReportButton(
-                      source: 'word_info',
-                      contextData: _issueContext(info),
-                      tooltip: 'Log an issue or idea about this word',
-                      iconSize: 20,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  if (info.gloss.isNotEmpty)
-                    Expanded(
-                      child: Text(
-                        info.gloss,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        info.word,
-                        style: TextStyle(
-                          fontFamily: 'Noto Serif Hebrew',
-                          fontFamilyFallback: const ['Cardo'],
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                        textDirection: TextDirection.rtl,
-                      ),
-                      if (info.roots.length > 1)
-                        _rootSelector(context, info)
-                      else if (info.root.isNotEmpty)
-                        Text(
-                          info.root,
-                          style: TextStyle(
-                            fontFamily: 'Noto Serif Hebrew',
-                            fontFamilyFallback: const ['Cardo'],
-                            fontSize: 13,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          textDirection: TextDirection.rtl,
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+              _titleRow(context, info),
               _collapsibleHeaderDetails(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1153,20 +1078,12 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                       ],
                     ),
                     ?_senseLine(context, info),
-                    // Commentary on its root (or, with none, this form); the
-                    // study bookmark is the menu above.
+                    // The notes on its root; their buttons are in the title row.
                     ElementActions(
-                      element: ElementRef.studyWord(
-                        _studyWord(
-                          info,
-                          info.root.isEmpty
-                              ? StudyWordKind.form
-                              : StudyWordKind.root,
-                        ),
-                      ),
+                      element: _commentaryElement(info),
                       study: false,
                       compact: true,
-                      padding: const EdgeInsets.only(top: 4),
+                      buttons: false,
                     ),
                   ],
                 ),
@@ -1197,6 +1114,125 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     );
   }
 
+  /// What commentary in the header is written on: the word's root, or with
+  /// none, this form. The study bookmark is the header's own menu.
+  ElementRef _commentaryElement(WordInfo info) => ElementRef.studyWord(
+    _studyWord(
+      info,
+      info.root.isEmpty ? StudyWordKind.form : StudyWordKind.root,
+    ),
+  );
+
+  /// The word, its root and its gloss, with the header's icon buttons.
+  ///
+  /// The gloss sits beside the word where there is room. In a narrow pane it
+  /// would be squeezed between the icons and the word to a word a line, so it
+  /// takes its own line under them instead.
+  Widget _titleRow(BuildContext context, WordInfo info) {
+    final theme = Theme.of(context);
+    final icons = <Widget>[
+      if (widget.onToggleStudyBookmark != null) _studyBookmarkMenu(info),
+      if (_adminMode) ...[
+        if (!widget.syriac && widget.bdbId == null)
+          IconButton(
+            onPressed: () => _openLexiconEditor(info),
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit this lexicon override',
+            iconSize: 20,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(),
+          ),
+        IssueReportButton(
+          source: 'word_info',
+          contextData: _issueContext(info),
+          tooltip: 'Log an issue or idea about this word',
+          iconSize: 20,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.all(4),
+          constraints: const BoxConstraints(),
+        ),
+      ],
+      ElementActions(
+        element: _commentaryElement(info),
+        study: false,
+        notes: false,
+        iconsOnly: true,
+      ),
+    ];
+    final gloss = info.gloss.isEmpty
+        ? null
+        : Text(
+            info.gloss,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontStyle: FontStyle.italic,
+            ),
+          );
+    final word = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          info.word,
+          style: TextStyle(
+            fontFamily: 'Noto Serif Hebrew',
+            fontFamilyFallback: const ['Cardo'],
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.onSurface,
+          ),
+          textDirection: TextDirection.rtl,
+        ),
+        if (info.roots.length > 1)
+          _rootSelector(context, info)
+        else if (info.root.isNotEmpty)
+          Text(
+            info.root,
+            style: TextStyle(
+              fontFamily: 'Noto Serif Hebrew',
+              fontFamilyFallback: const ['Cardo'],
+              fontSize: 13,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            textDirection: TextDirection.rtl,
+          ),
+      ],
+    );
+    final iconWrap = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 2,
+      children: icons,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 480) {
+          return Row(
+            children: [
+              iconWrap,
+              const SizedBox(width: 8),
+              Expanded(child: gloss ?? const SizedBox.shrink()),
+              const SizedBox(width: 12),
+              word,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: iconWrap),
+                const SizedBox(width: 12),
+                word,
+              ],
+            ),
+            ?gloss,
+          ],
+        );
+      },
+    );
+  }
+
   /// The header rows below the word and its gloss, folded away while
   /// [_headerCollapsed] so the open tab gets their room.
   Widget _collapsibleHeaderDetails(Widget details) => ClipRect(
@@ -1217,9 +1253,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   /// and so on: it folds only when it would still scroll by more than the
   /// rows' own height.
   bool _onTabScroll(ScrollNotification n) {
-    // The tab pager's own horizontal scroll, and nested scrollers inside a
-    // tab, are not the tab's list.
-    if (n.metrics.axis != Axis.vertical || n.depth != 1) return false;
+    // The tab pagers' horizontal scrolls are not lists. Vertical lists at any
+    // depth are: a Haqor entry scrolls in its own nested tabs.
+    if (n.metrics.axis != Axis.vertical) return false;
     final pixels = n.metrics.pixels;
     if (_headerCollapsed) {
       final pulledDown = n is OverscrollNotification && n.overscroll < 0;
