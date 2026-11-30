@@ -25,6 +25,33 @@ String _json(String id, String root, String gloss, String status) =>
 }
 ''';
 
+/// The entries' evidence counted: amar's is weak (no verse fixes its
+/// meaning) and the most to check, ashar's strong and the least, changed's
+/// mixed (no cognates either way).
+const _support = <String, List<Map<String, dynamic>>>{
+  'amar': [
+    {
+      'cited': 9,
+      'defining': 0,
+      'cognates': {'balance': 1},
+    },
+  ],
+  'ashar': [
+    {
+      'cited': 1,
+      'defining': 1,
+      'cognates': {'balance': 1},
+    },
+  ],
+  'changed': [
+    {
+      'cited': 4,
+      'defining': 2,
+      'cognates': {'balance': 0},
+    },
+  ],
+};
+
 /// Serves three entries (one draft, one signed off, one changed since its
 /// sign-off) and records what is saved.
 class _FakeStore extends HaqorLexiconStore {
@@ -80,6 +107,7 @@ class _FakeStore extends HaqorLexiconStore {
                   as Map<String, dynamic>,
           verses: const {},
           uses: const {'amar': 5000, 'changed': 1000}[id] ?? 100,
+          support: _support[id]!,
           names: includeName && id == 'changed' ? [_shifrah()] : const [],
         ),
       if (includeName) _shifrah(),
@@ -354,6 +382,80 @@ void main() {
     expect(top('amar'), lessThan(top('ashar')));
     expect(top('ashar'), lessThan(top('changed')));
     expect(find.textContaining('5000 uses'), findsNothing);
+  });
+
+  testWidgets('filters by evidence and size, and sorts quickest first', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeStore());
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
+    await tester.pumpAndSettle();
+    double top(String id) => tester.getTopLeft(_listed(id)).dy;
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-sort-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quickest to review').last);
+    await tester.pumpAndSettle();
+    expect(top('ashar'), lessThan(top('changed')));
+    expect(top('changed'), lessThan(top('amar')));
+    expect(find.textContaining('0 words, strong'), findsOneWidget);
+
+    for (final (label, id) in [
+      ('Strong', 'ashar'),
+      ('Mixed', 'changed'),
+      ('Weak', 'amar'),
+    ]) {
+      await tester.tap(find.byKey(const ValueKey('lexicon-evidence')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(_listed(id), findsOneWidget, reason: label);
+      expect(
+        find.byKey(const ValueKey('lexicon-review-count')),
+        findsOneWidget,
+      );
+      expect(find.text('1 of 3 entries'), findsOneWidget, reason: label);
+    }
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-evidence')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Any evidence').last);
+    await tester.pumpAndSettle();
+    // None of the fake entries has words, so each counts as small.
+    await tester.tap(find.byKey(const ValueKey('lexicon-size')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5+ words').last);
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 3 entries'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lexicon-size')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 word').last);
+    await tester.pumpAndSettle();
+    expect(find.text('3 of 3 entries'), findsOneWidget);
+  });
+
+  test('counts an entry\'s words and judges its evidence', () {
+    LexiconEntryDraft draft(List<Map<String, dynamic>> support) =>
+        LexiconEntryDraft(
+          id: 'x',
+          data: {
+            'words': [{}, {}],
+          },
+          verses: const {},
+          support: support,
+        );
+    Map<String, dynamic> word(int defining, int balance) => {
+      'cited': 3,
+      'defining': defining,
+      'cognates': {'balance': balance},
+    };
+    expect(draft(const []).wordCount, 2);
+    expect(draft(const []).evidence, LexiconEvidence.unknown);
+    expect(draft([word(1, 1), word(2, 2)]).evidence, LexiconEvidence.strong);
+    expect(draft([word(1, 1), word(2, 0)]).evidence, LexiconEvidence.mixed);
+    expect(draft([word(1, 1), word(0, 2)]).evidence, LexiconEvidence.weak);
+    expect(draft([word(1, -1), word(1, 2)]).evidence, LexiconEvidence.weak);
+    expect(draft([word(1, 1), word(1, 1)]).citedVerses, 6);
   });
 
   testWidgets('counts the entries the filters leave, and narrows them', (

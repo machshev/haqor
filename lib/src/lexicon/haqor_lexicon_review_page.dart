@@ -88,8 +88,48 @@ enum _ShowOnly {
   };
 }
 
+/// How much there is to review in an entry: its words (a name entry counts
+/// as one).
+enum _SizeFilter {
+  any('Any size'),
+  one('1 word'),
+  few('2–4 words'),
+  many('5+ words');
+
+  const _SizeFilter(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) {
+    final words = entry.isName ? 1 : entry.wordCount;
+    return switch (this) {
+      any => true,
+      one => words <= 1,
+      few => words >= 2 && words <= 4,
+      many => words >= 5,
+    };
+  }
+}
+
+enum _EvidenceFilter {
+  any('Any evidence'),
+  strong('Strong'),
+  mixed('Mixed'),
+  weak('Weak');
+
+  const _EvidenceFilter(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) => switch (this) {
+    any => true,
+    strong => entry.evidence == LexiconEvidence.strong,
+    mixed => entry.evidence == LexiconEvidence.mixed,
+    weak => entry.evidence == LexiconEvidence.weak,
+  };
+}
+
 enum _SortOrder {
   uses('Most used'),
+  quickest('Quickest to review'),
   alphabetical('Alphabetical'),
   created('Date created'),
   updated('Last updated');
@@ -122,6 +162,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   _ListFilter? _filter;
   _EntryTypeFilter _entryType = _EntryTypeFilter.all;
   _ShowOnly _showOnly = _ShowOnly.any;
+  _SizeFilter _size = _SizeFilter.any;
+  _EvidenceFilter _evidence = _EvidenceFilter.any;
   _SortOrder _sortOrder = _SortOrder.uses;
   String _query = '';
   final TextEditingController _searchController = TextEditingController();
@@ -257,11 +299,19 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
         if (filter.shows(e) &&
             _entryType.shows(e) &&
             _showOnly.shows(e) &&
+            _size.shows(e) &&
+            _evidence.shows(e) &&
             (query.isEmpty || _matches(e, query)))
           (i, e),
     ];
     entries.sort((a, b) {
       if (_sortOrder == _SortOrder.uses) {
+        final usesOrder = b.$2.uses.compareTo(a.$2.uses);
+        if (usesOrder != 0) return usesOrder;
+      } else if (_sortOrder == _SortOrder.quickest) {
+        final quickOrder = _effort(a.$2).compareTo(_effort(b.$2));
+        if (quickOrder != 0) return quickOrder;
+        // Of two as quick, the more used first.
         final usesOrder = b.$2.uses.compareTo(a.$2.uses);
         if (usesOrder != 0) return usesOrder;
       } else if (_sortOrder != _SortOrder.alphabetical) {
@@ -275,6 +325,14 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     });
     return entries;
   }
+
+  /// A rough measure of the work in reviewing [entry]: its words, the
+  /// verses they cite to check, and a weak case to weigh, which takes longer.
+  /// A name entry counts as one word.
+  static int _effort(LexiconEntryDraft entry) =>
+      10 * (entry.isName ? 1 : entry.wordCount) +
+      entry.citedVerses +
+      (entry.evidence == LexiconEvidence.weak ? 10 : 0);
 
   void _keepSelectionVisible() {
     final review = _review;
@@ -913,6 +971,56 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                 },
               ),
               const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<_SizeFilter>(
+                      key: const ValueKey('lexicon-size'),
+                      initialValue: _size,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: 'Words'),
+                      items: [
+                        for (final size in _SizeFilter.values)
+                          DropdownMenuItem(
+                            value: size,
+                            child: Text(size.label),
+                          ),
+                      ],
+                      onChanged: (size) {
+                        if (size != null) {
+                          setState(() => _size = size);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<_EvidenceFilter>(
+                      key: const ValueKey('lexicon-evidence'),
+                      initialValue: _evidence,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: 'Evidence'),
+                      items: [
+                        for (final evidence in _EvidenceFilter.values)
+                          DropdownMenuItem(
+                            value: evidence,
+                            child: Text(evidence.label),
+                          ),
+                      ],
+                      onChanged: (evidence) {
+                        if (evidence != null) {
+                          setState(() => _evidence = evidence);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               DropdownButtonFormField<_SortOrder>(
                 key: const ValueKey('lexicon-sort-order'),
                 initialValue: _sortOrder,
@@ -952,7 +1060,9 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                       _filter == _ListFilter.toReview &&
                               _query.isEmpty &&
                               _entryType == _EntryTypeFilter.all &&
-                              _showOnly == _ShowOnly.any
+                              _showOnly == _ShowOnly.any &&
+                              _size == _SizeFilter.any &&
+                              _evidence == _EvidenceFilter.any
                           ? 'Every entry is signed off.'
                           : 'No entries match.',
                       textAlign: TextAlign.center,
@@ -1029,7 +1139,13 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       ),
       subtitle: Text(
         '${entry.id}${entry.dirty ? ' •' : ''} · '
-        '${_sortOrder == _SortOrder.uses ? '${entry.uses} uses · ' : ''}'
+        '${switch (_sortOrder) {
+          _SortOrder.uses => '${entry.uses} uses · ',
+          _SortOrder.quickest when !entry.isName => '${entry.wordCount} '
+              '${entry.wordCount == 1 ? 'word' : 'words'}'
+              '${entry.evidence == LexiconEvidence.unknown ? '' : ', ${entry.evidence.name}'} · ',
+          _ => '',
+        }}'
         '${(entry.data['gloss'] as String?) ?? ''}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,

@@ -234,9 +234,9 @@ pub(crate) fn word_entry_at(
     })
 }
 
-/// The list can be shown and searched without calculating every entry's
-/// evidence or fetching every cited verse; only its uses are counted, so it
-/// can be sorted by them.
+/// The list can be shown and searched without fetching every cited verse;
+/// its uses and evidence are counted (cheap: the whole lexicon in a fraction
+/// of a second), so it can be sorted and filtered by them.
 fn index(
     bible: &Bible,
     dir: &Path,
@@ -245,10 +245,10 @@ fn index(
         .into_iter()
         .map(|(id, json)| HaqorLexiconEntryText {
             uses: uses(bible, &json),
+            support: haqor_lexicon::entry_support_json(bible, &json).unwrap_or_default(),
             id,
             json,
             verses: Vec::new(),
-            support: String::new(),
             names: Vec::new(),
         })
         .collect();
@@ -506,10 +506,11 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
                         if entry_id.is_empty() {
                             HaqorLexiconEntryText {
                                 uses: uses(&bible, &json),
+                                support: haqor_lexicon::entry_support_json(&bible, &json)
+                                    .unwrap_or_default(),
                                 id,
                                 json: decorated,
                                 verses: Vec::new(),
-                                support: String::new(),
                                 names: Vec::new(),
                             }
                         } else {

@@ -113,6 +113,35 @@ class LexiconEntryDraft {
   /// Whether it has unsaved changes.
   bool dirty = false;
 
+  /// How many words a root's entry has; a name entry has none.
+  int get wordCount => switch (data['words']) {
+    final List<dynamic> words => words.length,
+    _ => 0,
+  };
+
+  /// The verses its words cite, counted once per word (from [support]).
+  int get citedVerses => support.fold(
+    0,
+    (sum, word) => sum + ((word['cited'] as num?)?.toInt() ?? 0),
+  );
+
+  /// How well its words' meanings are supported, judged from [support] as
+  /// the entry was read.
+  LexiconEvidence get evidence {
+    if (support.isEmpty) return LexiconEvidence.unknown;
+    var strong = true;
+    for (final word in support) {
+      final defining = (word['defining'] as num?)?.toInt() ?? 0;
+      final cognates = word['cognates'];
+      final balance = cognates is Map
+          ? (cognates['balance'] as num?)?.toInt() ?? 0
+          : 0;
+      if (defining == 0 || balance < 0) return LexiconEvidence.weak;
+      if (balance == 0) strong = false;
+    }
+    return strong ? LexiconEvidence.strong : LexiconEvidence.mixed;
+  }
+
   /// Where the entry stands in review: a draft, signed off, or signed off
   /// and changed since (`updated` later than the `reviewed` date).
   LexiconSignOff get signOff {
@@ -316,6 +345,24 @@ List<Map<String, dynamic>> _support(String json) {
     for (final word in decoded)
       if (word is Map<String, dynamic>) word,
   ];
+}
+
+/// How well an entry's words are supported, over all its words.
+enum LexiconEvidence {
+  /// Every word has a verse fixing its meaning and cognates on balance
+  /// sharing it.
+  strong,
+
+  /// Every word has a verse fixing its meaning and no cognates against it,
+  /// but some have none for it either.
+  mixed,
+
+  /// Some word has no verse fixing its meaning, or cognates on balance
+  /// against it.
+  weak,
+
+  /// Not counted: a name entry, or one whose evidence was not sent.
+  unknown,
 }
 
 /// Where a lexicon entry stands in review.
