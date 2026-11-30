@@ -161,6 +161,11 @@ const Map<String, String> _stemNames = {
   'eshtaphal': 'Eshtaphal',
   'palpel': 'Palpel',
   'ethpalpal': 'Ethpalpal',
+  'paiel': 'Paiel',
+  'parel': 'Parel',
+  'ethpali': 'Ethpali',
+  'taphel': 'Taphel',
+  'ethaphal': 'Ethaphal',
   'ithpolel': 'Ithpolel',
 };
 
