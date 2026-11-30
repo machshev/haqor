@@ -1289,6 +1289,20 @@ pub struct LineKinEntry {
     pub flag: String,
     /// The index in [`LineOfChrist::line`] of the one they are linked to.
     pub generation: u32,
+    /// As [`PersonListEntry::sort`]: `man`, `woman`, `people` or `other`.
+    pub sort: String,
+    /// Their parents as the records give them, fathers first.
+    pub parent_ids: Vec<u32>,
+}
+
+/// One generation of [`LineOfChrist::line`].
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct LinePersonEntry {
+    pub person: NameSummaryEntry,
+    /// As [`PersonListEntry::sort`].
+    pub sort: String,
+    /// Their parents as the records give them, fathers first.
+    pub parent_ids: Vec<u32>,
 }
 
 /// Reply to [`GetLineOfChrist`]: Adam first and Jesus last, each the child
@@ -1297,7 +1311,7 @@ pub struct LineKinEntry {
 #[derive(Debug, Serialize, RustSignal)]
 pub struct LineOfChrist {
     pub request_id: u32,
-    pub line: Vec<NameSummaryEntry>,
+    pub line: Vec<LinePersonEntry>,
     pub kin: Vec<LineKinEntry>,
 }
 

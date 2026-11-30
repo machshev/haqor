@@ -22,10 +22,10 @@ use crate::signals::{
     BibleEventEntry, BibleEvents, ChapterPeople, ChapterPersonEntry, ChapterPlaceEntry,
     ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, GetBibleEvents, GetChapterPeople,
     GetChapterPlaces, GetJourneys, GetLineOfChrist, GetNameEntity, GetPeople, GetPlaces,
-    JourneyEntry, JourneyStopEntry, Journeys, LineKinEntry, LineOfChrist, NameEntityInfo,
-    NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry, NameVerse, People,
-    PersonListEntry, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places,
-    SenseChoice, WordSenseEntry,
+    JourneyEntry, JourneyStopEntry, Journeys, LineKinEntry, LineOfChrist, LinePersonEntry,
+    NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry, NameVerse,
+    People, PersonListEntry, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry,
+    Places, SenseChoice, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -2754,7 +2754,14 @@ pub async fn get_line_of_christ(bible: SharedBible) {
         let (line, kin) = line.map(|l| (l.line, l.kin)).unwrap_or_default();
         LineOfChrist {
             request_id: req.request_id,
-            line: line.into_iter().map(name_summary_entry).collect(),
+            line: line
+                .into_iter()
+                .map(|p| LinePersonEntry {
+                    person: name_summary_entry(p.person),
+                    sort: p.sort.as_str().to_string(),
+                    parent_ids: p.parents,
+                })
+                .collect(),
             kin: kin
                 .into_iter()
                 .map(|k| LineKinEntry {
@@ -2762,6 +2769,8 @@ pub async fn get_line_of_christ(bible: SharedBible) {
                     relation: k.relation,
                     flag: k.flag,
                     generation: k.generation as u32,
+                    sort: k.sort.as_str().to_string(),
+                    parent_ids: k.parents,
                 })
                 .collect(),
         }

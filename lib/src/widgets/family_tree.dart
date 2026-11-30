@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../bindings/bindings.dart';
+import '../person_sorts.dart';
 
 /// A person's links, fetched when their branch of a [FamilyTree] opens.
 typedef FamilyLinks = Future<List<NameLinkEntry>> Function(int id);
@@ -27,7 +28,12 @@ class FamilyTree extends StatefulWidget {
     required this.links,
     required this.linksOf,
     required this.onOpen,
+    this.sortOf,
   });
+
+  /// Whether each person is a man or a woman, to colour their box; by
+  /// default [PersonSorts], fetched once.
+  final String? Function(int id)? sortOf;
 
   /// The relations the tree draws: the rest are listed apart.
   static const shows = {'father', 'mother', 'child', 'partner', 'sibling'};
@@ -55,7 +61,9 @@ const _rowPitch = 112.0;
 /// Round the drawing.
 const _margin = 32.0;
 
-enum _Role { person, ancestor, descendant, sibling, partner }
+/// [_Role.line]: one on the line of Christ, marked like the person of a
+/// family tree but opening their page.
+enum _Role { person, ancestor, descendant, sibling, partner, line }
 
 class _Box {
   const _Box(this.entry, this.center, this.role);
@@ -132,6 +140,7 @@ class _FamilyTreeState extends State<FamilyTree> {
   void initState() {
     super.initState();
     _links[widget.person.id] = widget.links;
+    if (widget.sortOf == null) PersonSorts.instance.ensure();
     _layout = _compute();
     _prefetch();
   }
@@ -521,11 +530,9 @@ class _FamilyTreeState extends State<FamilyTree> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final layout = _layout;
-    return LayoutBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.sortOf == null ? PersonSorts.instance : _never,
+    builder: (context, _) => LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.biggest;
         if (!_centred && viewport.isFinite) {
@@ -535,47 +542,22 @@ class _FamilyTreeState extends State<FamilyTree> {
         return Stack(
           children: [
             Positioned.fill(
-              child: InteractiveViewer(
+              child: _treeCanvas(
+                context,
                 key: const ValueKey('family-tree'),
-                transformationController: _view,
-                constrained: false,
-                boundaryMargin: const EdgeInsets.all(double.infinity),
-                minScale: 0.3,
-                maxScale: 2.5,
-                child: SizedBox.fromSize(
-                  size: layout.size,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _LinesPainter(
-                            lines: layout.lines,
-                            origin: layout.origin,
-                            line: scheme.outline,
-                            couple: scheme.primary,
-                          ),
-                        ),
-                      ),
-                      for (final box in layout.boxes)
-                        Positioned(
-                          left:
-                              layout.origin.dx + box.center.dx - _boxWidth / 2,
-                          top:
-                              layout.origin.dy + box.center.dy - _boxHeight / 2,
-                          width: _boxWidth,
-                          height: _boxHeight,
-                          child: _PersonBox(
-                            box: box,
-                            toggle: _toggleFor(box),
-                            onOpen: box.role == _Role.person
-                                ? null
-                                : () => widget.onOpen(box.entry),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                layout: _layout,
+                view: _view,
+                sortOf: widget.sortOf ?? PersonSorts.instance.of,
+                toggleFor: _toggleFor,
+                onOpen: (box) => box.role == _Role.person
+                    ? null
+                    : () => widget.onOpen(box.entry),
               ),
+            ),
+            const PositionedDirectional(
+              start: 8,
+              bottom: 8,
+              child: FamilyLegend(),
             ),
             PositionedDirectional(
               top: 4,
@@ -590,8 +572,8 @@ class _FamilyTreeState extends State<FamilyTree> {
           ],
         );
       },
-    );
-  }
+    ),
+  );
 
   /// The arrow on [box]: an ancestor's opens their parents and their
   /// brothers and sisters, a child's their children; none until their
@@ -625,6 +607,109 @@ class _FamilyTreeState extends State<FamilyTree> {
   }
 }
 
+/// A listenable that never changes, for a tree given its own sorts.
+final _never = ValueNotifier<int>(0);
+
+/// The pannable, zoomable drawing of a laid-out tree: its lines, then a box
+/// for each person, coloured by [sortOf].
+Widget _treeCanvas(
+  BuildContext context, {
+  required Key key,
+  required _Layout layout,
+  required TransformationController view,
+  required String? Function(int id) sortOf,
+  _Toggle? Function(_Box box)? toggleFor,
+  required VoidCallback? Function(_Box box) onOpen,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return InteractiveViewer(
+    key: key,
+    transformationController: view,
+    constrained: false,
+    boundaryMargin: const EdgeInsets.all(double.infinity),
+    minScale: 0.1,
+    maxScale: 2.5,
+    child: SizedBox.fromSize(
+      size: layout.size,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _LinesPainter(
+                lines: layout.lines,
+                origin: layout.origin,
+                line: scheme.outline,
+                couple: scheme.primary,
+              ),
+            ),
+          ),
+          for (final box in layout.boxes)
+            Positioned(
+              left: layout.origin.dx + box.center.dx - _boxWidth / 2,
+              top: layout.origin.dy + box.center.dy - _boxHeight / 2,
+              width: _boxWidth,
+              height: _boxHeight,
+              child: _PersonBox(
+                box: box,
+                sort: sortOf(box.entry.id),
+                toggle: toggleFor?.call(box),
+                onOpen: onOpen(box),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The hue a man's or a woman's box is tinted with; none for others.
+Color? personSortHue(String? sort) => switch (sort) {
+  'man' => const Color(0xFF3F7FD9),
+  'woman' => const Color(0xFFD9467F),
+  _ => null,
+};
+
+/// What the colours of a family tree's boxes mean.
+class FamilyLegend extends StatelessWidget {
+  const FamilyLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget item(String sort, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: personSortHue(sort)!.withValues(alpha: .35),
+            border: Border.all(color: personSortHue(sort)!),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: theme.textTheme.labelSmall),
+      ],
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: .9),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            item('man', 'Men'),
+            const SizedBox(width: 10),
+            item('woman', 'Women'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Toggle {
   const _Toggle({
     required this.up,
@@ -640,9 +725,17 @@ class _Toggle {
 }
 
 class _PersonBox extends StatelessWidget {
-  const _PersonBox({required this.box, required this.toggle, this.onOpen});
+  const _PersonBox({
+    required this.box,
+    required this.toggle,
+    this.sort,
+    this.onOpen,
+  });
 
   final _Box box;
+
+  /// `man`, `woman` or other, as [PersonListEntry.sort]: the tint.
+  final String? sort;
   final _Toggle? toggle;
   final VoidCallback? onOpen;
 
@@ -651,16 +744,27 @@ class _PersonBox extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final person = box.role == _Role.person;
+    final marked = person || box.role == _Role.line;
     final entry = box.entry;
     final t = toggle;
+    final hue = personSortHue(sort);
     return Material(
       key: ValueKey(person ? 'family-person' : 'family-open-${entry.id}'),
-      color: person ? scheme.secondaryContainer : scheme.surfaceContainerLow,
+      color: hue != null
+          ? Color.alphaBlend(
+              hue.withValues(alpha: person ? .3 : .16),
+              scheme.surfaceContainerLow,
+            )
+          : person
+          ? scheme.secondaryContainer
+          : scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
-          color: person ? scheme.secondary : scheme.outlineVariant,
-          width: person ? 2 : 1,
+          color: marked
+              ? scheme.secondary
+              : hue?.withValues(alpha: .6) ?? scheme.outlineVariant,
+          width: marked ? 2.5 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -775,4 +879,297 @@ class _LinesPainter extends CustomPainter {
       old.origin != origin ||
       old.line != line ||
       old.couple != couple;
+}
+
+/// The line from Adam to Christ drawn as a family tree, a generation to a
+/// row, Adam at the top and the line straight down the middle: each one on
+/// it with their wives to the right, joined to them, and below them their
+/// children, the one on the line under them and the others to the left,
+/// each hung from the couple who bore them. Brothers and sisters the
+/// records give stand with them; parents off the line stand beside the
+/// parent on it. Boxes are coloured by man and woman.
+class LineOfChristTree extends StatefulWidget {
+  const LineOfChristTree({
+    super.key,
+    required this.line,
+    required this.onOpen,
+    this.flagLabel,
+    this.focus,
+  });
+
+  final LineOfChrist line;
+  final ValueChanged<NameSummaryEntry> onOpen;
+
+  /// A link's flag in words (`by creation`), shown before a description.
+  final String? Function(String flag)? flagLabel;
+
+  /// The one to bring into view, by id: changing it moves the view.
+  final int? focus;
+
+  @override
+  State<LineOfChristTree> createState() => _LineOfChristTreeState();
+}
+
+class _LineOfChristTreeState extends State<LineOfChristTree> {
+  final _view = TransformationController();
+  final _sorts = <int, String>{};
+  late _Layout _layout = _compute();
+  Size _viewport = Size.zero;
+  bool _placed = false;
+
+  @override
+  void didUpdateWidget(LineOfChristTree old) {
+    super.didUpdateWidget(old);
+    if (old.line != widget.line) _layout = _compute();
+    final focus = widget.focus;
+    if (focus != null && focus != old.focus) _bringIntoView(focus);
+  }
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
+
+  _Layout _compute() {
+    final data = widget.line;
+    final line = data.line;
+    final n = line.length;
+    final boxes = <_Box>[];
+    final lines = <_Line>[];
+    double y(int row) => row * _rowPitch;
+    const pitch = _boxWidth + _gap;
+    _sorts
+      ..clear()
+      ..addAll({for (final p in line) p.person.id: p.sort})
+      ..addAll({for (final k in data.kin) k.person.id: k.sort});
+
+    NameSummaryEntry shown(LineKinEntry k) {
+      final flag = widget.flagLabel?.call(k.flag);
+      if (flag == null) return k.person;
+      return k.person.copyWith(
+        description: [
+          '($flag)',
+          if (k.person.description.isNotEmpty) k.person.description,
+        ].join(' '),
+      );
+    }
+
+    // Who stands where: wives by generation, those above Adam, and the
+    // others of each row (the row after the last for any child of his).
+    final partners = List.generate(n, (_) => <LineKinEntry>[]);
+    final others = List.generate(n + 1, (_) => <LineKinEntry>[]);
+    final above = <LineKinEntry>[];
+    for (final k in data.kin) {
+      final g = k.generation;
+      switch (k.relation) {
+        case 'partner':
+          partners[g].add(k);
+        case 'father' || 'mother':
+          if (g == 0) {
+            above.add(k);
+          } else {
+            partners[g - 1].add(k);
+          }
+        case 'child':
+          others[g + 1].add(k);
+        default:
+          others[g].add(k);
+      }
+    }
+
+    void drop(Offset from, List<double> xs, double childTop, {double? bar}) {
+      if (xs.isEmpty) return;
+      final barY = bar ?? childTop - (_rowPitch - _boxHeight) / 2;
+      lines.add(_Line([from, Offset(from.dx, barY)]));
+      final left = math.min(from.dx, xs.reduce(math.min));
+      final right = math.max(from.dx, xs.reduce(math.max));
+      if (right > left) {
+        lines.add(_Line([Offset(left, barY), Offset(right, barY)]));
+      }
+      for (final x in xs) {
+        lines.add(_Line([Offset(x, barY), Offset(x, childTop)]));
+      }
+    }
+
+    // Above Adam: his maker, side by side if more than one.
+    if (above.isNotEmpty) {
+      final xs = [
+        for (var i = 0; i < above.length; i++)
+          (i - (above.length - 1) / 2) * pitch,
+      ];
+      for (final (i, k) in above.indexed) {
+        boxes.add(_Box(shown(k), Offset(xs[i], y(-1)), _Role.ancestor));
+      }
+      if (above.length >= 2) {
+        lines.add(
+          _Line([
+            Offset(xs.first + _boxWidth / 2, y(-1)),
+            Offset(xs.last - _boxWidth / 2, y(-1)),
+          ], couple: true),
+        );
+      }
+      drop(
+        Offset(
+          xs.length >= 2 ? 0 : xs.single,
+          above.length >= 2 ? y(-1) : y(-1) + _boxHeight / 2,
+        ),
+        const [0],
+        -_boxHeight / 2,
+      );
+    }
+
+    for (var r = 0; r <= n; r++) {
+      final spine = r < n ? line[r] : null;
+      if (spine != null) {
+        boxes.add(_Box(spine.person, Offset(0, y(r)), _Role.line));
+        // Wives to the right: the first beside him, the others joined below
+        // the row, under any between.
+        for (final (j, k) in partners[r].indexed) {
+          final px = (j + 1) * pitch;
+          boxes.add(_Box(shown(k), Offset(px, y(r)), _Role.partner));
+          if (j == 0) {
+            lines.add(
+              _Line([
+                Offset(_boxWidth / 2, y(r)),
+                Offset(px - _boxWidth / 2, y(r)),
+              ], couple: true),
+            );
+          } else {
+            final depth = y(r) + _boxHeight / 2 + 5.0 * j;
+            lines.add(
+              _Line([
+                Offset(0, y(r) + _boxHeight / 2),
+                Offset(0, depth),
+                Offset(px, depth),
+                Offset(px, y(r) + _boxHeight / 2),
+              ], couple: true),
+            );
+          }
+        }
+      }
+      if (r == 0) {
+        // Adam's brothers and sisters, if any were recorded.
+        for (final (i, k) in others[0].indexed) {
+          boxes.add(_Box(shown(k), Offset(-(i + 1) * pitch, 0), _Role.sibling));
+        }
+        continue;
+      }
+      // This row's children of the one above, by the wife who bore them.
+      final wives = partners[r - 1];
+      int groupOf(List<int> parents) =>
+          wives.indexWhere((w) => parents.contains(w.person.id));
+      final spineGroup = spine == null ? null : groupOf(spine.parentIds);
+      final rest = [...others[r]];
+      // Those of the line's own mother nearest it, then by wife.
+      int order(LineKinEntry k) {
+        final g = groupOf(k.parentIds);
+        return g == spineGroup ? -2 : g;
+      }
+
+      final ranked = [for (final (i, k) in rest.indexed) (i, order(k), k)]
+        ..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : a.$1 - b.$1);
+      final groups = <int, List<double>>{};
+      if (spine != null) groups[spineGroup!] = [0];
+      final firstLeft = spine == null ? 0 : 1;
+      for (final (i, (_, _, k)) in ranked.indexed) {
+        final x = -(i + firstLeft) * pitch;
+        boxes.add(_Box(shown(k), Offset(x, y(r)), _Role.sibling));
+        (groups[groupOf(k.parentIds)] ??= []).add(x);
+      }
+      final childTop = y(r) - _boxHeight / 2;
+      final keys = groups.keys.toList()..sort();
+      for (final (o, g) in keys.indexed) {
+        final Offset anchor;
+        if (g < 0) {
+          anchor = Offset(0, y(r - 1) + _boxHeight / 2);
+        } else if (g == 0) {
+          anchor = Offset(pitch / 2, y(r - 1));
+        } else {
+          anchor = Offset(
+            (g + 1) * pitch / 2,
+            y(r - 1) + _boxHeight / 2 + 5.0 * g,
+          );
+        }
+        drop(
+          anchor,
+          groups[g]!,
+          childTop,
+          bar: keys.length == 1 ? null : childTop - 8 - 5.0 * o,
+        );
+      }
+    }
+    return _Layout(boxes, lines);
+  }
+
+  /// Puts the box of [id] in the middle of the view, at the scale it is.
+  void _bringIntoView(int id) {
+    final box = _layout.boxes.where((b) => b.entry.id == id).firstOrNull;
+    if (box == null || _viewport.isEmpty) return;
+    final scale = _view.value.getMaxScaleOnAxis();
+    final at = _layout.origin + box.center;
+    _view.value = Matrix4.identity()
+      ..translateByDouble(
+        _viewport.width / 2 - at.dx * scale,
+        _viewport.height / 2 - at.dy * scale,
+        0,
+        1,
+      )
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = widget.line.line;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewport = constraints.biggest;
+        if (!_placed && _viewport.isFinite && line.isNotEmpty) {
+          _placed = true;
+          _bringIntoView(widget.focus ?? line.first.person.id);
+        }
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: _treeCanvas(
+                context,
+                key: const ValueKey('line-tree'),
+                layout: _layout,
+                view: _view,
+                sortOf: (id) => _sorts[id],
+                onOpen: (box) =>
+                    () => widget.onOpen(box.entry),
+              ),
+            ),
+            const PositionedDirectional(
+              start: 8,
+              bottom: 8,
+              child: FamilyLegend(),
+            ),
+            if (line.isNotEmpty)
+              PositionedDirectional(
+                top: 4,
+                end: 4,
+                child: Column(
+                  children: [
+                    IconButton.filledTonal(
+                      key: const ValueKey('line-top'),
+                      tooltip: 'To ${line.first.person.name}',
+                      icon: const Icon(Icons.vertical_align_top),
+                      onPressed: () => _bringIntoView(line.first.person.id),
+                    ),
+                    IconButton.filledTonal(
+                      key: const ValueKey('line-bottom'),
+                      tooltip: 'To ${line.last.person.name}',
+                      icon: const Icon(Icons.vertical_align_bottom),
+                      onPressed: () => _bringIntoView(line.last.person.id),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
