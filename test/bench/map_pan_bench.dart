@@ -14,7 +14,11 @@ void main() {
     );
     final random = math.Random(1);
     final pins = [
-      for (var i = 0; i < int.parse(Platform.environment["PINS"] ?? "1300"); i++)
+      for (
+        var i = 0;
+        i < int.parse(Platform.environment["PINS"] ?? "1300");
+        i++
+      )
         MapPin(
           latitude: 29.5 + random.nextDouble() * 4,
           longitude: 34 + random.nextDouble() * 2.5,
