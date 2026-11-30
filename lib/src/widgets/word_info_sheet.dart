@@ -284,6 +284,12 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   int? _occRequestId;
   final Set<StudyWordKind> _studyBookmarks = {};
   bool _bookmarkPending = false;
+  // Whether the header's detail rows (the parse chips, the sense line and the
+  // commentary actions) are folded away so the tab below gets their room. They
+  // fold once the tab's list is scrolled into and come back at its top, or on
+  // a tab switch; see [_onTabScroll].
+  bool _headerCollapsed = false;
+  final GlobalKey _headerDetailsKey = GlobalKey();
   ProximitySource? _proximitySource;
 
   @override
@@ -300,6 +306,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           : 0,
     );
     _tabController.animation?.addListener(_onTabAnimation);
+    _tabController.addListener(_onTabIndexChanged);
     _selectedRoot = widget.initialRoot;
     _sub = WordInfo.rustSignalStream.listen(_onWordInfo);
     _occSub = WordOccurrences.rustSignalStream.listen(_onWordOccurrences);
@@ -758,6 +765,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   void dispose() {
     _occPrefetch?.cancel();
     _tabController.animation?.removeListener(_onTabAnimation);
+    _tabController.removeListener(_onTabIndexChanged);
     _tabController.dispose();
     _dockedScrollController.dispose();
     _sub?.cancel();
@@ -869,7 +877,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
       minChildSize: 0.3,
-      maxChildSize: 0.92,
+      // The sheet is shown with useSafeArea, so it can take the whole height
+      // below the status bar: the lexicon is what the reader came for.
+      maxChildSize: 1.0,
       expand: false,
       builder: (context, scrollController) {
         return Container(
@@ -879,7 +889,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           ),
           child: Column(
             children: [
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Container(
                 width: 40,
                 height: 4,
@@ -890,7 +900,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               Expanded(
                 child: SelectionArea(
                   child: info == null
@@ -1112,42 +1122,54 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  if (info.partOfSpeech != null)
-                    _chip(context, 'Part of speech', info.partOfSpeech!),
-                  if (info.gender != null)
-                    _chip(context, 'Gender', info.gender!),
-                  if (info.person != null)
-                    _chip(context, 'Person', info.person!),
-                  if (info.number != null)
-                    _chip(context, 'Number', info.number!),
-                  if (info.state != null) _chip(context, 'State', info.state!),
-                  if (info.tense != null) _chip(context, 'Tense', info.tense!),
-                  if (info.form != null) _chip(context, 'Form', info.form!),
-                  if (info.prefix != null)
-                    _chip(context, 'Prefix', info.prefix!),
-                  if (info.suffix != null)
-                    _chip(context, 'Suffix', info.suffix!),
-                  if (info.vavCon) _chip(context, 'Vav', 'consecutive'),
-                ],
-              ),
-              ?_senseLine(context, info),
-              // Commentary on its root (or, with none, this form); the
-              // study bookmark is the menu above.
-              ElementActions(
-                element: ElementRef.studyWord(
-                  _studyWord(
-                    info,
-                    info.root.isEmpty ? StudyWordKind.form : StudyWordKind.root,
-                  ),
+              _collapsibleHeaderDetails(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (info.partOfSpeech != null)
+                          _chip(context, 'Part of speech', info.partOfSpeech!),
+                        if (info.gender != null)
+                          _chip(context, 'Gender', info.gender!),
+                        if (info.person != null)
+                          _chip(context, 'Person', info.person!),
+                        if (info.number != null)
+                          _chip(context, 'Number', info.number!),
+                        if (info.state != null)
+                          _chip(context, 'State', info.state!),
+                        if (info.tense != null)
+                          _chip(context, 'Tense', info.tense!),
+                        if (info.form != null)
+                          _chip(context, 'Form', info.form!),
+                        if (info.prefix != null)
+                          _chip(context, 'Prefix', info.prefix!),
+                        if (info.suffix != null)
+                          _chip(context, 'Suffix', info.suffix!),
+                        if (info.vavCon) _chip(context, 'Vav', 'consecutive'),
+                      ],
+                    ),
+                    ?_senseLine(context, info),
+                    // Commentary on its root (or, with none, this form); the
+                    // study bookmark is the menu above.
+                    ElementActions(
+                      element: ElementRef.studyWord(
+                        _studyWord(
+                          info,
+                          info.root.isEmpty
+                              ? StudyWordKind.form
+                              : StudyWordKind.root,
+                        ),
+                      ),
+                      study: false,
+                      compact: true,
+                      padding: const EdgeInsets.only(top: 4),
+                    ),
+                  ],
                 ),
-                study: false,
-                compact: true,
-                padding: const EdgeInsets.only(top: 4),
               ),
             ],
           ),
@@ -1160,16 +1182,67 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           ],
         ),
         Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildLexiconTab(context, scrollController, info, bottomPad),
-              _buildOccurrencesTab(context, info, bottomPad),
-            ],
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onTabScroll,
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildLexiconTab(context, scrollController, info, bottomPad),
+                _buildOccurrencesTab(context, info, bottomPad),
+              ],
+            ),
           ),
         ),
       ],
     );
+  }
+
+  /// The header rows below the word and its gloss, folded away while
+  /// [_headerCollapsed] so the open tab gets their room.
+  Widget _collapsibleHeaderDetails(Widget details) => ClipRect(
+    child: AnimatedAlign(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      heightFactor: _headerCollapsed ? 0 : 1,
+      child: KeyedSubtree(key: _headerDetailsKey, child: details),
+    ),
+  );
+
+  /// Fold the header's detail rows once a tab's list is scrolled into, and
+  /// bring them back at its top.
+  ///
+  /// Folding grows the list's viewport, so a list only just longer than its
+  /// viewport could stop scrolling once folded, land back at its top, unfold,
+  /// and so on: it folds only when it would still scroll by more than the
+  /// rows' own height.
+  bool _onTabScroll(ScrollNotification n) {
+    // The tab pager's own horizontal scroll, and nested scrollers inside a
+    // tab, are not the tab's list.
+    if (n.metrics.axis != Axis.vertical || n.depth != 1) return false;
+    final pixels = n.metrics.pixels;
+    if (_headerCollapsed) {
+      final pulledDown = n is OverscrollNotification && n.overscroll < 0;
+      if (pixels <= n.metrics.minScrollExtent || pulledDown) {
+        setState(() => _headerCollapsed = false);
+      }
+    } else if (n is ScrollUpdateNotification &&
+        (n.scrollDelta ?? 0) > 0 &&
+        pixels > 24) {
+      final detailsHeight =
+          _headerDetailsKey.currentContext?.size?.height ?? 120;
+      if (n.metrics.maxScrollExtent > detailsHeight + 48) {
+        setState(() => _headerCollapsed = true);
+      }
+    }
+    return false;
+  }
+
+  /// A tab switch shows the header again: the new tab's list has its own
+  /// scroll position, and may be too short to scroll the rows back.
+  void _onTabIndexChanged() {
+    if (_tabController.indexIsChanging || !_headerCollapsed) return;
+    setState(() => _headerCollapsed = false);
   }
 
   bool _lexemeExpanded(int i, LexemeSummary lexeme) =>
