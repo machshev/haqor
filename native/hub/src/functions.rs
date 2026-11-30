@@ -21,10 +21,11 @@ use crate::signals::{
 use crate::signals::{
     BibleEventEntry, BibleEvents, ChapterPeople, ChapterPersonEntry, ChapterPlaceEntry,
     ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, GetBibleEvents, GetChapterPeople,
-    GetChapterPlaces, GetJourneys, GetNameEntity, GetPeople, GetPlaces, JourneyEntry,
-    JourneyStopEntry, Journeys, NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry,
-    NameSummaryEntry, NameVerse, People, PersonListEntry, PlaceImageEntry, PlaceListEntry,
-    PlaceLocationEntry, PlaceRegionEntry, Places, SenseChoice, WordSenseEntry,
+    GetChapterPlaces, GetJourneys, GetLineOfChrist, GetNameEntity, GetPeople, GetPlaces,
+    JourneyEntry, JourneyStopEntry, Journeys, LineKinEntry, LineOfChrist, NameEntityInfo,
+    NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry, NameVerse, People,
+    PersonListEntry, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places,
+    SenseChoice, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -2734,6 +2735,33 @@ pub async fn get_people(bible: SharedBible) {
                         family: p.family,
                         new_testament_verses: p.new_testament_verses,
                     }
+                })
+                .collect(),
+        }
+        .send_signal_to_dart();
+    }
+}
+
+pub async fn get_line_of_christ(bible: SharedBible) {
+    let receiver = GetLineOfChrist::get_dart_signal_receiver();
+    while let Some(signal_pack) = receiver.recv().await {
+        let req = signal_pack.message;
+        debug_print!("{:?}", req);
+        let line = lock(&bible).line_of_christ().unwrap_or_else(|e| {
+            debug_print!("get_line_of_christ error: {:?}", e);
+            None
+        });
+        let (line, kin) = line.map(|l| (l.line, l.kin)).unwrap_or_default();
+        LineOfChrist {
+            request_id: req.request_id,
+            line: line.into_iter().map(name_summary_entry).collect(),
+            kin: kin
+                .into_iter()
+                .map(|k| LineKinEntry {
+                    person: name_summary_entry(k.person),
+                    relation: k.relation,
+                    flag: k.flag,
+                    generation: k.generation as u32,
                 })
                 .collect(),
         }

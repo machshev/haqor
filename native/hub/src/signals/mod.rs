@@ -1270,6 +1270,37 @@ pub struct People {
     pub people: Vec<PersonListEntry>,
 }
 
+/// Ask for the line from Adam to Christ and everyone linked to it, for a
+/// family tree.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetLineOfChrist {
+    pub request_id: u32,
+}
+
+/// Someone linked to a generation of [`LineOfChrist::line`] without being on
+/// it.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct LineKinEntry {
+    pub person: NameSummaryEntry,
+    /// What they are to the one on the line: `father`, `mother`, `partner`,
+    /// `sibling` or `child`.
+    pub relation: String,
+    /// As [`NameLinkEntry::flag`].
+    pub flag: String,
+    /// The index in [`LineOfChrist::line`] of the one they are linked to.
+    pub generation: u32,
+}
+
+/// Reply to [`GetLineOfChrist`]: Adam first and Jesus last, each the child
+/// of the one before, and those linked to them, in the line's order. Both
+/// empty where the database does not join the two.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct LineOfChrist {
+    pub request_id: u32,
+    pub line: Vec<NameSummaryEntry>,
+    pub kin: Vec<LineKinEntry>,
+}
+
 /// Ask for the journeys the Bible narrates, to draw on a map.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetJourneys {

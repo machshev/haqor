@@ -141,6 +141,9 @@ String otherNameLabel(String kind) => switch (kind) {
   _ => 'Also called',
 };
 
+/// [_flagLabel], for other pages' family links.
+String? nameFlagLabel(String flag) => _flagLabel(flag);
+
 /// TIPNR's flag on a link, in words.
 String? _flagLabel(String flag) => switch (flag) {
   'a' => 'ancestor',

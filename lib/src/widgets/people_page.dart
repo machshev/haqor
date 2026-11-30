@@ -5,6 +5,7 @@ import 'package:rinf/rinf.dart';
 
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import 'line_of_christ_page.dart';
 import 'multi_select_chip.dart';
 import 'name_details.dart';
 import 'places_page.dart' show placeSearchKey;
@@ -299,6 +300,25 @@ class _PeoplePageState extends State<PeoplePage> {
       appBar: AppBar(
         title: const Text('Bible people'),
         actions: [
+          IconButton(
+            key: const ValueKey('people-line-of-christ'),
+            icon: const Icon(Icons.account_tree_outlined),
+            tooltip: 'Adam to Christ',
+            onPressed: () => LineOfChristPage.open(
+              context,
+              useEnglishBookNames: widget.useEnglishBookNames,
+              ntSyriac: widget.ntSyriac,
+              ntGreek: _ntGreek,
+              onNtGreekChanged: _ntGreekChanged,
+              bookmarks: widget.bookmarks,
+              onNavigateToPassage: widget.onNavigateToPassage == null
+                  ? null
+                  : (book, chapter, verse) {
+                      Navigator.of(context).maybePop();
+                      widget.onNavigateToPassage!(book, chapter, verse);
+                    },
+            ),
+          ),
           PopupMenuButton<PeopleOrder>(
             key: const ValueKey('people-order'),
             icon: const Icon(Icons.sort),
