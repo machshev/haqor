@@ -68,11 +68,31 @@ enum _EntryTypeFilter {
   };
 }
 
+/// A narrower look at the entries, on top of the review and type filters.
+enum _ShowOnly {
+  any('Any entry'),
+  changed('Changed since sign-off'),
+  notes('With review notes'),
+  unsaved('Unsaved edits'),
+  unused('Not used in scripture');
+
+  const _ShowOnly(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) => switch (this) {
+    any => true,
+    changed => entry.signOff == LexiconSignOff.changed,
+    notes => entry.mobileNotes.isNotEmpty,
+    unsaved => entry.dirty,
+    unused => entry.uses == 0,
+  };
+}
+
 enum _SortOrder {
+  uses('Most used'),
   alphabetical('Alphabetical'),
   created('Date created'),
-  updated('Last updated'),
-  uses('Most used');
+  updated('Last updated');
 
   const _SortOrder(this.label);
   final String label;
@@ -101,7 +121,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   /// if there are any.
   _ListFilter? _filter;
   _EntryTypeFilter _entryType = _EntryTypeFilter.all;
-  _SortOrder _sortOrder = _SortOrder.alphabetical;
+  _ShowOnly _showOnly = _ShowOnly.any;
+  _SortOrder _sortOrder = _SortOrder.uses;
   String _query = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -235,6 +256,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       for (final (i, e) in review.entries.indexed)
         if (filter.shows(e) &&
             _entryType.shows(e) &&
+            _showOnly.shows(e) &&
             (query.isEmpty || _matches(e, query)))
           (i, e),
     ];
@@ -873,6 +895,24 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                 },
               ),
               const SizedBox(height: 4),
+              DropdownButtonFormField<_ShowOnly>(
+                key: const ValueKey('lexicon-show-only'),
+                initialValue: _showOnly,
+                isExpanded: true,
+                isDense: true,
+                decoration: const InputDecoration(labelText: 'Show only'),
+                items: [
+                  for (final only in _ShowOnly.values)
+                    DropdownMenuItem(value: only, child: Text(only.label)),
+                ],
+                onChanged: (only) {
+                  if (only != null) {
+                    setState(() => _showOnly = only);
+                    _keepSelectionVisible();
+                  }
+                },
+              ),
+              const SizedBox(height: 4),
               DropdownButtonFormField<_SortOrder>(
                 key: const ValueKey('lexicon-sort-order'),
                 initialValue: _sortOrder,
@@ -890,6 +930,18 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${visible.length} of ${review.entries.length} '
+              '${review.entries.length == 1 ? 'entry' : 'entries'}',
+              key: const ValueKey('lexicon-review-count'),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+          ),
+        ),
         const Divider(height: 12),
         Expanded(
           child: visible.isEmpty
@@ -897,7 +949,10 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      _filter == _ListFilter.toReview && _query.isEmpty
+                      _filter == _ListFilter.toReview &&
+                              _query.isEmpty &&
+                              _entryType == _EntryTypeFilter.all &&
+                              _showOnly == _ShowOnly.any
                           ? 'Every entry is signed off.'
                           : 'No entries match.',
                       textAlign: TextAlign.center,

@@ -335,19 +335,62 @@ void main() {
     );
   });
 
-  testWidgets('sorts by how often the entries are used', (tester) async {
+  testWidgets('sorts by how often the entries are used, by default', (
+    tester,
+  ) async {
     await _pump(tester, _FakeStore());
     await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('lexicon-sort-order')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Most used').last);
     await tester.pumpAndSettle();
 
     double top(String id) => tester.getTopLeft(_listed(id)).dy;
     expect(top('amar'), lessThan(top('changed')));
     expect(top('changed'), lessThan(top('ashar')));
     expect(find.textContaining('5000 uses'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-sort-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alphabetical').last);
+    await tester.pumpAndSettle();
+    expect(top('amar'), lessThan(top('ashar')));
+    expect(top('ashar'), lessThan(top('changed')));
+    expect(find.textContaining('5000 uses'), findsNothing);
+  });
+
+  testWidgets('counts the entries the filters leave, and narrows them', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeStore(includeName: true));
+    String count() => tester
+        .widget<Text>(find.byKey(const ValueKey('lexicon-review-count')))
+        .data!;
+    expect(count(), '3 of 4 entries');
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
+    await tester.pumpAndSettle();
+    expect(count(), '4 of 4 entries');
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-show-only')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Changed since sign-off').last);
+    await tester.pumpAndSettle();
+    expect(count(), '1 of 4 entries');
+    expect(_listed('changed'), findsOneWidget);
+    expect(_listed('amar'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-show-only')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not used in scripture').last);
+    await tester.pumpAndSettle();
+    expect(count(), '1 of 4 entries');
+    expect(_listed('shifrah', name: true), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('lexicon-review-search')),
+      'nothing like this',
+    );
+    await tester.pumpAndSettle();
+    expect(count(), '0 of 4 entries');
+    expect(find.text('No entries match.'), findsOneWidget);
   });
 
   testWidgets('a name and a root entry may share an id', (tester) async {
