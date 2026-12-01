@@ -1249,21 +1249,11 @@ class _WordInfoSheetState extends State<WordInfoSheet>
               fontStyle: FontStyle.italic,
             ),
           );
-    final word = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    // The root stands beside the word, not on a line under it: the header
+    // keeps to the word's own height.
+    final word = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          info.word,
-          style: TextStyle(
-            fontFamily: 'Noto Serif Hebrew',
-            fontFamilyFallback: const ['Cardo'],
-            fontSize: 32,
-            height: 1.15,
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.onSurface,
-          ),
-          textDirection: TextDirection.rtl,
-        ),
         if (info.roots.length > 1)
           _rootSelector(context, info)
         else if (info.root.isNotEmpty)
@@ -1277,6 +1267,20 @@ class _WordInfoSheetState extends State<WordInfoSheet>
             ),
             textDirection: TextDirection.rtl,
           ),
+        if (info.roots.length > 1 || info.root.isNotEmpty)
+          const SizedBox(width: 8),
+        Text(
+          info.word,
+          style: TextStyle(
+            fontFamily: 'Noto Serif Hebrew',
+            fontFamilyFallback: const ['Cardo'],
+            fontSize: 32,
+            height: 1.15,
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.onSurface,
+          ),
+          textDirection: TextDirection.rtl,
+        ),
       ],
     );
     if (widget.toolbarActions != null) {
