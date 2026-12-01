@@ -1184,33 +1184,39 @@ class _WordSummaryRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              lemma,
-              textDirection: TextDirection.rtl,
-              style: foreignStyle(lemma, size: 20),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  lemma,
+                  textDirection: TextDirection.rtl,
+                  style: foreignStyle(lemma, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _grammar(word),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Text(
-              _grammar(word),
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontStyle: FontStyle.italic,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
+            // Its own line, as on the word's card.
+            if (_str(word, 'gloss').isNotEmpty || lang.isNotEmpty)
+              Text(
                 [
                   _str(word, 'gloss'),
                   if (lang.isNotEmpty) '(${wordLanguages[lang] ?? lang})',
-                ].join(' '),
+                ].join(' ').trim(),
                 style: theme.textTheme.bodyLarge,
               ),
-            ),
           ],
         ),
       ),
@@ -1276,23 +1282,24 @@ class _WordCard extends StatelessWidget {
                               style: foreignStyle(lemma, size: 24),
                             ),
                             const SizedBox(width: 12),
-                            Text(
-                              _grammar(word),
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontStyle: FontStyle.italic,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
                             Expanded(
-                              child: _EditableText(
-                                node: word,
-                                field: 'gloss',
-                                label: 'gloss',
-                                style: theme.textTheme.titleMedium,
+                              child: Text(
+                                _grammar(word),
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
+                        ),
+                        // Its own line: beside the lemma it began half way
+                        // across a narrow pane and wrapped into short lines.
+                        _EditableText(
+                          node: word,
+                          field: 'gloss',
+                          label: 'gloss',
+                          style: theme.textTheme.titleMedium,
                         ),
                         if (lang.isNotEmpty || ownRoot.isNotEmpty)
                           Padding(
