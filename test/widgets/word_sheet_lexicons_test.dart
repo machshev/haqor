@@ -214,6 +214,7 @@ void main() {
           '{"id":"ya3eaqob","name":"יַעֲקֹב","english":"Jacob","root":"עקב","entry":"3qb","gloss":"Jacob"}',
       verses: [],
       uses: 0,
+      roots: [],
     );
     for (final root in [null, _haqorText]) {
       await _pumpSheet(
@@ -333,6 +334,10 @@ void main() {
         json: nameJson,
         verses: [verse],
         uses: 0,
+        roots: [
+          HaqorLexiconNameRoot(root: "שלם", entryId: "shlm", gloss: "whole"),
+          HaqorLexiconNameRoot(root: "בית", entryId: "byt", gloss: "house"),
+        ],
       );
       await _pumpSheet(
         tester,
@@ -378,6 +383,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('haqor-name-root')), findsOneWidget);
+      // A compound name links each of its roots, glossed by its entry.
+      expect(find.text('From the roots'), findsOneWidget);
+      expect(find.byKey(const ValueKey('haqor-name-root-1')), findsOneWidget);
       expect(find.text('Evidence'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'opening the page');
       // The root link goes back to the root's entry.

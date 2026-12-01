@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/bindings/bindings.dart' show HaqorLexiconNameRoot;
 import 'package:haqor/src/lexicon/haqor_lexicon_store.dart';
 import 'package:haqor/src/lexicon/haqor_lexicon_view.dart';
 
@@ -575,4 +576,69 @@ void main() {
     expect(find.byKey(const ValueKey('lexicon-unreviewed-amar')), findsNothing);
     expect(find.text('Not yet reviewed'), findsNothing);
   });
+
+  testWidgets('a compound name listed under a root links each of its roots', (
+    tester,
+  ) async {
+    // As a root's overview lists it: the JSON alone, no verses or roots.
+    final listed = LexiconEntryDraft(
+      id: '2ea7iyraam',
+      data: {
+        'id': '2ea7iyraam',
+        'name': 'אֲחִירָם',
+        'english': 'Ahiram',
+        'root': 'רומ',
+        'entry': 'rwm',
+        'additional_roots': ['אחה'],
+        'people': <String>[],
+        'status': 'draft',
+        'updated': '2026-12-01',
+        'gloss': 'my brother is exalted',
+        'summary': 'A son of Benjamin.',
+        'evidence': [
+          {'ref': 'Num.26.38', 'role': 'defining'},
+        ],
+      },
+      verses: const {},
+    );
+    expect(listed.needsDetail, isTrue);
+    expect(listed.formedFrom.map((r) => r.root), ['רומ', 'אחה']);
+    final store = _DetailStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HaqorLexiconNamePage(name: listed, store: store),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(store.loaded, ['2ea7iyraam']);
+    expect(find.text('From the roots'), findsOneWidget);
+    // Both roots have entries, so both link, each glossed by its entry.
+    expect(find.byKey(const ValueKey('haqor-name-root')), findsOneWidget);
+    expect(find.byKey(const ValueKey('haqor-name-root-1')), findsOneWidget);
+    expect(find.textContaining('brother'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+/// Answers a listed name's detail fetch with its resolved roots.
+class _DetailStore extends HaqorLexiconStore {
+  final loaded = <String>[];
+
+  @override
+  Future<LexiconEntryDraft> loadEntry(LexiconEntryDraft entry) async {
+    loaded.add(entry.id);
+    return LexiconEntryDraft(
+      id: entry.id,
+      data: entry.data,
+      verses: const {},
+      nameRoots: const [
+        HaqorLexiconNameRoot(root: 'רומ', entryId: 'rwm', gloss: 'be high'),
+        HaqorLexiconNameRoot(
+          root: 'אחה',
+          entryId: '27h',
+          gloss: 'brother, sister; kinsman',
+        ),
+      ],
+    );
+  }
 }

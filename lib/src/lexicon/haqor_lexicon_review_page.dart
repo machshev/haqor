@@ -830,6 +830,11 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       onOpenRoot: entry.isName && nameFrom != null
           ? () => unawaited(_select(nameFrom))
           : null,
+      // A compound name's every root selects its entry, to review it.
+      onOpenRootEntry: (id) {
+        final index = review.entries.indexWhere((e) => !e.isName && e.id == id);
+        if (index >= 0) unawaited(_select(index, from: null));
+      },
     );
     if (!wide || review.entries.length < 2) {
       return Center(

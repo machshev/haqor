@@ -2717,9 +2717,22 @@ pub struct HaqorLexiconNameText {
     pub id: String,
     pub json: String,
     pub verses: Vec<HaqorLexiconVerse>,
+    /// Every root the name is formed from, in order: its own, then a compound
+    /// name's other elements, each with the root entry it leads to.
+    pub roots: Vec<HaqorLexiconNameRoot>,
     /// How often the name is used in the Hebrew Bible, for sorting the
     /// review list.
     pub uses: u32,
+}
+
+/// One root a name entry is formed from (haqor-core `NameRoot`): the root
+/// key, the id of the root entry it leads to (empty where it has none), and
+/// that entry's gloss.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct HaqorLexiconNameRoot {
+    pub root: String,
+    pub entry_id: String,
+    pub gloss: String,
 }
 
 /// A verse an entry cites, by the reference it writes (`Gen.2.7`): the

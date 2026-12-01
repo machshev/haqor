@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../bible_data.dart';
+import '../bindings/bindings.dart' show HaqorLexiconNameRoot;
 import '../element_ref.dart';
 import '../widgets/element_actions.dart';
 import 'haqor_lexicon_store.dart';
@@ -210,6 +211,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.openOnExtraTab = false,
     this.initialWord,
     this.onOpenRoot,
+    this.onOpenRootEntry,
     this.onOpenName,
   });
 
@@ -243,6 +245,12 @@ class HaqorLexiconEntryView extends StatefulWidget {
   /// For a name entry, open the entry of the root it is formed from; the root
   /// is shown without a link when null.
   final VoidCallback? onOpenRoot;
+
+  /// For a name entry, open the root entry (by id) one of its roots leads to:
+  /// a compound name links each element's root. The review page selects
+  /// that entry; when null, the entry opens on a page of its own. [onOpenRoot]
+  /// still takes the name's own root, where given.
+  final ValueChanged<String>? onOpenRootEntry;
 
   /// For a root entry, open one of the names formed from it: the review page
   /// selects the name's own entry, to review it in full. When null, the name
@@ -389,7 +397,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
             editing: widget.editing,
             leading: widget.leading,
             bottomInset: widget.bottomInset,
-            onOpenRoot: widget.onOpenRoot,
+            rootLink: _rootLink,
           ),
         ),
       );
@@ -513,6 +521,24 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           ),
         ...children,
       ],
+    );
+  }
+
+  /// What tapping the name entry's root at [index] does: its own root goes
+  /// where [HaqorLexiconEntryView.onOpenRoot] says, and any root with an
+  /// entry opens that entry. Null for a root with no entry yet.
+  VoidCallback? _rootLink(int index, HaqorLexiconNameRoot root) {
+    if (index == 0 && widget.onOpenRoot != null) return widget.onOpenRoot;
+    if (root.entryId.isEmpty) return null;
+    final onOpenRootEntry = widget.onOpenRootEntry;
+    if (onOpenRootEntry != null) return () => onOpenRootEntry(root.entryId);
+    return () => unawaited(
+      HaqorLexiconRootPage.open(
+        context,
+        entryId: root.entryId,
+        root: root.root,
+        onNavigateToPassage: widget.onNavigateToPassage,
+      ),
     );
   }
 
@@ -2352,7 +2378,7 @@ class _NameEntryBody extends StatelessWidget {
     required this.editing,
     required this.bottomInset,
     this.leading,
-    this.onOpenRoot,
+    required this.rootLink,
   });
 
   final LexiconEntryDraft entry;
@@ -2360,7 +2386,62 @@ class _NameEntryBody extends StatelessWidget {
   final bool editing;
   final double bottomInset;
   final Widget? leading;
-  final VoidCallback? onOpenRoot;
+
+  /// What tapping the root at an index does; null shows it without a link.
+  final VoidCallback? Function(int index, HaqorLexiconNameRoot root) rootLink;
+
+  /// "From the root(s)", then each root the name is formed from: a compound
+  /// name has one per element, each linked to its own entry where it has one.
+  Widget _roots(ThemeData theme, List<HaqorLexiconNameRoot> roots) {
+    Widget root(int index, HaqorLexiconNameRoot root) {
+      final label = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: root.root.split('').join(' '),
+              style: foreignStyle(root.root, size: 18),
+            ),
+            if (root.gloss.isNotEmpty)
+              TextSpan(
+                text: '  ${_firstGloss(root.gloss)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      );
+      final link = rootLink(index, root);
+      if (link == null) return label;
+      return TextButton.icon(
+        key: ValueKey(
+          index == 0 ? 'haqor-name-root' : 'haqor-name-root-$index',
+        ),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          visualDensity: VisualDensity.compact,
+        ),
+        icon: const Icon(Icons.account_tree_outlined, size: 18),
+        label: label,
+        onPressed: link,
+      );
+    }
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(
+          roots.length == 1 ? 'From the root' : 'From the roots',
+          style: theme.textTheme.bodyMedium,
+        ),
+        for (final (index, r) in roots.indexed) ...[
+          if (index > 0) Text('+', style: theme.textTheme.bodyMedium),
+          root(index, r),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2369,17 +2450,6 @@ class _NameEntryBody extends StatelessWidget {
     final name = _str(data, 'name');
     final root = _str(data, 'root');
     final hasEtymology = root.isNotEmpty && _str(data, 'entry').isNotEmpty;
-    final rootLabel = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: 'From the root ', style: theme.textTheme.bodyMedium),
-          TextSpan(
-            text: root.split('').join(' '),
-            style: foreignStyle(root, size: 18),
-          ),
-        ],
-      ),
-    );
     return ListView(
       key: PageStorageKey('${entry.id}/name'),
       padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + bottomInset),
@@ -2427,22 +2497,8 @@ class _NameEntryBody extends StatelessWidget {
               fontStyle: FontStyle.italic,
             ),
           )
-        else if (onOpenRoot == null)
-          rootLabel
         else
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              key: const ValueKey('haqor-name-root'),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-              ),
-              icon: const Icon(Icons.account_tree_outlined, size: 18),
-              label: rootLabel,
-              onPressed: onOpenRoot,
-            ),
-          ),
+          _roots(theme, entry.formedFrom),
         const SizedBox(height: 12),
         _EditableText(
           node: data,
@@ -2549,17 +2605,22 @@ class _NameRow extends StatelessWidget {
 
 /// A name entry on a page of its own, opened from its root's entry or from
 /// the people who bear it.
-class HaqorLexiconNamePage extends StatelessWidget {
+class HaqorLexiconNamePage extends StatefulWidget {
   const HaqorLexiconNamePage({
     super.key,
     required this.name,
     this.onNavigateToPassage,
     this.onOpenRoot,
+    this.store,
   });
 
   final LexiconEntryDraft name;
   final LexiconNavigate? onNavigateToPassage;
   final VoidCallback? onOpenRoot;
+
+  /// Where a name only listed under a root fetches its verses and roots;
+  /// the hub's by default.
+  final HaqorLexiconStore? store;
 
   /// Push the page for [name]. From a root's entry, the root link goes back.
   static Future<void> open(
@@ -2583,20 +2644,141 @@ class HaqorLexiconNamePage extends StatelessWidget {
   );
 
   @override
+  State<HaqorLexiconNamePage> createState() => _HaqorLexiconNamePageState();
+}
+
+class _HaqorLexiconNamePageState extends State<HaqorLexiconNamePage> {
+  late LexiconEntryDraft _name = widget.name;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_name.needsDetail) unawaited(_loadDetail());
+  }
+
+  /// A name listed under a root comes without its verses and resolved
+  /// roots; fetch them, and keep the listing if that fails.
+  Future<void> _loadDetail() async {
+    try {
+      final detail = await (widget.store ?? HaqorLexiconStore()).loadEntry(
+        _name,
+      );
+      if (mounted) setState(() => _name = detail);
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_str(name.data, 'english'))),
+    appBar: AppBar(title: Text(_str(_name.data, 'english'))),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 820),
         child: HaqorLexiconEntryView(
-          entry: name,
-          onNavigateToPassage: onNavigateToPassage,
-          onOpenRoot: onOpenRoot,
+          key: ValueKey(_name),
+          entry: _name,
+          onNavigateToPassage: widget.onNavigateToPassage,
+          onOpenRoot: widget.onOpenRoot,
         ),
       ),
     ),
   );
 }
+
+/// A root entry on a page of its own, by id: where a compound name's other
+/// root leads (Ahiram's אחה, opened from the name's page).
+class HaqorLexiconRootPage extends StatefulWidget {
+  const HaqorLexiconRootPage({
+    super.key,
+    required this.entryId,
+    required this.root,
+    this.onNavigateToPassage,
+    this.store,
+  });
+
+  final String entryId;
+
+  /// The root key, for the title while the entry loads.
+  final String root;
+  final LexiconNavigate? onNavigateToPassage;
+  final HaqorLexiconStore? store;
+
+  /// Push the page for the entry [entryId].
+  static Future<void> open(
+    BuildContext context, {
+    required String entryId,
+    required String root,
+    LexiconNavigate? onNavigateToPassage,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => HaqorLexiconRootPage(
+        entryId: entryId,
+        root: root,
+        onNavigateToPassage: onNavigateToPassage == null
+            ? null
+            : (book, chapter, verse) {
+                Navigator.of(context).pop();
+                onNavigateToPassage(book, chapter, verse);
+              },
+      ),
+    ),
+  );
+
+  @override
+  State<HaqorLexiconRootPage> createState() => _HaqorLexiconRootPageState();
+}
+
+class _HaqorLexiconRootPageState extends State<HaqorLexiconRootPage> {
+  LexiconEntryDraft? _entry;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final entry = await (widget.store ?? HaqorLexiconStore()).loadEntry(
+        LexiconEntryDraft(id: widget.entryId, data: {}, verses: const {}),
+      );
+      if (mounted) setState(() => _entry = entry);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = _entry;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.root.split('').join(' '),
+          textDirection: TextDirection.rtl,
+          style: foreignStyle(widget.root, size: 20),
+        ),
+      ),
+      body: entry != null
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: HaqorLexiconEntryView(
+                  entry: entry,
+                  onNavigateToPassage: widget.onNavigateToPassage,
+                ),
+              ),
+            )
+          : _error != null
+          ? Center(child: Text('Could not load ${widget.root}: $_error'))
+          : const Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// The first of an entry's glosses (`father; be willing` → `father`), to
+/// label a root with.
+String _firstGloss(String gloss) => gloss.split(';').first.trim();
 
 /// What a person's name means, in brief, from Haqor's name entry: shown on
 /// the word sheet and the person's page; a tap opens the entry.
@@ -2611,7 +2793,10 @@ class HaqorNameCard extends StatelessWidget {
     final theme = Theme.of(context);
     final data = name.data;
     final hebrew = _str(data, 'name');
-    final root = _str(data, 'root');
+    // Every root of a compound name, each spelled out (א ח ה + ר ו מ).
+    final root = name.formedFrom
+        .map((r) => r.root.split('').join(' '))
+        .join(' + ');
     return Card(
       key: ValueKey('haqor-name-card-${name.id}'),
       margin: EdgeInsets.zero,
@@ -2637,14 +2822,18 @@ class HaqorNameCard extends StatelessWidget {
                     textDirection: TextDirection.rtl,
                     style: foreignStyle(hebrew, size: 18),
                   ),
-                  const Spacer(),
-                  Text(
-                    root.split('').join(' '),
-                    textDirection: TextDirection.rtl,
-                    style: foreignStyle(
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
                       root,
-                      size: 14,
-                    ).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      overflow: TextOverflow.ellipsis,
+                      style: foreignStyle(
+                        root,
+                        size: 14,
+                      ).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
                   ),
                   Icon(
                     Icons.chevron_right,

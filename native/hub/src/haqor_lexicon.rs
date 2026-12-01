@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use crate::functions::{SharedBible, lock};
 use crate::signals::{
-    GetHaqorLexicon, HaqorLexicon, HaqorLexiconEntryText, HaqorLexiconNameText,
-    HaqorLexiconSaveStatus, HaqorLexiconVerse, SaveHaqorLexiconEntry,
+    GetHaqorLexicon, HaqorLexicon, HaqorLexiconEntryText, HaqorLexiconNameRoot,
+    HaqorLexiconNameText, HaqorLexiconSaveStatus, HaqorLexiconVerse, SaveHaqorLexiconEntry,
 };
 
 /// Find a sibling checkout when running from the Haqor repository or one of
@@ -113,12 +113,54 @@ fn cited_verses(bible: &Bible, json: &str) -> Vec<HaqorLexiconVerse> {
 pub(crate) fn name_text(bible: &Bible, id: String, json: String) -> HaqorLexiconNameText {
     let verses = cited_verses(bible, &json);
     let uses = uses(bible, &json);
+    let roots = name_roots(bible, &json);
     HaqorLexiconNameText {
         id,
         json,
         verses,
         uses,
+        roots,
     }
+}
+
+/// Every root the name entry written as `json` is formed from, each with the
+/// root entry it leads to.
+pub(crate) fn name_roots(bible: &Bible, json: &str) -> Vec<HaqorLexiconNameRoot> {
+    bible
+        .haqor_lexicon_name_roots(json)
+        .unwrap_or_else(|error| {
+            debug_print!("haqor_lexicon_name_roots error: {error:?}");
+            Vec::new()
+        })
+        .into_iter()
+        .map(|r| HaqorLexiconNameRoot {
+            root: r.root,
+            entry_id: r.entry,
+            gloss: r.gloss,
+        })
+        .collect()
+}
+
+/// Whether the name entry written as `json` is formed from the root entry
+/// `id`: linked to it, or a compound one of whose other roots leads to it.
+fn formed_from(bible: &Bible, json: &str, id: &str) -> bool {
+    if haqor_lexicon::name_entry_root(json).as_deref() == Some(id) {
+        return true;
+    }
+    serde_json::from_str::<Value>(json)
+        .ok()
+        .and_then(|name| name.get("additional_roots").cloned())
+        .and_then(|roots| serde_json::from_value::<Vec<String>>(roots).ok())
+        .unwrap_or_default()
+        .iter()
+        .any(|root| {
+            bible
+                .haqor_lexicon_entry_for_root(root)
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some(id)
+        })
 }
 
 /// How often the entry written as `json` is used in the Hebrew Bible; the
@@ -194,9 +236,18 @@ pub(crate) fn entry_text(
         verses,
         support,
         uses,
+        // Only listed here: a compound name is listed under each of its roots
+        // (היה and אלה have well over a hundred), so its verses and roots are
+        // left for its own page to fetch when it opens.
         names: names
             .into_iter()
-            .map(|(id, json)| name_text(bible, id, json))
+            .map(|(id, json)| HaqorLexiconNameText {
+                id,
+                json,
+                verses: Vec::new(),
+                uses: 0,
+                roots: Vec::new(),
+            })
             .collect(),
     }
 }
@@ -281,6 +332,7 @@ fn index(
             id,
             json,
             verses: Vec::new(),
+            roots: Vec::new(),
         })
         .collect();
     Ok((entries, names))
@@ -315,7 +367,7 @@ fn detail(
     } else {
         let names = haqor_lexicon::read_name_texts(dir)?
             .into_iter()
-            .filter(|(_, name)| haqor_lexicon::name_entry_root(name).as_deref() == Some(id))
+            .filter(|(_, name)| formed_from(bible, name, id))
             .collect();
         Ok((
             vec![entry_text(bible, id.to_string(), json, names)],
@@ -536,7 +588,8 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
                                 names: Vec::new(),
                             }
                         } else {
-                            let mut entry = entry_text(&bible, id, json, Vec::new());
+                            let names = bible.haqor_lexicon_names_of(&id).unwrap_or_default();
+                            let mut entry = entry_text(&bible, id, json, names);
                             entry.json = decorated;
                             entry
                         }
@@ -549,6 +602,7 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
                         if entry_id.is_empty() {
                             HaqorLexiconNameText {
                                 uses: uses(&bible, &json),
+                                roots: Vec::new(),
                                 id,
                                 json: decorated,
                                 verses: Vec::new(),

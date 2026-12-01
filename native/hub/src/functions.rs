@@ -1127,6 +1127,24 @@ fn root_choices(bible: &Bible, word: &str, resolved: &str) -> Vec<RootChoice> {
         .collect()
 }
 
+/// [`root_choices`] with the roots of the Haqor name entry `name` (a compound
+/// name's every element) that are not among them yet, after them.
+fn with_name_roots(
+    mut roots: Vec<RootChoice>,
+    name: Option<&crate::signals::HaqorLexiconNameText>,
+) -> Vec<RootChoice> {
+    for root in name.into_iter().flat_map(|n| &n.roots) {
+        if !roots.iter().any(|r| r.root == root.root) {
+            roots.push(RootChoice {
+                root: root.root.clone(),
+                gloss: root.gloss.clone(),
+                is_primary: roots.is_empty(),
+            });
+        }
+    }
+    roots
+}
+
 /// The root a request reads the word under: the one it asked for when the word
 /// can be read under it, else the `resolved` one. A stale or foreign root
 /// would otherwise send the lexicon or the concordance after the wrong word.
@@ -1382,11 +1400,46 @@ pub async fn get_word_info(bible: SharedBible) {
             );
             match contextual {
                 Some(info) => {
+                    // Where the word stands, its sense and the person or place it
+                    // names.
+                    let (sense, name) = match (req.book, req.chapter, req.verse, req.position) {
+                        (Some(book), Some(chapter), Some(verse), Some(position)) => (
+                            bible
+                                .word_sense(book, chapter, verse, position)
+                                .ok()
+                                .flatten()
+                                .map(word_sense_entry),
+                            bible
+                                .word_name(book, chapter, verse, position)
+                                .ok()
+                                .flatten()
+                                .map(|n| name_summary_entry(n.summary)),
+                        ),
+                        _ => (None, None),
+                    };
+                    // What the name means, where the person it names has a Haqor name
+                    // entry.
+                    let reviewed_name = match (req.book, req.chapter, req.verse, req.position) {
+                        (Some(book), Some(chapter), Some(verse), Some(position)) => bible
+                            .haqor_lexicon_name_at(book, chapter, verse, position)
+                            .ok()
+                            .flatten()
+                            .map(|(id, json)| crate::haqor_lexicon::name_text(&bible, id, json)),
+                        _ => None,
+                    };
+                    let haqor_name = reviewed_name.or_else(|| {
+                        name.as_ref()
+                            .and_then(|n| crate::haqor_lexicon::word_name(&bible, n.id, &info.word))
+                    });
                     // Every root the word can be read under, the resolved one
                     // first. A compound name has one per element, and which of
                     // them the reader wants is theirs to say — so the sheet is
                     // sent the list, and may ask for another one's lexicon.
-                    let roots = root_choices(&bible, &info.word, &info.root);
+                    // The Haqor name entry's roots join BDB's.
+                    let roots = with_name_roots(
+                        root_choices(&bible, &info.word, &info.root),
+                        haqor_name.as_ref(),
+                    );
                     // The selection only redirects the lexicon; the morphology
                     // below still describes the token that was tapped.
                     let selected = selected_root(req.root.as_deref(), &roots, &info.root);
@@ -1438,37 +1491,6 @@ pub async fn get_word_info(bible: SharedBible) {
                     // definitions, while rendering proclitics and noun/verb
                     // morphology here (לָמַיִם → "to the water").
                     let gloss = inflected_gloss(&info);
-                    // Where the word stands, its sense and the person or place it
-                    // names.
-                    let (sense, name) = match (req.book, req.chapter, req.verse, req.position) {
-                        (Some(book), Some(chapter), Some(verse), Some(position)) => (
-                            bible
-                                .word_sense(book, chapter, verse, position)
-                                .ok()
-                                .flatten()
-                                .map(word_sense_entry),
-                            bible
-                                .word_name(book, chapter, verse, position)
-                                .ok()
-                                .flatten()
-                                .map(|n| name_summary_entry(n.summary)),
-                        ),
-                        _ => (None, None),
-                    };
-                    // What the name means, where the person it names has a Haqor name
-                    // entry.
-                    let reviewed_name = match (req.book, req.chapter, req.verse, req.position) {
-                        (Some(book), Some(chapter), Some(verse), Some(position)) => bible
-                            .haqor_lexicon_name_at(book, chapter, verse, position)
-                            .ok()
-                            .flatten()
-                            .map(|(id, json)| crate::haqor_lexicon::name_text(&bible, id, json)),
-                        _ => None,
-                    };
-                    let haqor_name = reviewed_name.or_else(|| {
-                        name.as_ref()
-                            .and_then(|n| crate::haqor_lexicon::word_name(&bible, n.id, &info.word))
-                    });
                     WordInfo {
                         request_id: req.request_id,
                         found: true,
@@ -3322,6 +3344,29 @@ mod tests {
         assert_eq!(selected_root(Some("מלכ"), &options, "אלה"), "אלה");
         assert_eq!(selected_root(Some(""), &options, "אלה"), "אלה");
         assert_eq!(selected_root(None, &options, "אלה"), "אלה");
+    }
+
+    #[test]
+    fn a_haqor_name_adds_its_other_roots_to_the_choices() {
+        let root = |root: &str, gloss: &str| crate::signals::HaqorLexiconNameRoot {
+            root: root.into(),
+            entry_id: String::new(),
+            gloss: gloss.into(),
+        };
+        let name = crate::signals::HaqorLexiconNameText {
+            id: "2ea7iyraam".into(),
+            json: String::new(),
+            verses: Vec::new(),
+            uses: 0,
+            roots: vec![root("רומ", "be high"), root("אחה", "brother")],
+        };
+        let roots = with_name_roots(vec![choice("רומ", true)], Some(&name));
+        let shown: Vec<_> = roots
+            .iter()
+            .map(|r| (r.root.as_str(), r.gloss.as_str(), r.is_primary))
+            .collect();
+        assert_eq!(shown, [("רומ", "", true), ("אחה", "brother", false)]);
+        assert_eq!(selected_root(Some("אחה"), &roots, "רומ"), "אחה");
     }
 }
 

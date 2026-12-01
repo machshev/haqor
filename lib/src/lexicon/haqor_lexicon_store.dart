@@ -50,6 +50,7 @@ class LexiconEntryDraft {
     this.support = const [],
     this.uses = 0,
     this.names = const [],
+    this.nameRoots = const [],
   }) : mobileNotes = List.of(mobileNotes);
 
   factory LexiconEntryDraft.fromSignal(HaqorLexiconEntryText entry) {
@@ -80,6 +81,7 @@ class LexiconEntryDraft {
       mobileApprovedOn: mobile.$2,
       mobileNotes: mobile.$3,
       uses: name.uses,
+      nameRoots: name.roots,
     );
   }
 
@@ -105,6 +107,38 @@ class LexiconEntryDraft {
 
   /// For a root entry, the name entries formed from it, which link back to it.
   final List<LexiconEntryDraft> names;
+
+  /// For a name entry, every root it is formed from with the root entry each
+  /// leads to, as the hub resolved them; empty where it only listed the name
+  /// (see [needsDetail]).
+  final List<HaqorLexiconNameRoot> nameRoots;
+
+  /// For a name entry, its roots in order (`root`, then `additional_roots`):
+  /// [nameRoots] where the hub sent them, else read from the JSON, with only
+  /// the first linked (to `entry`) and no glosses.
+  List<HaqorLexiconNameRoot> get formedFrom {
+    if (nameRoots.isNotEmpty) return nameRoots;
+    final root = data['root'];
+    if (root is! String || root.isEmpty) return const [];
+    final entry = data['entry'];
+    return [
+      HaqorLexiconNameRoot(
+        root: root,
+        entryId: entry is String ? entry : '',
+        gloss: '',
+      ),
+      for (final other in (data['additional_roots'] as List?) ?? const [])
+        if (other is String)
+          HaqorLexiconNameRoot(root: other, entryId: '', gloss: ''),
+    ];
+  }
+
+  /// Whether this name entry came only as a listing under a root (no cited
+  /// verses or resolved roots), so its own page must fetch the rest.
+  bool get needsDetail =>
+      isName &&
+      (verses.isEmpty ||
+          (nameRoots.isEmpty && ((data['root'] as String?) ?? '').isNotEmpty));
 
   /// Whether this is a name entry rather than a root's: it names people and
   /// has no words.
