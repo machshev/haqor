@@ -431,6 +431,9 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   Future<void> _signOff({bool withdraw = false}) async {
     final entry = _entry;
     if (entry == null) return;
+    // Where to go once it is signed off, taken before the sign-off can drop
+    // it from the filter.
+    final advance = withdraw ? null : _nextAfterSignOff();
     if (entry.mobileSourceHash.isNotEmpty) {
       if (withdraw) return;
       setState(() => _saving = true);
@@ -443,9 +446,13 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
         if (!mounted) return;
         if (!result.success) throw StateError(result.message);
         setState(() => entry.mobileApprovedOn = _today());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${entry.id}: approval saved for sync')),
-        );
+        if (advance != null) {
+          unawaited(_select(advance.index, from: advance.from));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${entry.id}: approval saved for sync')),
+          );
+        }
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(
@@ -457,15 +464,6 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       }
       return;
     }
-    // The entries after this one in the list as shown, wrapping round,
-    // taken before the sign-off can drop it from the filter.
-    final selected = _selected;
-    final visible = _visible(_review!);
-    final at = visible.indexWhere((row) => row.$1 == selected);
-    final following = [
-      ...visible.skip(at + 1),
-      ...visible.take(at < 0 ? 0 : at),
-    ];
     final before = Map<String, dynamic>.of(entry.data);
     final wasDirty = entry.dirty;
     final today = _today();
@@ -484,7 +482,10 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       });
       return;
     }
-    final next = following.where((row) => row.$1 != selected).firstOrNull;
+    if (advance != null) {
+      await _select(advance.index, from: advance.from);
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -492,14 +493,26 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
               ? '${entry.id}: sign-off withdrawn'
               : '${entry.id}: signed off',
         ),
-        action: withdraw || next == null
-            ? null
-            : SnackBarAction(
-                label: 'Next: ${next.$2.id}',
-                onPressed: () => unawaited(_select(next.$1)),
-              ),
       ),
     );
+  }
+
+  /// The entry to move to once the selected one is signed off: the root
+  /// entry a name was opened from, else the next entry in the list as shown
+  /// (wrapping round); null when there is no other.
+  ({int index, int? from})? _nextAfterSignOff() {
+    final selected = _selected;
+    final nameFrom = _nameFrom;
+    if (nameFrom != null && nameFrom != selected) {
+      return (index: nameFrom, from: null);
+    }
+    final visible = _visible(_review!);
+    final at = visible.indexWhere((row) => row.$1 == selected);
+    final next = [
+      ...visible.skip(at + 1),
+      ...visible.take(at < 0 ? 0 : at),
+    ].where((row) => row.$1 != selected).firstOrNull;
+    return next == null ? null : (index: next.$1, from: null);
   }
 
   Future<void> _note(String targetKind, String targetKey) async {

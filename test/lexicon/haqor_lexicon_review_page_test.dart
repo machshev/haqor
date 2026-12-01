@@ -545,18 +545,28 @@ void main() {
       'created',
       'updated',
     ]);
-    expect(find.text('Signed off 2026-11-08'), findsOneWidget);
     expect(find.text('To review 1'), findsOneWidget);
-    expect(find.text('Next: changed'), findsOneWidget);
+    // It moves straight on to the next entry; back to amar to withdraw.
+    expect(find.text('Lexicon: changed'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(_listed('amar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Signed off 2026-11-08'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('lexicon-withdraw-sign-off')));
     await tester.pumpAndSettle();
     expect(store.saved['amar']!['status'], 'draft');
     expect(store.saved['amar']!.containsKey('reviewed'), isFalse);
     expect(find.text('To review 2'), findsOneWidget);
+    expect(
+      find.text('Lexicon: amar'),
+      findsOneWidget,
+      reason: 'withdrawing stays put',
+    );
   });
 
-  testWidgets('the next bar links to the next entry in the filtered list', (
+  testWidgets('signing off moves on to the next entry in the filtered list', (
     tester,
   ) async {
     await _pump(tester, _FakeStore(includeName: true));
@@ -564,15 +574,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
     await tester.pumpAndSettle();
-    expect(find.text('Next: shifrah'), findsOneWidget);
-    await tester.tap(find.text('Next: shifrah'));
-    await tester.pumpAndSettle();
     expect(find.text('Lexicon: shifrah'), findsOneWidget);
 
     // From the end of the list it wraps round to the start.
     await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
     await tester.pumpAndSettle();
-    expect(find.text('Next: amar'), findsOneWidget);
+    expect(find.text('Lexicon: amar'), findsOneWidget);
+    expect(find.textContaining('Next:'), findsNothing);
   });
 
   testWidgets('a name in a root overview opens its entry for review', (
@@ -589,9 +597,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('lexicon-sign-off')));
     await tester.pumpAndSettle();
     expect(store.saved['shifrah']!['status'], 'reviewed');
-
-    await tester.tap(find.byKey(const ValueKey('haqor-name-root')));
-    await tester.pumpAndSettle();
+    // Signing off a name opened from its root goes back to the root.
     expect(find.text('Lexicon: changed'), findsOneWidget);
   });
 
