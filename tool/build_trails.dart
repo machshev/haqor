@@ -95,19 +95,19 @@ double latAt(double y, int zoom) {
 List<Leg> legs(String db) {
   const location =
       '(SELECT longitude || \' \' || latitude FROM name_location l '
-      'WHERE l.entity_id = %s ORDER BY ord LIMIT 1)';
+      'WHERE l.entity_id = %s ORDER BY l.ord LIMIT 1)';
   String at(String entity) => location.replaceAll('%s', entity);
   final queries = [
     '''
-    WITH s AS (SELECT journey_id j, ord o, by_sea sea, ${at('entity_id')} p
-               FROM journey_stop WHERE drawn = 1)
+    WITH s AS (SELECT journey_id j, ord o, by_sea sea, ${at('js.entity_id')} p
+               FROM journey_stop js WHERE drawn = 1)
     SELECT a.p, b.p FROM s a JOIN s b ON b.j = a.j
       AND b.o = (SELECT min(o) FROM s c WHERE c.j = a.j AND c.o > a.o)
     WHERE b.sea = 0
     ''',
     '''
-    WITH p AS (SELECT event_id e, ord o, entity_id n, ${at('entity_id')} p
-               FROM event_sequence_place)
+    WITH p AS (SELECT event_id e, ord o, entity_id n, ${at('sp.entity_id')} p
+               FROM event_sequence_place sp)
     SELECT a.p, b.p FROM event_sequence_edge ed
       JOIN p a ON a.e = ed.before_id JOIN p b ON b.e = ed.after_id
     WHERE a.n <> b.n
@@ -172,9 +172,11 @@ class Water {
     double x,
     double y,
   ) {
-    var inside = false;
+    // In any of them: the basemap's rings overlap, its coarse land under
+    // its finer.
     for (final (v, box) in rings) {
       if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+      var inside = false;
       final n = v.length ~/ 2;
       for (var i = 0, j = n - 1; i < n; j = i++) {
         final xi = v[i * 2], yi = v[i * 2 + 1];
@@ -183,8 +185,9 @@ class Water {
           inside = !inside;
         }
       }
+      if (inside) return true;
     }
-    return inside;
+    return false;
   }
 
   bool isWet(double x, double y) =>
@@ -221,12 +224,15 @@ class Water {
           v,
     ];
     final land = near(this.land), lakes = near(this.lakes);
-    // Each row by the crossings of its middle with the rings' edges.
+    // Each row by the crossings of its middle with each ring's edges: wet
+    // but where a ring of land covers it, and where a lake does.
     for (var j = 0; j < height; j++) {
       final lat = latAt(y0 + j + .5, zoom);
+      final row = j * width;
+      out.fillRange(row, row + width, 1);
       for (final (rings, isLake) in [(land, false), (lakes, true)]) {
-        final crossings = <double>[];
         for (final v in rings) {
+          final crossings = <double>[];
           final n = v.length ~/ 2;
           for (var i = 0, k = n - 1; i < n; k = i++) {
             final yi = v[i * 2 + 1], yk = v[k * 2 + 1];
@@ -235,20 +241,13 @@ class Water {
               crossings.add(xi + (xk - xi) * (lat - yi) / (yk - yi));
             }
           }
-        }
-        crossings.sort();
-        final row = j * width;
-        if (!isLake) {
-          // Wet until a crossing turns to land.
-          for (var i = 0; i < width; i++) {
-            out[row + i] = 1;
-          }
-        }
-        for (var c = 0; c + 1 < crossings.length; c += 2) {
-          final from = (pixelX(crossings[c], zoom) - x0).ceil();
-          final to = (pixelX(crossings[c + 1], zoom) - x0).floor();
-          for (var i = math.max(0, from); i <= math.min(width - 1, to); i++) {
-            out[row + i] = isLake ? 1 : 0;
+          crossings.sort();
+          for (var c = 0; c + 1 < crossings.length; c += 2) {
+            final from = (pixelX(crossings[c], zoom) - x0).ceil();
+            final to = (pixelX(crossings[c + 1], zoom) - x0).floor();
+            for (var i = math.max(0, from); i <= math.min(width - 1, to); i++) {
+              out[row + i] = isLake ? 1 : 0;
+            }
           }
         }
       }
@@ -657,7 +656,12 @@ void main(List<String> args) {
       onRoads++;
       continue;
     }
-    if (water.seaAlong(leg) > mostSea) {
+    final sea = water.seaAlong(leg);
+    if (sea > mostSea) {
+      stdout.writeln(
+        '${leg.x1},${leg.y1} -> ${leg.x2},${leg.y2}: '
+        'left straight, ${sea.toStringAsFixed(1)} km of sea',
+      );
       voyages++;
       continue;
     }

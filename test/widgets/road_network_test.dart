@@ -100,6 +100,24 @@ void main() {
     expect(walk.bySea, isFalse);
   });
 
+  test('a trail worked out for a leg is drawn either way round', () {
+    final roads = RoadNetwork.parse(jsonEncode({'nodes': [], 'fragments': []}))
+      ..addTrails(
+        jsonEncode({
+          'trails': [
+            [35.0, 31.0, 35.05, 31.0, 35.02, 31.01, 35.03, 31.02],
+          ],
+        }),
+      );
+    expect(roads.route(35.0, 31.0, 35.05, 31.0), [
+      35.0, 31.0, 35.02, 31.01, 35.03, 31.02, 35.05, 31.0, //
+    ]);
+    expect(roads.route(35.05, 31.0, 35.0, 31.0), [
+      35.05, 31.0, 35.03, 31.02, 35.02, 31.01, 35.0, 31.0, //
+    ]);
+    expect(roads.route(35.0, 31.0, 35.06, 31.0), isNull);
+  });
+
   group('the bundled highways', () {
     final roads = RoadNetwork.parse(
       File('assets/map/roads.json').readAsStringSync(),
