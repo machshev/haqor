@@ -38,7 +38,7 @@ void main() {
   );
 
   test('a long leg follows the fragments from one end to the other', () {
-    final way = network.route(35.0, 31.0, 36.0, 31.0)!;
+    final way = network.route(35.0, 31.0, 36.0, 31.0)!.points;
     expect(way.sublist(0, 2), [35.0, 31.0]);
     expect(way.sublist(way.length - 2), [36.0, 31.0]);
     // Through the bend's corners, in order.
@@ -51,7 +51,7 @@ void main() {
   });
 
   test('a leg is routed backwards along the fragments too', () {
-    final way = network.route(36.0, 31.0, 35.0, 31.0)!;
+    final way = network.route(36.0, 31.0, 35.0, 31.0)!.points;
     final points = [
       for (var i = 0; i + 1 < way.length; i += 2) (way[i], way[i + 1]),
     ];
@@ -63,12 +63,12 @@ void main() {
 
   test('a place off the road joins it where it passes nearest', () {
     // From a little south of the spur's middle to the far town.
-    final way = network.route(36.5, 30.97, 35.0, 31.0)!;
+    final way = network.route(36.5, 30.97, 35.0, 31.0)!.points;
     expect(way.sublist(0, 4), [36.5, 30.97, 36.5, 31.0]);
   });
 
   test('two places on one fragment keep to it', () {
-    final way = network.route(36.2, 31.0, 36.9, 31.0)!;
+    final way = network.route(36.2, 31.0, 36.9, 31.0)!.points;
     expect(way, [36.2, 31.0, 36.2, 31.0, 36.9, 31.0, 36.9, 31.0]);
   });
 
@@ -98,6 +98,12 @@ void main() {
     final walk = const MapLeg([35.0, 31.0, 36.0, 31.0]).along(network);
     expect(walk.points.length, greaterThan(4));
     expect(walk.bySea, isFalse);
+    // On the road but for the ways to it and from it.
+    final road = walk.road!;
+    expect(road.length, walk.points.length ~/ 2 - 1);
+    expect(road.first, 0);
+    expect(road.last, 0);
+    expect(road.sublist(1, road.length - 1), everyElement(1));
   });
 
   test('a trail worked out for a leg is drawn either way round', () {
@@ -107,15 +113,39 @@ void main() {
           'trails': [
             [35.0, 31.0, 35.05, 31.0, 35.02, 31.01, 35.03, 31.02],
           ],
+          // The middle segment of the three keeps to a road.
+          'roads': [
+            [1, 2],
+          ],
         }),
       );
-    expect(roads.route(35.0, 31.0, 35.05, 31.0), [
+    final there = roads.route(35.0, 31.0, 35.05, 31.0)!;
+    expect(there.points, [
       35.0, 31.0, 35.02, 31.01, 35.03, 31.02, 35.05, 31.0, //
     ]);
-    expect(roads.route(35.05, 31.0, 35.0, 31.0), [
+    expect(there.road, [0, 1, 0]);
+    final back = roads.route(35.05, 31.0, 35.0, 31.0)!;
+    expect(back.points, [
       35.05, 31.0, 35.03, 31.02, 35.02, 31.01, 35.0, 31.0, //
     ]);
+    expect(back.road, [0, 1, 0]);
     expect(roads.route(35.0, 31.0, 35.06, 31.0), isNull);
+  });
+
+  test('a trail with its road nearer one end is reversed with it', () {
+    final roads = RoadNetwork.parse(jsonEncode({'nodes': [], 'fragments': []}))
+      ..addTrails(
+        jsonEncode({
+          'trails': [
+            [35.0, 31.0, 35.05, 31.0, 35.02, 31.01],
+          ],
+          'roads': [
+            [0, 1],
+          ],
+        }),
+      );
+    expect(roads.route(35.0, 31.0, 35.05, 31.0)!.road, [1, 0]);
+    expect(roads.route(35.05, 31.0, 35.0, 31.0)!.road, [0, 1]);
   });
 
   group('the bundled highways', () {
@@ -129,7 +159,7 @@ void main() {
         (35.2975, 32.7022, 35.2003, 31.7049),
         (35.2345, 31.7767, 35.4444, 31.8711),
       ]) {
-        final way = roads.route(x1, y1, x2, y2);
+        final way = roads.route(x1, y1, x2, y2)?.points;
         expect(way, isNotNull);
         expect(way!.length, greaterThan(20));
       }
@@ -141,7 +171,7 @@ void main() {
         (30.8537, 36.9604, 31.1892, 38.3061),
         (46.1044, 30.9622, 39.0328, 36.8644),
       ]) {
-        final way = roads.route(x1, y1, x2, y2)!;
+        final way = roads.route(x1, y1, x2, y2)!.points;
         final straight = length([x1, y1, x2, y2]);
         expect(length(way), inInclusiveRange(straight, straight * 1.6 + 10));
       }

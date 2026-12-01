@@ -1,21 +1,22 @@
 // Build assets/map/trails.json: the ways the place maps draw the land legs of
-// journeys that keep to no highway, worked out ahead of time over the lie of
-// the land.
+// journeys, worked out ahead of time over the lie of the land and the roads
+// together, and which stretches of each keep to a road, which the maps draw
+// in a colour of their own (see `RoadNetwork` in
+// lib/src/widgets/road_network.dart).
 //
-// A leg is drawn along the highways when it keeps to them (see `RoadNetwork`
-// in lib/src/widgets/road_network.dart); this tool finds the rest, the legs
-// too short for a highway or far from one, among the journeys of haqor.db and
-// the movements between the events of its sequences. Each is searched for
-// over a grid of the ground between its ends, at a scale to suit its length,
-// joined to the roads: the way a traveller on foot would take, quickest by
+// The legs are those of the journeys of haqor.db and the movements between
+// the events of its sequences. Each is searched for over a grid of the
+// ground between its ends, at a scale to suit its length, joined to
+// Itiner-e's roads: the way a traveller on foot would take, quickest by
 // Tobler's hiking function over the heights of the Terrain Tiles (SRTM, public
-// domain), off the road at half the pace of one, so that a leg takes to a
+// domain), off the road slower than on one, so that a leg takes to a
 // highway where one serves; round the sea and the lakes of the basemap, not
 // across them. So a leg keeps to the valleys and the level ground, and climbs
 // and descends no more than it must.
 //
 // A leg is left straight when it is under [shortest] kilometres, or crosses
-// the sea: a voyage, or a jump between scenes rather than a journey.
+// the sea where no highway goes round: a voyage, or a jump between scenes
+// rather than a journey.
 //
 //   tool/build-trails.sh    # after haqor.db or the roads change
 //
@@ -28,16 +29,21 @@ import 'dart:typed_data';
 import 'package:haqor/src/widgets/road_network.dart';
 import 'package:image/image.dart' as img;
 
-/// Legs shorter than this, in kilometres, are left straight: scenes in a city.
-const shortest = 2.0;
+/// Legs shorter than this, in kilometres, are left straight: steps within a
+/// city.
+const shortest = 0.5;
 
 /// Legs crossing more sea than this, in kilometres, are left straight.
 const mostSea = 3.0;
 
 /// Kilometres an hour on a road; off it, Tobler's pace, at most 6 on a gentle
-/// descent, is divided by [offRoad].
+/// descent, is divided by [offRoad] for a leg of so many kilometres: by half
+/// as much again on a short leg, so that it is not drawn far round to keep to
+/// a road; by twice on a long one, as a traveller far from home keeps to the
+/// highways, where the water and the lodging are, and does not strike out
+/// across the desert between Jerusalem and Babylon.
 const roadPace = 5.0;
-const offRoad = 2.0;
+double offRoad(double km) => km < 100 ? 1.5 : 2.0;
 
 /// Ground under the sea or a lake costs this many times more to cross: a
 /// coastline drawn a little inland is crossed, open water is not.
@@ -406,9 +412,16 @@ const moves = [
   (-2, -1),
 ];
 
-/// The way for [leg], longitude, latitude pairs from end to end.
-List<double> trail(Leg leg, Heights heights, Water water, Roads roads) {
+/// The way for [leg]: longitude, latitude pairs from end to end, and for each
+/// segment between them, 1 where it keeps to a road, else 0.
+(List<double>, List<int>) trail(
+  Leg leg,
+  Heights heights,
+  Water water,
+  Roads roads,
+) {
   final length = km(leg.x1, leg.y1, leg.x2, leg.y2);
+  final across = offRoad(length);
   final margin = math.max(length * .4, 3.0);
   var zoom = zoomFor(length);
   late int x0, y0, width, height;
@@ -569,7 +582,7 @@ List<double> trail(Leg leg, Heights heights, Water water, Roads roads) {
       final slope = (ground[m] - ground[n]) / (distance * 1000);
       // Tobler's hiking function, in kilometres an hour.
       final pace = 6 * math.exp(-3.5 * (slope + .05).abs());
-      var c = distance / pace * offRoad;
+      var c = distance / pace * across;
       if (wetCells[m] == 1 || wetCells[n] == 1) c *= wet;
       relax(n, m, c);
     }
@@ -578,18 +591,76 @@ List<double> trail(Leg leg, Heights heights, Water water, Roads roads) {
     throw StateError('no way for $leg');
   }
 
-  final path = <double>[];
+  final backwards = <int>[];
   for (var n = goal; n >= 0; n = previous[n]) {
-    path.addAll([latOf(n), lonOf(n)]);
+    backwards.add(n);
   }
-  // Reversed, and the ends exactly the places.
-  final points = <double>[leg.x1, leg.y1];
-  for (var i = path.length - 4; i >= 2; i -= 2) {
-    points.addAll([path[i + 1], path[i]]);
+  // From the first end, the ends exactly the places; a segment between two
+  // points of the roads keeps to a road.
+  final path = backwards.reversed.toList();
+  final points = <double>[];
+  final road = <int>[];
+  for (final (k, n) in path.indexed) {
+    if (k == 0) {
+      points.addAll([leg.x1, leg.y1]);
+    } else if (k == path.length - 1) {
+      points.addAll([leg.x2, leg.y2]);
+    } else {
+      points.addAll([lonOf(n), latOf(n)]);
+    }
+    if (k > 0) road.add(n >= cells && path[k - 1] >= cells ? 1 : 0);
   }
-  points.addAll([leg.x2, leg.y2]);
-  // Simplified to within about a cell.
-  return simplify(points, step / 111.2 * .7);
+  if (path.length == 1) {
+    points.addAll([leg.x2, leg.y2]);
+    road.add(0);
+  }
+  // A step or two off the road between two stretches on it, where the way
+  // passes through the cell a road point lies in, is on the road: the road
+  // points either side are joined, without the cells between.
+  {
+    final kept = <double>[points[0], points[1]];
+    final keptRoad = <int>[];
+    var i = 0;
+    while (i < road.length) {
+      if (road[i] == 0 && i > 0 && road[i - 1] == 1) {
+        var j = i;
+        while (j < road.length && road[j] == 0) {
+          j++;
+        }
+        if (j < road.length && j - i <= 3) {
+          kept.addAll([points[j * 2], points[j * 2 + 1]]);
+          keptRoad.add(1);
+          i = j;
+          continue;
+        }
+      }
+      kept.addAll([points[i * 2 + 2], points[i * 2 + 3]]);
+      keptRoad.add(road[i]);
+      i++;
+    }
+    points
+      ..clear()
+      ..addAll(kept);
+    road
+      ..clear()
+      ..addAll(keptRoad);
+  }
+  // Each run on the road or off it simplified to within about a cell, so
+  // the places a way joins and leaves a road stay where they are.
+  final out = <double>[points[0], points[1]];
+  final outRoad = <int>[];
+  var from = 0;
+  for (var i = 1; i <= road.length; i++) {
+    if (i < road.length && road[i] == road[from]) continue;
+    final run = simplify(
+      points.sublist(from * 2, i * 2 + 2),
+      step / 111.2 * .7,
+    );
+    out.addAll(run.skip(2));
+    outRoad.addAll(List.filled(run.length ~/ 2 - 1, road[from]));
+    from = i;
+  }
+  return (out, outRoad);
 }
 
 List<double> simplify(List<double> points, double tolerance) {
@@ -645,19 +716,19 @@ void main(List<String> args) {
   final water = Water('assets/map/basemap.json');
   final heights = Heights(args[1]);
   final trails = <List<double>>[];
-  var onRoads = 0, short = 0, voyages = 0;
+  final onRoads = <List<int>>[];
+  var short = 0, voyages = 0;
+  var roadKm = 0.0, acrossKm = 0.0;
   for (final leg in legs(args[0])) {
     final length = km(leg.x1, leg.y1, leg.x2, leg.y2);
     if (length < shortest) {
       short++;
       continue;
     }
-    if (network.highway(leg.x1, leg.y1, leg.x2, leg.y2) != null) {
-      onRoads++;
-      continue;
-    }
     final sea = water.seaAlong(leg);
-    if (sea > mostSea) {
+    // Unless the highways go round by land.
+    if (sea > mostSea &&
+        network.highway(leg.x1, leg.y1, leg.x2, leg.y2) == null) {
       stdout.writeln(
         '${leg.x1},${leg.y1} -> ${leg.x2},${leg.y2}: '
         'left straight, ${sea.toStringAsFixed(1)} km of sea',
@@ -665,15 +736,20 @@ void main(List<String> args) {
       voyages++;
       continue;
     }
-    final way = trail(leg, heights, water, roads);
-    var drawn = 0.0;
+    final (way, road) = trail(leg, heights, water, roads);
+    var drawn = 0.0, onRoad = 0.0;
     for (var i = 0; i + 3 < way.length; i += 2) {
-      drawn += km(way[i], way[i + 1], way[i + 2], way[i + 3]);
+      final d = km(way[i], way[i + 1], way[i + 2], way[i + 3]);
+      drawn += d;
+      if (road[i ~/ 2] == 1) onRoad += d;
     }
+    roadKm += onRoad;
+    acrossKm += drawn - onRoad;
     stdout.writeln(
       '${leg.x1},${leg.y1} -> ${leg.x2},${leg.y2}: '
       '${length.toStringAsFixed(1)} km straight, '
-      '${drawn.toStringAsFixed(1)} km drawn, ${way.length ~/ 2} points',
+      '${drawn.toStringAsFixed(1)} km drawn, '
+      '${onRoad.toStringAsFixed(1)} on roads, ${way.length ~/ 2} points',
     );
     trails.add([
       round4(leg.x1),
@@ -682,6 +758,15 @@ void main(List<String> args) {
       round4(leg.y2),
       for (final v in way.sublist(2, way.length - 2)) round4(v),
     ]);
+    // The road's runs: the first segment on it, and the one after the last.
+    final runs = <int>[];
+    for (var i = 0; i < road.length; i++) {
+      if (road[i] == 1 && (i == 0 || road[i - 1] == 0)) runs.add(i);
+      if (road[i] == 1 && (i + 1 == road.length || road[i + 1] == 0)) {
+        runs.add(i + 1);
+      }
+    }
+    onRoads.add(runs);
   }
   File(args[2]).writeAsStringSync(
     jsonEncode({
@@ -691,10 +776,14 @@ void main(List<String> args) {
       // Each trail: its first end, its last, longitude, latitude, then the
       // pairs between.
       'trails': trails,
+      // Of each trail, the runs of its segments that keep to a road: the
+      // first, and the one after the last, counted from its first end.
+      'roads': onRoads,
     }),
   );
   stdout.writeln(
-    '${trails.length} trails; $onRoads legs on the highways, $short short, '
+    '${trails.length} trails, ${roadKm.round()} km on roads and '
+    '${acrossKm.round()} km across country; $short short, '
     '$voyages over the sea',
   );
 }

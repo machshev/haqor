@@ -334,7 +334,13 @@ class MapLeg {
     this.highlighted = false,
     this.estimateSea = true,
     this.color,
+    this.road,
   });
+
+  /// Of each segment, from point i to point i + 1, whether it keeps to a road
+  /// (1) or goes across country (0), drawn in the colours of each; null when
+  /// not known, as for a leg not yet found [along] the roads.
+  final Uint8List? road;
 
   /// Drawn in this colour, a person's on a map of several; the map's route
   /// colour when null.
@@ -347,6 +353,7 @@ class MapLeg {
     highlighted: highlighted,
     estimateSea: estimateSea,
     color: color,
+    road: road,
   );
 
   /// Longitude, latitude pairs: the stop it leaves, any points it passes, and
@@ -370,12 +377,13 @@ class MapLeg {
   /// Picked out: drawn bolder, over the others, which fade.
   final bool highlighted;
 
-  /// The leg as drawn: by land, each stretch between its points along the
-  /// highways of [roads] where it keeps to them (see [RoadNetwork.route]),
-  /// else straight; by sea, as it is.
+  /// The leg as drawn: by land, each stretch between its points along its
+  /// way over the land and the highways of [roads] (see
+  /// [RoadNetwork.route]), else straight; by sea, as it is.
   MapLeg along(RoadNetwork roads) {
     if (bySea) return this;
     final out = <double>[points[0], points[1]];
+    final road = <int>[];
     var changed = false;
     for (var i = 0; i + 3 < points.length; i += 2) {
       final way = roads.route(
@@ -386,12 +394,21 @@ class MapLeg {
       );
       if (way == null) {
         out.addAll([points[i + 2], points[i + 3]]);
+        road.add(0);
       } else {
-        out.addAll(way.skip(2));
+        out.addAll(way.points.skip(2));
+        road.addAll(way.road);
         changed = true;
       }
     }
-    return changed ? MapLeg(out, highlighted: highlighted, color: color) : this;
+    return changed
+        ? MapLeg(
+            out,
+            highlighted: highlighted,
+            color: color,
+            road: Uint8List.fromList(road),
+          )
+        : this;
   }
 }
 
@@ -859,6 +876,7 @@ class _PlaceMapState extends State<PlaceMap> {
       )!,
       pin: scheme.primary,
       route: dark ? const Color(0xFFE58A6A) : const Color(0xFFB0432A),
+      road: dark ? const Color(0xFFE2BC5C) : const Color(0xFF8C6200),
       region: scheme.tertiary,
       pinBorder: scheme.surface,
       label: scheme.onSurface,
@@ -1089,13 +1107,16 @@ class _MapColors {
     required this.river,
     required this.pin,
     required this.route,
+    required this.road,
     required this.region,
     required this.pinBorder,
     required this.label,
     required this.halo,
   });
 
-  final Color sea, land, river, pin, route, region, pinBorder, label, halo;
+  /// [road] is a leg's colour where it keeps to a highway.
+  final Color sea, land, river, pin, route, road, region, pinBorder, label;
+  final Color halo;
 
   @override
   bool operator ==(Object other) =>
@@ -1105,14 +1126,25 @@ class _MapColors {
       other.river == river &&
       other.pin == pin &&
       other.route == route &&
+      other.road == road &&
       other.region == region &&
       other.pinBorder == pinBorder &&
       other.label == label &&
       other.halo == halo;
 
   @override
-  int get hashCode =>
-      Object.hash(sea, land, river, pin, route, region, pinBorder, label, halo);
+  int get hashCode => Object.hash(
+    sea,
+    land,
+    river,
+    pin,
+    route,
+    road,
+    region,
+    pinBorder,
+    label,
+    halo,
+  );
 }
 
 /// Shapes as paths in map units (longitude shrunk by [_xScale], latitude
@@ -1721,6 +1753,23 @@ class _MapPainter extends CustomPainter {
           alpha: picking && !leg.highlighted ? .35 : 1,
         )
         ..strokeWidth = leg.highlighted ? 4 : 2.5;
+      // Where it keeps to a highway: in the road colour, or, for a person's
+      // own colour on a map of several, a deeper shade of it.
+      final roadColor = leg.color == null
+          ? colors.road
+          : HSLColor.fromColor(leg.color!)
+                .withLightness(
+                  (HSLColor.fromColor(leg.color!).lightness - .2).clamp(0, 1),
+                )
+                .toColor();
+      final onRoad = Paint()
+        ..color = roadColor.withValues(
+          alpha: picking && !leg.highlighted ? .35 : 1,
+        )
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = line.strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
       final points = [
         for (var i = 0; i + 1 < leg.points.length; i += 2)
           screen(leg.points[i], leg.points[i + 1]),
@@ -1760,9 +1809,29 @@ class _MapPainter extends CustomPainter {
       } else {
         path.addPolygon(points, false);
       }
-      canvas
-        ..drawPath(path, halo)
-        ..drawPath(path, line);
+      canvas.drawPath(path, halo);
+      final road = leg.road;
+      if (leg.bySea ||
+          road == null ||
+          road.length != points.length - 1 ||
+          !road.contains(1)) {
+        canvas.drawPath(path, line);
+      } else {
+        // Across country and on the road, each run in its own colour.
+        final across = Path(), along = Path();
+        var start = 0;
+        for (var i = 1; i <= road.length; i++) {
+          if (i < road.length && road[i] == road[start]) continue;
+          (road[start] == 1 ? along : across).addPolygon(
+            points.sublist(start, i + 1),
+            false,
+          );
+          start = i;
+        }
+        canvas
+          ..drawPath(across, line)
+          ..drawPath(along, onRoad);
+      }
       // The arrow, at the point halfway along the leg.
       var total = 0.0;
       for (var i = 0; i + 1 < points.length; i++) {

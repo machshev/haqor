@@ -2,16 +2,28 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+/// A leg's way as a map draws it: its [points], longitude, latitude pairs
+/// from end to end, and of the segments between them, which keep to a road.
+class Way {
+  Way(this.points, this.road)
+    : assert(road.length == math.max(0, points.length ~/ 2 - 1));
+
+  final Float64List points;
+
+  /// One for each segment, from point i to point i + 1: 1 on a road, else 0.
+  final Uint8List road;
+}
+
 /// The highways of the ancient world, along which a [PlaceMap] draws a
 /// journey's land legs: Itiner-e's Roman roads (CC BY 4.0), laid along the
 /// older highways, kept as shared fragments, each running from one junction
-/// to the next. A leg is not stored with its way; [route] finds the
-/// fragments it follows. `tool/build_roads.dart` builds the asset.
+/// to the next. `tool/build_roads.dart` builds the asset.
 ///
-/// Where a leg keeps to no highway, or is too short for one, its way may be
-/// one of the [trails] worked out ahead of time by `tool/build_trails.dart`
-/// over the lie of the land: along the valleys and the level ground a
-/// traveller on foot keeps to, and onto the highways where they serve.
+/// A leg's way is one of the trails worked out ahead of time by
+/// `tool/build_trails.dart` over the lie of the land and the roads together:
+/// along the highways where they serve, and between them by the valleys and
+/// the level ground a traveller on foot keeps to. A leg with no trail, its
+/// places since moved, is found along the fragments alone ([highway]).
 ///
 /// Free of Flutter, so that the tools can route with it too; the app reads
 /// the assets in `place_map.dart`.
@@ -60,18 +72,28 @@ class RoadNetwork {
   static const asset = 'assets/map/roads.json';
   static const trailsAsset = 'assets/map/trails.json';
 
-  /// The ways worked out ahead of time for legs no highway serves, by their
-  /// ends: see [trails].
-  final _trails = <(int, int, int, int), Float64List>{};
+  /// The ways worked out ahead of time, by their ends: the points between,
+  /// and which of the leg's segments keep to a road.
+  final _trails = <(int, int, int, int), (Float64List, Uint8List)>{};
 
-  /// Reads [json], `tool/build_trails.dart`'s output, into the trails:
-  /// each its two ends, longitude, latitude, then the points between.
+  /// Reads [json], `tool/build_trails.dart`'s output, into the trails: each
+  /// its two ends, longitude, latitude, then the points between; and with
+  /// it, in `roads`, the segments on a road, as runs from the first to the
+  /// one after the last, counted from the leg's first end.
   void addTrails(String json) {
     final data = jsonDecode(json) as Map<String, dynamic>;
-    for (final t in data['trails'] as List<dynamic>) {
+    final trails = data['trails'] as List<dynamic>;
+    final roads = data['roads'] as List<dynamic>?;
+    for (final (k, t) in trails.indexed) {
       final v = [for (final n in t as List<dynamic>) (n as num).toDouble()];
-      _trails[trailKey(v[0], v[1], v[2], v[3])] = Float64List.fromList(
-        v.sublist(4),
+      final road = Uint8List(v.length ~/ 2 - 1);
+      final runs = roads == null ? const [] : roads[k] as List<dynamic>;
+      for (var r = 0; r + 1 < runs.length; r += 2) {
+        road.fillRange(runs[r] as int, runs[r + 1] as int, 1);
+      }
+      _trails[trailKey(v[0], v[1], v[2], v[3])] = (
+        Float64List.fromList(v.sublist(4)),
+        road,
       );
     }
   }
@@ -90,13 +112,17 @@ class RoadNetwork {
   );
 
   /// The trail worked out for the leg, either way round, or null.
-  Float64List? trail(double x1, double y1, double x2, double y2) {
+  Way? trail(double x1, double y1, double x2, double y2) {
     final forwards = _trails[trailKey(x1, y1, x2, y2)];
     final backwards = forwards == null
         ? _trails[trailKey(x2, y2, x1, y1)]
         : null;
-    final between = forwards ?? backwards;
-    if (between == null) return null;
+    final found = forwards ?? backwards;
+    if (found == null) return null;
+    final (between, onRoad) = found;
+    final road = forwards != null
+        ? onRoad
+        : Uint8List.fromList(onRoad.reversed.toList());
     final out = Float64List(between.length + 4)
       ..[0] = x1
       ..[1] = y1;
@@ -108,7 +134,7 @@ class RoadNetwork {
     }
     out[out.length - 2] = x2;
     out[out.length - 1] = y2;
-    return out;
+    return Way(out, road);
   }
 
   static RoadNetwork parse(String json) {
@@ -159,14 +185,20 @@ class RoadNetwork {
   static double longest(double straight) => straight * 1.6 + 10;
 
   /// The way from one point to another: the leg's [trail], if one was worked
-  /// out for it, else along the roads: the longitude, latitude pairs of the
+  /// out for it, else its [highway], on the road but for the ways to and
+  /// from it; or null, to be drawn straight.
+  Way? route(double x1, double y1, double x2, double y2) {
+    if (trail(x1, y1, x2, y2) case final way?) return way;
+    final points = highway(x1, y1, x2, y2);
+    if (points == null) return null;
+    final n = points.length ~/ 2;
+    return Way(points, Uint8List(n - 1)..fillRange(1, n - 2, 1));
+  }
+
+  /// The way along the roads alone: the longitude, latitude pairs of the
   /// points, the stretches of fragments between, or null when the leg is
   /// short, or no road runs near both ends, or the way on them goes too far
   /// round.
-  Float64List? route(double x1, double y1, double x2, double y2) =>
-      trail(x1, y1, x2, y2) ?? highway(x1, y1, x2, y2);
-
-  /// The way along the roads alone, as [route] finds it without the trails.
   Float64List? highway(double x1, double y1, double x2, double y2) {
     final straight = _km(x1, y1, x2, y2);
     if (straight < minLeg) return null;
