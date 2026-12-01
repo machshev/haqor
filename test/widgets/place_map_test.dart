@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/widgets/place_map.dart';
+import 'package:haqor/src/widgets/road_network.dart';
 
 final _basemap = Basemap.parse(
   '{"land":[[30,28,40,28,40,36,30,36]],"lakes":[],"rivers":[],'
@@ -51,6 +53,7 @@ Future<MapPin?> _tapMap(
 
 void main() {
   _fitFocusTests();
+  _legendTests();
   test('the basemap reads its wadis', () {
     expect(_basemap.wadis.single, [35.3, 31.8, 35.4, 31.7]);
   });
@@ -213,5 +216,50 @@ void _fitFocusTests() {
     await tester.tapAt(middle + Offset(half, 0));
     await tester.pump(const Duration(milliseconds: 500));
     expect(tapped, b);
+  });
+}
+
+void _legendTests() {
+  // A trail between two places, its middle segment on a road.
+  final roads = RoadNetwork.parse(jsonEncode({'nodes': [], 'fragments': []}))
+    ..addTrails(
+      jsonEncode({
+        'trails': [
+          [35.0, 31.0, 35.3, 31.0, 35.1, 31.05, 35.2, 31.05],
+        ],
+        'roads': [
+          [1, 2],
+        ],
+      }),
+    );
+  Widget map(List<double> leg) => MaterialApp(
+    home: Center(
+      child: SizedBox(
+        width: 400,
+        height: 400,
+        child: PlaceMap(
+          basemap: _basemap,
+          roads: roads,
+          pins: const [],
+          legs: [MapLeg(leg)],
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('a leg partly on a highway brings the road legend', (
+    tester,
+  ) async {
+    await tester.pumpWidget(map(const [35.0, 31.0, 35.3, 31.0]));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('route-legend')), findsOneWidget);
+    expect(find.text('On a highway'), findsOneWidget);
+    expect(find.text('Across country'), findsOneWidget);
+  });
+
+  testWidgets('a leg off every highway has no legend', (tester) async {
+    await tester.pumpWidget(map(const [35.0, 31.0, 35.05, 31.2]));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('route-legend')), findsNothing);
   });
 }

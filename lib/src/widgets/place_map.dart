@@ -1036,6 +1036,18 @@ class _PlaceMapState extends State<PlaceMap> {
                   onExpand: widget.onExpand,
                 ),
               ),
+              if (_legs.any((l) => l.road?.contains(1) ?? false))
+                Positioned(
+                  left: 8,
+                  bottom: 20,
+                  child: _RouteLegend(
+                    colors: colors,
+                    // On a map of several people's colours, the first's.
+                    color: _legs
+                        .firstWhere((l) => l.road?.contains(1) ?? false)
+                        .color,
+                  ),
+                ),
               Positioned(
                 left: 6,
                 right: 6,
@@ -1054,6 +1066,61 @@ class _PlaceMapState extends State<PlaceMap> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The colour of a leg where it keeps to a highway: the map's road colour,
+/// or, for a person's own [color] on a map of several, a deeper shade of it.
+Color _roadColor(Color? color, _MapColors colors) {
+  if (color == null) return colors.road;
+  final hsl = HSLColor.fromColor(color);
+  return hsl.withLightness((hsl.lightness - .2).clamp(0, 1)).toColor();
+}
+
+/// What the colours of the legs mean: on a highway, and across country, in
+/// [colors]' road and route colours, or in a person's [color] and its shade.
+class _RouteLegend extends StatelessWidget {
+  const _RouteLegend({required this.colors, this.color});
+
+  final _MapColors colors;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall?.copyWith(fontSize: 11);
+    Widget entry(Color swatch, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 3,
+          decoration: BoxDecoration(
+            color: swatch,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: style),
+      ],
+    );
+    return Material(
+      key: const ValueKey('route-legend'),
+      color: theme.colorScheme.surface.withValues(alpha: .9),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            entry(_roadColor(color, colors), 'On a highway'),
+            const SizedBox(height: 3),
+            entry(color ?? colors.route, 'Across country'),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1753,15 +1820,7 @@ class _MapPainter extends CustomPainter {
           alpha: picking && !leg.highlighted ? .35 : 1,
         )
         ..strokeWidth = leg.highlighted ? 4 : 2.5;
-      // Where it keeps to a highway: in the road colour, or, for a person's
-      // own colour on a map of several, a deeper shade of it.
-      final roadColor = leg.color == null
-          ? colors.road
-          : HSLColor.fromColor(leg.color!)
-                .withLightness(
-                  (HSLColor.fromColor(leg.color!).lightness - .2).clamp(0, 1),
-                )
-                .toColor();
+      final roadColor = _roadColor(leg.color, colors);
       final onRoad = Paint()
         ..color = roadColor.withValues(
           alpha: picking && !leg.highlighted ? .35 : 1,
