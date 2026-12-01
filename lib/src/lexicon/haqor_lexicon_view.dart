@@ -2155,35 +2155,28 @@ class _SupportLine extends StatelessWidget {
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Tooltip(
-        message:
-            'Uses in the Old Testament; verses cited (fixing the meaning); '
-            'cognate languages sharing its meaning and against it (all the '
-            'root\'s, where it has none of its own; else another older root '
-            'behind a merged letter); balance: sharing less twice against.',
-        child: Text.rich(
-          TextSpan(
-            style: style,
-            children: [
-              TextSpan(
-                text: [
-                  if (uses is num) _plural(uses.toInt(), 'use'),
-                  '${_plural(_int(support, 'cited'), 'verse')} '
-                      '(${_int(support, 'defining')} defining)',
-                  'cognates: $sharing for, $differing against',
-                ].join(' · '),
+      child: Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(
+              text: [
+                if (uses is num) _plural(uses.toInt(), 'use'),
+                '${_plural(_int(support, 'cited'), 'verse')} '
+                    '(${_int(support, 'defining')} defining)',
+                'cognates: $sharing for, $differing against',
+              ].join(' · '),
+            ),
+            const TextSpan(text: ' · balance '),
+            TextSpan(
+              text: balance > 0 ? '+$balance' : '$balance',
+              style: style?.copyWith(
+                color: balanceColor,
+                fontWeight: FontWeight.w600,
               ),
-              const TextSpan(text: ' · balance '),
-              TextSpan(
-                text: balance > 0 ? '+$balance' : '$balance',
-                style: style?.copyWith(
-                  color: balanceColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (kin > 0) TextSpan(text: ' · ${_plural(kin, 'kin sense')}'),
-            ],
-          ),
+            ),
+            if (kin > 0) TextSpan(text: ' · ${_plural(kin, 'kin sense')}'),
+          ],
         ),
       ),
     );
