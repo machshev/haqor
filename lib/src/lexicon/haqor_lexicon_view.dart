@@ -1814,8 +1814,9 @@ class _DoctrineItem extends StatelessWidget {
   }
 }
 
-/// A sense's, cognate's or statement's evidence as chips: verses (★ for those
-/// whose use defines the sense) open the verse; sources open the citation.
+/// A sense's, cognate's or statement's evidence as chips: verses (filled
+/// for those whose use defines the sense) open the verse; sources open the
+/// citation.
 class _Citations extends StatelessWidget {
   const _Citations({required this.evidence});
 
@@ -1836,12 +1837,16 @@ class _Citations extends StatelessWidget {
             if (citation['ref'] is String)
               ActionChip(
                 visualDensity: VisualDensity.compact,
-                avatar: _str(citation, 'role') == 'defining'
-                    ? Icon(
-                        Icons.star,
-                        size: 14,
-                        color: theme.colorScheme.primary,
-                      )
+                // A defining verse (one fixing the meaning) is filled, not
+                // starred: an icon took a chip's worth of width.
+                backgroundColor: _str(citation, 'role') == 'defining'
+                    ? theme.colorScheme.primaryContainer
+                    : null,
+                side: _str(citation, 'role') == 'defining'
+                    ? BorderSide(color: theme.colorScheme.primaryContainer)
+                    : null,
+                labelStyle: _str(citation, 'role') == 'defining'
+                    ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
                     : null,
                 label: Text(referenceLabel(scope.entry, citation)),
                 tooltip: _str(citation, 'note').isEmpty
