@@ -1188,39 +1188,33 @@ class _WordSummaryRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  lemma,
-                  textDirection: TextDirection.rtl,
-                  style: foreignStyle(lemma, size: 20),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _grammar(word),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              lemma,
+              textDirection: TextDirection.rtl,
+              style: foreignStyle(lemma, size: 20),
             ),
-            // Its own line, as on the word's card.
-            if (_str(word, 'gloss').isNotEmpty || lang.isNotEmpty)
-              Text(
+            const SizedBox(width: 10),
+            Text(
+              _grammar(word),
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
                 [
                   _str(word, 'gloss'),
                   if (lang.isNotEmpty) '(${wordLanguages[lang] ?? lang})',
-                ].join(' ').trim(),
+                ].join(' '),
                 style: theme.textTheme.bodyLarge,
               ),
+            ),
           ],
         ),
       ),
