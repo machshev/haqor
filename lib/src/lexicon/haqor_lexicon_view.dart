@@ -273,7 +273,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
 enum _Tab { overview, words, cognates, doctrine }
 
 /// The entry's tabs' height, which its pinned bar is sized to.
-const _tabHeight = 32.0;
+const _tabHeight = 28.0;
 
 class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     with TickerProviderStateMixin {

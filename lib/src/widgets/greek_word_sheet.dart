@@ -604,8 +604,8 @@ class _GreekWordSheetState extends State<GreekWordSheet>
         TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Lexicon', height: 32),
-            Tab(text: 'Occurrences', height: 32),
+            Tab(text: 'Lexicon', height: 28),
+            Tab(text: 'Occurrences', height: 28),
           ],
         ),
         Expanded(
