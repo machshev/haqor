@@ -190,6 +190,9 @@ String _topicTitle(String topic) {
   ].join(' ');
 }
 
+/// A tab [HaqorLexiconEntryView] shows after the entry's own.
+typedef HaqorExtraTab = ({String label, WidgetBuilder build});
+
 /// A Haqor lexicon entry as the reader sees it, from the outline down to the
 /// evidence: the root and its gloss stay on top; below them an Overview tab
 /// gives the summary and lists what the entry holds, and the Words, Cognates
@@ -207,8 +210,9 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.onNavigateToPassage,
     this.leading,
     this.bottomInset = 0,
-    this.extraTab,
-    this.openOnExtraTab = false,
+    this.extraTabs = const [],
+    this.initialExtraTab,
+    this.onExtraTabChanged,
     this.initialWord,
     this.onOpenRoot,
     this.onOpenRootEntry,
@@ -231,12 +235,17 @@ class HaqorLexiconEntryView extends StatefulWidget {
   /// Room left below each tab's list, for a sheet's bottom inset.
   final double bottomInset;
 
-  /// A last tab after the entry's own: in the word sheet, the other
-  /// lexicons' entries for the root's words this entry does not hold yet.
-  final ({String label, WidgetBuilder build})? extraTab;
+  /// Tabs after the entry's own: in the word sheet, the other lexicons'
+  /// entries for the root's words this entry does not hold yet, and the
+  /// word's occurrences, so the sheet needs no tab bar of its own.
+  final List<HaqorExtraTab> extraTabs;
 
-  /// Open on [extraTab] rather than the overview.
-  final bool openOnExtraTab;
+  /// Open on this one of [extraTabs] rather than the overview.
+  final int? initialExtraTab;
+
+  /// Told which of [extraTabs] is selected (null for one of the entry's own)
+  /// whenever the selection changes.
+  final ValueChanged<int?>? onExtraTabChanged;
 
   /// Open on this word of the entry (its index in `words`), expanded in the
   /// Words tab: in the word sheet, the lexeme the review assigned the word.
@@ -261,12 +270,14 @@ class HaqorLexiconEntryView extends StatefulWidget {
   State<HaqorLexiconEntryView> createState() => _HaqorLexiconEntryViewState();
 }
 
-enum _Tab { overview, words, cognates, doctrine, extra }
+enum _Tab { overview, words, cognates, doctrine }
 
 class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     with TickerProviderStateMixin {
+  /// The entry's own tabs; [HaqorLexiconEntryView.extraTabs] follow them.
   late List<_Tab> _tabs = _tabsFor(widget);
   late TabController _controller;
+  int? _reportedExtraTab;
 
   /// The words opened to their detail, by index.
   final Set<int> _expanded = {};
@@ -277,28 +288,40 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     _Tab.words,
     if (_list(view.entry.data, 'cognates').isNotEmpty) _Tab.cognates,
     if (_list(view.entry.data, 'doctrine').isNotEmpty) _Tab.doctrine,
-    if (view.extraTab != null) _Tab.extra,
   ];
+
+  /// Which extra tab [index] is, or null for one of the entry's own.
+  int? _extraAt(int index) =>
+      index >= _tabs.length ? index - _tabs.length : null;
+
+  TabController _makeController(int initialIndex) =>
+      TabController(
+        length: _tabs.length + widget.extraTabs.length,
+        vsync: this,
+        initialIndex: initialIndex,
+      )..addListener(() {
+        final extra = _extraAt(_controller.index);
+        if (extra == _reportedExtraTab) return;
+        _reportedExtraTab = extra;
+        widget.onExtraTabChanged?.call(extra);
+      });
 
   @override
   void initState() {
     super.initState();
+    final extra = widget.initialExtraTab;
+    final opensOnExtra = extra != null && extra < widget.extraTabs.length;
+    _reportedExtraTab = opensOnExtra ? extra : null;
     // Made here, not lazily: a name entry never builds the tabs, and a
     // controller first made in dispose would look up a deactivated ticker.
-    _controller = TabController(
-      length: _tabs.length,
-      vsync: this,
-      initialIndex: widget.openOnExtraTab && _tabs.contains(_Tab.extra)
-          ? _tabs.indexOf(_Tab.extra)
-          : 0,
-    );
+    _controller = _makeController(opensOnExtra ? _tabs.length + extra : 0);
     // A lone word needs no click to open.
     final words = _list(widget.entry.data, 'words').length;
     if (words == 1) _expanded.add(0);
     final initial = widget.initialWord;
-    if (initial != null && initial < words && !widget.openOnExtraTab) {
+    if (initial != null && initial < words) {
       _expanded.add(initial);
-      _controller.index = _tabs.indexOf(_Tab.words);
+      if (!opensOnExtra) _controller.index = _tabs.indexOf(_Tab.words);
       _reveal(initial, 30);
     }
   }
@@ -307,15 +330,27 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
   void didUpdateWidget(HaqorLexiconEntryView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final tabs = _tabsFor(widget);
-    if (tabs.length == _tabs.length) return;
-    final current = _tabs[_controller.index];
+    if (tabs.length == _tabs.length &&
+        widget.extraTabs.length == oldWidget.extraTabs.length) {
+      return;
+    }
+    final index = _controller.index;
+    final extra = _extraAt(index);
+    final current = extra == null ? _tabs[index] : null;
     _controller.dispose();
     _tabs = tabs;
-    _controller = TabController(
-      length: tabs.length,
-      vsync: this,
-      initialIndex: tabs.contains(current) ? tabs.indexOf(current) : 0,
+    _controller = _makeController(
+      current != null && tabs.contains(current)
+          ? tabs.indexOf(current)
+          : extra != null && extra < widget.extraTabs.length
+          ? tabs.length + extra
+          : 0,
     );
+    final now = _extraAt(_controller.index);
+    if (now != _reportedExtraTab) {
+      _reportedExtraTab = now;
+      widget.onExtraTabChanged?.call(now);
+    }
   }
 
   @override
@@ -442,15 +477,16 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                       tabs: [
                         for (final tab in _tabs)
                           Tab(
-                            height: 36,
+                            height: 32,
                             text: switch (tab) {
                               _Tab.overview => 'Overview',
                               _Tab.words => counted('Words', 'words'),
                               _Tab.cognates => counted('Cognates', 'cognates'),
                               _Tab.doctrine => counted('Doctrine', 'doctrine'),
-                              _Tab.extra => widget.extraTab!.label,
                             },
                           ),
+                        for (final extra in widget.extraTabs)
+                          Tab(height: 32, text: extra.label),
                       ],
                     ),
                   ),
@@ -487,8 +523,8 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                               _DoctrineItem(item: d),
                           ],
                         ),
-                        _Tab.extra => widget.extraTab!.build(context),
                       },
+                    for (final extra in widget.extraTabs) extra.build(context),
                   ],
                 ),
               ),

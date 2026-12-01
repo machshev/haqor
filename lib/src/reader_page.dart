@@ -1103,7 +1103,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     List<_SidePanelView>? views,
     _SidePanelView current = _SidePanelView.word,
   }) => Padding(
-    padding: const EdgeInsets.all(8),
+    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
     child: Row(
       children: [
         if (views != null)

@@ -92,6 +92,7 @@ Future<void> _pumpSheet(
   NameSummaryEntry? name,
   HaqorLexiconNameText? haqorName,
   void Function(GetDictionaryEntry)? onDictionaryRequest,
+  void Function(GetWordOccurrences)? onOccurrencesRequest,
 }) async {
   SharedPreferences.setMockInitialValues({
     'occurrence_verse_english_only': false,
@@ -107,7 +108,7 @@ Future<void> _pumpSheet(
             syriac: syriac,
             useEnglishBookNames: true,
             sendInfoRequest: requests.add,
-            sendOccurrencesRequest: (_) {},
+            sendOccurrencesRequest: onOccurrencesRequest ?? (_) {},
             sendVerseTextsRequest: (_) {},
             sendDictionaryRequest: onDictionaryRequest,
           ),
@@ -251,6 +252,31 @@ void main() {
     // No other lexicon beside it.
     expect(find.byType(LexiconSourceBadge), findsNothing);
     expect(find.text(_bdb.gloss), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("a Haqor entry's tabs take Occurrences: one tab bar, not two", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final occurrenceRequests = <GetWordOccurrences>[];
+    await _pumpSheet(
+      tester,
+      syriac: false,
+      lexemes: const [],
+      haqorLexicon: _haqorText,
+      onOccurrencesRequest: occurrenceRequests.add,
+    );
+    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.text('Lexicon'), findsNothing);
+    occurrenceRequests.clear();
+    await tester.tap(find.text('Occurrences'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    // Opening the tab fetches them, as the sheet's own tab did.
+    expect(occurrenceRequests, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -971,7 +972,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -992,6 +993,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   fontFamily: 'Noto Serif Hebrew',
                   fontFamilyFallback: const ['Cardo'],
                   fontSize: 32,
+                  height: 1.15,
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -1088,7 +1090,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1097,7 +1099,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -1137,23 +1139,33 @@ class _WordInfoSheetState extends State<WordInfoSheet>
             ],
           ),
         ),
-        TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Lexicon', height: 32),
-            Tab(text: 'Occurrences', height: 32),
-          ],
-        ),
+        // A Haqor entry has tabs of its own, which take Occurrences as their
+        // last: one tab bar, not the entry's under the sheet's.
+        if (info.haqorLexicon == null)
+          TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Lexicon', height: 32),
+              Tab(text: 'Occurrences', height: 32),
+            ],
+          ),
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: _onTabScroll,
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildLexiconTab(context, scrollController, info, bottomPad),
-                _buildOccurrencesTab(context, info, bottomPad),
-              ],
-            ),
+            child: info.haqorLexicon != null
+                ? _buildLexiconTab(context, scrollController, info, bottomPad)
+                : TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildLexiconTab(
+                        context,
+                        scrollController,
+                        info,
+                        bottomPad,
+                      ),
+                      _buildOccurrencesTab(context, info, bottomPad),
+                    ],
+                  ),
           ),
         ),
       ],
@@ -1246,6 +1258,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
             fontFamily: 'Noto Serif Hebrew',
             fontFamilyFallback: const ['Cardo'],
             fontSize: 32,
+            height: 1.15,
             fontWeight: FontWeight.bold,
             color: theme.colorScheme.onSurface,
           ),
@@ -1352,6 +1365,22 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   void _onTabIndexChanged() {
     if (_tabController.indexIsChanging || !_headerCollapsed) return;
     setState(() => _headerCollapsed = false);
+  }
+
+  /// Follow a Haqor entry's tabs on the sheet's own controller, which has no
+  /// tab bar then but still says whether Occurrences is open: it fetches
+  /// them and unfolds the header as a tab switch does.
+  void _showSheetTab(int index) {
+    if (_tabController.index == index) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // Told while the entry rebuilds, so not during this build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showSheetTab(index);
+      });
+      return;
+    }
+    _tabController.index = index;
   }
 
   bool _lexemeExpanded(int i, LexemeSummary lexeme) =>
@@ -1623,6 +1652,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
         : _haqorNameEntry(info.haqorName!);
     if (info.haqorLexicon case final entry?) {
       final name = info.name;
+      final occurrencesTab = rows.isEmpty ? 0 : 1;
       return HaqorLexiconEntryView(
         key: ValueKey('haqor-lexicon-${entry.id}-${info.word}'),
         entry: _haqorEntry(entry),
@@ -1653,31 +1683,43 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   ],
                 ),
               ),
-        // A name's meaning is the root's entry, on its overview.
-        openOnExtraTab:
-            !info.haqorLexiconCoversWord &&
-            rows.isNotEmpty &&
-            haqorName == null,
-        extraTab: rows.isEmpty
-            ? null
-            : (
-                label: 'Other words (${info.lexemes.length})',
-                build: (context) => ListView(
-                  key: const PageStorageKey('haqor-lexicon-other-words'),
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 8 + bottomPad),
-                  children: [
-                    Text(
-                      'Words filed under this root that Haqor\'s entry does '
-                      'not hold yet, as the other lexicons give them.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+        // The sheet's Occurrences tab is the last of the entry's, which then
+        // stand for the sheet's Lexicon tab.
+        initialExtraTab: _tabController.index == 1
+            ? occurrencesTab
+            // A name's meaning is the root's entry, on its overview.
+            : !info.haqorLexiconCoversWord &&
+                  rows.isNotEmpty &&
+                  haqorName == null
+            ? 0
+            : null,
+        onExtraTabChanged: (extra) =>
+            _showSheetTab(extra == occurrencesTab ? 1 : 0),
+        extraTabs: [
+          if (rows.isNotEmpty)
+            (
+              label: 'Other words (${info.lexemes.length})',
+              build: (context) => ListView(
+                key: const PageStorageKey('haqor-lexicon-other-words'),
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 8 + bottomPad),
+                children: [
+                  Text(
+                    'Words filed under this root that Haqor\'s entry does '
+                    'not hold yet, as the other lexicons give them.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 12),
-                    ...rows,
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...rows,
+                ],
               ),
+            ),
+          (
+            label: 'Occurrences',
+            build: (context) => _buildOccurrencesTab(context, info, bottomPad),
+          ),
+        ],
       );
     }
 
@@ -1784,7 +1826,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     }
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 4),
       child: Text(
         'Here “${sense.gloss}” means “${sense.meaning}”',
         style: theme.textTheme.bodySmall?.copyWith(
@@ -1875,14 +1917,14 @@ class _WordInfoSheetState extends State<WordInfoSheet>
               ),
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // "All forms" alone would be no choice at all.
               if (scopes.length > 1)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 2),
+                  padding: const EdgeInsets.only(bottom: 2),
                   child: _FormScopeToggle(
                     scopes: scopes,
                     // No segment is lit when the filter sheet has cut some
@@ -1899,6 +1941,8 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                     // The filter is worth more room than the count.
                     flex: 2,
                     child: ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       avatar: const Icon(Icons.filter_list, size: 18),
                       label: Text(
                         _filterSummary(forms, exactForm: exactForm),
@@ -1935,7 +1979,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                         : () => _copyReferences(verses),
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minHeight: 40),
+                    constraints: const BoxConstraints(minHeight: 34),
                   ),
                   IconButton(
                     tooltip: _occurrenceVerseEnglishOnly
@@ -1950,7 +1994,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                     alignment: Alignment.centerRight,
-                    constraints: const BoxConstraints(minHeight: 40),
+                    constraints: const BoxConstraints(minHeight: 34),
                   ),
                 ],
               ),
@@ -2242,7 +2286,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       onPressed: () => widget.proximity!.enabled = !enabled,
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minHeight: 40),
+      constraints: const BoxConstraints(minHeight: 34),
     );
   }
 
@@ -2485,6 +2529,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     final identity = '$centre-${verses.length}';
     return CustomScrollView(
       key: ValueKey('occurrences-$identity'),
+      // Its own scroll, anchored on the centre: inside a Haqor entry's tabs it
+      // must not join the entry's outer scroll.
+      primary: false,
       center: ValueKey('occurrence-centre-$identity'),
       slivers: [
         SliverPadding(
@@ -2789,6 +2836,7 @@ class _FormScopeToggle extends StatelessWidget {
       showSelectedIcon: false,
       style: const ButtonStyle(
         visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
       ),
       onSelectionChanged: (selection) {
@@ -2858,7 +2906,7 @@ class NtTextButton extends StatelessWidget {
     onPressed: () => onChanged(!greek),
     visualDensity: VisualDensity.compact,
     padding: EdgeInsets.zero,
-    constraints: const BoxConstraints(minHeight: 40),
+    constraints: const BoxConstraints(minHeight: 34),
   );
 }
 
