@@ -272,6 +272,9 @@ class HaqorLexiconEntryView extends StatefulWidget {
 
 enum _Tab { overview, words, cognates, doctrine }
 
+/// The entry's tabs' height, which its pinned bar is sized to.
+const _tabHeight = 32.0;
+
 class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     with TickerProviderStateMixin {
   /// The entry's own tabs; [HaqorLexiconEntryView.extraTabs] follow them.
@@ -469,6 +472,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _PinnedTabBar(
+                    height: _tabHeight,
                     color: theme.colorScheme.surface,
                     tabBar: TabBar(
                       controller: _controller,
@@ -477,7 +481,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                       tabs: [
                         for (final tab in _tabs)
                           Tab(
-                            height: 32,
+                            height: _tabHeight,
                             text: switch (tab) {
                               _Tab.overview => 'Overview',
                               _Tab.words => counted('Words', 'words'),
@@ -486,7 +490,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                             },
                           ),
                         for (final extra in widget.extraTabs)
-                          Tab(height: 32, text: extra.label),
+                          Tab(height: _tabHeight, text: extra.label),
                       ],
                     ),
                   ),
@@ -2258,16 +2262,24 @@ class _SupportDetail extends StatelessWidget {
 
 /// The entry's tab bar, kept at the top as the entry scrolls.
 class _PinnedTabBar extends SliverPersistentHeaderDelegate {
-  const _PinnedTabBar({required this.tabBar, required this.color});
+  const _PinnedTabBar({
+    required this.tabBar,
+    required this.height,
+    required this.color,
+  });
 
   final TabBar tabBar;
+
+  /// The tabs' own height. [TabBar.preferredSize] never reports less than
+  /// the default 46, which left a band of empty bar above shorter tabs.
+  final double height;
   final Color color;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => height + tabBar.indicatorWeight;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => minExtent;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
@@ -2281,7 +2293,7 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_PinnedTabBar old) =>
-      old.tabBar != tabBar || old.color != color;
+      old.tabBar != tabBar || old.height != height || old.color != color;
 }
 
 /// Where an entry stands in review, as a chip: signed off (with the day),

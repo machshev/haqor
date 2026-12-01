@@ -161,6 +161,15 @@ void main() {
     await tester.drag(find.byType(TabBarView).last, const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(_chip, findsNothing);
+    // The pinned tabs sit right under the word, with no empty bar above.
+    final header = find.byWidgetPredicate(
+      (w) =>
+          w is Padding && w.padding == const EdgeInsets.fromLTRB(20, 0, 20, 4),
+    );
+    expect(
+      tester.getRect(find.byType(TabBar).last).top,
+      moreOrLessEquals(tester.getRect(header.first).bottom, epsilon: 1),
+    );
   });
 
   testWidgets('a docked sheet hands its icons to the panel toolbar', (
