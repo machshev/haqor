@@ -418,6 +418,13 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           ...cognateFontFallback,
         ],
       ),
+      // Tight chips: a sense's verse citations and a word's cognates fit
+      // more to a row.
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      chipTheme: theme.chipTheme.copyWith(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
     );
     String counted(String name, String key) {
       final n = _list(data, key).length;
