@@ -3623,8 +3623,6 @@ void greekTests() {
           '{"t":"Mt 1:1","href":"Matthew 1:1"}]}]}',
       posCategory: '',
       source: 'abbott-smith',
-      lang: '',
-      homograph: '',
     );
     const thayer = BdbSummary(
       headword: 'βίβλος',
@@ -3632,8 +3630,6 @@ void greekTests() {
       contentJson: '{"senses":[{"definition":[{"t":"a written book"}]}]}',
       posCategory: '',
       source: 'thayer',
-      lang: '',
-      homograph: '',
     );
     assignRustSignal['GreekWordInfo']!(
       GreekWordInfo(

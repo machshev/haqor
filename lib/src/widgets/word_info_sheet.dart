@@ -792,7 +792,6 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   'gloss': entry.gloss,
                   'posCategory': entry.posCategory,
                   'source': entry.source,
-                  if (entry.homograph.isNotEmpty) 'homograph': entry.homograph,
                 },
             ],
           },
@@ -836,7 +835,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   void _onXrefTap(String bdbId, String headword) =>
       _openWordInfo(headword, bdbId: bdbId);
 
-  /// A Klein or Jastrow link opens its target in a preview over the sheet, as
+  /// A dictionary link opens its target in a preview over the sheet, as
   /// a Bible reference does. The target's own links open further previews
   /// on top, so a chain of derivations can be followed and walked back.
   void _onDictionaryLinkTap(
@@ -1360,7 +1359,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
 
   /// The gloss a folded lexeme reads as: the longest of its entries', which
   /// tends to be the fullest. Cross-references ("see שׂרה", filed under another
-  /// part of speech) and Jastrow's clipped citation excerpts (ending in "…")
+  /// part of speech) and clipped citation excerpts (ending in "…")
   /// give way to a real definition when the lexeme has one.
   static String _lexemeGloss(LexemeSummary lexeme) {
     final entries = lexeme.entries.where((e) => e.gloss.isNotEmpty);
@@ -1403,27 +1402,29 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       ),
     );
 
-    // One collapsible lexicon entry row, badged with the lexicon it comes
-    // from and numbered with the source's own homograph mark, which tells its
-    // entries for the word apart. Its (lexeme, entry) index pair keys its
+    // One lexicon entry row, badged with the lexicon it comes from, which
+    // expands to the article where the entry carries one (SEDRA's; BDB ships
+    // as glosses only). Its (lexeme, entry) index pair keys its
     // expansion state, so it stays stable when the lexemes are split into the
     // part-of-speech groups below. [headword] ends the row when the entry is
     // its lexeme's only one, which then needs no heading of its own.
     Widget buildBdbRow((int, int) i, BdbSummary e, {String? headword}) {
-      final expanded = _expandedBdb.contains(i);
-      final lang = LexiconPeriodLabel.of(e.lang);
+      final expandable = e.contentJson.isNotEmpty;
+      final expanded = expandable && _expandedBdb.contains(i);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(6),
-            onTap: () => setState(() {
-              if (expanded) {
-                _expandedBdb.remove(i);
-              } else {
-                _expandedBdb.add(i);
-              }
-            }),
+            onTap: expandable
+                ? () => setState(() {
+                    if (expanded) {
+                      _expandedBdb.remove(i);
+                    } else {
+                      _expandedBdb.add(i);
+                    }
+                  })
+                : null,
             child: Padding(
               padding: EdgeInsets.symmetric(
                 vertical: headword == null ? 10 : 6,
@@ -1431,24 +1432,16 @@ class _WordInfoSheetState extends State<WordInfoSheet>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  if (expandable)
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    )
+                  else
+                    const SizedBox(width: 18),
                   const SizedBox(width: 6),
                   LexiconSourceBadge(source: e.source),
-                  if (e.homograph.isNotEmpty) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      e.homograph,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                  if (lang != null) ...[const SizedBox(width: 4), lang],
                   if (e.gloss.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     Expanded(
@@ -1464,7 +1457,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
               ),
             ),
           ),
-          if (expanded && e.contentJson.isNotEmpty)
+          if (expanded)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _BdbContent(
@@ -4130,7 +4123,7 @@ void showBibleRefPreview(
   );
 }
 
-/// Another entry of a lexicon (Klein, Jastrow, Abbott-Smith, Thayer) that one
+/// Another entry of a lexicon (Abbott-Smith, Thayer) that one
 /// links to, in a preview over the sheet. The target's own links open further
 /// previews on top, so a chain of derivations can be followed and walked back.
 void showDictionaryEntryPreview(
@@ -4228,7 +4221,7 @@ class _BdbContent extends StatelessWidget {
   final String contentJson;
 
   /// The lexicon the entry is from, which is also where its `dref` links
-  /// point: Klein links only to Klein, Jastrow only to Jastrow.
+  /// point: Abbott-Smith links only to Abbott-Smith, Thayer only to Thayer.
   final String source;
   final void Function(String href) onBibleRefTap;
   final void Function(String bdbId, String headword) onXrefTap;
@@ -4266,7 +4259,7 @@ class _BdbContent extends StatelessWidget {
     final alternatives = (entry['alternatives'] as List<dynamic>? ?? const [])
         .cast<String>();
 
-    // What Klein and Jastrow carry beyond BDB's senses, each under a label.
+    // What an article carries beyond its senses, each under a label.
     Widget section(String label, List<dynamic> spans) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: SelectableText.rich(
@@ -4335,8 +4328,6 @@ class _BdbContent extends StatelessWidget {
     final form = sense['form'] as String?;
     final definition = sense['definition'] as List<dynamic>?;
     final subSenses = sense['senses'] as List<dynamic>?;
-    // Klein dates a sense when it entered the language later than the word.
-    final lang = LexiconPeriodLabel.of(sense['lang'] as String? ?? '');
 
     return Padding(
       padding: EdgeInsets.only(left: depth * 12.0, bottom: 4),
@@ -4354,8 +4345,6 @@ class _BdbContent extends StatelessWidget {
                 ),
               ),
             ),
-          if (lang != null)
-            Padding(padding: const EdgeInsets.only(bottom: 2), child: lang),
           // A numbered sense whose senses carry all its text.
           if (definition == null && num != null)
             Text(
@@ -4412,7 +4401,7 @@ class _BdbContent extends StatelessWidget {
       final href = span['href'] as String?;
       // A <w src> cross-reference: tappable, navigates to the target entry.
       final xref = span['xref'] as String?;
-      // A Klein or Jastrow link to another entry of the same lexicon.
+      // A link to another entry of the same lexicon (Abbott-Smith, Thayer).
       final dref = span['dref'] as String?;
       final isLink = href != null || xref != null || dref != null;
 
@@ -4663,7 +4652,8 @@ class _LexiconEntryOverrideEditorState
   );
 }
 
-/// One Klein or Jastrow entry, fetched by key when a link to it is tapped.
+/// One Abbott-Smith or Thayer entry, fetched by key when a link to it is
+/// tapped.
 class _DictionaryEntryPreviewDialog extends StatefulWidget {
   const _DictionaryEntryPreviewDialog({
     required this.source,
@@ -4730,12 +4720,10 @@ class _DictionaryEntryPreviewDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final entry = _reply?.entry;
-    final lang = entry == null ? null : LexiconPeriodLabel.of(entry.lang);
     return AlertDialog(
       title: Row(
         children: [
           LexiconSourceBadge(source: widget.source),
-          if (lang != null) ...[const SizedBox(width: 4), lang],
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -4744,9 +4732,7 @@ class _DictionaryEntryPreviewDialogState
               children: [
                 Text(
                   _normalizeHebrewCombining(
-                    entry == null
-                        ? widget.linkText
-                        : '${entry.headword} ${entry.homograph}'.trim(),
+                    entry == null ? widget.linkText : entry.headword,
                   ),
                   style: TextStyle(
                     fontFamily: 'Noto Serif Hebrew',

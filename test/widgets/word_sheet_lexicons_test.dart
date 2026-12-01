@@ -9,52 +9,32 @@ import 'package:haqor/src/widgets/lexicon_source.dart';
 import 'package:haqor/src/widgets/word_info_sheet.dart';
 
 /// The Lexicon tab lists every lexicon's entries for the word's root family —
-/// BDB, Klein, Jastrow and SEDRA, on OT and NT words alike — and badges each with the
-/// lexicon it comes from, so the reader can weigh them against each other.
-
-const _klein = BdbSummary(
-  headword: 'שָׁלוֹם',
-  gloss: 'well-being, welfare',
-  contentJson:
-      '{"senses":[{"num":"1","definition":[{"t":"well-being."}]},'
-      '{"num":"2","lang":"NH","definition":[{"t":"hello."}]}],'
-      '"etymology":[{"t":"[From "},{"t":"שׁלם","rtl":true,"dref":"U01167"},'
-      '{"t":". cp. Akka. "},{"t":"shalāmu","i":true},{"t":".]"}],'
-      '"derivatives":[{"t":" "},{"t":"שְׁלוֹמִים","rtl":true}]}',
-  posCategory: 'noun',
-  source: 'klein',
-  lang: '',
-  homograph: '',
-);
-
-const _jastrow = BdbSummary(
-  headword: 'שְׁלָם',
-  gloss: 'perfection, soundness, health, peace',
-  contentJson: '{"senses":[{"definition":[{"t":"peace."}]}]}',
-  posCategory: 'noun',
-  source: 'jastrow',
-  lang: 'ch.',
-  homograph: '',
-);
+/// BDB and SEDRA, on OT and NT words alike — and badges each with the lexicon
+/// it comes from. BDB ships as glosses only: Haqor's own lexicon stands in for
+/// its articles.
 
 const _sedra = BdbSummary(
   headword: 'שְׁלָמָא',
-  gloss: 'peace',
-  contentJson: '{"senses":[{"definition":[{"t":"peace"}]}]}',
+  gloss: 'peace, wholeness',
+  contentJson: '{"senses":[{"definition":[{"t":"peace, greeting"}]}]}',
   posCategory: 'noun',
   source: 'sedra',
-  lang: '',
-  homograph: '',
 );
 
 const _bdb = BdbSummary(
   headword: 'שָׁלוֹם',
   gloss: 'completeness; soundness; welfare; peace',
-  contentJson: '{"senses":[{"definition":[{"t":"peace."}]}]}',
+  contentJson: '',
   posCategory: 'noun',
   source: 'bdb',
-  lang: '',
-  homograph: '',
+);
+
+const _bdbVerb = BdbSummary(
+  headword: 'שָׁלֵם',
+  gloss: 'be complete, sound',
+  contentJson: '',
+  posCategory: 'verb',
+  source: 'bdb',
 );
 
 /// A small Haqor lexicon entry, in the schema's shape.
@@ -156,13 +136,13 @@ Future<void> _pumpSheet(
               headword: 'שָׁלוֹם',
               posCategory: 'noun',
               isCurrent: false,
-              entries: [_bdb, _klein],
+              entries: [_bdb, _sedra],
             ),
             LexemeSummary(
-              headword: 'שְׁלָם',
-              posCategory: 'noun',
+              headword: 'שָׁלֵם',
+              posCategory: 'verb',
               isCurrent: false,
-              entries: [_jastrow],
+              entries: [_bdbVerb],
             ),
           ],
       person: null,
@@ -401,101 +381,111 @@ void main() {
   ) async {
     await _pumpSheet(tester, syriac: false);
     await _openLexeme(tester);
-    expect(find.byTooltip(LexiconSource.bdb.title), findsOneWidget);
-    expect(find.byTooltip(LexiconSource.klein.title), findsOneWidget);
-    expect(find.byTooltip(LexiconSource.jastrow.title), findsOneWidget);
-    // Jastrow's Aramaic marker, spelled out for a reader who does not know
-    // his abbreviations.
-    expect(find.text('Aram.'), findsOneWidget);
-    expect(find.byTooltip('Aramaic (Jastrow: ch.)'), findsOneWidget);
+    expect(find.byTooltip(LexiconSource.bdb.title), findsNWidgets(2));
+    expect(find.byTooltip(LexiconSource.sedra.title), findsOneWidget);
   });
 
-  testWidgets("a Klein entry opens on its senses, periods and etymology", (
+  testWidgets('a SEDRA entry opens on its senses; a BDB row has none to open', (
     tester,
   ) async {
     await _pumpSheet(tester, syriac: false);
     await _openLexeme(tester);
-    await tester.tap(find.text('well-being, welfare'));
+    // Only SEDRA's row carries an article, so only it unfolds.
+    await tester.tap(find.text(_bdb.gloss));
     await tester.pumpAndSettle();
-    expect(find.textContaining('well-being.'), findsOneWidget);
-    // Klein dates the greeting sense as modern Hebrew.
-    expect(find.text('NH'), findsOneWidget);
-    expect(find.textContaining('Etymology'), findsOneWidget);
-    expect(find.textContaining('shalāmu'), findsOneWidget);
-    expect(find.textContaining('Derivatives'), findsOneWidget);
+    expect(find.byType(SelectableText), findsNothing);
+    await tester.tap(find.text(_sedra.gloss));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('peace, greeting'), findsOneWidget);
   });
 
-  testWidgets('a Klein link opens the entry it names, and so on from there', (
-    tester,
-  ) async {
-    final asked = <GetDictionaryEntry>[];
-    await _pumpSheet(tester, syriac: false, onDictionaryRequest: asked.add);
-    await _openLexeme(tester);
-    await tester.tap(find.text('well-being, welfare'));
-    await tester.pumpAndSettle();
-
-    tapLink(tester, 'שׁלם');
-    await tester.pump();
-    expect(asked, hasLength(1));
-    expect(asked.single.source, 'klein');
-    expect(asked.single.key, 'U01167');
-    // The link's own text heads the preview while the entry is on its way.
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-
-    assignRustSignal['DictionaryEntry']!(
-      DictionaryEntry(
-        requestId: asked.single.requestId,
-        found: true,
-        entry: const BdbSummary(
-          headword: 'שׁלם',
-          gloss: 'to be complete',
-          contentJson:
-              '{"senses":[{"form":"Qal","senses":[{"definition":'
-              '[{"t":"was whole."}]}]}],"derivatives":[{"t":" "},'
-              '{"t":"שָׁלֵם","rtl":true,"dref":"U01168"}]}',
-          posCategory: 'verb',
-          source: 'klein',
-          lang: '',
-          homograph: '',
+  testWidgets(
+    'a dictionary link opens the entry it names, and so on from there',
+    (tester) async {
+      final asked = <GetDictionaryEntry>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LexiconEntryView(
+              entry: const BdbSummary(
+                headword: 'εἰρήνη',
+                gloss: 'peace',
+                contentJson:
+                    '{"senses":[{"definition":[{"t":"peace; cf. "},'
+                    '{"t":"εἰρηνεύω","dref":"εἰρηνεύω"}]}]}',
+                posCategory: '',
+                source: 'thayer',
+              ),
+              sendDictionaryRequest: asked.add,
+            ),
+          ),
         ),
-      ).bincodeSerialize(),
-      Uint8List(0),
-    );
-    await tester.pumpAndSettle();
-    final preview = find.byType(AlertDialog);
-    expect(
-      find.descendant(of: preview, matching: find.text('to be complete')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: preview, matching: find.textContaining('was whole.')),
-      findsOneWidget,
-    );
+      );
+      await tester.pumpAndSettle();
 
-    // The preview's own links open a further preview over it.
-    tapLink(tester, 'שָׁלֵם');
-    await tester.pump();
-    expect(asked.last.key, 'U01168');
-    expect(asked.last.requestId, isNot(asked.first.requestId));
-    assignRustSignal['DictionaryEntry']!(
-      DictionaryEntry(
-        requestId: asked.last.requestId,
-        found: false,
-        entry: null,
-      ).bincodeSerialize(),
-      Uint8List(0),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNWidgets(2));
-    expect(
-      find.text('This entry is not in the installed dictionary.'),
-      findsOneWidget,
-    );
+      tapLink(tester, 'εἰρηνεύω');
+      await tester.pump();
+      expect(asked, hasLength(1));
+      expect(asked.single.source, 'thayer');
+      expect(asked.single.key, 'εἰρηνεύω');
+      // The link's own text heads the preview while the entry is on its way.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    await tester.tap(find.text('Close').last);
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-  });
+      assignRustSignal['DictionaryEntry']!(
+        DictionaryEntry(
+          requestId: asked.single.requestId,
+          found: true,
+          entry: const BdbSummary(
+            headword: 'εἰρηνεύω',
+            gloss: 'to make peace',
+            contentJson:
+                '{"senses":[{"definition":[{"t":"to be at peace; cf. "},'
+                '{"t":"εἰρήνη","dref":"εἰρήνη"}]}]}',
+            posCategory: '',
+            source: 'thayer',
+          ),
+        ).bincodeSerialize(),
+        Uint8List(0),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byType(AlertDialog);
+      expect(
+        find.descendant(of: preview, matching: find.text('to make peace')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: preview,
+          matching: find.textContaining('to be at peace'),
+        ),
+        findsOneWidget,
+      );
+
+      // The preview's own links open a further preview over it.
+      tapLink(tester, 'εἰρήνη');
+      await tester.pump();
+      expect(asked.last.key, 'εἰρήνη');
+      expect(asked.last.requestId, isNot(asked.first.requestId));
+      assignRustSignal['DictionaryEntry']!(
+        DictionaryEntry(
+          requestId: asked.last.requestId,
+          found: false,
+          entry: null,
+        ).bincodeSerialize(),
+        Uint8List(0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNWidgets(2));
+      expect(
+        find.text('This entry is not in the installed dictionary.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    },
+  );
 
   testWidgets('an NT word reads SEDRA as one lexicon among the others', (
     tester,
@@ -514,14 +504,12 @@ void main() {
           headword: 'שָׁלוֹם',
           posCategory: 'noun',
           isCurrent: false,
-          entries: [_bdb, _klein],
+          entries: [_bdb],
         ),
       ],
     );
-    await _openLexeme(tester, 1);
     expect(find.byTooltip(LexiconSource.sedra.title), findsOneWidget);
     expect(find.byTooltip(LexiconSource.bdb.title), findsOneWidget);
-    expect(find.byTooltip(LexiconSource.klein.title), findsOneWidget);
     // No separate root tree: SEDRA's lexemes are the family's own rows, the
     // looked-up word's marked.
     expect(find.text('Root tree'), findsNothing);
@@ -531,76 +519,56 @@ void main() {
 
   test('an unknown or missing source reads as BDB', () {
     expect(LexiconSource.of(''), LexiconSource.bdb);
-    expect(LexiconSource.of('klein'), LexiconSource.klein);
-    expect(LexiconSource.of('jastrow'), LexiconSource.jastrow);
+    expect(LexiconSource.of('klein'), LexiconSource.bdb);
     expect(LexiconSource.of('sedra'), LexiconSource.sedra);
-  });
-
-  test('period markers are spelled out', () {
-    expect(LexiconPeriodLabel.describe('PBH').$2, 'Post-biblical Hebrew');
-    expect(LexiconPeriodLabel.describe('b. h.').$1, 'BH');
-    expect(LexiconPeriodLabel.describe('ch. = h.').$1, 'Aram.');
-    expect(LexiconPeriodLabel.of(''), isNull);
+    expect(LexiconSource.of('thayer'), LexiconSource.thayer);
   });
 }
 
 void _groupedLexemeTests() {
-  BdbSummary entry(String source, String homograph, String gloss) => BdbSummary(
+  BdbSummary entry(String source, String gloss) => BdbSummary(
     headword: 'שֶׁבֶת',
     gloss: gloss,
     contentJson: '',
     posCategory: 'noun',
     source: source,
-    lang: '',
-    homograph: homograph,
   );
 
-  testWidgets(
-    "one word's entries share one headword, numbered by their source",
-    (tester) async {
-      await _pumpSheet(
-        tester,
-        syriac: false,
-        lexemes: [
-          LexemeSummary(
-            headword: 'שֶׁבֶת',
-            posCategory: 'noun',
-            isCurrent: false,
-            entries: [
-              entry('bdb', '', 'cessation'),
-              entry('klein', 'ᴵ', 'seat, sitting'),
-              entry('klein', 'ᴵᴵ', 'Anethum'),
-              entry('jastrow', 'I', 'dill'),
-              entry('jastrow', 'II', 'seat'),
-            ],
-          ),
-        ],
-      );
-      await _openLexeme(tester);
-      // The headword once, over all five entries, and no stray numeral on it.
-      // The sheet reorders the points for display, so match them as a set.
-      String points(String s) => String.fromCharCodes(s.runes.toList()..sort());
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Text &&
-              w.data != null &&
-              points(w.data!) == points('שֶׁבֶת'),
+  testWidgets("one word's entries share one headword", (tester) async {
+    await _pumpSheet(
+      tester,
+      syriac: false,
+      lexemes: [
+        LexemeSummary(
+          headword: 'שֶׁבֶת',
+          posCategory: 'noun',
+          isCurrent: false,
+          entries: [
+            entry('bdb', 'cessation'),
+            entry('bdb', 'seat, sitting'),
+            entry('sedra', 'rest'),
+          ],
         ),
-        findsOneWidget,
-      );
-      expect(find.text('Nouns'), findsOneWidget);
-      for (final gloss in ['cessation', 'seat, sitting', 'Anethum', 'dill']) {
-        expect(find.text(gloss), findsOneWidget);
-      }
-      // Each source's numeral stays with its own entry.
-      for (final mark in ['ᴵ', 'ᴵᴵ', 'I', 'II']) {
-        expect(find.text(mark), findsOneWidget);
-      }
-      expect(find.byTooltip(LexiconSource.klein.title), findsNWidgets(2));
-      expect(find.byTooltip(LexiconSource.jastrow.title), findsNWidgets(2));
-    },
-  );
+      ],
+    );
+    await _openLexeme(tester);
+    // The headword once, over all three entries.
+    // The sheet reorders the points for display, so match them as a set.
+    String points(String s) => String.fromCharCodes(s.runes.toList()..sort());
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text && w.data != null && points(w.data!) == points('שֶׁבֶת'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Nouns'), findsOneWidget);
+    for (final gloss in ['cessation', 'seat, sitting', 'rest']) {
+      expect(find.text(gloss), findsOneWidget);
+    }
+    expect(find.byTooltip(LexiconSource.bdb.title), findsNWidgets(2));
+    expect(find.byTooltip(LexiconSource.sedra.title), findsOneWidget);
+  });
 
   testWidgets("an entry that only refers to the word keeps its own headword", (
     tester,
@@ -611,17 +579,13 @@ void _groupedLexemeTests() {
       contentJson: '',
       posCategory: 'noun',
       source: 'bdb',
-      lang: '',
-      homograph: '',
     );
     const variant = BdbSummary(
       headword: 'שִׁרְיָן',
-      gloss: 'see שִׁרֽיוֹן',
+      gloss: 'see שִׁרְיוֹן under שׁרה',
       contentJson: '',
       posCategory: 'other',
-      source: 'klein',
-      lang: '',
-      homograph: '',
+      source: 'bdb',
     );
     await _pumpSheet(
       tester,
@@ -656,25 +620,25 @@ void _groupedLexemeTests() {
           posCategory: 'proper',
           isCurrent: false,
           entries: [
-            entry('bdb', '', 'see שׂרה').copyWith(posCategory: 'other'),
-            entry('bdb', '', 'Israel; Ēl persisteth; persevereth'),
-            entry('klein', '', 'Israel'),
-            // A clipped Jastrow excerpt, longer but no definition.
-            entry('jastrow', '', 'Israel, the people. Ber. 4ᵃ ב׳ וכ׳ and it…'),
+            entry('bdb', 'see שׂרה').copyWith(posCategory: 'other'),
+            entry('bdb', 'Israel; Ēl persisteth; persevereth'),
+            entry('sedra', 'Israel'),
+            // A clipped citation excerpt, longer but no definition.
+            entry('sedra', 'Israel, the people of the land, as it is said…'),
           ],
         ),
       ],
     );
     expect(find.text('Israel; Ēl persisteth; persevereth'), findsOneWidget);
     expect(find.text('×4'), findsOneWidget);
-    expect(find.byTooltip(LexiconSource.klein.title), findsNothing);
+    expect(find.byTooltip(LexiconSource.sedra.title), findsNothing);
 
     await _openLexeme(tester);
-    expect(find.byTooltip(LexiconSource.klein.title), findsOneWidget);
+    expect(find.byTooltip(LexiconSource.sedra.title), findsNWidgets(2));
     expect(find.text('see שׂרה'), findsOneWidget);
 
     await _openLexeme(tester);
-    expect(find.byTooltip(LexiconSource.klein.title), findsNothing);
+    expect(find.byTooltip(LexiconSource.sedra.title), findsNothing);
   });
 
   testWidgets("the looked-up word's own lexeme starts open", (tester) async {
@@ -686,7 +650,7 @@ void _groupedLexemeTests() {
           headword: 'שֶׁבֶת',
           posCategory: 'noun',
           isCurrent: true,
-          entries: [entry('sedra', '', 'rest'), entry('bdb', '', 'cessation')],
+          entries: [entry('sedra', 'rest'), entry('bdb', 'cessation')],
         ),
       ],
     );

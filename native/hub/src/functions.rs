@@ -48,8 +48,8 @@ use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use haqor_core::bible::{
-    BdbEntry, Bible, LexiconEntry, LexiconSource, QuotationFilter, QuotationScope, RootRef,
-    SedraLexemeSummary, ThematicFilter, inflected_gloss,
+    BdbEntry, Bible, LexiconEntry, QuotationFilter, QuotationScope, RootRef, SedraLexemeSummary,
+    ThematicFilter, inflected_gloss,
 };
 use haqor_core::tutor::{self, Grade, Track};
 use rinf::{DartSignal, RustSignal, debug_print};
@@ -122,22 +122,15 @@ pub(crate) fn send_failure(request: &str, key: impl Into<String>, error: impl Di
     }
     .send_signal_to_dart();
 }
-
 /// Every lexicon's entries for a root family, as the Lexicon tab's lexemes:
-/// the BDB entries and SEDRA lexemes given, with Klein's and Jastrow's for the
-/// same word beside them.
+/// the BDB entries and SEDRA lexemes given.
 fn lexicon_rows(
     bible: &Bible,
-    root: &str,
     bdb: Vec<BdbEntry>,
     sedra: Vec<SedraLexemeSummary>,
 ) -> Vec<LexemeSummary> {
     bible
-        .root_lexemes(root, bdb, sedra)
-        .unwrap_or_else(|e| {
-            debug_print!("root_lexemes({root:?}) error: {e:?}");
-            Vec::new()
-        })
+        .root_lexemes(bdb, sedra)
         .into_iter()
         .map(|l| LexemeSummary {
             headword: l.headword,
@@ -149,10 +142,10 @@ fn lexicon_rows(
 }
 
 /// The Lexicon tab's content for a word of `root`: Haqor's own entry where it
-/// has one, with the other lexicons' rows only for the words of the root it
-/// does not hold yet (names, and words BDB files here that it leaves out);
-/// else every lexicon's rows. `covers` says, from the BDB keys the entry
-/// holds, whether the looked-up word is one of its words.
+/// has one, with BDB's rows only for the words of the root it does not hold
+/// yet (names, and words BDB files here that it leaves out); else every
+/// lexicon's rows. `covers` says, from the BDB keys the entry holds, whether
+/// the looked-up word is one of its words.
 fn word_lexicon(
     bible: &Bible,
     root: &str,
@@ -172,7 +165,7 @@ fn word_lexicon(
     let Some((entry, lexeme)) =
         crate::haqor_lexicon::word_entry_at(bible, root, word, prefix, sedra_root, context)
     else {
-        return (lexicon_rows(bible, root, tree, sedra), None, false, None);
+        return (lexicon_rows(bible, tree, sedra), None, false, None);
     };
     let keys = bible.haqor_lexicon_keys(&entry.id).unwrap_or_default();
     // A review can reserve a lexeme index for a word the article still lacks.
@@ -183,17 +176,11 @@ fn word_lexicon(
         None => covers(&entry, &keys),
     };
     let lexeme = lexeme.filter(|_| covers_word);
-    let (held, rest): (Vec<_>, Vec<_>) = tree.into_iter().partition(|e| keys.contains(&e.key));
-    if rest.is_empty() {
-        return (Vec::new(), Some(entry), covers_word, lexeme);
-    }
-    // Klein's and Jastrow's articles on a word the entry holds go with it.
-    let held: HashSet<String> = held
-        .iter()
-        .map(|e| haqor_core::normalize_surface(&e.headword))
+    let rest: Vec<_> = tree
+        .into_iter()
+        .filter(|e| !keys.contains(&e.key))
         .collect();
-    let mut rows = lexicon_rows(bible, root, rest, Vec::new());
-    rows.retain(|l| !held.contains(&haqor_core::normalize_surface(&l.headword)));
+    let rows = lexicon_rows(bible, rest, Vec::new());
     (rows, Some(entry), covers_word, lexeme)
 }
 
@@ -201,55 +188,32 @@ fn lexicon_summary(e: LexiconEntry) -> BdbSummary {
     BdbSummary {
         pos_category: e.pos_category.to_string(),
         source: e.source.as_str().to_string(),
-        lang: e.lang,
-        homograph: e.homograph,
         headword: e.headword,
         gloss: e.gloss,
         content_json: e.content_json,
     }
 }
 
-/// Answer the previews of Klein, Jastrow, Abbott-Smith and Thayer links: one
-/// entry by its key (a Greek lexicon's, its headword).
+/// Answer the previews of Abbott-Smith and Thayer links: one entry by its key,
+/// its headword.
 pub async fn get_dictionary_entry(bible: SharedBible) {
     let receiver = GetDictionaryEntry::get_dart_signal_receiver();
     while let Some(signal_pack) = receiver.recv().await {
         let req = signal_pack.message;
-        if matches!(req.source.as_str(), "abbott-smith" | "thayer") {
-            let entry = lock(&bible)
-                .greek_lexicon_entry(&req.source, &req.key)
-                .unwrap_or_else(|e| {
-                    debug_print!(
-                        "greek_lexicon_entry({:?}, {:?}) error: {e:?}",
-                        req.source,
-                        req.key
-                    );
-                    None
-                });
-            DictionaryEntry {
-                request_id: req.request_id,
-                found: entry.is_some(),
-                entry: entry.map(greek_lexicon_summary),
-            }
-            .send_signal_to_dart();
-            continue;
-        }
-        let entry = LexiconSource::parse(&req.source).and_then(|source| {
-            lock(&bible)
-                .dictionary_entry(source, &req.key)
-                .unwrap_or_else(|e| {
-                    debug_print!(
-                        "dictionary_entry({:?}, {:?}) error: {e:?}",
-                        req.source,
-                        req.key
-                    );
-                    None
-                })
-        });
+        let entry = lock(&bible)
+            .greek_lexicon_entry(&req.source, &req.key)
+            .unwrap_or_else(|e| {
+                debug_print!(
+                    "greek_lexicon_entry({:?}, {:?}) error: {e:?}",
+                    req.source,
+                    req.key
+                );
+                None
+            });
         DictionaryEntry {
             request_id: req.request_id,
             found: entry.is_some(),
-            entry: entry.map(lexicon_summary),
+            entry: entry.map(greek_lexicon_summary),
         }
         .send_signal_to_dart();
     }
@@ -1177,7 +1141,6 @@ pub async fn get_word_info(bible: SharedBible) {
                             headword: entry.headword.clone(),
                             root: entry.root.clone(),
                             gloss: entry.gloss.clone(),
-                            content_json: entry.content_json.clone(),
                             pos: entry.pos.clone(),
                             is_root: entry.is_root,
                             key: entry.key.clone(),
@@ -3037,8 +3000,6 @@ fn greek_lexicon_summary(e: haqor_core::greek::GreekLexiconEntry) -> BdbSummary 
         content_json: e.body,
         pos_category: String::new(),
         source: e.source,
-        lang: String::new(),
-        homograph: String::new(),
     }
 }
 

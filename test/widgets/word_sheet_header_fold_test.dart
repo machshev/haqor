@@ -18,8 +18,6 @@ BdbSummary _entry(int i) => BdbSummary(
   contentJson: '{"senses":[{"definition":[{"t":"sense $i."}]}]}',
   posCategory: 'noun',
   source: 'bdb',
-  lang: '',
-  homograph: '$i',
 );
 
 Future<void> _pumpSheet(

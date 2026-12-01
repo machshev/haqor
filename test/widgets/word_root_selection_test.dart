@@ -54,8 +54,6 @@ class _FakeRust {
                     '{"senses":[{"definition":[{"t":"A divine being"}]}]}',
                 posCategory: 'noun',
                 source: 'bdb',
-                lang: '',
-                homograph: '',
               ),
             ],
           ),

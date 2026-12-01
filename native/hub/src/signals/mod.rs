@@ -785,30 +785,25 @@ pub struct GetWordOccurrences {
 pub struct BdbSummary {
     pub headword: String,
     pub gloss: String,
+    /// The article as span JSON. Empty for BDB, whose articles are not
+    /// shipped: Haqor's own lexicon stands in for them.
     pub content_json: String,
     /// Coarse part-of-speech bucket from the entry's `pos` marker — one of
     /// `root`, `verb`, `noun`, `adjective`, `adverb`, `proper`, or `other`. The
     /// Lexicon tab groups a root's lexemes under a heading per class (proper
     /// names, in particular, crowd out the root's actual semantic range).
     pub pos_category: String,
-    /// Which lexicon the entry is from: `bdb`, `klein`, `jastrow` or `sedra`. The sheet
+    /// Which lexicon the entry is from: `bdb` or `sedra` on the Hebrew and
+    /// Peshitta word sheets, `abbott-smith` or `thayer` on the Greek. The sheet
     /// badges each row with it.
     pub source: String,
-    /// The period or language the source marks the entry with (Klein's `NH`,
-    /// `PBH`, `MH`, `FW`; Jastrow's `b. h.`, `ch.`). Empty when unmarked.
-    pub lang: String,
-    /// The numeral the source tells same-spelled entries apart by (Klein's
-    /// `ᴵᴵ`, Jastrow's `II` or `²`), cut off [`Self::headword`]. It numbers
-    /// one source's entries only, so the sheet shows it on the entry within
-    /// its [`LexemeSummary`] rather than on the lexeme. Empty when unnumbered.
-    pub homograph: String,
 }
 
 /// One word of the root family: every lexicon's entries for one headword,
 /// under the class they mostly agree on.
 #[derive(Debug, Serialize, SignalPiece)]
 pub struct LexemeSummary {
-    /// The headword without any homograph numeral.
+    /// The headword, as its first entry spells it.
     pub headword: String,
     /// The bucket the Lexicon tab heads the lexeme under; see
     /// [`BdbSummary::pos_category`].
@@ -816,18 +811,18 @@ pub struct LexemeSummary {
     /// True when one of the entries is the looked-up word's own lexeme (SEDRA
     /// flags the Peshitta word's), for the Lexicon tab to mark.
     pub is_current: bool,
-    /// BDB's entries, then Klein's, Jastrow's and SEDRA's.
+    /// BDB's entries, then SEDRA's.
     pub entries: Vec<BdbSummary>,
 }
 
-/// Ask for one Klein or Jastrow entry by its key: the target of a `dref` link
-/// inside another entry of the same source.
+/// Ask for one Abbott-Smith or Thayer entry by its key: the target of a `dref`
+/// link inside another entry of the same source.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetDictionaryEntry {
     /// Echoed in [`DictionaryEntry::request_id`], so a preview can tell its
     /// own reply from another's.
     pub request_id: u32,
-    /// `klein` or `jastrow` — the source of the entry the link sits in.
+    /// `abbott-smith` or `thayer`: the source of the entry the link sits in.
     pub source: String,
     pub key: String,
 }
