@@ -17,6 +17,17 @@ import 'sea_network.dart';
 /// and Transjordan OpenStreetMap's as OpenBible.info gathers them (ODbL),
 /// bundled so the maps need no network. `tool/fetch-basemap.sh` builds the
 /// asset.
+Future<RoadNetwork>? _roadsLoading;
+
+/// The bundled [RoadNetwork] with its trails, read once.
+Future<RoadNetwork> _loadRoads() => _roadsLoading ??= () async {
+  final roads = RoadNetwork.parse(
+    await rootBundle.loadString(RoadNetwork.asset),
+  );
+  roads.addTrails(await rootBundle.loadString(RoadNetwork.trailsAsset));
+  return roads;
+}();
+
 class Basemap {
   Basemap._(this.land, this.lakes, this.rivers, this.wadis);
 
@@ -505,7 +516,7 @@ class _PlaceMapState extends State<PlaceMap> {
       });
     }
     if (_basemap == null && _roads == null) {
-      RoadNetwork.load().then((roads) {
+      _loadRoads().then((roads) {
         if (mounted) setState(() => _roads = roads);
       });
     }
