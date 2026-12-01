@@ -140,15 +140,17 @@ void main() {
     expect(_chip, findsOneWidget);
   });
 
-  testWidgets('the gloss starts its own line under the word', (tester) async {
-    for (final width in [320.0, 800.0]) {
-      await tester.pumpWidget(const SizedBox());
-      await _pumpSheet(tester, width: width);
-      final word = tester.getRect(find.text('שָׁלוֹם').first);
-      final gloss = tester.getRect(find.text('peace'));
-      expect(gloss.top, greaterThanOrEqualTo(word.bottom));
-      expect(gloss.left, lessThan(word.left));
-    }
+  testWidgets('a narrow pane puts the gloss under the word', (tester) async {
+    await _pumpSheet(tester, width: 320);
+    final word = tester.getRect(find.text('שָׁלוֹם').first);
+    final gloss = tester.getRect(find.text('peace'));
+    expect(gloss.top, greaterThanOrEqualTo(word.bottom));
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpSheet(tester, width: 800);
+    final wideWord = tester.getRect(find.text('שָׁלוֹם').first);
+    final wideGloss = tester.getRect(find.text('peace'));
+    expect(wideGloss.top, lessThan(wideWord.bottom));
   });
 
   testWidgets('scrolling a Haqor entry folds the header', (tester) async {

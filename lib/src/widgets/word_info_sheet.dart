@@ -973,9 +973,20 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
+              Expanded(
+                child: Text(
+                  gloss,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               Text(
                 widget.word,
                 style: TextStyle(
@@ -988,14 +999,6 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                 ),
                 textDirection: TextDirection.rtl,
               ),
-              if (gloss.isNotEmpty)
-                Text(
-                  gloss,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
             ],
           ),
         ),
@@ -1232,8 +1235,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   /// The word, its root and its gloss, with the header's icon buttons unless
   /// the panel around a docked sheet shows them (see [WordInfoSheet.toolbarActions]).
   ///
-  /// The gloss always takes its own full-width line under the word: beside it,
-  /// a long word squeezed the gloss into a narrow column of short lines.
+  /// The gloss sits beside the word where there is room. In a narrow pane with
+  /// the icons it would be squeezed between them and the word to a word a
+  /// line, so it takes its own line under them instead.
   Widget _titleRow(BuildContext context, WordInfo info) {
     final theme = Theme.of(context);
     final gloss = info.gloss.isEmpty
@@ -1275,25 +1279,43 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    if (widget.toolbarActions != null) {
+      return Row(
+        children: [
+          Expanded(child: gloss ?? const SizedBox.shrink()),
+          const SizedBox(width: 12),
+          word,
+        ],
+      );
+    }
+    final iconWrap = _headerIcons(info);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 480) {
+          return Row(
+            children: [
+              iconWrap,
+              const SizedBox(width: 8),
+              Expanded(child: gloss ?? const SizedBox.shrink()),
+              const SizedBox(width: 12),
+              word,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: widget.toolbarActions != null
-                  ? const SizedBox.shrink()
-                  : Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _headerIcons(info),
-                    ),
+            Row(
+              children: [
+                Expanded(child: iconWrap),
+                const SizedBox(width: 12),
+                word,
+              ],
             ),
-            const SizedBox(width: 12),
-            word,
+            ?gloss,
           ],
-        ),
-        ?gloss,
-      ],
+        );
+      },
     );
   }
 
