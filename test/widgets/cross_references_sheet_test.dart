@@ -830,7 +830,7 @@ void overviewTests() {
     var request = rust.quotationRequests.last;
     expect((request.firstChapter, request.lastChapter), (1, 28));
 
-    await tester.tap(find.text('Strongest'));
+    await tester.tap(find.text('In order'));
     await tester.pump();
     request = rust.quotationRequests.last;
     expect(request.byReference, isFalse);
@@ -852,12 +852,12 @@ void overviewTests() {
     expect(rust.quotationRequests.single.scope, 0);
     expect(find.text('Quotations and parallels in Matthew'), findsOneWidget);
 
-    await tester.tap(find.text('OT ↔ NT'));
+    await tester.tap(find.byKey(const ValueKey('links')));
     await tester.pump();
     expect(rust.quotationRequests.last.scope, 1);
     expect(find.text('Matthew quoting the OT'), findsOneWidget);
 
-    await tester.tap(find.text('Within NT'));
+    await tester.tap(find.byKey(const ValueKey('links')));
     await tester.pump();
     expect(rust.quotationRequests.last.scope, 2);
     expect(rust.quotationRequests.last.offset, 0);
@@ -905,10 +905,15 @@ void strengthTests() {
     );
     expect(rust.quotationRequests.single.minScore, 0);
 
-    await tester.tap(find.text('Strong'));
+    // The strength button steps All → Likely → Strong.
+    await tester.tap(find.byKey(const ValueKey('strength')));
+    await tester.pump();
+    expect(rust.quotationRequests.last.minScore, kLikelyCrossReference);
+    await tester.tap(find.byKey(const ValueKey('strength')));
     await tester.pump();
     expect(rust.quotationRequests.last.minScore, kStrongCrossReference);
-    expect(chosen, [kStrongCrossReference]);
+    expect(chosen, [kLikelyCrossReference, kStrongCrossReference]);
+    expect(find.text('Strong'), findsOneWidget);
   });
 
   testWidgets('a verse folds its links weaker than the filter', (tester) async {

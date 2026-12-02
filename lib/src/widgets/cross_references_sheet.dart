@@ -692,46 +692,46 @@ class _CrossReferencesPanelState extends State<CrossReferencesPanel> {
               // How links are found, ordered and filtered: nothing a
               // thematic reference or prophecy has.
               if (!thematic && !prophecy) ...[
-                SegmentedButton<CrossReferenceLinks>(
+                _CycleButton<CrossReferenceLinks>(
                   key: const ValueKey('links'),
-                  showSelectedIcon: false,
-                  segments: [
-                    const ButtonSegment(
-                      value: CrossReferenceLinks.all,
-                      label: Text('All links'),
+                  name: 'Links',
+                  value: _links,
+                  options: [
+                    (CrossReferenceLinks.all, Icons.link, 'All links'),
+                    (
+                      CrossReferenceLinks.otherTestament,
+                      Icons.compare_arrows,
+                      'OT ↔ NT',
                     ),
-                    const ButtonSegment(
-                      value: CrossReferenceLinks.otherTestament,
-                      label: Text('OT ↔ NT'),
-                    ),
-                    ButtonSegment(
-                      value: CrossReferenceLinks.sameTestament,
-                      label: Text('Within $testament'),
+                    (
+                      CrossReferenceLinks.sameTestament,
+                      Icons.sync_alt,
+                      'Within $testament',
                     ),
                   ],
-                  selected: {_links},
-                  onSelectionChanged: (s) => _update(() => _links = s.single),
+                  onChanged: (v) => _update(() => _links = v),
                 ),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('In order')),
-                    ButtonSegment(value: false, label: Text('Strongest')),
+                _CycleButton<bool>(
+                  key: const ValueKey('order'),
+                  name: 'Order',
+                  value: _byReference,
+                  options: const [
+                    (true, Icons.format_list_numbered, 'In order'),
+                    (false, Icons.sort, 'Strongest'),
                   ],
-                  selected: {_byReference},
-                  onSelectionChanged: (s) =>
-                      _update(() => _byReference = s.single),
+                  onChanged: (v) => _update(() => _byReference = v),
                 ),
-                SegmentedButton<double>(
+                _CycleButton<double>(
                   key: const ValueKey('strength'),
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final (score, label) in crossReferenceStrengths)
-                      ButtonSegment(value: score, label: Text(label)),
+                  name: 'Strength',
+                  value: _minScore,
+                  options: [
+                    for (final (i, (score, label))
+                        in crossReferenceStrengths.indexed)
+                      (score, _strengthIcons[i], label),
                   ],
-                  selected: {_minScore},
-                  onSelectionChanged: (s) {
-                    _update(() => _minScore = s.single);
+                  onChanged: (v) {
+                    _update(() => _minScore = v);
                     widget.onMinScoreChanged?.call(_minScore);
                   },
                 ),
@@ -1831,4 +1831,54 @@ class _LinkBookmarkButtonState extends State<_LinkBookmarkButton> {
       if (mounted) setState(() => _bookmarked = bookmarked);
     },
   );
+}
+
+/// The strength filter's icons, weakest kept to strongest only, beside
+/// [crossReferenceStrengths].
+const _strengthIcons = [
+  Icons.signal_cellular_alt_1_bar,
+  Icons.signal_cellular_alt_2_bar,
+  Icons.signal_cellular_alt,
+];
+
+/// A compact filter that shows its current setting and steps to the next on
+/// each tap, wrapping round: one small button where a segmented row of every
+/// choice would take a line of its own.
+class _CycleButton<T> extends StatelessWidget {
+  const _CycleButton({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  /// What the filter sets, for its tooltip.
+  final String name;
+  final T value;
+
+  /// Each setting in turn: its value, icon and label.
+  final List<(T, IconData, String)> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = options.indexWhere((o) => o.$1 == value);
+    final (_, icon, label) = options[i < 0 ? 0 : i];
+    final next = options[(i + 1) % options.length];
+    return Tooltip(
+      message: '$name: $label · tap for ${next.$3}',
+      child: OutlinedButton.icon(
+        onPressed: () => onChanged(next.$1),
+        icon: Icon(icon, size: 16),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+  }
 }
