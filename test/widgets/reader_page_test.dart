@@ -1388,7 +1388,7 @@ void main() {
     tester,
   ) async {
     // Wide enough for four tiles and every workspace action beside the tabs.
-    tester.view.physicalSize = const Size(1500, 800);
+    tester.view.physicalSize = const Size(1550, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1430,6 +1430,14 @@ void main() {
     expect(readerTiles(), findsNWidgets(4));
     expect(find.byTooltip('Settings'), findsOneWidget);
     expect(find.byTooltip('Reader options'), findsNothing);
+    // Finding a word belongs to the workspace, not to any one reader.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('reader-workspace-bar')),
+        matching: find.byKey(const ValueKey('reader-word-search')),
+      ),
+      findsOneWidget,
+    );
 
     tester.view.physicalSize = const Size(900, 800);
     await tester.pump();
@@ -3229,7 +3237,9 @@ void crossReferenceDockTests() {
       row.onWordTap('מלה', null, 0, '');
       row.onCrossReferences!();
       await _turnPage(tester);
-      await tester.tap(find.byType(InputChip).first);
+      // The phone bar's tab strip is narrow beside its buttons; the chip
+      // may sit partly scrolled out of it.
+      tester.widget<InputChip>(find.byType(InputChip).first).onPressed!();
       rust.deliverAll();
       await _turnPage(tester);
 

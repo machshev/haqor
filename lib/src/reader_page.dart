@@ -241,7 +241,6 @@ class _SelectedWord {
 
 /// The reader top bar's own actions, in the order the bar shows them.
 enum _ReaderBarAction {
-  search,
   chapterContext,
   parallels,
   text,
@@ -254,6 +253,7 @@ enum _ReaderBarAction {
 }
 
 enum _ReaderMenuAction {
+  wordSearch,
   studyWorkspace,
   commentary,
   crossReferences,
@@ -1567,6 +1567,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.reportIssue => (Icons.flag_outlined, 'Report an issue'),
     _ReaderMenuAction.settings => (Icons.settings_outlined, 'Settings'),
     _ReaderMenuAction.about => (Icons.info_outline, 'About'),
+    _ReaderMenuAction.wordSearch => (Icons.search, 'Find a word'),
   };
 
   PopupMenuEntry<_ReaderMenuAction> _workspaceMenuItem(
@@ -1716,7 +1717,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                         constraints.maxWidth * 0.7,
                         _tabs.length * 150.0,
                       );
-                      final fixedWidth = 48.0 + 48 + (canTile ? 48 : 0) + 48;
+                      // Find a word and Reference, new tab, tiling and the
+                      // overflow menu.
+                      final fixedWidth = 48.0 * 4 + (canTile ? 48 : 0);
                       final directActionCount = mobile
                           ? 1
                           : ((constraints.maxWidth - tabWidth - fixedWidth) ~/
@@ -1764,6 +1767,17 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                           ),
                           for (final action in directActions)
                             _workspaceActionButton(action),
+                          // Finding a word opens it in a word pane, not in a
+                          // passage, so it sits here in every layout rather
+                          // than on each reader's bar.
+                          IconButton(
+                            key: const ValueKey('reader-word-search'),
+                            icon: const Icon(Icons.search),
+                            tooltip: 'Find a word',
+                            onPressed: () => _handleWorkspaceMenuAction(
+                              _ReaderMenuAction.wordSearch,
+                            ),
+                          ),
                           // Always on the bar, however narrow.
                           _workspaceActionButton(_ReaderMenuAction.reference),
                           if (_hasWordPage)
@@ -2550,7 +2564,6 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// Which actions stay in the bar as it narrows, the first kept longest.
   static const _barPriority = [
-    _ReaderBarAction.search,
     _ReaderBarAction.interlinear,
     _ReaderBarAction.text,
     _ReaderBarAction.ntText,
@@ -2561,7 +2574,6 @@ class _ReaderSessionState extends State<_ReaderSession>
   ];
 
   void _runBarAction(_ReaderBarAction action) => switch (action) {
-    _ReaderBarAction.search => _openWordSearch(),
     _ReaderBarAction.chapterContext => _showChapterContext(),
     _ReaderBarAction.parallels => _showChapterParallels(),
     _ReaderBarAction.text => _cycleReaderText(),
@@ -2576,12 +2588,6 @@ class _ReaderSessionState extends State<_ReaderSession>
   };
 
   Widget _barButton(_ReaderBarAction action) => switch (action) {
-    _ReaderBarAction.search => IconButton(
-      key: const ValueKey('reader-word-search'),
-      icon: const Icon(Icons.search),
-      onPressed: _openWordSearch,
-      tooltip: 'Find a word',
-    ),
     _ReaderBarAction.chapterContext => IconButton(
       key: const ValueKey('reader-chapter-context'),
       isSelected: widget.chapterContextDocked,
@@ -2679,7 +2685,6 @@ class _ReaderSessionState extends State<_ReaderSession>
           child: ListTile(leading: Icon(icon), title: Text(label)),
         );
     return switch (action) {
-      _ReaderBarAction.search => [item(Icons.search, 'Find a word')],
       _ReaderBarAction.chapterContext => [
         item(Icons.explore_outlined, 'Chapter context'),
       ],
@@ -7109,6 +7114,8 @@ class _ReaderSessionState extends State<_ReaderSession>
         _reportGeneralIssue();
       case _ReaderMenuAction.settings:
         _showAppSettings();
+      case _ReaderMenuAction.wordSearch:
+        _openWordSearch();
       case _ReaderMenuAction.about:
         showAbout(context);
     }
