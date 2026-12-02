@@ -1549,6 +1549,8 @@ void main() {
       final switcher = find.byKey(const ValueKey('side-panel-switcher'));
       expect(tester.widget<IconButton>(back).onPressed, isNull);
       expect(tester.widget<IconButton>(forward).onPressed, isNull);
+      // Squeezed beside the word actions, the switcher keeps to one row.
+      expect(tester.getSize(switcher).height, lessThan(48));
       expect(
         tester.getCenter(back).dy,
         closeTo(tester.getCenter(switcher).dy, 1),
@@ -1611,14 +1613,20 @@ void main() {
       expect(current().word, 'בָּרָא');
       expect(tester.widget<IconButton>(forward).onPressed, isNull);
       await tester.tap(
-        find.descendant(of: switcher, matching: find.text('Study')),
+        find.descendant(
+          of: switcher,
+          matching: find.byIcon(Icons.account_tree_outlined),
+        ),
       );
       await tester.pump();
       expect(find.byType(StudyWorkspacePanel), findsOneWidget);
       expect(back, findsNothing);
       expect(forward, findsNothing);
       await tester.tap(
-        find.descendant(of: switcher, matching: find.text('Word')),
+        find.descendant(
+          of: switcher,
+          matching: find.byIcon(Icons.menu_book_outlined),
+        ),
       );
       await tester.pump();
       await tester.tap(back);

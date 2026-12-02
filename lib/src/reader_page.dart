@@ -1108,55 +1108,72 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       children: [
         if (views != null)
           Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SegmentedButton<_SidePanelView>(
-                key: const ValueKey('side-panel-switcher'),
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  padding: WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 8),
+            // A narrow panel (two passages side by side, say) leaves too
+            // little room beside the word actions for labelled segments, so
+            // they drop to icons, then shrink, rather than wrap a letter per
+            // line.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final iconsOnly =
+                    views.length > 3 ||
+                    constraints.maxWidth < views.length * 104;
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SegmentedButton<_SidePanelView>(
+                      key: const ValueKey('side-panel-switcher'),
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        padding: WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                      ),
+                      segments: [
+                        for (final view in views)
+                          switch (view) {
+                            _SidePanelView.study => ButtonSegment(
+                              value: _SidePanelView.study,
+                              icon: const Icon(Icons.account_tree_outlined),
+                              label: iconsOnly ? null : const Text('Study'),
+                              tooltip: 'Study',
+                            ),
+                            _SidePanelView.word => ButtonSegment(
+                              value: _SidePanelView.word,
+                              icon: const Icon(Icons.menu_book_outlined),
+                              label: iconsOnly ? null : const Text('Word'),
+                              tooltip: 'Word',
+                            ),
+                            _SidePanelView.crossReferences => ButtonSegment(
+                              value: _SidePanelView.crossReferences,
+                              icon: const Icon(Icons.link),
+                              label: iconsOnly ? null : const Text('Links'),
+                              tooltip: 'Cross references',
+                            ),
+                            _SidePanelView.chapterContext => ButtonSegment(
+                              value: _SidePanelView.chapterContext,
+                              icon: const Icon(Icons.explore_outlined),
+                              label: iconsOnly ? null : const Text('Context'),
+                              tooltip: 'Chapter context',
+                            ),
+                            _SidePanelView.commentary => ButtonSegment(
+                              value: _SidePanelView.commentary,
+                              icon: const Icon(Icons.comment_outlined),
+                              label: iconsOnly ? null : const Text('Notes'),
+                              tooltip: 'Commentary',
+                            ),
+                          },
+                      ],
+                      selected: {current},
+                      onSelectionChanged: (selection) {
+                        setState(() => _sidePanelView = selection.single);
+                      },
+                    ),
                   ),
-                ),
-                segments: [
-                  for (final view in views)
-                    switch (view) {
-                      _SidePanelView.study => const ButtonSegment(
-                        value: _SidePanelView.study,
-                        icon: Icon(Icons.account_tree_outlined),
-                        label: Text('Study'),
-                      ),
-                      _SidePanelView.word => const ButtonSegment(
-                        value: _SidePanelView.word,
-                        icon: Icon(Icons.menu_book_outlined),
-                        label: Text('Word'),
-                      ),
-                      _SidePanelView.crossReferences => ButtonSegment(
-                        value: _SidePanelView.crossReferences,
-                        icon: const Icon(Icons.link),
-                        label: views.length > 3 ? null : const Text('Links'),
-                        tooltip: 'Cross references',
-                      ),
-                      _SidePanelView.chapterContext => ButtonSegment(
-                        value: _SidePanelView.chapterContext,
-                        icon: const Icon(Icons.explore_outlined),
-                        label: views.length > 3 ? null : const Text('Context'),
-                        tooltip: 'Chapter context',
-                      ),
-                      _SidePanelView.commentary => ButtonSegment(
-                        value: _SidePanelView.commentary,
-                        icon: const Icon(Icons.comment_outlined),
-                        label: views.length > 3 ? null : const Text('Notes'),
-                        tooltip: 'Commentary',
-                      ),
-                    },
-                ],
-                selected: {current},
-                onSelectionChanged: (selection) {
-                  setState(() => _sidePanelView = selection.single);
-                },
-              ),
+                );
+              },
             ),
           )
         else
