@@ -1509,9 +1509,142 @@ void main() {
           .widgetList<InputChip>(find.byType(InputChip))
           .toList();
       expect(chips[2].selected, isTrue);
+      // A reader already in view becomes active where it is.
+      expect(find.byKey(const ValueKey('reader:primary')), findsNothing);
+
+      // Stepping past the first tile in view brings the next one in.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(
+        tester.widgetList<InputChip>(find.byType(InputChip)).first.selected,
+        isTrue,
+      );
       expect(find.byKey(const ValueKey('reader:primary')), findsOneWidget);
     },
   );
+
+  testWidgets('touching a tiled reader makes the panels follow it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1366, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'book': 0,
+      'chapter': 1,
+      'reader_session_two_book': 0,
+      'reader_session_two_chapter': 5,
+      'reader_tabs': ['primary', 'two'],
+      'reader_active_tab': 'primary',
+      'reader_tabs_tiled': true,
+    });
+    final rust = _FakeRust();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BibleReaderPage(
+          sendChapterRequest: rust.onRequest,
+          sendStudyStateRequest: rust.onStudyRequest,
+          sendCommentaryRequest: (_) {},
+          sendApologeticsRequest: (_) {},
+          sendOutlinesRequest: (_) {},
+          saveCommentaryNote: (_) {},
+          deleteCommentaryNote: (_) {},
+          saveStudyState: rust.onStudySave,
+          sendWordInfoRequest: rust.onWordInfo,
+          sendWordOccurrencesRequest: rust.onOccurrences,
+          sendVerseTextsRequest: rust.onVerseTexts,
+          sendQuotationsRequest: rust.quotationRequests.add,
+        ),
+      ),
+    );
+    await tester.pump();
+    rust.deliverAll();
+    await tester.pump();
+
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('reader:primary')),
+            matching: find.byKey(const ValueKey('reader-chapter-context')),
+          )
+          .first,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    ChapterContextSheet sheet() =>
+        tester.widget<ChapterContextSheet>(find.byType(ChapterContextSheet));
+    expect(sheet().chapter, 1);
+
+    // A press in the other reader, not a tap on anything in it, is enough.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('reader:two'))),
+    );
+    await gesture.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sheet().chapter, 5);
+    expect(rust.quotationRequests.last.firstChapter, 5);
+    final chips = tester.widgetList<InputChip>(find.byType(InputChip)).toList();
+    expect(chips[1].selected, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('touching a tiled reader in view keeps the tiles still', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'book': 0,
+      'chapter': 1,
+      'reader_tabs': ['primary', 'two', 'three', 'four'],
+      'reader_active_tab': 'four',
+      'reader_tabs_tiled': true,
+    });
+    final rust = _FakeRust();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BibleReaderPage(
+          sendChapterRequest: rust.onRequest,
+          sendStudyStateRequest: rust.onStudyRequest,
+          sendCommentaryRequest: (_) {},
+          sendApologeticsRequest: (_) {},
+          sendOutlinesRequest: (_) {},
+          saveCommentaryNote: (_) {},
+          deleteCommentaryNote: (_) {},
+          saveStudyState: rust.onStudySave,
+          sendWordInfoRequest: rust.onWordInfo,
+          sendWordOccurrencesRequest: rust.onOccurrences,
+          sendVerseTextsRequest: rust.onVerseTexts,
+        ),
+      ),
+    );
+    await tester.pump();
+    rust.deliverAll();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('reader:primary')), findsNothing);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('reader:two'))),
+    );
+    await gesture.cancel();
+    await tester.pump();
+    final chips = tester.widgetList<InputChip>(find.byType(InputChip)).toList();
+    expect(chips[1].selected, isTrue);
+    expect(find.byKey(const ValueKey('reader:primary')), findsNothing);
+    expect(find.byKey(const ValueKey('reader:four')), findsOneWidget);
+
+    // A reader out of view still brings itself in when chosen.
+    await tester.tap(find.byType(InputChip).first);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('reader:primary')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader:four')), findsNothing);
+  });
 
   for (final tiled in [false, true]) {
     testWidgets('sidebar word history shares the toolbar (tiled: $tiled)', (

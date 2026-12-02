@@ -767,6 +767,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     return Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
   }
 
+  /// Makes [id] the active reader, which the side panel follows, when it is
+  /// not already.
+  void _activateTab(String id) {
+    if (id == _activeTabId) return;
+    setState(() => _activeTabId = id);
+    _saveWorkspace();
+  }
+
   Widget _reader(_ReaderTab tab, {required bool tiled}) => _ReaderSession(
     key: _readerKeys[tab.id],
     sessionId: tab.id,
@@ -1874,7 +1882,13 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                           for (final tab in _tabs)
                             _WorkspaceTile(
                               id: 'reader:${tab.id}',
-                              child: _reader(tab, tiled: true),
+                              // Side by side, the reader last touched is the
+                              // one the panels follow.
+                              child: Listener(
+                                onPointerDown: (_) => _activateTab(tab.id),
+                                onPointerSignal: (_) => _activateTab(tab.id),
+                                child: _reader(tab, tiled: true),
+                              ),
                             ),
                         ],
                         activeReaderId: 'reader:$_activeTabId',
@@ -1962,7 +1976,7 @@ class _WordInfoPageState extends State<_WordInfoPage>
   }
 }
 
-class _ResponsiveTiledWorkspace extends StatelessWidget {
+class _ResponsiveTiledWorkspace extends StatefulWidget {
   const _ResponsiveTiledWorkspace({
     required this.readers,
     required this.activeReaderId,
@@ -1979,13 +1993,31 @@ class _ResponsiveTiledWorkspace extends StatelessWidget {
   final ValueChanged<double> onAuxiliaryPanelWidthChanged;
   final VoidCallback onAuxiliaryPanelResizeEnd;
 
+  @override
+  State<_ResponsiveTiledWorkspace> createState() =>
+      _ResponsiveTiledWorkspaceState();
+}
+
+class _ResponsiveTiledWorkspaceState extends State<_ResponsiveTiledWorkspace> {
+  /// The first reader shown when they do not all fit.
+  int _start = 0;
+
+  List<_WorkspaceTile> get readers => widget.readers;
+  double get auxiliaryPanelWidth => widget.auxiliaryPanelWidth;
+
+  /// The [count] readers shown: the window moves only as far as it must to
+  /// show the active reader, so touching a reader already in view, which
+  /// makes it active, never shifts the tiles under the pointer.
   List<_WorkspaceTile> _visibleReaders(int count) {
     if (count >= readers.length) return readers;
     final activeIndex = readers.indexWhere(
-      (reader) => reader.id == activeReaderId,
+      (reader) => reader.id == widget.activeReaderId,
     );
-    final start = (activeIndex - count + 1).clamp(0, readers.length - count);
-    return readers.sublist(start, start + count);
+    var start = _start;
+    if (activeIndex >= 0 && activeIndex < start) start = activeIndex;
+    if (activeIndex >= start + count) start = activeIndex - count + 1;
+    _start = start.clamp(0, readers.length - count);
+    return readers.sublist(_start, _start + count);
   }
 
   Widget _divider(BuildContext context, double availableWidth) => MouseRegion(
@@ -1993,7 +2025,7 @@ class _ResponsiveTiledWorkspace extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragUpdate: (details) {
-        onAuxiliaryPanelWidthChanged(
+        widget.onAuxiliaryPanelWidthChanged(
           (auxiliaryPanelWidth - details.delta.dx).clamp(
             _workspaceMinimumTileWidth,
             availableWidth -
@@ -2002,7 +2034,7 @@ class _ResponsiveTiledWorkspace extends StatelessWidget {
           ),
         );
       },
-      onHorizontalDragEnd: (_) => onAuxiliaryPanelResizeEnd(),
+      onHorizontalDragEnd: (_) => widget.onAuxiliaryPanelResizeEnd(),
       child: Tooltip(
         message: 'Drag to resize study and word panel',
         child: SizedBox(
@@ -2025,7 +2057,7 @@ class _ResponsiveTiledWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final hasPanel = auxiliaryPanel != null;
+      final hasPanel = widget.auxiliaryPanel != null;
       final panelWidth = hasPanel
           ? auxiliaryPanelWidth.clamp(
               _workspaceMinimumTileWidth,
@@ -2060,7 +2092,7 @@ class _ResponsiveTiledWorkspace extends StatelessWidget {
             SizedBox(
               key: const ValueKey('study-word-panel'),
               width: panelWidth,
-              child: auxiliaryPanel,
+              child: widget.auxiliaryPanel,
             ),
           ],
         ],
