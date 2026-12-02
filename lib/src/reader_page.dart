@@ -1771,7 +1771,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                         _tabs.length * 150.0,
                       );
                       // New tab, tiling, Find a word, Reference, the
-                      // overflow menu and the pinned actions.
+                      // pinned actions and the overflow menu.
                       final fixedWidth =
                           48.0 * 4 + (canTile ? 48 : 0) + 48 * pinned.length;
                       final directActionCount = mobile
@@ -1853,6 +1853,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                             ),
                           for (final action in directActions)
                             _workspaceActionButton(action),
+                          for (final action in pinned)
+                            _workspaceActionButton(action),
+                          // The menu always ends the bar.
                           if (overflowActions.isNotEmpty)
                             PopupMenuButton<_ReaderMenuAction>(
                               icon: const Icon(Icons.more_vert),
@@ -1864,8 +1867,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                                   _workspaceMenuItem(action),
                               ],
                             ),
-                          for (final action in pinned)
-                            _workspaceActionButton(action),
                         ],
                       );
                     },
