@@ -1443,8 +1443,19 @@ void main() {
     await tester.pump();
     expect(readerTiles(), findsNWidgets(3));
     expect(find.byKey(const ValueKey('reader:primary')), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsNothing);
     expect(find.byTooltip('Reader options'), findsOneWidget);
+    // New tab follows the tabs, and the settings stay at the far right
+    // beyond the overflow menu.
+    final bar = find.byKey(const ValueKey('reader-workspace-bar'));
+    double x(String tooltip) => tester
+        .getCenter(find.descendant(of: bar, matching: find.byTooltip(tooltip)))
+        .dx;
+    expect(x('New reader tab'), lessThan(x('Find a word')));
+    expect(x('Reader options'), lessThan(x('Settings')));
+    expect(
+      tester.getTopRight(bar).dx - x('Settings'),
+      lessThanOrEqualTo(kMinInteractiveDimension),
+    );
   });
 
   testWidgets(

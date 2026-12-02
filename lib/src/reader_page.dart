@@ -1515,23 +1515,31 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   _ReaderSessionState? get _activeReader =>
       _readerKeys[_activeTabId]?.currentState;
 
+  /// The workspace bar's actions, grouped, in the order they show: studying
+  /// the text, the Bible's world, learning, then the app itself. The admin
+  /// lexicon review and the settings close the bar, pinned at its right end
+  /// where there is room for them.
   List<_ReaderMenuAction> get _workspaceActions => [
     _ReaderMenuAction.studyWorkspace,
     _ReaderMenuAction.commentary,
-    _ReaderMenuAction.readingPlan,
     _ReaderMenuAction.outlines,
+    _ReaderMenuAction.readingPlan,
     _ReaderMenuAction.places,
     _ReaderMenuAction.people,
     _ReaderMenuAction.timeline,
-    _ReaderMenuAction.prophecy,
     _ReaderMenuAction.archaeology,
+    _ReaderMenuAction.prophecy,
     _ReaderMenuAction.apologetics,
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
-    if (adminModeChanges.value) _ReaderMenuAction.lexiconReview,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
-    _ReaderMenuAction.settings,
     _ReaderMenuAction.about,
+    ..._pinnedWorkspaceActions,
+  ];
+
+  List<_ReaderMenuAction> get _pinnedWorkspaceActions => [
+    if (adminModeChanges.value) _ReaderMenuAction.lexiconReview,
+    _ReaderMenuAction.settings,
   ];
 
   (IconData, String) _workspaceActionPresentation(
@@ -1682,6 +1690,36 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     leaveApp();
   }
 
+  /// The reader tabs, as wide as they need up to the room they are given.
+  Widget _workspaceTabStrip() => ScrollConfiguration(
+    behavior: mouseDraggable(context),
+    child: ListView.separated(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      scrollDirection: Axis.horizontal,
+      itemCount: _tabs.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 4),
+      itemBuilder: (context, index) {
+        final tab = _tabs[index];
+        return InputChip(
+          label: _tabLabel(tab),
+          selected:
+              !_studyPageSelected &&
+              !_wordPageSelected &&
+              !_crossReferencesPageSelected &&
+              tab.id == _activeTabId,
+          onPressed: () {
+            setState(() => _activeTabId = tab.id);
+            _showReaderPage();
+            _saveWorkspace();
+          },
+          onDeleted: _tabs.length > 1 ? () => _closeTab(tab.id) : null,
+          deleteButtonTooltipMessage: 'Close reader tab',
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
@@ -1712,14 +1750,22 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                 child: ClipRect(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final actions = _workspaceActions;
+                      // A phone, short of room, keeps the pinned actions
+                      // last in its menu instead.
+                      final pinned = mobile
+                          ? const <_ReaderMenuAction>[]
+                          : _pinnedWorkspaceActions;
+                      final actions = _workspaceActions
+                          .where((action) => !pinned.contains(action))
+                          .toList();
                       final tabWidth = math.min(
                         constraints.maxWidth * 0.7,
                         _tabs.length * 150.0,
                       );
-                      // Find a word and Reference, new tab, tiling and the
-                      // overflow menu.
-                      final fixedWidth = 48.0 * 4 + (canTile ? 48 : 0);
+                      // New tab, tiling, Find a word, Reference, the
+                      // overflow menu and the pinned actions.
+                      final fixedWidth =
+                          48.0 * 4 + (canTile ? 48 : 0) + 48 * pinned.length;
                       final directActionCount = mobile
                           ? 1
                           : ((constraints.maxWidth - tabWidth - fixedWidth) ~/
@@ -1730,43 +1776,37 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
 
                       return Row(
                         children: [
+                          // The tabs, with new tab and tiling straight after
+                          // them, then the rest of the bar to the right.
                           Expanded(
-                            child: ScrollConfiguration(
-                              behavior: mouseDraggable(context),
-                              child: ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                            child: Row(
+                              children: [
+                                Flexible(child: _workspaceTabStrip()),
+                                IconButton(
+                                  icon: const Icon(Icons.add),
+                                  tooltip: 'New reader tab',
+                                  onPressed: _addTab,
                                 ),
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _tabs.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 4),
-                                itemBuilder: (context, index) {
-                                  final tab = _tabs[index];
-                                  return InputChip(
-                                    label: _tabLabel(tab),
-                                    selected:
-                                        !_studyPageSelected &&
-                                        !_wordPageSelected &&
-                                        !_crossReferencesPageSelected &&
-                                        tab.id == _activeTabId,
-                                    onPressed: () {
-                                      setState(() => _activeTabId = tab.id);
-                                      _showReaderPage();
-                                      _saveWorkspace();
-                                    },
-                                    onDeleted: _tabs.length > 1
-                                        ? () => _closeTab(tab.id)
+                                if (canTile)
+                                  IconButton(
+                                    isSelected: tiled,
+                                    selectedIcon: const Icon(Icons.view_column),
+                                    icon: const Icon(
+                                      Icons.view_column_outlined,
+                                    ),
+                                    tooltip: tiled
+                                        ? 'Show reader tabs'
+                                        : 'Tile reader tabs',
+                                    onPressed: _tabs.length > 1
+                                        ? () {
+                                            setState(() => _tiled = !_tiled);
+                                            _saveWorkspace();
+                                          }
                                         : null,
-                                    deleteButtonTooltipMessage:
-                                        'Close reader tab',
-                                  );
-                                },
-                              ),
+                                  ),
+                              ],
                             ),
                           ),
-                          for (final action in directActions)
-                            _workspaceActionButton(action),
                           // Finding a word opens it in a word pane, not in a
                           // passage, so it sits here in every layout rather
                           // than on each reader's bar.
@@ -1803,26 +1843,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                                     : _crossReferencesPageIndex,
                               ),
                             ),
-                          IconButton(
-                            icon: const Icon(Icons.add),
-                            tooltip: 'New reader tab',
-                            onPressed: _addTab,
-                          ),
-                          if (canTile)
-                            IconButton(
-                              isSelected: tiled,
-                              selectedIcon: const Icon(Icons.view_column),
-                              icon: const Icon(Icons.view_column_outlined),
-                              tooltip: tiled
-                                  ? 'Show reader tabs'
-                                  : 'Tile reader tabs',
-                              onPressed: _tabs.length > 1
-                                  ? () {
-                                      setState(() => _tiled = !_tiled);
-                                      _saveWorkspace();
-                                    }
-                                  : null,
-                            ),
+                          for (final action in directActions)
+                            _workspaceActionButton(action),
                           if (overflowActions.isNotEmpty)
                             PopupMenuButton<_ReaderMenuAction>(
                               icon: const Icon(Icons.more_vert),
@@ -1834,6 +1856,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                                   _workspaceMenuItem(action),
                               ],
                             ),
+                          for (final action in pinned)
+                            _workspaceActionButton(action),
                         ],
                       );
                     },
