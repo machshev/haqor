@@ -3103,10 +3103,8 @@ void crossReferenceDockTests() {
 
   testWidgets('a phone shows the chapter context in a sheet', (tester) async {
     await _pumpWorkspace(tester, const Size(420, 800));
-    // Too narrow for the bar, it is in the reader's menu.
-    await tester.tap(find.byKey(const ValueKey('reader-view-menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chapter context'));
+    // Pinned, it stays on the bar however narrow.
+    await tester.tap(find.byKey(const ValueKey('reader-chapter-context')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -3569,11 +3567,15 @@ void translationTests() {
 }
 
 void compactViewMenuTests() {
-  testWidgets('a narrow reader keeps rapid reading and gathers the rest', (
+  testWidgets('a narrow reader keeps its pinned actions and gathers the rest', (
     tester,
   ) async {
     await _pumpWorkspace(tester, const Size(320, 800));
     expect(find.byKey(const ValueKey('reader-rapid-toggle')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('reader-chapter-context')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('reader-text-toggle')), findsNothing);
     expect(
       find.byKey(const ValueKey('reader-interlinear-toggle')),
@@ -3583,7 +3585,7 @@ void compactViewMenuTests() {
 
     await tester.tap(find.byKey(const ValueKey('reader-view-menu')));
     await tester.pumpAndSettle();
-    expect(find.text('Chapter context'), findsOneWidget);
+    expect(find.text('Chapter context'), findsNothing);
     expect(find.text('Forward'), findsOneWidget);
     await tester.tap(
       find.widgetWithText(CheckedPopupMenuItem<Object>, 'Side by side'),

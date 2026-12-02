@@ -2567,10 +2567,9 @@ class _ReaderSessionState extends State<_ReaderSession>
   }
 
   /// The reader's top-bar actions, as many as [width] leaves room for beside
-  /// the title, which is as wide as the book's name. Rapid reading keeps its
-  /// button wherever it shows, being the toggle a reader reaches for
-  /// mid-passage; the rest give way in [_barPriority] order to one overflow
-  /// menu.
+  /// the title, which is as wide as the book's name. The [_pinnedBarActions]
+  /// keep their buttons wherever they show; the rest give way in
+  /// [_barPriority] order to one overflow menu.
   List<Widget> _barActions(double width) {
     final titleRoom = _titleRoom(context);
     final slots = ((width - titleRoom) / kMinInteractiveDimension).floor();
@@ -2591,20 +2590,18 @@ class _ReaderSessionState extends State<_ReaderSession>
         })
           action,
     ];
-    final rapid = actions.contains(_ReaderBarAction.rapidReading);
-    final others = actions
-        .where((action) => action != _ReaderBarAction.rapidReading)
-        .toList();
+    final pinned = _pinnedBarActions.where(actions.contains).toSet();
+    final others = actions.where((action) => !pinned.contains(action)).toList();
     final Set<_ReaderBarAction> shown;
     if (slots >= actions.length) {
       shown = actions.toSet();
     } else {
-      // One slot for rapid reading, where it shows, and one for the menu.
+      // A slot for each pinned action, and one for the menu.
       shown = {
-        if (rapid) _ReaderBarAction.rapidReading,
+        ...pinned,
         ..._barPriority
             .where(actions.contains)
-            .take(math.max(0, slots - (rapid ? 2 : 1))),
+            .take(math.max(0, slots - pinned.length - 1)),
       };
     }
     final overflow = others.where((action) => !shown.contains(action));
@@ -2628,6 +2625,13 @@ class _ReaderSessionState extends State<_ReaderSession>
     ];
   }
 
+  /// Kept on the bar however narrow: the chapter context, first on the left,
+  /// and rapid reading, the toggle a reader reaches for mid-passage.
+  static const _pinnedBarActions = {
+    _ReaderBarAction.chapterContext,
+    _ReaderBarAction.rapidReading,
+  };
+
   /// Which actions stay in the bar as it narrows, the first kept longest.
   static const _barPriority = [
     _ReaderBarAction.interlinear,
@@ -2635,7 +2639,6 @@ class _ReaderSessionState extends State<_ReaderSession>
     _ReaderBarAction.ntText,
     _ReaderBarAction.back,
     _ReaderBarAction.forward,
-    _ReaderBarAction.chapterContext,
     _ReaderBarAction.parallels,
   ];
 
