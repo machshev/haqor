@@ -2501,12 +2501,54 @@ class _ReaderSessionState extends State<_ReaderSession>
     _savePrefs();
   }
 
+  static const _bookTitleStyle = TextStyle(
+    fontFamily: 'Cardo',
+    fontFamilyFallback: ['Noto Serif Hebrew'],
+    fontSize: 20,
+    fontWeight: FontWeight.bold,
+  );
+
+  static const _chapterChipStyle = TextStyle(fontWeight: FontWeight.bold);
+
+  /// The width the bar's title takes: the longer of the book's two names,
+  /// then its chapter chip, with the bar's spacing either side.
+  double _titleRoom(BuildContext context) {
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    double measure(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: theme.textTheme.titleLarge?.merge(style) ?? style,
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final names = math.max(
+      measure(bookTitle(_bookIndex), _bookTitleStyle),
+      measure(
+        bookDisplayName(_bookIndex, useEnglish: _englishBookNames),
+        theme.textTheme.labelSmall,
+      ),
+    );
+    // The chip's label padding, border and outer padding about its number.
+    final chip = measure('$_chapter', _chapterChipStyle) + 34;
+    return NavigationToolbar.kMiddleSpacing * 2 + names + 8 + chip;
+  }
+
   /// The reader's top-bar actions, as many as [width] leaves room for beside
-  /// the title. Rapid reading keeps its button wherever it shows, being the
-  /// toggle a reader reaches for mid-passage; the rest give way in [_barPriority]
-  /// order to one overflow menu.
+  /// the title, which is as wide as the book's name. Rapid reading keeps its
+  /// button wherever it shows, being the toggle a reader reaches for
+  /// mid-passage; the rest give way in [_barPriority] order to one overflow
+  /// menu.
   List<Widget> _barActions(double width) {
-    const titleRoom = 200.0;
+    final titleRoom = _titleRoom(context);
     final slots = ((width - titleRoom) / kMinInteractiveDimension).floor();
     // The New Testament's Aramaic or Greek has no place in the Old, nor the
     // interlinear and rapid reading in the English alone.
@@ -7155,12 +7197,7 @@ class _ReaderSessionState extends State<_ReaderSession>
                       bookTitle(_bookIndex),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Cardo',
-                        fontFamilyFallback: ['Noto Serif Hebrew'],
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: _bookTitleStyle,
                     ),
                     Text(
                       bookDisplayName(
@@ -7181,10 +7218,7 @@ class _ReaderSessionState extends State<_ReaderSession>
             GestureDetector(
               onTap: _selectChapter,
               child: Chip(
-                label: Text(
-                  '$_chapter',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                label: Text('$_chapter', style: _chapterChipStyle),
                 backgroundColor: theme.colorScheme.primaryContainer,
                 padding: EdgeInsets.zero,
               ),
