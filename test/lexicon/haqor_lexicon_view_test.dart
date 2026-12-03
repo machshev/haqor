@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/app_settings.dart' show adminModeChanges;
 import 'package:haqor/src/bindings/bindings.dart' show HaqorLexiconNameRoot;
 import 'package:haqor/src/lexicon/haqor_lexicon_store.dart';
 import 'package:haqor/src/lexicon/haqor_lexicon_view.dart';
@@ -575,6 +576,19 @@ void main() {
     );
     expect(find.byKey(const ValueKey('lexicon-unreviewed-amar')), findsNothing);
     expect(find.text('Not yet reviewed'), findsNothing);
+  });
+
+  testWidgets('with admin tools on, the unreviewed mark links to review', (
+    tester,
+  ) async {
+    addTearDown(() => adminModeChanges.value = false);
+    await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: _draft())));
+    const link = ValueKey('lexicon-unreviewed-link-amar');
+    expect(find.byKey(link), findsNothing);
+
+    adminModeChanges.value = true;
+    await tester.pump();
+    expect(find.byKey(link), findsOneWidget);
   });
 
   testWidgets('a compound name listed under a root links each of its roots', (

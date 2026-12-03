@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart' show HaqorLexiconNameRoot;
 import '../element_ref.dart';
 import '../widgets/element_actions.dart';
+import 'haqor_lexicon_review_page.dart';
 import 'haqor_lexicon_store.dart';
 
 /// Edit the string at [node]`[key]`; [label] names it in the editor.
@@ -834,6 +836,9 @@ class _EntryScopeProvider extends InheritedWidget {
 
   static _EntryScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_EntryScopeProvider>()!.scope;
+
+  static _EntryScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_EntryScopeProvider>()?.scope;
 
   @override
   bool updateShouldNotify(_EntryScopeProvider oldWidget) => true;
@@ -2349,37 +2354,70 @@ class LexiconUnreviewedMark extends StatelessWidget {
     final textStyle = dense
         ? theme.textTheme.labelSmall
         : theme.textTheme.labelMedium;
-    return Tooltip(
-      message: message,
-      child: Container(
-        key: ValueKey('lexicon-unreviewed-${entry.id}'),
-        padding: EdgeInsets.symmetric(
-          horizontal: dense ? 6 : 8,
-          vertical: dense ? 2 : 4,
-        ),
-        decoration: BoxDecoration(
-          color: scheme.tertiaryContainer,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+    Widget chip(bool link) => Container(
+      key: ValueKey('lexicon-unreviewed-${entry.id}'),
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            changed ? Icons.history : Icons.rate_review_outlined,
+            size: dense ? 14 : 16,
+            color: scheme.onTertiaryContainer,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: textStyle?.copyWith(
+              color: scheme.onTertiaryContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (link) ...[
+            const SizedBox(width: 2),
             Icon(
-              changed ? Icons.history : Icons.rate_review_outlined,
+              Icons.chevron_right,
               size: dense ? 14 : 16,
               color: scheme.onTertiaryContainer,
             ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: textStyle?.copyWith(
-                color: scheme.onTertiaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ],
-        ),
+        ],
       ),
+    );
+    // With admin tools on, the mark opens the entry in review, to sign off.
+    return ValueListenableBuilder<bool>(
+      valueListenable: adminModeChanges,
+      builder: (context, admin, _) {
+        if (!admin) return Tooltip(message: message, child: chip(false));
+        final navigate = _EntryScopeProvider.maybeOf(
+          context,
+        )?.onNavigateToPassage;
+        return Tooltip(
+          message: '$message Tap to review it.',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: ValueKey('lexicon-unreviewed-link-${entry.id}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => unawaited(
+                HaqorLexiconReviewPage.open(
+                  context,
+                  initialEntry: entry,
+                  onNavigateToPassage: navigate,
+                ),
+              ),
+              child: chip(true),
+            ),
+          ),
+        );
+      },
     );
   }
 }

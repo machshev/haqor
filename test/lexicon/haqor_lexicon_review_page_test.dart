@@ -209,13 +209,21 @@ class _MobileStore extends HaqorLexiconStore {
   }
 }
 
-Future<void> _pump(WidgetTester tester, HaqorLexiconStore store) async {
+Future<void> _pump(
+  WidgetTester tester,
+  HaqorLexiconStore store, {
+  LexiconEntryDraft? initialEntry,
+}) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      home: HaqorLexiconReviewPage(store: store, today: () => '2026-11-08'),
+      home: HaqorLexiconReviewPage(
+        store: store,
+        today: () => '2026-11-08',
+        initialEntry: initialEntry,
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -303,6 +311,31 @@ void main() {
     expect(_listed('ashar'), findsOneWidget);
     expect(_listed('amar'), findsOneWidget);
     expect(_listed('changed'), findsOneWidget);
+  });
+
+  testWidgets('opens on the entry it was linked from, widening the list', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeStore(),
+      initialEntry: LexiconEntryDraft(
+        id: 'ashar',
+        data: const {},
+        verses: const {},
+      ),
+    );
+    // ashar is signed off, so the list opens on every entry, not those to
+    // review, and the page on ashar.
+    expect(_listed('ashar'), findsOneWidget);
+    expect(_listed('amar'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('lexicon-sign-off-chip')),
+        matching: find.text('Signed off 2026-11-01'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('filters by entry type and sorts by creation and update date', (

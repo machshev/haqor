@@ -15,6 +15,7 @@ class HaqorLexiconReviewPage extends StatefulWidget {
     this.store,
     this.onNavigateToPassage,
     this.today,
+    this.initialEntry,
   });
 
   final HaqorLexiconStore? store;
@@ -23,13 +24,20 @@ class HaqorLexiconReviewPage extends StatefulWidget {
   /// The day a save or sign-off is dated, `YYYY-MM-DD`; today if null.
   final String Function()? today;
 
+  /// The entry to open on, as the reader's "not yet reviewed" mark links
+  /// to it; the list widens to every entry if its filter would hide it.
+  final LexiconEntryDraft? initialEntry;
+
   static Future<void> open(
     BuildContext context, {
     LexiconNavigate? onNavigateToPassage,
+    LexiconEntryDraft? initialEntry,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          HaqorLexiconReviewPage(onNavigateToPassage: onNavigateToPassage),
+      builder: (_) => HaqorLexiconReviewPage(
+        onNavigateToPassage: onNavigateToPassage,
+        initialEntry: initialEntry,
+      ),
     ),
   );
 
@@ -202,6 +210,20 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             ? _ListFilter.toReview
             : _ListFilter.all;
         _selected = _selected.clamp(0, review.entries.length - 1);
+        // The entry the page was opened on, on the first load only: a
+        // reload keeps whatever is selected by then.
+        final initial = widget.initialEntry;
+        final initialIndex = initial == null || version != 1
+            ? -1
+            : review.entries.indexWhere(
+                (e) => e.isName == initial.isName && e.id == initial.id,
+              );
+        if (initialIndex >= 0) {
+          _selected = initialIndex;
+          if (!_visible(review).any((row) => row.$1 == _selected)) {
+            _filter = _ListFilter.all;
+          }
+        }
         if (!_visible(review).any((row) => row.$1 == _selected)) {
           final first = _visible(review).firstOrNull;
           if (first != null) _selected = first.$1;
