@@ -167,6 +167,13 @@ class LexiconEntryDraft {
     _ => 0,
   };
 
+  /// How many older roots its one spelling stands for: its `origins` where
+  /// it lists them, else one.
+  int get originCount => switch (data['origins']) {
+    final List<dynamic> origins when origins.isNotEmpty => origins.length,
+    _ => 1,
+  };
+
   /// The verses its words cite, counted once per word (from [support]).
   int get citedVerses => support.fold(
     0,

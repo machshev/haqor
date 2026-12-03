@@ -159,6 +159,27 @@ enum _DoctrineFilter {
   }
 }
 
+/// How many older roots an entry's one spelling stands for (its `origins`).
+enum _OriginFilter {
+  any('Any'),
+  one('One root'),
+  two('2 roots'),
+  many('3+ roots');
+
+  const _OriginFilter(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) {
+    final n = entry.originCount;
+    return switch (this) {
+      any => true,
+      one => n <= 1,
+      two => n == 2,
+      many => n >= 3,
+    };
+  }
+}
+
 /// How many cognates an entry lists: the more, the firmer its root's sense.
 enum _CognateFilter {
   any('Any cognates'),
@@ -223,6 +244,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   _EvidenceFilter _evidence = _EvidenceFilter.any;
   _DoctrineFilter _doctrine = _DoctrineFilter.any;
   _CognateFilter _cognates = _CognateFilter.any;
+  _OriginFilter _origins = _OriginFilter.any;
   _SortOrder _sortOrder = _SortOrder.uses;
   String _query = '';
   final TextEditingController _searchController = TextEditingController();
@@ -376,6 +398,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             _evidence.shows(e) &&
             _doctrine.shows(e) &&
             _cognates.shows(e) &&
+            _origins.shows(e) &&
             (query.isEmpty || _matches(e, query)))
           (i, e),
     ];
@@ -1030,22 +1053,58 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: Column(
             children: [
-              DropdownButtonFormField<_EntryTypeFilter>(
-                key: const ValueKey('lexicon-entry-type'),
-                initialValue: _entryType,
-                isExpanded: true,
-                isDense: true,
-                decoration: const InputDecoration(labelText: 'Entry type'),
-                items: [
-                  for (final type in _EntryTypeFilter.values)
-                    DropdownMenuItem(value: type, child: Text(type.label)),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<_EntryTypeFilter>(
+                      key: const ValueKey('lexicon-entry-type'),
+                      initialValue: _entryType,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Entry type',
+                      ),
+                      items: [
+                        for (final type in _EntryTypeFilter.values)
+                          DropdownMenuItem(
+                            value: type,
+                            child: Text(type.label),
+                          ),
+                      ],
+                      onChanged: (type) {
+                        if (type != null) {
+                          setState(() => _entryType = type);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<_OriginFilter>(
+                      key: const ValueKey('lexicon-origins'),
+                      initialValue: _origins,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Roots in spelling',
+                      ),
+                      items: [
+                        for (final origins in _OriginFilter.values)
+                          DropdownMenuItem(
+                            value: origins,
+                            child: Text(origins.label),
+                          ),
+                      ],
+                      onChanged: (origins) {
+                        if (origins != null) {
+                          setState(() => _origins = origins);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
                 ],
-                onChanged: (type) {
-                  if (type != null) {
-                    setState(() => _entryType = type);
-                    _keepSelectionVisible();
-                  }
-                },
               ),
               const SizedBox(height: 4),
               DropdownButtonFormField<_ShowOnly>(
@@ -1209,7 +1268,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                               _size == _SizeFilter.any &&
                               _evidence == _EvidenceFilter.any &&
                               _doctrine == _DoctrineFilter.any &&
-                              _cognates == _CognateFilter.any
+                              _cognates == _CognateFilter.any &&
+                              _origins == _OriginFilter.any
                           ? 'Every entry is signed off.'
                           : 'No entries match.',
                       textAlign: TextAlign.center,

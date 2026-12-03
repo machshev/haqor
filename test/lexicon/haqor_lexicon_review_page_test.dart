@@ -22,6 +22,7 @@ String _json(String id, String root, String gloss, String status) =>
   "gloss": "$gloss",
   "summary": "A summary.",
   ${id == 'amar' ? '"doctrine": [{}, {}, {}], "cognates": [${List.filled(12, '{}').join(', ')}],' : ''}
+  ${id == 'changed' ? '"origins": [{}, {}],' : ''}
   "words": []
 }
 ''';
@@ -502,6 +503,16 @@ void main() {
     expect(find.text('1 of 3 entries'), findsOneWidget);
     expect(_listed('amar'), findsOneWidget);
     await pick('lexicon-cognates', 'No cognates');
+    expect(find.text('2 of 3 entries'), findsOneWidget);
+    await pick('lexicon-cognates', 'Any cognates');
+
+    // changed's spelling stands for two older roots; the rest for one.
+    await pick('lexicon-origins', '2 roots');
+    expect(find.text('1 of 3 entries'), findsOneWidget);
+    expect(_listed('changed'), findsOneWidget);
+    await pick('lexicon-origins', '3+ roots');
+    expect(find.text('0 of 3 entries'), findsOneWidget);
+    await pick('lexicon-origins', 'One root');
     expect(find.text('2 of 3 entries'), findsOneWidget);
   });
 
