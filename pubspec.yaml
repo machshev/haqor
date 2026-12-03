@@ -47,6 +47,7 @@ dependencies:
   qr_flutter: ^4.1.0
   crypto: ^3.0.6
   share_plus: ^13.3.1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -89,6 +90,7 @@ flutter:
     - assets/db/
     - assets/map/
     - assets/map/relief/
+    - assets/audio/ipa/
 
   fonts:
     - family: Cardo

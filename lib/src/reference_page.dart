@@ -4,6 +4,7 @@ import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_view.dart';
 import 'lexicon/semitic_sounds_page.dart';
 import 'tutor/concept_reference.dart';
+import 'tutor/pronunciation_page.dart';
 
 /// The reference shelf behind the reader's top-bar button: the tutor's
 /// explanation cards, the Semitic sound correspondences and the early
@@ -75,6 +76,14 @@ class ReferencePage extends StatelessWidget {
                     'The letters, marks and grammar the tutor has '
                     'explained so far',
                 page: (_) => const ConceptReferencePage(),
+              ),
+              entry(
+                icon: Icons.hearing,
+                title: 'Pronunciation',
+                subtitle:
+                    'Where in the mouth each letter and vowel is made, '
+                    'with a recording of each sound',
+                page: (_) => const PronunciationPage(),
               ),
               section('Language and script'),
               entry(

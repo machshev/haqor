@@ -17,6 +17,7 @@
   libepoxy,
   fontconfig,
   libGL,
+  gst_all_1,
   jdk11,
 }: let
   release = builtins.fromJSON (builtins.readFile ./release.json);
@@ -28,7 +29,24 @@ in
     sourceRoot = ".";
 
     nativeBuildInputs = [autoPatchelfHook wrapGAppsHook3 makeWrapper copyDesktopItems];
-    buildInputs = [gtk3 glib pango cairo atk gdk-pixbuf harfbuzz libepoxy fontconfig stdenv.cc.cc.lib jdk11];
+    buildInputs = [
+      gtk3
+      glib
+      pango
+      cairo
+      atk
+      gdk-pixbuf
+      harfbuzz
+      libepoxy
+      fontconfig
+      stdenv.cc.cc.lib
+      jdk11
+      # audioplayers plays the pronunciation recordings through GStreamer;
+      # wrapGAppsHook3 puts these plugins on its path.
+      gst_all_1.gstreamer
+      gst_all_1.gst-plugins-base
+      gst_all_1.gst-plugins-good
+    ];
     dontBuild = true;
     dontWrapGApps = true;
 

@@ -30,7 +30,7 @@ Prebuilt binaries for every release are on the
 | Android | `…-android-arm64-v8a.apk` | Most devices. Enable "install unknown apps", then open the APK. Use the universal `…-android.apk` if unsure. |
 | Windows | `…-windows-x64.zip` | Unzip and run `haqor.exe`. Unsigned: SmartScreen will warn — "More info" → "Run anyway". |
 | macOS | `…-macos-universal.dmg` | Not notarized: right-click the app → Open the first time (or `xattr -dr com.apple.quarantine /Applications/haqor.app`). |
-| Linux | `…-linux-x64.tar.gz` | Unpack and run `./haqor`. Requires GTK 3. |
+| Linux | `…-linux-x64.tar.gz` | Unpack and run `./haqor`. Requires GTK 3, and GStreamer with its good plugins for sound. |
 | iOS | `…-ios-unsigned.ipa` | Unsigned: sideload with [AltStore](https://altstore.io/) or Sideloadly using a free Apple ID (re-signs every 7 days). |
 
 On x86_64 Linux with Nix, run `nix run github:machshev/haqor#haqor`, or
@@ -417,6 +417,14 @@ SEDRA III's terms also ask that work using it cite:
 The reader renders SEDRA's Syriac in Unicode, in Syriac script and
 transliterated into Hebrew letters. That script conversion is the only change:
 the entries, morphology and text content are unmodified.
+
+**Pronunciation recordings** — the IPA sound samples played on the
+pronunciation page, from Wikimedia Commons: consonants recorded by Peter
+Isotalo, vowels by Denelson83, licensed
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Haqor
+converts them to MP3, trimming silence and evening out the volume; the files
+and their sources are listed in
+[`assets/audio/ATTRIBUTION.md`](assets/audio/ATTRIBUTION.md).
 
 ## Licence
 

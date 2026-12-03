@@ -49,6 +49,7 @@ import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_review_page.dart';
 import 'lexicon/semitic_sounds_page.dart';
 import 'tutor/concept_reference.dart';
+import 'tutor/pronunciation_page.dart';
 import 'reference_page.dart';
 import 'widgets/archaeology_page.dart';
 import 'widgets/outlines_page.dart';
@@ -5403,6 +5404,9 @@ class _ReaderSessionState extends State<_ReaderSession>
           'concept' => const ConceptReferencePage(),
           'sounds' => SemiticSoundsPage(onNavigateToPassage: verse),
           'alphabet' => const EarlyAlphabetPage(),
+          'pronunciation' => PronunciationPage(
+            initialGlyph: element.data['card'] as String?,
+          ),
           _ => null,
         };
         if (page == null) {

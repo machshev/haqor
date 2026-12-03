@@ -13,6 +13,8 @@ import 'alphabet_data.dart';
 import 'concept_reference.dart';
 import 'intro_content.dart';
 import 'loading_message.dart';
+import 'pronunciation_data.dart';
+import 'pronunciation_page.dart';
 import 'progress_sync.dart';
 import 'study_settings.dart';
 import 'transliterate.dart';
@@ -1427,6 +1429,15 @@ class _GlyphCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge,
           ),
+          if (soundSignFor(glyph.glyph) != null)
+            Center(
+              child: TextButton.icon(
+                icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+                label: const Text('Hear it and see how it is said'),
+                onPressed: () =>
+                    PronunciationPage.open(context, glyph: glyph.glyph),
+              ),
+            ),
           const SizedBox(height: 12),
           Text(
             info.example,

@@ -132,7 +132,7 @@ jobs:
       - name: Install Linux desktop build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake git ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+          sudo apt-get install -y clang cmake git ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - uses: ./haqor/.github/actions/setup-build
       - name: Build Linux bundle
         working-directory: haqor
@@ -337,7 +337,7 @@ jobs:
             | Android | `…-android-arm64-v8a.apk` | Most devices. Enable "install unknown apps", then open the APK. Use `…-android.apk` (universal) if unsure. |
             | Windows | `…-windows-x64.zip` | Unzip and run `haqor.exe`. Unsigned: SmartScreen will warn — "More info" → "Run anyway". |
             | macOS | `…-macos-universal.dmg` | Not notarized: right-click the app → Open the first time, or run `xattr -dr com.apple.quarantine /Applications/haqor.app`. |
-            | Linux | `…-linux-x64.tar.gz` | Unpack and run `./haqor`. Requires GTK 3. |
+            | Linux | `…-linux-x64.tar.gz` | Unpack and run `./haqor`. Requires GTK 3, and GStreamer with its good plugins for sound. |
             | iOS | `…-ios-unsigned.ipa` | Unsigned: sideload with AltStore or Sideloadly using a free Apple ID (re-signs every 7 days). |
             | Web | `…-web-wasm.zip` | Unzip and serve over HTTPS, or use the live PWA at https://machshev.github.io/haqor/. |
 

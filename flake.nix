@@ -106,6 +106,11 @@
             libGL
             libGLU
 
+            # audioplayers (Linux): GStreamer, with the good plugins for MP3
+            gst_all_1.gstreamer
+            gst_all_1.gst-plugins-base
+            gst_all_1.gst-plugins-good
+
             # If the dependencies need system libs, you usually need pkg-config + the lib
             openssl
             sqlite
