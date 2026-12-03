@@ -135,6 +135,55 @@ enum _EvidenceFilter {
   };
 }
 
+/// How many doctrine entries an entry has: each is a key passage to weigh
+/// with care, so they are slower to review.
+enum _DoctrineFilter {
+  any('Any doctrine'),
+  none('No doctrine'),
+  few('1–2'),
+  some('3–4'),
+  many('5+');
+
+  const _DoctrineFilter(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) {
+    final n = entry.doctrineCount;
+    return switch (this) {
+      any => true,
+      none => n == 0,
+      few => n >= 1 && n <= 2,
+      some => n >= 3 && n <= 4,
+      many => n >= 5,
+    };
+  }
+}
+
+/// How many cognates an entry lists: the more, the firmer its root's sense.
+enum _CognateFilter {
+  any('Any cognates'),
+  none('No cognates'),
+  few('1–2'),
+  some('3–5'),
+  several('6–9'),
+  many('10+');
+
+  const _CognateFilter(this.label);
+  final String label;
+
+  bool shows(LexiconEntryDraft entry) {
+    final n = entry.cognateCount;
+    return switch (this) {
+      any => true,
+      none => n == 0,
+      few => n >= 1 && n <= 2,
+      some => n >= 3 && n <= 5,
+      several => n >= 6 && n <= 9,
+      many => n >= 10,
+    };
+  }
+}
+
 enum _SortOrder {
   uses('Most used'),
   quickest('Quickest to review'),
@@ -172,6 +221,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   _ShowOnly _showOnly = _ShowOnly.any;
   _SizeFilter _size = _SizeFilter.any;
   _EvidenceFilter _evidence = _EvidenceFilter.any;
+  _DoctrineFilter _doctrine = _DoctrineFilter.any;
+  _CognateFilter _cognates = _CognateFilter.any;
   _SortOrder _sortOrder = _SortOrder.uses;
   String _query = '';
   final TextEditingController _searchController = TextEditingController();
@@ -323,6 +374,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             _showOnly.shows(e) &&
             _size.shows(e) &&
             _evidence.shows(e) &&
+            _doctrine.shows(e) &&
+            _cognates.shows(e) &&
             (query.isEmpty || _matches(e, query)))
           (i, e),
     ];
@@ -349,11 +402,13 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   }
 
   /// A rough measure of the work in reviewing [entry]: its words, the
-  /// verses they cite to check, and a weak case to weigh, which takes longer.
-  /// A name entry counts as one word.
+  /// verses they cite to check, its doctrine entries, each weighed with care
+  /// like a word, and a weak case to weigh, which takes longer. A name entry
+  /// counts as one word.
   static int _effort(LexiconEntryDraft entry) =>
       10 * (entry.isName ? 1 : entry.wordCount) +
       entry.citedVerses +
+      10 * entry.doctrineCount +
       (entry.evidence == LexiconEvidence.weak ? 10 : 0);
 
   void _keepSelectionVisible() {
@@ -1061,6 +1116,56 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                 ],
               ),
               const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<_DoctrineFilter>(
+                      key: const ValueKey('lexicon-doctrine'),
+                      initialValue: _doctrine,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: 'Doctrine'),
+                      items: [
+                        for (final doctrine in _DoctrineFilter.values)
+                          DropdownMenuItem(
+                            value: doctrine,
+                            child: Text(doctrine.label),
+                          ),
+                      ],
+                      onChanged: (doctrine) {
+                        if (doctrine != null) {
+                          setState(() => _doctrine = doctrine);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<_CognateFilter>(
+                      key: const ValueKey('lexicon-cognates'),
+                      initialValue: _cognates,
+                      isExpanded: true,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: 'Cognates'),
+                      items: [
+                        for (final cognates in _CognateFilter.values)
+                          DropdownMenuItem(
+                            value: cognates,
+                            child: Text(cognates.label),
+                          ),
+                      ],
+                      onChanged: (cognates) {
+                        if (cognates != null) {
+                          setState(() => _cognates = cognates);
+                          _keepSelectionVisible();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               DropdownButtonFormField<_SortOrder>(
                 key: const ValueKey('lexicon-sort-order'),
                 initialValue: _sortOrder,
@@ -1102,7 +1207,9 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                               _entryType == _EntryTypeFilter.all &&
                               _showOnly == _ShowOnly.any &&
                               _size == _SizeFilter.any &&
-                              _evidence == _EvidenceFilter.any
+                              _evidence == _EvidenceFilter.any &&
+                              _doctrine == _DoctrineFilter.any &&
+                              _cognates == _CognateFilter.any
                           ? 'Every entry is signed off.'
                           : 'No entries match.',
                       textAlign: TextAlign.center,

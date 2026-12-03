@@ -153,6 +153,20 @@ class LexiconEntryDraft {
     _ => 0,
   };
 
+  /// How many doctrine entries it has, each a key passage to check with
+  /// care; a name entry has none.
+  int get doctrineCount => switch (data['doctrine']) {
+    final List<dynamic> doctrine => doctrine.length,
+    _ => 0,
+  };
+
+  /// How many cognates it lists in the other languages; for a name entry,
+  /// the root's cognates it names (`cognate_ids`).
+  int get cognateCount => switch (data[isName ? 'cognate_ids' : 'cognates']) {
+    final List<dynamic> cognates => cognates.length,
+    _ => 0,
+  };
+
   /// The verses its words cite, counted once per word (from [support]).
   int get citedVerses => support.fold(
     0,

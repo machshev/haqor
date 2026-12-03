@@ -21,6 +21,7 @@ String _json(String id, String root, String gloss, String status) =>
   "updated": "${id == 'changed' ? '2026-11-05' : '2026-11-01'}",
   "gloss": "$gloss",
   "summary": "A summary.",
+  ${id == 'amar' ? '"doctrine": [{}, {}, {}], "cognates": [${List.filled(12, '{}').join(', ')}],' : ''}
   "words": []
 }
 ''';
@@ -465,6 +466,62 @@ void main() {
     await tester.tap(find.text('1 word').last);
     await tester.pumpAndSettle();
     expect(find.text('3 of 3 entries'), findsOneWidget);
+  });
+
+  testWidgets('filters by how many doctrine entries and cognates', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeStore());
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
+    await tester.pumpAndSettle();
+
+    Future<void> pick(String key, String label) async {
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    // amar has three doctrine entries and twelve cognates; the rest none.
+    await pick('lexicon-doctrine', '3–4');
+    expect(find.text('1 of 3 entries'), findsOneWidget);
+    expect(_listed('amar'), findsOneWidget);
+    await pick('lexicon-doctrine', '5+');
+    expect(find.text('0 of 3 entries'), findsOneWidget);
+    await pick('lexicon-doctrine', 'No doctrine');
+    expect(find.text('2 of 3 entries'), findsOneWidget);
+    expect(_listed('amar'), findsNothing);
+    await pick('lexicon-doctrine', 'Any doctrine');
+
+    await pick('lexicon-cognates', '10+');
+    expect(find.text('1 of 3 entries'), findsOneWidget);
+    expect(_listed('amar'), findsOneWidget);
+    await pick('lexicon-cognates', 'No cognates');
+    expect(find.text('2 of 3 entries'), findsOneWidget);
+  });
+
+  test('counts an entry\'s doctrine and cognates', () {
+    final root = LexiconEntryDraft(
+      id: 'x',
+      data: {
+        'words': [{}],
+        'doctrine': [{}, {}],
+        'cognates': [{}, {}, {}],
+      },
+      verses: const {},
+    );
+    expect(root.doctrineCount, 2);
+    expect(root.cognateCount, 3);
+    final name = LexiconEntryDraft(
+      id: 'n',
+      data: {
+        'people': <String>[],
+        'cognate_ids': ['a'],
+      },
+      verses: const {},
+    );
+    expect(name.doctrineCount, 0);
+    expect(name.cognateCount, 1);
   });
 
   test('counts an entry\'s words and judges its evidence', () {
