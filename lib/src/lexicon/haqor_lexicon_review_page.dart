@@ -1293,6 +1293,9 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
               '${entry.evidence == LexiconEvidence.unknown ? '' : ', ${entry.evidence.name}'} · ',
           _ => '',
         }}'
+        '${entry.doctrineCount == 0 ? '' : '${entry.doctrineCount} doctrine · '}'
+        '${entry.cognateCount == 0 ? '' : '${entry.cognateCount} '
+                  '${entry.cognateCount == 1 ? 'cognate' : 'cognates'} · '}'
         '${(entry.data['gloss'] as String?) ?? ''}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,

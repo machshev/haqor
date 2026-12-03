@@ -483,6 +483,11 @@ void main() {
     }
 
     // amar has three doctrine entries and twelve cognates; the rest none.
+    expect(
+      find.textContaining('3 doctrine · 12 cognates · say, speak'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('doctrine ·'), findsOneWidget);
     await pick('lexicon-doctrine', '3–4');
     expect(find.text('1 of 3 entries'), findsOneWidget);
     expect(_listed('amar'), findsOneWidget);
