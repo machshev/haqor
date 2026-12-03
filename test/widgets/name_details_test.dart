@@ -55,6 +55,7 @@ void _deliverEntity(
   List<BibleEventEntry> events = const [],
   List<NameSummaryEntry> namesakes = const [],
   List<NameOtherEntry> otherNames = const [],
+  List<HaqorLexiconNameText> haqorNames = const [],
 }) {
   assignRustSignal['NameEntityInfo']!(
     NameEntityInfo(
@@ -79,6 +80,7 @@ void _deliverEntity(
       artifacts: artifacts,
       artifactSources: artifactSources,
       namesakes: namesakes,
+      haqorNames: haqorNames,
     ).bincodeSerialize(),
     Uint8List(0),
   );
@@ -322,6 +324,46 @@ void main() {
     await tester.tap(find.text('Verses (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Named in 1 New Testament verse'), findsOneWidget);
+  });
+
+  testWidgets('a person page shows what each of their names means', (
+    tester,
+  ) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NameDetailsPage(
+          id: 5,
+          title: 'Israel',
+          sendRequest: requests.add,
+          sendVerseTextsRequest: (_) {},
+        ),
+      ),
+    );
+    HaqorLexiconNameText name(String id, String hebrew, String gloss) =>
+        HaqorLexiconNameText(
+          id: id,
+          json: '{"id":"$id","name":"$hebrew","gloss":"$gloss"}',
+          verses: const [],
+          uses: 0,
+          roots: const [],
+        );
+    _deliverEntity(
+      requests.single,
+      _summary(5, 'Israel'),
+      haqorNames: [
+        name('yiceraa2eel', 'יִשְׂרָאֵל', 'God strives'),
+        name('ya3eaqob', 'יַעֲקֹב', 'he follows at the heel'),
+        name('yexurwwn', 'יְשֻׁרוּן', 'upright one'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    for (final id in ['yiceraa2eel', 'ya3eaqob', 'yexurwwn']) {
+      expect(find.byKey(ValueKey('haqor-name-card-$id')), findsOneWidget);
+    }
+    expect(find.text('The name'), findsOneWidget);
+    expect(find.text('Also called'), findsNWidgets(2));
+    expect(find.text('upright one'), findsOneWidget);
   });
 
   testWidgets('a place page maps its likeliest location and the others', (

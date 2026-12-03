@@ -2434,7 +2434,7 @@ pub async fn get_name_entity(bible: SharedBible) {
                 events: Vec::new(),
                 artifacts: Vec::new(),
                 artifact_sources: Vec::new(),
-                haqor_name: None,
+                haqor_names: Vec::new(),
                 namesakes: Vec::new(),
             }
             .send_signal_to_dart();
@@ -2543,7 +2543,7 @@ pub async fn get_name_entity(bible: SharedBible) {
                 .into_iter()
                 .map(crate::archaeology::source)
                 .collect(),
-            haqor_name: crate::haqor_lexicon::person_name(&bible, id),
+            haqor_names: crate::haqor_lexicon::person_names(&bible, id),
             namesakes: bible
                 .namesakes(id)
                 .unwrap_or_default()

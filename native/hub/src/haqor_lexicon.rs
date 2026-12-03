@@ -171,13 +171,18 @@ fn uses(bible: &Bible, json: &str) -> u32 {
         .unwrap_or(u32::MAX)
 }
 
-/// The name entry of the person `entity_id`, where Haqor has one.
-pub(crate) fn person_name(bible: &Bible, entity_id: u32) -> Option<HaqorLexiconNameText> {
-    match bible.haqor_lexicon_name_for_entity(entity_id.into()) {
-        Ok(found) => found.map(|(id, json)| name_text(bible, id, json)),
+/// The name entries of the person `entity_id`, one for each of their names
+/// Haqor has an entry for (Israel, Jacob, Jeshurun), the name their record
+/// goes by first.
+pub(crate) fn person_names(bible: &Bible, entity_id: u32) -> Vec<HaqorLexiconNameText> {
+    match bible.haqor_lexicon_names_for_entity(entity_id.into()) {
+        Ok(found) => found
+            .into_iter()
+            .map(|(id, json)| name_text(bible, id, json))
+            .collect(),
         Err(error) => {
-            debug_print!("haqor_lexicon_name_for_entity({entity_id}) error: {error:?}");
-            None
+            debug_print!("haqor_lexicon_names_for_entity({entity_id}) error: {error:?}");
+            Vec::new()
         }
     }
 }

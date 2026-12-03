@@ -411,9 +411,10 @@ ElementSummary nameSummary(NameEntityInfo info) {
   for (final link in info.links) {
     (groups[link.relation] ??= []).add(link.other.name);
   }
-  final meaning = info.haqorName == null
+  // What the name the record goes by means.
+  final meaning = info.haqorNames.isEmpty
       ? ''
-      : _str(_json(info.haqorName!.json), 'gloss');
+      : _str(_json(info.haqorNames.first.json), 'gloss');
   final text = info.text
       .split('\n')
       .map((l) => l.trim())

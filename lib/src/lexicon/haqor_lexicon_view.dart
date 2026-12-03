@@ -2875,9 +2875,18 @@ String _firstGloss(String gloss) => gloss.split(';').first.trim();
 /// What a person's name means, in brief, from Haqor's name entry: shown on
 /// the word sheet and the person's page; a tap opens the entry.
 class HaqorNameCard extends StatelessWidget {
-  const HaqorNameCard({super.key, required this.name, required this.onOpen});
+  const HaqorNameCard({
+    super.key,
+    required this.name,
+    required this.onOpen,
+    this.label = 'The name',
+  });
 
   final LexiconEntryDraft name;
+
+  /// What the card calls the name: `Also called` for a person's other
+  /// names after the first.
+  final String label;
   final VoidCallback onOpen;
 
   @override
@@ -2903,7 +2912,7 @@ class HaqorNameCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    'The name',
+                    label,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

@@ -1136,8 +1136,9 @@ pub struct NameEntityInfo {
     /// oldest first, and the works their links cite.
     pub artifacts: Vec<ArtifactEntry>,
     pub artifact_sources: Vec<ArtifactSourceEntry>,
-    /// Haqor's name entry for a person, where it has one.
-    pub haqor_name: Option<HaqorLexiconNameText>,
+    /// Haqor's name entries for a person, one for each of their names it
+    /// has an entry for, the name their record goes by first.
+    pub haqor_names: Vec<HaqorLexiconNameText>,
     /// The other records of its name, those of its own kind first, so a
     /// reader can tell them apart.
     pub namesakes: Vec<NameSummaryEntry>,

@@ -804,14 +804,16 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         notes: false,
         padding: const EdgeInsets.only(top: 4),
       ),
-      // What the name means, from Haqor's lexicon.
-      if (info.haqorName case final name?) ...[
-        const SizedBox(height: 12),
+      // What each of its names means, from Haqor's lexicon: Israel is also
+      // Jacob and Jeshurun.
+      for (final (i, name) in info.haqorNames.indexed) ...[
+        SizedBox(height: i == 0 ? 12 : 8),
         Builder(
           builder: (context) {
             final draft = LexiconEntryDraft.fromName(name);
             return HaqorNameCard(
               name: draft,
+              label: i == 0 ? 'The name' : 'Also called',
               onOpen: () => HaqorLexiconNamePage.open(
                 context,
                 name: draft,
