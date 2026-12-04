@@ -132,6 +132,9 @@ jobs:
       - name: Install Linux desktop build dependencies
         run: |
           sudo apt-get update
+          # The runner image preinstalls libunwind-14-dev, which conflicts with the
+          # libunwind-dev that libgstreamer1.0-dev depends on.
+          sudo apt-get remove -y libunwind-14-dev || true
           sudo apt-get install -y clang cmake git ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - uses: ./haqor/.github/actions/setup-build
       - name: Build Linux bundle
