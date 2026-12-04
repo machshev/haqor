@@ -185,9 +185,9 @@ class _TabernaclePageState extends State<TabernaclePage>
   void _move(V3 by) {
     final p = _camera.position + by;
     _camera.position = V3(
-      p.x.clamp(-180.0, 180.0),
-      p.y.clamp(.6, 120.0),
-      p.z.clamp(-180.0, 180.0),
+      p.x.clamp(-600.0, 600.0),
+      p.y.clamp(.6, 400.0),
+      p.z.clamp(-600.0, 600.0),
     );
   }
 

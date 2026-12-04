@@ -56,10 +56,25 @@ enum Tex {
   sand,
   wood,
   bronzeNet,
+
+  // The camp: the tents, and each tribe's sign (Numbers 2:2).
+  tent,
+  bannerJudah,
+  bannerIssachar,
+  bannerZebulun,
+  bannerReuben,
+  bannerSimeon,
+  bannerGad,
+  bannerEphraim,
+  bannerManasseh,
+  bannerBenjamin,
+  bannerDan,
+  bannerAsher,
+  bannerNaphtali,
 }
 
 const atlasCell = 256;
-const atlasColumns = 4;
+const atlasColumns = 6;
 const atlasSize = atlasCell * atlasColumns;
 
 /// What a triangle's flags hold.
@@ -673,7 +688,7 @@ class SceneRenderer {
             0.0,
             (nx * gx + ny * gy + nz * gz) / math.sqrt(d2),
           );
-          light += (.25 + .9 * towards) / (1 + d2 * .00045);
+          light += (.25 + .9 * towards) / (1 + d2 * .00012);
         }
       }
       var c = _scale(m.colors[t], light);
@@ -682,7 +697,7 @@ class SceneRenderer {
         c = _mix(c, _highlight, .38);
       }
       final dist = math.sqrt(tx * tx + ty * ty + tz * tz);
-      final fog = ((dist - 90) / 500).clamp(0.0, .7);
+      final fog = ((dist - 150) / 1100).clamp(0.0, .65);
       if (fog > 0) c = _mix(c, haze, fog);
       _shade[t] = c;
     }

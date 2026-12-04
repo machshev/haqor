@@ -6,6 +6,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'camp.dart';
 import 'scene.dart';
 
 const _blue = ui.Color(0xFF2F4FA2);
@@ -33,7 +34,8 @@ ui.Image _paintAtlas() {
     canvas.restore();
   }
   final picture = recorder.endRecording();
-  final image = picture.toImageSync(atlasSize, atlasSize);
+  final rows = (Tex.values.length / atlasColumns).ceil();
+  final image = picture.toImageSync(atlasSize, rows * atlasCell);
   picture.dispose();
   return image;
 }
@@ -231,5 +233,280 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         canvas.drawLine(ui.Offset(i, 0), ui.Offset(i + 256, 256), bar);
         canvas.drawLine(ui.Offset(i + 256, 0), ui.Offset(i, 256), bar);
       }
+    case Tex.tent:
+      // The tents' cloth is not described: a woven hair cloth in bands.
+      _weave(canvas, const ui.Color(0xFF7A6450), const ui.Color(0x33241A10), 5);
+      for (var y = 20.0; y < 256; y += 64) {
+        canvas.drawRect(
+          ui.Rect.fromLTWH(0, y, 256, 14),
+          _fill(const ui.Color(0x553A2A1C)),
+        );
+      }
+      _noise(canvas, 41, const ui.Color(0x14FFFFFF), 200, 2);
+    default:
+      _banner(canvas, campTribes.firstWhere((t) => t.banner == tex));
   }
+}
+
+const _cream = ui.Color(0xFFF4E9CF);
+
+/// A tribe's sign: its field, the device drawn for it, and its name.
+void _banner(ui.Canvas canvas, CampTribe tribe) {
+  _weave(canvas, ui.Color(tribe.colour), const ui.Color(0x18000000), 4);
+  canvas.drawRect(
+    const ui.Rect.fromLTWH(10, 10, 236, 236),
+    ui.Paint()
+      ..color = _cream.withValues(alpha: .85)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 6,
+  );
+  canvas
+    ..save()
+    // The device in the upper part, within the border.
+    ..translate(36, 16)
+    ..scale(184 / 256);
+  _emblem(canvas, tribe.id);
+  canvas.restore();
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: ui.TextAlign.center,
+            textDirection: ui.TextDirection.rtl,
+            fontFamily: 'Cardo',
+            fontSize: 40,
+            maxLines: 1,
+          ),
+        )
+        ..pushStyle(ui.TextStyle(color: _cream, fontFamily: 'Cardo'))
+        ..addText(tribe.hebrew);
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: 236));
+  canvas.drawParagraph(paragraph, ui.Offset(10, 238 - paragraph.height));
+  paragraph.dispose();
+}
+
+ui.Paint _stroke(double w) => ui.Paint()
+  ..color = _cream
+  ..style = ui.PaintingStyle.stroke
+  ..strokeWidth = w
+  ..strokeCap = ui.StrokeCap.round
+  ..strokeJoin = ui.StrokeJoin.round;
+
+void _limb(ui.Canvas c, double x0, double y0, double x1, double y1, double w) =>
+    c.drawLine(ui.Offset(x0, y0), ui.Offset(x1, y1), _stroke(w));
+
+void _oval(
+  ui.Canvas c,
+  double x,
+  double y,
+  double w,
+  double h, [
+  double turn = 0,
+]) {
+  c
+    ..save()
+    ..translate(x, y)
+    ..rotate(turn)
+    ..drawOval(
+      ui.Rect.fromCenter(center: ui.Offset.zero, width: w, height: h),
+      _fill(_cream),
+    )
+    ..restore();
+}
+
+void _curve(ui.Canvas c, List<double> p, double w) {
+  final path = ui.Path()..moveTo(p[0], p[1]);
+  if (p.length == 6) {
+    path.quadraticBezierTo(p[2], p[3], p[4], p[5]);
+  } else {
+    path.cubicTo(p[2], p[3], p[4], p[5], p[6], p[7]);
+  }
+  c.drawPath(path, _stroke(w));
+}
+
+void _shape(ui.Canvas c, List<double> p) {
+  final path = ui.Path()..moveTo(p[0], p[1]);
+  for (var i = 2; i + 1 < p.length; i += 2) {
+    path.lineTo(p[i], p[i + 1]);
+  }
+  c.drawPath(path..close(), _fill(_cream));
+}
+
+/// The device drawn on a tribe's sign, in a 256 square, standing at about
+/// 190: what Jacob's and Moses' blessings liken the tribe to (Genesis 49;
+/// Deuteronomy 33). Beasts face right.
+void _emblem(ui.Canvas c, String tribe) {
+  switch (tribe) {
+    case 'judah' || 'gad':
+      // A lion; for Gad a lioness, without the mane.
+      final mane = tribe == 'judah';
+      _oval(c, 118, 120, 116, 52);
+      for (final (x0, x1) in [(80.0, 76.0), (96.0, 100.0)]) {
+        _limb(c, x0, 128, x1, 186, 14);
+      }
+      for (final (x0, x1) in [(146.0, 144.0), (162.0, 168.0)]) {
+        _limb(c, x0, 128, x1, 186, 14);
+      }
+      _curve(c, [64, 112, 30, 120, 34, 82], 6);
+      _oval(c, 34, 76, 14, 18);
+      final hy = mane ? 92.0 : 86.0;
+      if (mane) _oval(c, 172, 96, 64, 72);
+      _limb(c, 160, 112, 180, hy, 26);
+      _oval(c, 186, hy, 38, 32);
+      _oval(c, 204, hy + 8, 24, 16);
+      _oval(c, 178, hy - 18, 10, 12);
+    case 'issachar':
+      // A strong ass couching down between two burdens.
+      c
+        ..drawRRect(
+          ui.RRect.fromLTRBR(20, 104, 58, 188, const ui.Radius.circular(6)),
+          _fill(_cream),
+        )
+        ..drawRRect(
+          ui.RRect.fromLTRBR(212, 118, 244, 188, const ui.Radius.circular(6)),
+          _fill(_cream),
+        );
+      _oval(c, 124, 160, 98, 44);
+      _oval(c, 98, 184, 40, 12);
+      _oval(c, 148, 186, 44, 12);
+      _limb(c, 158, 150, 176, 112, 18);
+      _oval(c, 186, 104, 40, 20, .5);
+      _oval(c, 170, 82, 8, 30, -.2);
+      _oval(c, 179, 82, 8, 30, .1);
+      _limb(c, 76, 154, 66, 176, 4);
+      _limb(c, 58, 140, 100, 140, 3);
+      _limb(c, 150, 146, 212, 146, 3);
+    case 'zebulun':
+      // A ship: "a haven of ships".
+      _shape(c, [36, 140, 220, 140, 196, 172, 58, 172]);
+      _limb(c, 128, 140, 128, 40, 6);
+      c.drawPath(
+        ui.Path()
+          ..moveTo(80, 52)
+          ..lineTo(176, 52)
+          ..quadraticBezierTo(166, 92, 176, 128)
+          ..lineTo(80, 128)
+          ..quadraticBezierTo(90, 92, 80, 52)
+          ..close(),
+        _fill(_cream),
+      );
+      _wave(c, 192, 8, 6);
+    case 'reuben':
+      // Waters.
+      for (final y in [70.0, 112.0, 154.0]) {
+        _wave(c, y, 22, 12);
+      }
+    case 'simeon':
+      // A sword.
+      _shape(c, [128, 20, 140, 44, 138, 148, 118, 148, 116, 44]);
+      _limb(c, 92, 152, 164, 152, 12);
+      _limb(c, 128, 156, 128, 184, 12);
+      _oval(c, 128, 192, 20, 20);
+    case 'ephraim':
+      // A young bull.
+      _oval(c, 116, 120, 124, 64);
+      _oval(c, 136, 98, 52, 28);
+      for (final x in [74.0, 94.0, 140.0, 158.0]) {
+        _limb(c, x, 136, x + (x > 120 ? 2 : -2), 186, 16);
+      }
+      _curve(c, [56, 108, 44, 140, 48, 164], 5);
+      _oval(c, 48, 168, 10, 14);
+      _limb(c, 170, 112, 186, 120, 30);
+      _oval(c, 194, 128, 34, 40, -.3);
+      _curve(c, [190, 110, 208, 104, 212, 84], 7);
+      _curve(c, [180, 108, 170, 96, 176, 82], 6);
+    case 'manasseh':
+      // The horns of a wild ox: its head seen from the front.
+      c.drawPath(
+        ui.Path()
+          ..moveTo(96, 112)
+          ..quadraticBezierTo(128, 96, 160, 112)
+          ..lineTo(148, 186)
+          ..quadraticBezierTo(128, 200, 108, 186)
+          ..close(),
+        _fill(_cream),
+      );
+      for (final s in [-1.0, 1.0]) {
+        _curve(c, [
+          128 + s * 26,
+          110,
+          128 + s * 80,
+          110,
+          128 + s * 104,
+          70,
+          128 + s * 84,
+          26,
+        ], 15);
+        _oval(c, 128 + s * 42, 122, 30, 14, s * .4);
+      }
+    case 'benjamin':
+      // A wolf.
+      _oval(c, 116, 118, 108, 40);
+      for (final (x0, x1) in [
+        (78.0, 72.0),
+        (92.0, 96.0),
+        (142.0, 146.0),
+        (154.0, 164.0),
+      ]) {
+        _limb(c, x0, 126, x1, 188, 9);
+      }
+      _curve(c, [66, 112, 40, 130, 36, 160], 14);
+      _limb(c, 156, 112, 178, 84, 24);
+      _oval(c, 184, 80, 30, 22);
+      _limb(c, 190, 84, 216, 90, 10);
+      _shape(c, [172, 74, 176, 50, 186, 72]);
+    case 'dan':
+      // A serpent by the way.
+      _curve(c, [30, 180, 80, 120, 40, 90, 100, 110], 16);
+      _curve(c, [100, 110, 160, 130, 120, 60, 190, 70], 16);
+      _oval(c, 198, 68, 34, 22, -.15);
+      _limb(c, 212, 66, 226, 62, 2.5);
+      _limb(c, 226, 62, 232, 56, 2.5);
+      _limb(c, 226, 62, 234, 66, 2.5);
+    case 'asher':
+      // An olive branch: "let him dip his foot in oil".
+      _curve(c, [44, 190, 110, 140, 214, 40], 6);
+      // Leaves in pairs, pointing forward along the stem; olives below.
+      const stem = -.72;
+      for (var i = 0; i < 6; i++) {
+        final x = 62.0 + i * 26, y = 174 - i * 24.0;
+        for (final s in [-1.0, 1.0]) {
+          final a = stem + s * .7;
+          _oval(c, x + math.cos(a) * 20, y + math.sin(a) * 20, 38, 11, a);
+        }
+      }
+      for (final (x, y) in [(96.0, 176.0), (148.0, 132.0), (196.0, 86.0)]) {
+        _limb(c, x - 8, y - 14, x, y, 2);
+        c
+          ..drawCircle(ui.Offset(x, y), 10, _fill(_cream))
+          ..drawCircle(ui.Offset(x, y), 6.5, _fill(const ui.Color(0xFF1E2410)));
+      }
+    case 'naphtali':
+      // A hind let loose, leaping.
+      _oval(c, 118, 110, 96, 38, -.12);
+      _limb(c, 84, 118, 52, 150, 8);
+      _limb(c, 52, 150, 34, 178, 6);
+      _limb(c, 96, 120, 70, 158, 8);
+      _limb(c, 70, 158, 56, 186, 6);
+      _limb(c, 146, 112, 178, 140, 8);
+      _limb(c, 178, 140, 200, 150, 6);
+      _limb(c, 156, 108, 186, 126, 8);
+      _limb(c, 186, 126, 208, 128, 6);
+      _limb(c, 154, 100, 176, 58, 14);
+      _oval(c, 184, 52, 32, 18, .3);
+      _oval(c, 172, 34, 8, 24, -.4);
+      _oval(c, 180, 34, 8, 24, -.1);
+      _oval(c, 70, 100, 12, 18, -.6);
+  }
+}
+
+/// A row of waves across the square at [y].
+void _wave(ui.Canvas c, double y, double amplitude, double width) {
+  final path = ui.Path()..moveTo(24, y);
+  for (var x = 24.0; x < 232; x += 52) {
+    path
+      ..quadraticBezierTo(x + 13, y - amplitude, x + 26, y)
+      ..quadraticBezierTo(x + 39, y + amplitude, x + 52, y);
+  }
+  c.drawPath(path, _stroke(width));
 }

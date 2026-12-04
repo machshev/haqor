@@ -101,8 +101,62 @@ shown on the part in the app.
   (38:25–26), taking a shekel as about 11.4 g, a figure the text does not
   give.
 
+## The camp of Israel
+
+`lib/src/tabernacle/camp.dart` adds the camp round the tent of meeting
+(Numbers 2–3), on its own layer ("The camp of Israel"). The last six stations
+visit it: the whole camp, the Levites, then the four camps in their order of
+march. Every tribe, each Levite family, and Moses and Aaron can be tapped.
+
+- **The tribes** are placed as Numbers 2 places them, with each prince and
+  host:
+    - Judah, Issachar and Zebulun on the east;
+    - Reuben, Simeon and Gad on the south;
+    - Ephraim, Manasseh and Benjamin on the west;
+    - Dan, Asher and Naphtali on the north.
+- **The Levites** are placed as Numbers 3 places them:
+    - Gershon on the west;
+    - Kohath on the south;
+    - Merari on the north;
+    - Moses, Aaron and his sons on the east, before the door (3:38).
+- **Tents:** one is drawn for every 500 men numbered: 1,207 for the tribes.
+  For the Levites it is one for every 500 males, counted from a month old
+  (3:15).
+- **Standards and signs.** Each camp's standard (דֶּגֶל) is drawn taller, in
+  front of the tribe it is named for. Each tribe has its own sign (אוֹת,
+  2:2), with its Hebrew name.
+
+What the text leaves open, and the model's choices:
+
+- **The devices** on the standards and signs are not given. Each sign is
+  drawn with what Jacob's or Moses' blessing likens the tribe to:
+    - Judah, a lion (Genesis 49:9);
+    - Issachar, an ass between two burdens (49:14);
+    - Zebulun, a ship (49:13);
+    - Reuben, waters (49:4);
+    - Simeon, a sword (49:5, where the word is uncertain);
+    - Gad, a lioness (Deuteronomy 33:20);
+    - Ephraim, a young bull (33:17);
+    - Manasseh, the horns of a wild ox (33:17);
+    - Benjamin, a wolf (Genesis 49:27);
+    - Dan, a serpent (49:17);
+    - Asher, an olive branch (Deuteronomy 33:24);
+    - Naphtali, a hind (Genesis 49:21).
+- **The colours** are not given either. Each tribe has a colour of the
+  model's choosing, so the tribes can be told apart.
+- **Distance.** "Far off" (מִנֶּגֶד, 2:2) is not measured. The tribes are drawn
+  200 cubits from the court's middle. Joshua 3:4's 2,000 cubits applies to
+  the march, so it is not used for the camp.
+- **Arrangement.** Each camp's first tribe is drawn in the middle of its
+  side. Which side of it the other two camped is not given. The tents are
+  drawn in blocks, their doors toward the tent of meeting.
+
+## Checks
+
 The counts of the text are checked in `test/tabernacle_test.dart`:
 
 - 60 court pillars, 20 + 20 + 10 + 3 + 4 + 3;
 - 48 frames;
-- 100 silver sockets.
+- 100 silver sockets;
+- the camps' hosts: 186,400, 151,450, 108,100 and 157,600, which make
+  603,550 (Numbers 2:9, 16, 24, 31, 32).

@@ -9,7 +9,10 @@
 
 import 'dart:math' as math;
 
+import 'camp.dart';
 import 'scene.dart';
+
+export 'camp.dart';
 
 /// A royal cubit in metres: the reader's chosen measure, for scale only.
 const cubitMetres = .525;
@@ -24,7 +27,8 @@ class TabernaclePassage {
     : lastVerse = last ?? verse;
   final int book, chapter, verse, lastVerse;
 
-  static const exodus = 1, leviticus = 2, numbers = 3, kings1 = 10;
+  static const genesis = 0, exodus = 1, leviticus = 2, numbers = 3;
+  static const deuteronomy = 4, joshua = 5, kings1 = 10;
   static const matthew = 39, romans = 44, hebrews = 57;
 }
 
@@ -38,6 +42,9 @@ enum TabernacleLayer {
   linen('Linen curtains'),
   structure('Frames, pillars, screens'),
   furniture('Furniture'),
+
+  /// The tribes and the Levites round about (Numbers 2–3).
+  camp('The camp of Israel'),
 
   /// The goats' hair over the roof, apart from its sides, so the skins can
   /// stand in for it; shown and hidden with [goatHair].
@@ -86,7 +93,10 @@ class TabernaclePart {
   final List<TabernaclePassage> seeAlso;
 }
 
-const tabernacleParts = <TabernaclePart>[
+/// Every part: the sanctuary's, then the camp's.
+final tabernacleParts = <TabernaclePart>[..._sanctuaryParts, ...campParts];
+
+const _sanctuaryParts = <TabernaclePart>[
   TabernaclePart(
     id: 'court',
     name: 'The court',
@@ -693,6 +703,50 @@ const tabernacleStations = <TabernacleStation>[
         '"In the sight of all the house of Israel, throughout all their '
         'journeys" (Exodus 40:38).',
   ),
+  TabernacleStation(
+    title: 'The camp of Israel',
+    parts: ['camp'],
+    eye: V3(360, 250, 300),
+    target: V3(0, 0, 0),
+    night: false,
+    intro:
+        '"Every man of the children of Israel shall pitch by his own '
+        'standard … round about the tent of meeting" (Numbers 2:2). One tent '
+        'is drawn for every 500 men numbered.',
+  ),
+  TabernacleStation(
+    title: 'The Levites',
+    parts: ['priests', 'kohath', 'merari', 'gershon'],
+    eye: V3(110, 62, 105),
+    target: V3(-8, 0, 0),
+    intro:
+        '"The Levites shall pitch round about the mishkan of the testimony, '
+        'that there be no wrath upon the congregation" (Numbers 1:53).',
+  ),
+  TabernacleStation(
+    title: 'The camp of Judah, east',
+    parts: ['judah', 'issachar', 'zebulun'],
+    eye: V3(132, 20, 0),
+    target: V3(226, 3, 0),
+  ),
+  TabernacleStation(
+    title: 'The camp of Reuben, south',
+    parts: ['reuben', 'simeon', 'gad'],
+    eye: V3(0, 20, 132),
+    target: V3(0, 3, 226),
+  ),
+  TabernacleStation(
+    title: 'The camp of Ephraim, west',
+    parts: ['ephraim', 'manasseh', 'benjamin'],
+    eye: V3(-132, 20, 0),
+    target: V3(-226, 3, 0),
+  ),
+  TabernacleStation(
+    title: 'The camp of Dan, north',
+    parts: ['dan', 'asher', 'naphtali'],
+    eye: V3(0, 20, -132),
+    target: V3(0, 3, -226),
+  ),
 ];
 
 /// Where the lampstand’s flames are, for lighting the inside.
@@ -735,6 +789,7 @@ RenderOptions tabernacleView(
         TabernacleLayer.ramSkins.bit |
         TabernacleLayer.tachash.bit |
         TabernacleLayer.court.bit |
+        TabernacleLayer.camp.bit |
         TabernacleLayer.cloud.bit |
         TabernacleLayer.fire.bit;
     backdrop = TabernacleLayer.linen.bit;
@@ -821,6 +876,7 @@ Mesh buildTabernacleMesh() {
   );
   part('cloud', TabernacleLayer.cloud, () => _cloud(b));
   part('fire', TabernacleLayer.fire, () => _fire(b));
+  buildCamp(b, (id, build) => part(id, TabernacleLayer.camp, build));
   return b.build();
 }
 
@@ -842,6 +898,21 @@ void _ground(MeshBuilder b) {
           const V3(80, 0, 0),
           n,
           n,
+          normal: V3.up,
+        );
+      }
+    }
+    // Coarser out to the camp and beyond it.
+    for (var i = 0; i < 8; i++) {
+      for (var j = 0; j < 8; j++) {
+        final x0 = -800.0 + i * 200, z0 = -800.0 + j * 200;
+        if (x0 >= -200 && x0 < 200 && z0 >= -200 && z0 < 200) continue;
+        b.grid(
+          V3(x0, 0, z0),
+          const V3(0, 0, 200),
+          const V3(200, 0, 0),
+          4,
+          4,
           normal: V3.up,
         );
       }
