@@ -31,6 +31,7 @@ import 'study_workspace.dart';
 import 'study_workspace_store.dart';
 import 'syntax_tree.dart';
 import 'tutor/onboarding.dart';
+import 'tutor/progress_sync.dart' show scheduleProgressSync;
 import 'widgets/book_selector.dart';
 import 'widgets/chapter_selector.dart';
 import 'widgets/chapter_context_sheet.dart';
@@ -133,16 +134,36 @@ class _ReadingPlan {
   List<DateTime> get completionTimes =>
       _completed.values.whereType<DateTime>().toList()..sort();
 
-  String toStorageString() {
-    final chapters = _completed.keys.toList()..sort();
-    final entries = chapters.map((chapter) {
-      final time = _completed[chapter];
-      return time == null
-          ? '$chapter'
-          : '$chapter@${time.millisecondsSinceEpoch}';
-    });
-    return '$bookIndex|${entries.join(',')}';
+  /// A plan as the progress database keeps it, which syncs between devices.
+  static _ReadingPlan? fromEntry(ReadingPlanEntry entry) {
+    if (entry.book >= kBooks.length) return null;
+    return _ReadingPlan(
+      bookIndex: entry.book,
+      completed: {
+        for (final c in entry.chapters)
+          if (c.chapter >= 1 && c.chapter <= kBooks[entry.book].chapters)
+            c.chapter: switch (c.completedEpoch) {
+              final seconds? when seconds.abs() * 1000 <= _maxDateMillis =>
+                DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+              _ => null,
+            },
+      },
+    );
   }
+
+  ReadingPlanEntry toEntry() => ReadingPlanEntry(
+    book: bookIndex,
+    chapters: [
+      for (final chapter in _completed.keys.toList()..sort())
+        ReadingPlanChapter(
+          chapter: chapter,
+          completedEpoch: switch (_completed[chapter]) {
+            final time? => time.millisecondsSinceEpoch ~/ 1000,
+            null => null,
+          },
+        ),
+    ],
+  );
 
   static _ReadingPlan? fromStorageString(String value) {
     final parts = value.split('|');
@@ -352,6 +373,7 @@ class BibleReaderPage extends StatefulWidget {
     this.sendSyntaxTreesRequest,
     this.sendTranslationRequest,
     this.sendBibleEventsRequest,
+    this.sendReadingPlanSignal,
   });
 
   final void Function(GetChapter request)? sendChapterRequest;
@@ -387,6 +409,11 @@ class BibleReaderPage extends StatefulWidget {
   /// Stands in for the request for the Bible's events, whose Gospel
   /// parallels the reader offers, for tests.
   final void Function(GetBibleEvents request)? sendBibleEventsRequest;
+
+  /// Test seam: how the reading-plan signals ([GetReadingPlans],
+  /// [AddReadingPlan], [RemoveReadingPlan], [CompleteReadingChapter],
+  /// [SetReadingPlanNext], [ImportReadingPlans]) reach the Rust side.
+  final void Function(Object signal)? sendReadingPlanSignal;
 
   @override
   State<BibleReaderPage> createState() => _BibleReaderPageState();
@@ -838,6 +865,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     },
     sendChapterRequest: widget.sendChapterRequest,
     studyStore: _studyStore,
+    sendReadingPlanSignal: widget.sendReadingPlanSignal,
     sendSyntaxTreesRequest: widget.sendSyntaxTreesRequest,
     sendTranslationRequest: widget.sendTranslationRequest,
     sendVerseTextsRequest: widget.sendVerseTextsRequest,
@@ -2132,7 +2160,11 @@ class _ReaderSession extends StatefulWidget {
     this.sendThematicOverviewRequest,
     this.sendProphecyOverviewRequest,
     this.sendBibleEventsRequest,
+    this.sendReadingPlanSignal,
   });
+
+  /// Test seam: how the reading-plan signals reach the Rust side.
+  final void Function(Object signal)? sendReadingPlanSignal;
 
   final String sessionId;
 
@@ -2346,6 +2378,14 @@ class _ReaderSessionState extends State<_ReaderSession>
   StreamSubscription<RustSignalPack<LexiconEntryOverrideStatus>>?
   _lexiconOverrideSub;
   StreamSubscription<RustSignalPack<SyntaxTrees>>? _syntaxSub;
+  StreamSubscription<RustSignalPack<ReadingPlans>>? _readingPlansSub;
+
+  /// Plans read from an older version's preferences have been sent to Rust;
+  /// the preferences are cleared once Rust confirms it holds them.
+  bool _legacyPlansSent = false;
+
+  /// Bumped when Rust sends the plans, so an open plan sheet shows them.
+  final ValueNotifier<int> _readingPlansVersion = ValueNotifier(0);
 
   /// Each OT chapter's syntax marks by verse, keyed by (0-based book,
   /// chapter), once asked for: the reader asks the first time a row of the
@@ -2429,6 +2469,27 @@ class _ReaderSessionState extends State<_ReaderSession>
           for (final verse in pack.message.verses) verse.verse: verse.spans,
         };
       });
+    });
+    // Rust answers every request and change with all the plans, and sends
+    // them again after a sync, so this is the one place they are taken in.
+    _readingPlansSub = ReadingPlans.rustSignalStream.listen((pack) {
+      if (!pack.message.ok) return;
+      if (_legacyPlansSent) {
+        _legacyPlansSent = false;
+        unawaited(_clearLegacyReadingPlans());
+      }
+      if (!mounted) return;
+      setState(() {
+        // In place: an open plan sheet holds this list.
+        _readingPlans
+          ..clear()
+          ..addAll(
+            pack.message.plans
+                .map(_ReadingPlan.fromEntry)
+                .whereType<_ReadingPlan>(),
+          );
+      });
+      _readingPlansVersion.value++;
     });
     _lexiconOverrideSub = LexiconEntryOverrideStatus.rustSignalStream.listen((
       pack,
@@ -3039,6 +3100,21 @@ class _ReaderSessionState extends State<_ReaderSession>
         }
       }
     });
+    // Plans now live in the progress database, which syncs. Plans an older
+    // version kept in preferences are shown at once and handed over; Rust
+    // adds only what it lacks, and answers with every plan either way.
+    if (prefs.containsKey(_kReadingPlans) ||
+        prefs.containsKey(_kReadingPlanBook)) {
+      _legacyPlansSent = true;
+      _sendReadingPlanSignal(
+        ImportReadingPlans(
+          plans: [for (final plan in _readingPlans) plan.toEntry()],
+        ),
+      );
+      _syncReadingPlans();
+    } else {
+      _sendReadingPlanSignal(const GetReadingPlans());
+    }
     final rawHistory = prefs.readStringList(_sessionKey(_kHistory)) ?? [];
     final savedIndex = prefs.readInt(_sessionKey(_kHistoryIndex)) ?? -1;
     if (rawHistory.isNotEmpty &&
@@ -3099,16 +3175,50 @@ class _ReaderSessionState extends State<_ReaderSession>
     ]);
   }
 
-  Future<void> _saveReadingPlan() async {
+  /// Drop the plans an older version kept in preferences, once Rust holds
+  /// them.
+  Future<void> _clearLegacyReadingPlans() async {
     final prefs = await SharedPreferences.getInstance();
     await Future.wait([
-      prefs.setStringList(
-        _kReadingPlans,
-        _readingPlans.map((plan) => plan.toStorageString()).toList(),
-      ),
+      prefs.remove(_kReadingPlans),
       prefs.remove(_kReadingPlanBook),
       prefs.remove(_kReadingPlanCompleted),
     ]);
+  }
+
+  void _sendReadingPlanSignal(Object signal) {
+    final send = widget.sendReadingPlanSignal;
+    if (send != null) {
+      send(signal);
+      return;
+    }
+    switch (signal) {
+      case GetReadingPlans s:
+        s.sendSignalToRust();
+      case AddReadingPlan s:
+        s.sendSignalToRust();
+      case RemoveReadingPlan s:
+        s.sendSignalToRust();
+      case CompleteReadingChapter s:
+        s.sendSignalToRust();
+      case SetReadingPlanNext s:
+        s.sendSignalToRust();
+      case ImportReadingPlans s:
+        s.sendSignalToRust();
+    }
+  }
+
+  /// Store a change to the plans and send it on to the other devices. The
+  /// change is shown at once; Rust's answer then confirms it.
+  void _saveReadingPlanChange(Object signal) {
+    _sendReadingPlanSignal(signal);
+    _syncReadingPlans();
+  }
+
+  /// Send plan changes to the other devices; not where a test stands in for
+  /// Rust, which has no progress database to sync.
+  void _syncReadingPlans() {
+    if (widget.sendReadingPlanSignal == null) scheduleProgressSync();
   }
 
   void _applyReadingSettings(AppReadingSettings settings) {
@@ -5864,42 +5974,47 @@ class _ReaderSessionState extends State<_ReaderSession>
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => _ReadingPlanSheet(
-          plans: _readingPlans,
-          christadelphianReadings: christadelphianReadingsFor(DateTime.now()),
-          useEnglishBookNames: _englishBookNames,
-          onChooseBook: () {
-            Navigator.pop(ctx);
-            _choosePlanBook();
-          },
-          onOpenNext: (plan) {
-            Navigator.pop(ctx);
-            final chapter = plan.nextChapter;
-            if (chapter != null) _navigateTo(plan.bookIndex, chapter);
-          },
-          onEdit: (plan) async {
-            final position = await _choosePlanPosition(ctx, plan);
-            if (position == null) return;
-            setState(() => plan.setNextChapter(position));
-            setSheetState(() {});
-            _saveReadingPlan();
-          },
-          onClear: (plan) async {
-            final confirmed = await _confirmRemovePlan(ctx, plan);
-            if (confirmed != true) return;
-            setState(() => _readingPlans.remove(plan));
-            setSheetState(() {});
-            _saveReadingPlan();
-          },
-          onOpenChristadelphianReading: (reading) {
-            Navigator.pop(ctx);
-            _navigateTo(
-              reading.bookIndex,
-              reading.chapter,
-              verse: reading.verse,
-            );
-          },
+      builder: (ctx) => ListenableBuilder(
+        listenable: _readingPlansVersion,
+        builder: (ctx, _) => StatefulBuilder(
+          builder: (ctx, setSheetState) => _ReadingPlanSheet(
+            plans: _readingPlans,
+            christadelphianReadings: christadelphianReadingsFor(DateTime.now()),
+            useEnglishBookNames: _englishBookNames,
+            onChooseBook: () {
+              Navigator.pop(ctx);
+              _choosePlanBook();
+            },
+            onOpenNext: (plan) {
+              Navigator.pop(ctx);
+              final chapter = plan.nextChapter;
+              if (chapter != null) _navigateTo(plan.bookIndex, chapter);
+            },
+            onEdit: (plan) async {
+              final position = await _choosePlanPosition(ctx, plan);
+              if (position == null) return;
+              setState(() => plan.setNextChapter(position));
+              setSheetState(() {});
+              _saveReadingPlanChange(
+                SetReadingPlanNext(book: plan.bookIndex, nextChapter: position),
+              );
+            },
+            onClear: (plan) async {
+              final confirmed = await _confirmRemovePlan(ctx, plan);
+              if (confirmed != true) return;
+              setState(() => _readingPlans.remove(plan));
+              setSheetState(() {});
+              _saveReadingPlanChange(RemoveReadingPlan(book: plan.bookIndex));
+            },
+            onOpenChristadelphianReading: (reading) {
+              Navigator.pop(ctx);
+              _navigateTo(
+                reading.bookIndex,
+                reading.chapter,
+                verse: reading.verse,
+              );
+            },
+          ),
         ),
       ),
     );
@@ -6022,14 +6137,20 @@ class _ReaderSessionState extends State<_ReaderSession>
     setState(() {
       _readingPlans.add(_ReadingPlan(bookIndex: result));
     });
-    _saveReadingPlan();
+    _saveReadingPlanChange(AddReadingPlan(book: result));
   }
 
   void _completePlanChapter(_ReadingPlan plan) {
     final chapter = plan.nextChapter;
     if (chapter == null) return;
     setState(() => plan.completeChapter(chapter));
-    _saveReadingPlan();
+    _saveReadingPlanChange(
+      CompleteReadingChapter(
+        book: plan.bookIndex,
+        chapter: chapter,
+        completedEpoch: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      ),
+    );
     final nextChapter = plan.nextChapter;
     if (nextChapter != null) {
       _navigateTo(plan.bookIndex, nextChapter);
@@ -6490,6 +6611,8 @@ class _ReaderSessionState extends State<_ReaderSession>
     _sub?.cancel();
     _lexiconOverrideSub?.cancel();
     _syntaxSub?.cancel();
+    _readingPlansSub?.cancel();
+    _readingPlansVersion.dispose();
     _translationSub?.cancel();
     widget.studyStore.removeListener(_onStudyStoreChanged);
     widget.commentaryStore.removeListener(_onCommentaryChanged);

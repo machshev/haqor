@@ -13,6 +13,20 @@ class _FakeRust {
   final List<GetChapter> pending = [];
   final List<GetStudyState> studyRequests = [];
   final List<SaveStudyState> studySaves = [];
+  final List<Object> planSignals = [];
+
+  void onPlanSignal(Object signal) => planSignals.add(signal);
+
+  /// The plan changes sent, each as its signal's type name.
+  List<T> planSignalsOf<T>() => planSignals.whereType<T>().toList();
+
+  /// Answer as Rust does after a change or a sync: with every plan.
+  void deliverPlans(List<ReadingPlanEntry> plans, {bool ok = true}) {
+    assignRustSignal['ReadingPlans']!(
+      ReadingPlans(ok: ok, plans: plans).bincodeSerialize(),
+      Uint8List(0),
+    );
+  }
 
   void onStudyRequest(GetStudyState request) => studyRequests.add(request);
   void onStudySave(SaveStudyState request) => studySaves.add(request);
@@ -54,16 +68,17 @@ class _FakeRust {
   }
 }
 
-/// Pumps the reader with saved reading plans and opens the plan sheet.
-Future<void> _openPlanSheet(
+/// Pumps the reader with reading plans an older version saved in its
+/// preferences and opens the plan sheet.
+Future<_FakeRust> _openPlanSheet(
   WidgetTester tester, {
-  required List<String> plans,
+  required List<String>? plans,
   Map<String, Object> extra = const {},
 }) async {
   SharedPreferences.setMockInitialValues({
     'book': 0,
     'chapter': 1,
-    'reading_plans': plans,
+    'reading_plans': ?plans,
     ...extra,
   });
   final rust = _FakeRust();
@@ -78,6 +93,7 @@ Future<void> _openPlanSheet(
         saveCommentaryNote: (_) {},
         deleteCommentaryNote: (_) {},
         saveStudyState: rust.onStudySave,
+        sendReadingPlanSignal: rust.onPlanSignal,
       ),
     ),
   );
@@ -98,10 +114,8 @@ Future<void> _openPlanSheet(
     await tester.tap(find.text('Reading plan'));
   }
   await tester.pumpAndSettle();
+  return rust;
 }
-
-Future<List<String>?> _savedPlans() async =>
-    (await SharedPreferences.getInstance()).getStringList('reading_plans');
 
 void main() {
   testWidgets('reader actions collapse into the menu on compact screens', (
@@ -125,6 +139,7 @@ void main() {
           saveCommentaryNote: (_) {},
           deleteCommentaryNote: (_) {},
           saveStudyState: rust.onStudySave,
+          sendReadingPlanSignal: rust.onPlanSignal,
         ),
       ),
     );
@@ -171,16 +186,16 @@ void main() {
   });
 
   testWidgets('deleting a plan asks for confirmation first', (tester) async {
-    await _openPlanSheet(tester, plans: ['0|1,2,3']);
+    final rust = await _openPlanSheet(tester, plans: ['0|1,2,3']);
     await tester.tap(find.byTooltip('Remove plan'));
     await tester.pumpAndSettle();
     expect(find.text('Remove Bereshit?'), findsOneWidget);
 
-    // Cancel keeps the plan, both on screen and on disk.
+    // Cancel keeps the plan, on screen and in the database.
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('3/50 chapters'), findsOneWidget);
-    expect(await _savedPlans(), ['0|1,2,3']);
+    expect(rust.planSignalsOf<RemoveReadingPlan>(), isEmpty);
 
     // Confirming removes it.
     await tester.tap(find.byTooltip('Remove plan'));
@@ -189,11 +204,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3/50 chapters'), findsNothing);
     expect(find.text('Add a book to start a reading plan.'), findsOneWidget);
-    expect(await _savedPlans(), isEmpty);
+    final removed = rust.planSignalsOf<RemoveReadingPlan>().single;
+    expect(removed.book, 0);
   });
 
   testWidgets('editing the position rewrites progress', (tester) async {
-    await _openPlanSheet(tester, plans: ['0|1,2,3']);
+    final rust = await _openPlanSheet(tester, plans: ['0|1,2,3']);
     await tester.tap(find.byTooltip('Edit position'));
     await tester.pumpAndSettle();
     expect(
@@ -207,7 +223,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('10/50 chapters'), findsOneWidget);
     expect(find.textContaining('Next: chapter 11'), findsOneWidget);
-    expect(await _savedPlans(), ['0|1,2,3,4,5,6,7,8,9,10']);
+    final next = rust.planSignalsOf<SetReadingPlanNext>().single;
+    expect((next.book, next.nextChapter), (0, 11));
   });
 
   testWidgets('mark all read completes the plan', (tester) async {
@@ -221,16 +238,65 @@ void main() {
     expect(find.byTooltip('Plan complete'), findsOneWidget);
   });
 
-  testWidgets('timestamped storage round-trips', (tester) async {
-    await _openPlanSheet(tester, plans: ['0|1@1700000000000,2']);
+  testWidgets('older preference plans are handed to the progress database', (
+    tester,
+  ) async {
+    final rust = await _openPlanSheet(tester, plans: ['0|1@1700000000000,2']);
     expect(find.text('2/50 chapters'), findsOneWidget);
-    // Editing back to chapter 2 keeps chapter 1's timestamp.
+    final import = rust.planSignalsOf<ImportReadingPlans>().single;
+    expect(import.plans.single.book, 0);
+    expect(
+      [
+        for (final c in import.plans.single.chapters)
+          (c.chapter, c.completedEpoch),
+      ],
+      [(1, 1700000000), (2, null)],
+    );
+    expect(rust.planSignalsOf<GetReadingPlans>(), isEmpty);
+
+    // Once Rust holds them the preferences are dropped.
+    rust.deliverPlans(import.plans);
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('reading_plans'), isFalse);
+    expect(find.text('2/50 chapters'), findsOneWidget);
+  });
+
+  testWidgets('without older plans the reader asks Rust for them', (
+    tester,
+  ) async {
+    final rust = await _openPlanSheet(tester, plans: null);
+    expect(rust.planSignalsOf<GetReadingPlans>(), hasLength(1));
+    expect(rust.planSignalsOf<ImportReadingPlans>(), isEmpty);
+    expect(find.text('Add a book to start a reading plan.'), findsOneWidget);
+
+    // Plans synced from another device show in the open sheet.
+    rust.deliverPlans([
+      ReadingPlanEntry(
+        book: 0,
+        chapters: [
+          for (var c = 1; c <= 4; c++)
+            ReadingPlanChapter(chapter: c, completedEpoch: null),
+        ],
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('4/50 chapters'), findsOneWidget);
+  });
+
+  testWidgets('a plan synced from another device can be edited', (
+    tester,
+  ) async {
+    final rust = await _openPlanSheet(tester, plans: null);
+    rust.deliverPlans([ReadingPlanEntry(book: 0, chapters: const [])]);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit position'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(of: find.byType(AlertDialog), matching: find.text('2')),
     );
     await tester.pumpAndSettle();
-    expect(await _savedPlans(), ['0|1@1700000000000']);
+    final next = rust.planSignalsOf<SetReadingPlanNext>().single;
+    expect((next.book, next.nextChapter), (0, 2));
   });
 }

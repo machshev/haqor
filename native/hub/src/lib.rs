@@ -9,6 +9,7 @@ mod haqor_lexicon;
 mod memorise;
 mod outlines;
 mod prophecy;
+mod reading_plans;
 mod signals;
 mod sync_client;
 mod word_search;
@@ -280,6 +281,12 @@ async fn main() {
         commentary::get_commentary_notes,
         commentary::save_commentary_note,
         commentary::delete_commentary_note,
+        reading_plans::get_reading_plans,
+        reading_plans::add_reading_plan,
+        reading_plans::remove_reading_plan,
+        reading_plans::complete_reading_chapter,
+        reading_plans::set_reading_plan_next,
+        reading_plans::import_reading_plans,
         memorise::get_memory_passages,
         memorise::save_memory_passage,
         memorise::delete_memory_passage,

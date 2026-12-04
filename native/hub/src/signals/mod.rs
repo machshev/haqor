@@ -193,6 +193,70 @@ pub struct CommentaryNotes {
     pub builtin: Vec<CommentaryNoteEntry>,
 }
 
+/// Request the reader's reading plans, answered by [`ReadingPlans`].
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetReadingPlans {}
+
+/// Start a reading plan for `book`, the reader's 0-based book index.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct AddReadingPlan {
+    pub book: u8,
+}
+
+/// Remove the reading plan for `book`; the removal syncs to other devices.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct RemoveReadingPlan {
+    pub book: u8,
+}
+
+/// Mark `chapter` of `book` read at `completed_epoch` (Unix seconds).
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct CompleteReadingChapter {
+    pub book: u8,
+    pub chapter: u16,
+    pub completed_epoch: i64,
+}
+
+/// Make `next_chapter` the next chapter to read in `book`: every chapter
+/// before it counts as read and none from it on. One past the last chapter
+/// marks the whole book read.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct SetReadingPlanNext {
+    pub book: u8,
+    pub next_chapter: u16,
+}
+
+/// Bring in plans an older app version kept in its preferences. Only what
+/// is missing is added, so sending them again changes nothing.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct ImportReadingPlans {
+    pub plans: Vec<ReadingPlanEntry>,
+}
+
+/// One completed chapter, with when it was completed (Unix seconds) when
+/// that is known.
+#[derive(Debug, Serialize, Deserialize, SignalPiece)]
+pub struct ReadingPlanChapter {
+    pub chapter: u16,
+    pub completed_epoch: Option<i64>,
+}
+
+/// One reading plan: a book and its completed chapters.
+#[derive(Debug, Serialize, Deserialize, SignalPiece)]
+pub struct ReadingPlanEntry {
+    pub book: u8,
+    pub chapters: Vec<ReadingPlanChapter>,
+}
+
+/// Every reading plan not removed, oldest first. Sent on request, after
+/// each change and after a sync. `ok` is false when they could not be read,
+/// and the reader then keeps what it has.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct ReadingPlans {
+    pub ok: bool,
+    pub plans: Vec<ReadingPlanEntry>,
+}
+
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetVerseText {
     pub book: u8,

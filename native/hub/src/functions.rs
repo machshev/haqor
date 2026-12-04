@@ -384,6 +384,7 @@ pub async fn sync_progress(bible: SharedBible, data_dir: PathBuf) {
                 let bible = lock(&bible);
                 send_study_state(&bible);
                 crate::commentary::send_commentary_notes(&bible);
+                crate::reading_plans::send_reading_plans(&bible);
                 ProgressSyncStatus {
                     success: true,
                     message: format!("Study and progress synced via {server_url}."),
