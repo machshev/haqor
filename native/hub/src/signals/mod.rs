@@ -686,6 +686,56 @@ pub struct Prophecies {
     pub entries: Vec<ProphecyEntry>,
 }
 
+/// Ask for the Old Testament idioms: the literal expressions the translation
+/// explains in the reader, each with its places.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetIdioms {
+    /// Echoed back so a caller can ignore replies to a superseded filter.
+    pub request_id: u32,
+    /// Words to find in an expression, its meanings, or (in Hebrew letters)
+    /// its Hebrew; empty for every idiom.
+    pub query: String,
+    /// Only idioms used in this book, and only their places in it; zero for
+    /// every book.
+    pub book: u8,
+    /// Most places first, in place of alphabetical order.
+    pub by_frequency: bool,
+    /// Idioms per page, and how many to skip.
+    pub limit: u32,
+    pub offset: u32,
+}
+
+/// One place an [`IdiomEntry`] is used.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct IdiomOccurrenceEntry {
+    pub book: u8,
+    pub chapter: u8,
+    pub verse: u8,
+    /// The Hebrew words, pointed.
+    pub hebrew: String,
+    /// What the expression means in this verse.
+    pub meaning: String,
+    /// The verse's source words it spans (lexical positions), in the order of
+    /// `hebrew`.
+    pub positions: Vec<u32>,
+}
+
+/// An Old Testament idiom and its places, in canonical order.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct IdiomEntry {
+    pub id: u32,
+    pub expression: String,
+    pub occurrences: Vec<IdiomOccurrenceEntry>,
+}
+
+#[derive(Debug, Serialize, RustSignal)]
+pub struct Idioms {
+    pub request_id: u32,
+    /// How many idioms the filter matches in all, beyond this page.
+    pub total: u32,
+    pub entries: Vec<IdiomEntry>,
+}
+
 /// Ask for the syntax trees (MACULA Hebrew's) of the OT verses
 /// `first_verse..=last_verse` of a chapter: one verse for its Syntax view, or
 /// the whole chapter, with both zero, for the reader's role colouring.

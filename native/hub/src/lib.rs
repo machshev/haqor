@@ -8,6 +8,7 @@ mod functions;
 mod haqor_lexicon;
 mod memorise;
 mod outlines;
+mod idioms;
 mod prophecy;
 mod reading_plans;
 mod signals;
@@ -238,6 +239,7 @@ async fn main() {
         get_thematic_overview,
         prophecy::get_verse_prophecies,
         prophecy::get_prophecies,
+        idioms::get_idioms,
         apologetics::get_apologetics,
         haqor_lexicon::get_haqor_lexicon,
         haqor_lexicon::save_haqor_lexicon_entry,
