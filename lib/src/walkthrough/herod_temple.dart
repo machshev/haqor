@@ -1,0 +1,2267 @@
+// The temple as Herod rebuilt it, the house of the gospels and Acts: the
+// mount with its cloisters, the courts and gates, the holy house, and the
+// tower of Antonia. Scripture names its parts but gives few measures, so
+// the measures are Josephus's, a priest who served in it (Jewish War 5.5;
+// Antiquities 15.11); where he is silent, the Mishnah's (Middot), written
+// down later, or the walls of the mount that still stand. See
+// doc/temples.md for the readings chosen.
+//
+// Layout, x east, z south, in cubits: the mount is drawn as a rectangle
+// x −285…285, z −445…465, its top the level of the outer court (y 0), the
+// ground about it at y −45. The sanctuary is built about [sanctuaryAt], the
+// middle of the holy house's front.
+
+import 'dart:math' as math;
+
+import 'scene.dart';
+import 'tabernacle_model.dart' show HolyVessels;
+import 'temple_common.dart';
+import 'walk_model.dart';
+
+/// The middle of the holy house's front, on the mount.
+const sanctuaryAt = V3(_ox, 0, _oz);
+const _ox = -75.0, _oz = -100.0;
+
+/// The levels: the terrace (חֵיל) up fourteen steps, the women's court up
+/// five more, the court of Israel up fifteen, and the house up twelve.
+const terrace = 7.0, womenCourt = 9.5, innerCourt = 17.0, houseFloor = 23.0;
+const _ground = -45.0;
+
+// The mount's walls, their inner faces, and the cloisters' roofs.
+const _px = 285.0, _pzN = -445.0, _pzS = 465.0, _pw = 5.0;
+const _roofLow = 25.0, _roofTop = 27.0, _parapet = 29.0;
+
+// The royal cloister: four rows (Antiquities 15.11.5), its aisles 30, 45
+// and 30 feet broad, 50 and 100 feet high, as cubits.
+const _row1 = 399.2, _row2 = 416.6, _row3 = 442.6, _row4 = 458.5;
+const _columnTop = 15.7, _aisleRoof = 29.0, _naveRoof = 58.0;
+
+enum HerodLayer implements WalkLayer {
+  ground('Ground'),
+  mount('Walls of the mount'),
+  cloisters('Cloisters'),
+  antonia('The tower of Antonia'),
+  courts('Courts and gates'),
+  altar('The altar'),
+  house('The holy house'),
+
+  /// The inside of the holy place and the holy of holies.
+  within('Within the house', menu: false),
+  vessels('Lampstand, table, altar, veil'),
+
+  /// What stands below the mount's top outside it: hidden from on the
+  /// mount, where it would show through the paving.
+  below('Below the mount', menu: false);
+
+  const HerodLayer(this.label, {this.menu = true});
+  @override
+  final String label;
+  @override
+  final bool menu;
+  @override
+  int get bit => 1 << index;
+}
+
+const _mt = ScripturePassage.matthew, _mk = ScripturePassage.mark;
+const _lk = ScripturePassage.luke, _jn = ScripturePassage.john;
+const _ac = ScripturePassage.acts;
+
+const _war = 'Josephus, Jewish War';
+const _ant = 'Josephus, Antiquities';
+
+const herodParts = <WalkPart>[
+  WalkPart(
+    id: 'mount',
+    name: 'The mount of the house',
+    hebrew: 'הַר הַבַּיִת',
+    transliteration: 'har habbayit',
+    text:
+        '"Forty and six years was this temple in building" (John 2:20). The '
+        'disciples showed Jesus "what manner of stones and what buildings" '
+        '(Mark 13:1), adorned with goodly stones and gifts (Luke 21:5); not '
+        'one stone would be left upon another (Matthew 24:2). Josephus says '
+        'Herod walled the hill about, the lowest courses rising 300 cubits '
+        'in places, with stones of 40 cubits (War 5.5.1), and began it in '
+        'his eighteenth year (Antiquities 15.11.1).',
+    passages: [
+      ScripturePassage(_jn, 2, 19, 21),
+      ScripturePassage(_mk, 13, 1, 2),
+      ScripturePassage(_lk, 21, 5, 6),
+      ScripturePassage(_mt, 24, 1, 2),
+    ],
+    sources: [
+      '$_war 5.5.1',
+      '$_ant 15.11.1–3',
+      'The walls of the mount that remain',
+    ],
+    notStated:
+        'Its size. Josephus gives each side a furlong (Antiquities 15.11.3) '
+        'and the courts six furlongs round with Antonia (War 5.5.2). It is '
+        'drawn as a rectangle about the size of the walls that still stand, '
+        '570 by 910 cubits (they run about 535 on the south, 600 on the '
+        'north, 930 on the west and 888 on the east), forty-five cubits '
+        'above the ground about it. The stones are drawn with the drafted '
+        'margins seen in those walls.',
+  ),
+  WalkPart(
+    id: 'southGates',
+    name: 'The south gates and steps',
+    hebrew: 'שַׁעֲרֵי חֻלְדָּה',
+    transliteration: 'shaʿarei chuldah',
+    text:
+        'Two gates in the south wall, a double and a triple, led up through '
+        'passages under the royal cloister to the court; broad steps rise '
+        'to them. The Mishnah names the south gates for Huldah (Middot '
+        '1:3).',
+    passages: [],
+    sources: ['The south wall that remains', 'Mishnah, Middot 1:3'],
+    notStated:
+        'Josephus leaves the number of the south gates blank (Antiquities '
+        '15.11.5). They are drawn where their remains are seen, the '
+        'passages within them not drawn.',
+  ),
+  WalkPart(
+    id: 'robinsonsArch',
+    name: 'The stair at the south-west corner',
+    hebrew: 'מַעֲלוֹת',
+    transliteration: 'maʿalot',
+    text:
+        'Of the four gates on the west (Antiquities 15.11.5), the last went '
+        'down by many steps into the valley and up again to the city. At the '
+        'south-west corner the springing of a great arch remains, which '
+        'carried a stair from the street up to the royal cloister.',
+    passages: [],
+    sources: ['$_ant 15.11.5', 'The arch at the south-west corner'],
+    notStated:
+        'Its form above the springing: drawn as a span to a pier and a '
+        'flight going down southward.',
+  ),
+  WalkPart(
+    id: 'royalStoa',
+    name: 'The royal cloister',
+    hebrew: 'βασίλειος στοά',
+    transliteration: 'basileios stoa',
+    text:
+        'Along the south, from the east valley to the west: 162 pillars in '
+        'four rows, the fourth built into the wall, each so thick three men '
+        'with arms stretched out could just compass it, 27 feet high, with '
+        'Corinthian heads. Three walks, the two side ones 30 feet broad and '
+        '50 high, the middle one half as broad again and twice as high, '
+        'with roofs of carved wood (Antiquities 15.11.5). Here the sellers '
+        'and the money changers may have sat (Matthew 21:12; John 2:14).',
+    passages: [
+      ScripturePassage(_mt, 21, 12, 13),
+      ScripturePassage(_jn, 2, 13, 16),
+    ],
+    sources: ['$_ant 15.11.5'],
+    notStated:
+        'How the 162 pillars fall in the rows (drawn 41, 40, 41 and 40); '
+        'the walls above the pillars; and the windows of the middle walk. '
+        'Where in the outer court the sellers sat is not said.',
+  ),
+  WalkPart(
+    id: 'pinnacle',
+    name: 'The pinnacle of the temple',
+    hebrew: 'τὸ πτερύγιον τοῦ ἱεροῦ',
+    transliteration: 'to pterygion tou hierou',
+    text:
+        'The devil set Jesus on the pinnacle of the temple: "cast yourself '
+        'down" (Matthew 4:5–6; Luke 4:9). From the top of the royal '
+        'cloister, Josephus says, one looking down into the valley would be '
+        'giddy, the sight not reaching the bottom (Antiquities 15.11.5).',
+    passages: [ScripturePassage(_mt, 4, 5, 7), ScripturePassage(_lk, 4, 9, 12)],
+    sources: ['$_ant 15.11.5'],
+    notStated:
+        'Which corner, and its form: drawn as a turret at the south-east '
+        'corner, over the Kidron.',
+  ),
+  WalkPart(
+    id: 'solomonsPorch',
+    name: 'Solomon’s porch',
+    hebrew: 'στοὰ Σολομῶνος',
+    transliteration: 'stoa Solomōnos',
+    text:
+        'Jesus walked in the temple in Solomon’s porch in winter (John '
+        '10:23); the people ran together there to Peter and John (Acts '
+        '3:11), and the disciples met there with one accord (5:12). '
+        'Josephus counts the east cloister as the old work of the kings, '
+        'over the valley (Antiquities 15.11.3).',
+    passages: [
+      ScripturePassage(_jn, 10, 22, 24),
+      ScripturePassage(_ac, 3, 11),
+      ScripturePassage(_ac, 5, 12),
+    ],
+    sources: ['$_ant 15.11.3', '$_war 5.5.1'],
+    notStated:
+        'That the east cloister is the one Luke and John name: Josephus '
+        'ties the east side to the old kings, and John and Luke give the '
+        'name without its place.',
+  ),
+  WalkPart(
+    id: 'cloisters',
+    name: 'The cloisters',
+    hebrew: 'στοαὶ διπλαῖ',
+    transliteration: 'stoai diplai',
+    text:
+        'All the cloisters were double, their pillars twenty-five cubits '
+        'high, each a single stone of white marble, their roofs of carved '
+        'cedar; thirty cubits broad (War 5.5.2).',
+    passages: [ScripturePassage(_jn, 10, 23)],
+    sources: ['$_war 5.5.2'],
+    notStated:
+        'How far apart the pillars stood, and how thick: drawn fourteen '
+        'cubits apart.',
+  ),
+  WalkPart(
+    id: 'courtGentiles',
+    name: 'The court without',
+    hebrew: 'ἡ αὐλὴ ἡ ἔξωθεν',
+    transliteration: 'hē aulē hē exōthen',
+    text:
+        '"The court which is without the temple leave out, and measure it '
+        'not; for it is given to the Gentiles" (Revelation 11:2). The open '
+        'courts were laid with stones of all sorts (War 5.5.2).',
+    passages: [
+      ScripturePassage(ScripturePassage.revelation, 11, 1, 2),
+      ScripturePassage(_mk, 11, 15, 17),
+    ],
+    sources: ['$_war 5.5.2'],
+  ),
+  WalkPart(
+    id: 'soreg',
+    name: 'The middle wall of partition',
+    hebrew: 'τὸ μεσότοιχον τοῦ φραγμοῦ',
+    transliteration: 'to mesotoichon tou phragmou',
+    text:
+        'A partition of stone three cubits high, finely made, with pillars '
+        'on it at equal distances declaring, some in Greek and some in '
+        'Latin, that no foreigner should go within the sanctuary (War '
+        '5.5.2), on pain of death (Antiquities 15.11.5). Paul was seized '
+        'when it was thought he had brought Greeks within (Acts 21:28–29); '
+        'Christ "has broken down the middle wall of partition" (Ephesians '
+        '2:14). A Greek stone of the warning was found in 1871, a piece of '
+        'another in 1935; their words are drawn on the pillars.',
+    passages: [
+      ScripturePassage(ScripturePassage.ephesians, 2, 13, 16),
+      ScripturePassage(_ac, 21, 27, 30),
+    ],
+    sources: ['$_war 5.5.2', '$_ant 15.11.5', 'The warning stones'],
+    notStated:
+        'Where it ran: drawn at the foot of the fourteen steps, open '
+        'before each gate.',
+  ),
+  WalkPart(
+    id: 'terrace',
+    name: 'The steps and the terrace',
+    hebrew: 'חֵיל',
+    transliteration: 'cheil',
+    text:
+        'From the outer court one went up fourteen steps; above them a '
+        'level of ten cubits all round; then five steps more to the gates '
+        '(War 5.5.2).',
+    passages: [ScripturePassage(ScripturePassage.psalms, 48, 13, 14)],
+    sources: ['$_war 5.5.2', 'Mishnah, Middot 2:3'],
+    notStated:
+        'The height of a step: drawn half a cubit. The Hebrew name is the '
+        'Mishnah’s.',
+  ),
+  WalkPart(
+    id: 'courtWomen',
+    name: 'The court of the women',
+    hebrew: 'עֶזְרַת נָשִׁים',
+    transliteration: 'ʿezrat nashim',
+    text:
+        'Before the inner court on the east, walled off for the women, who '
+        'went no further; with its own gates on the north and south and a '
+        'great gate on the east (War 5.5.2). Jesus sat over against the '
+        'treasury and saw the widow cast in her two mites (Mark 12:41–44); '
+        'he spoke "in the treasury, as he taught in the temple" (John '
+        '8:20). Anna "departed not from the temple" (Luke 2:37).',
+    passages: [
+      ScripturePassage(_mk, 12, 41, 44),
+      ScripturePassage(_lk, 21, 1, 4),
+      ScripturePassage(_jn, 8, 20),
+      ScripturePassage(_lk, 2, 36, 38),
+    ],
+    sources: ['$_war 5.5.2', 'Mishnah, Middot 2:5'],
+    notStated:
+        'Its size: drawn 135 cubits square, as the Mishnah gives it (Middot '
+        '2:5). Its cloisters and the treasury’s chests are not drawn.',
+  ),
+  WalkPart(
+    id: 'gates',
+    name: 'The gates of the inner courts',
+    hebrew: 'שְׁעָרִים',
+    transliteration: 'sheʿarim',
+    text:
+        'Four gates on the north and four on the south, and two on the east '
+        '(War 5.5.2); nine overlaid with gold and silver, posts and lintels '
+        'too. Each had two doors, thirty cubits high and fifteen broad, and '
+        'within it rooms thirty cubits square, rising like towers above '
+        'forty cubits (5.5.3). The gatekeepers shut them when Paul was '
+        'dragged out (Acts 21:30).',
+    passages: [ScripturePassage(_ac, 21, 30)],
+    sources: ['$_war 5.5.2–3', '$_ant 15.11.5'],
+    notStated:
+        'Their places. Antiquities gives three on the north and three on '
+        'the south of the inner court (15.11.5); with the women’s court’s '
+        'own, that is War’s four. The gate houses are drawn twenty cubits '
+        'deep, not thirty, to fit the courts as the Mishnah measures them.',
+  ),
+  WalkPart(
+    id: 'corinthianGate',
+    name: 'The Corinthian gate',
+    hebrew: 'שַׁעַר נִקָנוֹר',
+    transliteration: 'shaʿar niqanor',
+    text:
+        'One gate, outside the holy house, was of Corinthian bronze and far '
+        'exceeded those plated with silver and gold: fifty cubits high, its '
+        'doors forty, on the east over against the gate of the house; '
+        'fifteen steps led up to it from the women’s court (War 5.5.3). '
+        'Peter and John healed the lame man laid daily "at the gate of the '
+        'temple which is called Beautiful" (Acts 3:2, 10).',
+    passages: [ScripturePassage(_ac, 3, 1, 10)],
+    sources: ['$_war 5.5.3', 'Mishnah, Middot 1:4; 2:3'],
+    notStated:
+        'Whether this is Luke’s gate Beautiful: Luke does not say which '
+        'gate it was. The Mishnah calls this gate Nicanor’s. Its breadth '
+        'is not given: drawn twenty.',
+  ),
+  WalkPart(
+    id: 'innerCourt',
+    name: 'The court of Israel and of the priests',
+    hebrew: 'עֲזָרָה',
+    transliteration: 'ʿazarah',
+    text:
+        'Foursquare, its buildings forty cubits high without and twenty-five '
+        'within (War 5.5.2). About the house and the altar ran a low wall of '
+        'fine stone, a cubit high, keeping the people from the priests '
+        '(5.5.6). Zacharias went in from here to burn incense while the '
+        'people prayed without (Luke 1:9–10).',
+    passages: [
+      ScripturePassage(_lk, 1, 8, 10),
+      ScripturePassage(_lk, 18, 10, 13),
+    ],
+    sources: ['$_war 5.5.2', '$_war 5.5.6', 'Mishnah, Middot 2:6; 5:1'],
+    notStated:
+        'Its size: drawn 205 by 135 cubits, the Mishnah’s spacing (Middot '
+        '5:1) with Josephus’s altar. Where the low wall ran: drawn across '
+        'the court before the altar.',
+  ),
+  WalkPart(
+    id: 'altar',
+    name: 'The altar',
+    hebrew: 'מִזְבֵּחַ',
+    transliteration: 'mizbeach',
+    text:
+        'Fifteen cubits high, fifty long and fifty broad, foursquare, with '
+        'horn-like corners, gone up to by a gentle slope; made without any '
+        'iron tool (War 5.5.6; Exodus 20:25). Zacharias was slain "between '
+        'the temple and the altar" (Matthew 23:35).',
+    passages: [
+      ScripturePassage(_mt, 23, 18, 20),
+      ScripturePassage(_mt, 23, 35),
+      ScripturePassage(_mt, 5, 23, 24),
+    ],
+    sources: ['$_war 5.5.6'],
+    notStated:
+        'Which side the slope went up: drawn on the south, where the '
+        'Mishnah puts it (Middot 3:3).',
+  ),
+  WalkPart(
+    id: 'house',
+    name: 'The holy house',
+    hebrew: 'ναός',
+    transliteration: 'naos',
+    text:
+        'Up twelve steps; its front as high as it was broad, a hundred '
+        'cubits, the back forty narrower, the front standing out twenty on '
+        'each side like shoulders (War 5.5.4). Its front was covered with '
+        'plates of gold, so that at sunrise it threw back a fiery splendour, '
+        'and from afar it looked like a mountain covered with snow, where '
+        'it was not gold it was so white; on its top were sharp spikes of '
+        'gold so that no bird should settle (5.5.6). Its length was a '
+        'hundred cubits (Antiquities 15.11.3).',
+    passages: [
+      ScripturePassage(_jn, 2, 19, 21),
+      ScripturePassage(_mt, 23, 16, 17),
+    ],
+    sources: ['$_war 5.5.4–6', '$_ant 15.11.3'],
+    notStated:
+        'The thickness of its walls and the side chambers’ measures: the '
+        'lower part is drawn sixty broad (twenty within) and the upper part '
+        'thirty-two, the "narrower" upper house (War 5.5.5). The spikes are '
+        'drawn along the front.',
+  ),
+  WalkPart(
+    id: 'porch',
+    name: 'The porch',
+    hebrew: 'הָאוּלָם',
+    transliteration: 'haʾulam',
+    text:
+        'Its first gate was seventy cubits high and twenty-five broad, with '
+        'no doors, showing heaven open to all; all its face was gilded. '
+        'Within, the first part was ninety cubits high, fifty long and '
+        'twenty through (War 5.5.4).',
+    passages: [ScripturePassage(_jn, 2, 19, 21)],
+    sources: ['$_war 5.5.4'],
+  ),
+  WalkPart(
+    id: 'vine',
+    name: 'The golden vine',
+    hebrew: 'גֶּפֶן זָהָב',
+    transliteration: 'gefen zahav',
+    text:
+        'Over the gate of the house, golden vines, with clusters of grapes '
+        'hanging as tall as a man (War 5.5.4). "I am the true vine" (John '
+        '15:1).',
+    passages: [
+      ScripturePassage(_jn, 15, 1, 5),
+      ScripturePassage(ScripturePassage.psalms, 80, 9, 12),
+    ],
+    sources: ['$_war 5.5.4', '$_ant 15.11.3', 'Mishnah, Middot 3:8'],
+    notStated: 'Its size: drawn across the wall above the doors.',
+  ),
+  WalkPart(
+    id: 'curtain',
+    name: 'The curtain before the doors',
+    hebrew: 'καταπέτασμα',
+    transliteration: 'katapetasma',
+    text:
+        'The doors of the house were golden, fifty-five cubits high and '
+        'sixteen broad. Before them hung a curtain of the same size, a '
+        'Babylonian curtain of blue, fine linen, scarlet and purple, '
+        'embroidered with all that was mystical in the heavens (War 5.5.4).',
+    passages: [ScripturePassage(ScripturePassage.hebrews, 9, 2, 3)],
+    sources: ['$_war 5.5.4'],
+    notStated: 'How the heavens were worked on it: drawn as stars.',
+  ),
+  WalkPart(
+    id: 'holyPlace',
+    name: 'The holy place',
+    hebrew: 'הַהֵיכָל',
+    transliteration: 'haheikhal',
+    text:
+        'The lower part of the house was sixty cubits high, sixty long and '
+        'twenty broad; the first forty, the holy place, held the lampstand, '
+        'the table and the altar of incense (War 5.5.5). Side rooms of three '
+        'storeys stood about it; the upper house had none (5.5.5).',
+    passages: [
+      ScripturePassage(ScripturePassage.hebrews, 9, 2, 6),
+      ScripturePassage(_lk, 1, 8, 9),
+    ],
+    sources: ['$_war 5.5.5'],
+    notStated:
+        'How the walls within were finished: drawn gilded. The golden doors '
+        'are drawn standing open within.',
+  ),
+  WalkPart(
+    id: 'lampstand',
+    name: 'The lampstand',
+    hebrew: 'מְנוֹרָה',
+    transliteration: 'menorah',
+    text:
+        'With seven lamps (War 5.5.5); carried in Titus’s triumph and '
+        'carved on his arch at Rome (7.5.5).',
+    passages: [ScripturePassage(ScripturePassage.hebrews, 9, 2)],
+    sources: ['$_war 5.5.5', '$_war 7.5.5'],
+    notStated: 'Its form: drawn as the tabernacle’s.',
+  ),
+  WalkPart(
+    id: 'table',
+    name: 'The table',
+    hebrew: 'שֻׁלְחָן',
+    transliteration: 'shulchan',
+    text:
+        'With twelve loaves (War 5.5.5): the showbread David ate (Matthew '
+        '12:3–4).',
+    passages: [
+      ScripturePassage(ScripturePassage.hebrews, 9, 2),
+      ScripturePassage(_mt, 12, 3, 4),
+    ],
+    sources: ['$_war 5.5.5'],
+    notStated: 'Its form: drawn as the tabernacle’s.',
+  ),
+  WalkPart(
+    id: 'incenseAltar',
+    name: 'The altar of incense',
+    hebrew: 'מִזְבַּח הַקְּטֹרֶת',
+    transliteration: 'mizbach haqqetoret',
+    text:
+        'With thirteen kinds of spices (War 5.5.5). An angel stood on the '
+        'right side of it when Zacharias burned incense (Luke 1:11).',
+    passages: [ScripturePassage(_lk, 1, 8, 13)],
+    sources: ['$_war 5.5.5'],
+    notStated: 'Its form: drawn as the tabernacle’s, before the veil.',
+  ),
+  WalkPart(
+    id: 'veil',
+    name: 'The veil',
+    hebrew: 'τὸ καταπέτασμα',
+    transliteration: 'to katapetasma',
+    text:
+        'A veil parted the inmost twenty cubits from the holy place (War '
+        '5.5.5). When Jesus yielded up his spirit, "the veil of the temple '
+        'was rent in twain from the top to the bottom" (Matthew 27:51; Mark '
+        '15:38; Luke 23:45): the new and living way "through the veil, that '
+        'is to say, his flesh" (Hebrews 10:20).',
+    passages: [
+      ScripturePassage(_mt, 27, 50, 51),
+      ScripturePassage(_mk, 15, 37, 38),
+      ScripturePassage(_lk, 23, 45, 46),
+      ScripturePassage(ScripturePassage.hebrews, 10, 19, 22),
+    ],
+    sources: ['$_war 5.5.5'],
+    notStated:
+        'Its colours: drawn as the curtain before the doors, in bands. The '
+        'Mishnah has two curtains here a cubit apart (Middot 4:7); Josephus '
+        'one.',
+  ),
+  WalkPart(
+    id: 'holyOfHolies',
+    name: 'The holy of holies',
+    hebrew: 'קֹדֶשׁ הַקֳּדָשִׁים',
+    transliteration: 'qodesh haqqodashim',
+    text:
+        'Twenty cubits, parted by the veil; nothing at all was in it, and '
+        'none might go in nor look in (War 5.5.5). "Into the second went the '
+        'high priest alone once every year, not without blood" (Hebrews '
+        '9:7); Christ entered "into heaven itself" (9:24).',
+    passages: [
+      ScripturePassage(ScripturePassage.hebrews, 9, 3, 12),
+      ScripturePassage(ScripturePassage.hebrews, 9, 24),
+    ],
+    sources: ['$_war 5.5.5'],
+  ),
+  WalkPart(
+    id: 'antonia',
+    name: 'The castle: Antonia',
+    hebrew: 'παρεμβολή',
+    transliteration: 'parembolē',
+    text:
+        'At the corner of the west and north cloisters, on a rock fifty '
+        'cubits high, its tower forty; four towers at its corners, three '
+        'fifty high and the south-east one seventy, from which the whole '
+        'temple could be seen; with passages down to both cloisters, by '
+        'which the soldiers came down at the feasts (War 5.5.8). The chief '
+        'captain ran down to Paul, and Paul spoke to the people from the '
+        'stairs (Acts 21:31–40).',
+    passages: [
+      ScripturePassage(_ac, 21, 31, 40),
+      ScripturePassage(_ac, 22, 24),
+      ScripturePassage(_ac, 23, 10),
+    ],
+    sources: ['$_war 5.5.8', '$_ant 15.11.4'],
+    notStated:
+        'Its plan and size: drawn 170 by 100 cubits, the stairs down from '
+        'the north cloister’s roof.',
+  ),
+];
+
+const herodStations = <WalkStation>[
+  WalkStation(
+    title: 'The mount of the house',
+    parts: ['mount', 'house'],
+    eye: V3(430, 330, 640),
+    target: V3(-40, 0, -40),
+    intro:
+        '"Destroy this temple, and in three days I will raise it up … he '
+        'spoke of the temple of his body" (John 2:19–21). Measures are in '
+        'cubits, drawn as royal cubits of about 52.5 cm.',
+  ),
+  WalkStation(
+    title: 'The south gates',
+    parts: ['southGates', 'mount'],
+    eye: V3(-30, _ground + 8, 590),
+    target: V3(-30, -10, 465),
+  ),
+  WalkStation(
+    title: 'The stair at the corner',
+    parts: ['robinsonsArch'],
+    eye: V3(-400, -10, 560),
+    target: V3(-300, -10, 440),
+  ),
+  WalkStation(
+    title: 'The royal cloister',
+    parts: ['royalStoa'],
+    eye: V3(140, eyeHeight, 429.6),
+    target: V3(-60, 14, 429.6),
+  ),
+  WalkStation(
+    title: 'The pinnacle',
+    parts: ['pinnacle'],
+    eye: V3(298, 80, 482),
+    target: V3(286, -30, 400),
+  ),
+  WalkStation(
+    title: 'Solomon’s porch',
+    parts: ['solomonsPorch', 'cloisters'],
+    eye: V3(272, eyeHeight, -80),
+    target: V3(262, 12, 120),
+  ),
+  WalkStation(
+    title: 'The court without',
+    parts: ['courtGentiles', 'cloisters'],
+    eye: V3(150, 30, 190),
+    target: V3(-70, 40, -110),
+  ),
+  WalkStation(
+    title: 'The partition',
+    parts: ['soreg', 'terrace'],
+    eye: V3(_ox + 174, eyeHeight, _oz + 112),
+    target: V3(_ox + 163, 3, _oz + 100.5),
+  ),
+  WalkStation(
+    title: 'The court of the women',
+    parts: ['courtWomen', 'gates'],
+    eye: V3(_ox + 226, womenCourt + eyeHeight, _oz + 30),
+    target: V3(_ox + 100, 24, _oz),
+  ),
+  WalkStation(
+    title: 'The Corinthian gate',
+    parts: ['corinthianGate'],
+    eye: V3(_ox + 132, womenCourt + eyeHeight, _oz + 10),
+    target: V3(_ox + 96, 42, _oz),
+  ),
+  WalkStation(
+    title: 'The altar',
+    parts: ['altar', 'innerCourt'],
+    eye: V3(_ox + 90, innerCourt + 6, _oz + 50),
+    target: V3(_ox + 47, 26, _oz),
+  ),
+  WalkStation(
+    title: 'The holy house',
+    parts: ['house', 'porch'],
+    eye: V3(_ox + 70, innerCourt + 22, _oz + 32),
+    target: V3(_ox - 20, 72, _oz),
+  ),
+  WalkStation(
+    title: 'Before the doors',
+    parts: ['curtain', 'vine'],
+    eye: V3(_ox - 7, houseFloor + eyeHeight, _oz + 6),
+    target: V3(_ox - 25, 40, _oz),
+  ),
+  WalkStation(
+    title: 'The holy place',
+    parts: ['holyPlace', 'lampstand', 'table', 'incenseAltar'],
+    eye: V3(_ox - 33, houseFloor + eyeHeight, _oz + 3),
+    target: V3(_ox - 71, houseFloor + 6, _oz),
+  ),
+  WalkStation(
+    title: 'The veil',
+    parts: ['veil'],
+    eye: V3(_ox - 52, houseFloor + eyeHeight, _oz + 6),
+    target: V3(_ox - 71, houseFloor + 14, _oz - 2),
+  ),
+  WalkStation(
+    title: 'The holy of holies',
+    parts: ['holyOfHolies'],
+    eye: V3(_ox - 73, houseFloor + eyeHeight + 1, _oz + 8),
+    target: V3(_ox - 91, houseFloor + 12, _oz - 4),
+    intro: '"Nothing at all was in it" (Josephus, War 5.5.5).',
+  ),
+  WalkStation(
+    title: 'The tower of Antonia',
+    parts: ['antonia'],
+    eye: V3(-110, 46, -290),
+    target: V3(-195, 26, -440),
+  ),
+];
+
+/// Whether [p] is on the mount or above it.
+bool onMount(V3 p) => p.y > -1 && p.x.abs() < _px && p.z > _pzN && p.z < _pzS;
+
+/// Whether [p] is inside the holy house, past its doors.
+bool insideHouse(V3 p) {
+  final x = p.x - _ox, z = p.z - _oz;
+  return x > -91 &&
+      x < -31 &&
+      z.abs() < 10 &&
+      p.y > houseFloor &&
+      p.y < houseFloor + 60;
+}
+
+const _lampLight = V3(_ox - 51, houseFloor + 4, _oz + 6);
+
+final herodModel = HerodTempleModel._();
+
+class HerodTempleModel extends WalkModel {
+  HerodTempleModel._();
+
+  @override
+  String get id => 'herod';
+  @override
+  String get title => 'Herod’s temple';
+  @override
+  String get indexTitle => 'The temple of Herod';
+  @override
+  String get summary =>
+      'The temple of the gospels and Acts, from Josephus who served in it '
+      '(War 5.5; Antiquities 15.11): the mount and its cloisters, the '
+      'partition, the courts and gates, the holy house, and Antonia.';
+  @override
+  List<WalkPart> get parts => herodParts;
+  @override
+  List<WalkStation> get stations => herodStations;
+  @override
+  List<WalkLayer> get layers => HerodLayer.values;
+  @override
+  double get extent => 750;
+  @override
+  double get ceiling => 500;
+  @override
+  Mesh buildMesh() => buildHerodMesh(this);
+
+  @override
+  RenderOptions view(
+    V3 eye,
+    int hidden, {
+    int? highlightPart,
+    bool night = false,
+  }) {
+    var mask = hidden;
+    final inside = insideHouse(eye);
+    var backdrop = 0;
+    var hideIndoor = false;
+    if (onMount(eye)) mask |= HerodLayer.below.bit;
+    if (inside) {
+      for (final l in [
+        HerodLayer.mount,
+        HerodLayer.cloisters,
+        HerodLayer.antonia,
+        HerodLayer.courts,
+        HerodLayer.altar,
+        HerodLayer.house,
+      ]) {
+        mask |= l.bit;
+      }
+      backdrop = HerodLayer.within.bit;
+    } else {
+      hideIndoor = mask & HerodLayer.house.bit == 0;
+    }
+    return RenderOptions(
+      hiddenLayers: mask,
+      highlightPart: highlightPart,
+      lamp: inside ? _lampLight : null,
+      dark: night,
+      hideIndoor: hideIndoor,
+      backdropLayers: backdrop,
+    );
+  }
+
+  @override
+  String get about =>
+      'Scripture names the parts of this temple but measures few of them. '
+      'The measures are Josephus’s, a priest who served in it (Jewish '
+      'War 5.5; Antiquities 15.11). Where he is silent they come from the '
+      'Mishnah (Middot), written down later, or from the walls of the mount '
+      'that still stand. Each part says which.\n\n'
+      'Readings chosen:\n'
+      '• The mount is drawn as a rectangle the size of its remaining walls; '
+      'Josephus gives a furlong a side.\n'
+      '• The courts are the Mishnah’s size, with Josephus’s fifty-cubit '
+      'altar; the gates stand three on each side of the inner court and one '
+      'on each side of the women’s, as Antiquities and War together count '
+      'them.\n'
+      '• The holy house is a hundred cubits long, high and broad at the '
+      'front, sixty broad behind; its rooms sixty high within.\n'
+      '• The Corinthian gate may be the gate called Beautiful (Acts 3:2); '
+      'Luke does not say.\n\n'
+      'Tap a part to see its verses, its sources and what they leave open.';
+}
+
+// --- Building ---------------------------------------------------------------
+
+Mesh buildHerodMesh(WalkModel model) {
+  final b = MeshBuilder();
+  void part(String id, HerodLayer layer, void Function() build) {
+    b.scoped(() {
+      b.part = model.partIndex(id);
+      b.layer = layer.index;
+      build();
+    });
+  }
+
+  // The sanctuary is built about its own middle.
+  void inner(String id, HerodLayer layer, void Function() build) =>
+      part(id, layer, () {
+        b.origin = sanctuaryAt;
+        build();
+      });
+
+  _terrain(b);
+  part('courtGentiles', HerodLayer.ground, () => _paving(b));
+  inner('terrace', HerodLayer.courts, () => _terrace(b));
+  inner('courtWomen', HerodLayer.courts, () => _womenCourt(b));
+  inner('innerCourt', HerodLayer.courts, () => _innerCourtFloor(b));
+  inner('house', HerodLayer.house, () => _houseBase(b));
+  part('mount', HerodLayer.mount, () => _mountWalls(b));
+  part('southGates', HerodLayer.below, () => _southGates(b));
+  part('robinsonsArch', HerodLayer.below, () => _robinsonsArch(b));
+  part('cloisters', HerodLayer.cloisters, () => _cloisters(b));
+  part('solomonsPorch', HerodLayer.cloisters, () => _eastCloister(b));
+  part('royalStoa', HerodLayer.cloisters, () => _royalStoa(b));
+  part('pinnacle', HerodLayer.cloisters, () => _pinnacle(b));
+  part('antonia', HerodLayer.antonia, () => _antonia(b));
+  inner('soreg', HerodLayer.courts, () => _soreg(b));
+  inner('courtWomen', HerodLayer.courts, () => _womenWalls(b));
+  inner('innerCourt', HerodLayer.courts, () => _innerWalls(b));
+  inner('gates', HerodLayer.courts, () => _gates(b));
+  inner('corinthianGate', HerodLayer.courts, () => _corinthianGate(b));
+  inner('altar', HerodLayer.altar, () => _altar(b));
+  inner('house', HerodLayer.house, () => _house(b));
+  inner('porch', HerodLayer.house, () => _porch(b));
+  inner('vine', HerodLayer.house, () => _vine(b));
+  inner('curtain', HerodLayer.house, () => _curtain(b));
+  b.indoor = true;
+  inner('holyPlace', HerodLayer.within, () => _holyPlace(b));
+  inner('holyOfHolies', HerodLayer.within, () => _holyOfHolies(b));
+  inner('lampstand', HerodLayer.vessels, () {
+    HolyVessels.lampstand(b, const V3(-50, houseFloor, 6));
+  });
+  inner('table', HerodLayer.vessels, () {
+    HolyVessels.table(b, const V3(-50, houseFloor, -6));
+  });
+  inner('incenseAltar', HerodLayer.vessels, () {
+    HolyVessels.incenseAltar(b, const V3(-66, houseFloor, 0));
+  });
+  inner('veil', HerodLayer.vessels, () => _veil(b));
+  return b.build();
+}
+
+const _white = 0xFFF7F3EA;
+
+void _terrain(MeshBuilder b) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..layer = HerodLayer.ground.index
+      ..tex = Tex.rock
+      ..color = 0xFFE8DCC4;
+    for (var i = 0; i < 8; i++) {
+      for (var j = 0; j < 8; j++) {
+        final x0 = -800.0 + i * 200, z0 = -800.0 + j * 200;
+        final near = (i >= 2 && i <= 5) && (j >= 2 && j <= 5);
+        final n = near ? 6 : 2;
+        b.grid(
+          V3(x0, _ground, z0),
+          const V3(0, 0, 200),
+          const V3(200, 0, 0),
+          n,
+          n,
+          normal: V3.up,
+        );
+      }
+    }
+  });
+}
+
+void _paving(MeshBuilder b) {
+  b
+    ..ground = true
+    ..tex = Tex.paving
+    ..color = 0xFFF2ECE0;
+  b.rect(
+    V3.up,
+    const V3(-_px + _pw, 0, _pzN + _pw),
+    const V3(_px - _pw, 0, _pzS - _pw),
+    cell: 22,
+  );
+}
+
+// --- The sanctuary's levels (local to the house's front) ---------------------
+
+// The courts within their walls: the inner court x −111…94, the women's
+// court x 100…235, both z −67.5…67.5; walls six thick round them.
+const _innerW = -111.0, _innerE = 94.0, _womenE = 235.0, _half = 67.5;
+const _wall = 6.0;
+const _chelHalf = _half + _wall + 10, _chelW = _innerW - _wall - 10;
+const _chelE = _womenE + _wall + 10;
+const _steps = 14;
+
+void _terrace(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = _white
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(_chelW, terrace, -_chelHalf),
+    const V3(_chelE, terrace, _chelHalf),
+    cell: 12,
+  );
+  b
+    ..ground = false
+    ..tex = Tex.ashlar;
+  // Fourteen steps up all round (War 5.5.2).
+  const outW = _chelW - _steps, outE = _chelE + _steps;
+  const midX = (outW + outE) / 2, width = outE - outW;
+  for (final s in [-1.0, 1.0]) {
+    stairs(
+      b,
+      V3(midX, 0, s * (_chelHalf + _steps)),
+      V3(0, 0, -s),
+      width,
+      _steps,
+    );
+  }
+  stairs(
+    b,
+    const V3(outW, 0, 0),
+    const V3(1, 0, 0),
+    _chelHalf * 2,
+    _steps,
+    sides: false,
+  );
+  stairs(
+    b,
+    const V3(outE, 0, 0),
+    const V3(-1, 0, 0),
+    _chelHalf * 2,
+    _steps,
+    sides: false,
+  );
+}
+
+void _womenCourt(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = _white
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(_innerE + _wall, womenCourt, -_half),
+    const V3(_womenE, womenCourt, _half),
+    cell: 10,
+  );
+}
+
+void _innerCourtFloor(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = _white
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(_innerW, innerCourt, -_half),
+    const V3(_innerE, innerCourt, _half),
+    cell: 10,
+  );
+}
+
+/// The house's base, twelve steps up from the court (War 5.5.4).
+void _houseBase(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  b.scoped(() {
+    b.ground = true;
+    b.rect(
+      V3.up,
+      const V3(-31, houseFloor, -50),
+      const V3(0, houseFloor, 50),
+      cell: 8,
+    );
+    b.rect(
+      V3.up,
+      const V3(-100, houseFloor, -30),
+      const V3(-31, houseFloor, 30),
+      cell: 8,
+    );
+  });
+  b.tex = Tex.ashlar;
+  for (final s in [-1.0, 1.0]) {
+    b.rect(
+      const V3(1, 0, 0),
+      V3(0, innerCourt, s < 0 ? -50 : 25),
+      V3(0, houseFloor, s < 0 ? -25 : 50),
+    );
+    b.rect(V3(0, 0, s), V3(-31, innerCourt, s * 50), V3(0, houseFloor, s * 50));
+    b.rect(
+      V3(0, 0, s),
+      V3(-100, innerCourt, s * 30),
+      V3(-31, houseFloor, s * 30),
+    );
+    b.rect(
+      const V3(-1, 0, 0),
+      V3(-31, innerCourt, s < 0 ? -50 : 30),
+      V3(-31, houseFloor, s < 0 ? -30 : 50),
+    );
+  }
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-100, innerCourt, -30),
+    const V3(-100, houseFloor, 30),
+  );
+  stairs(b, const V3(12, innerCourt, 0), const V3(-1, 0, 0), 50, 12);
+}
+
+// --- The mount ----------------------------------------------------------------
+
+void _mountWalls(MeshBuilder b) {
+  void wallBlock(
+    V3 min,
+    V3 max, {
+    required String outer,
+    Map<String, double> from = const {},
+    Set<String> open = const {},
+    Map<String, List<(V3, V3)>> holes = const {},
+  }) {
+    b.scoped(() {
+      // The outside in the drafted stones of the walls that remain.
+      b
+        ..tex = Tex.herodian
+        ..color = 0xFFF1E9DA;
+      block(
+        b,
+        min,
+        max,
+        from: {outer: _ground, ...from},
+        open: {
+          ...open,
+          for (final f in ['+x', '-x', '+z', '-z'])
+            if (f != outer) f,
+          'top',
+        },
+        holes: holes,
+        cell: 10,
+      );
+      b
+        ..tex = Tex.ashlar
+        ..color = _white;
+      block(
+        b,
+        min,
+        max,
+        from: {
+          for (final f in ['+x', '-x', '+z', '-z']) f: 0,
+          ...from,
+        },
+        open: {...open, outer},
+        holes: holes,
+        cell: 10,
+      );
+    });
+  }
+
+  // North, two runs: behind Antonia it stops at the cloister's roof and
+  // its face is hidden by the rock.
+  wallBlock(
+    const V3(-_px, _ground, _pzN),
+    const V3(-115, _roofTop, _pzN + _pw),
+    outer: '-z',
+    open: {'-z', '+x'},
+    from: {'-x': _ground},
+  );
+  wallBlock(
+    const V3(-115, _ground, _pzN),
+    const V3(_px, _parapet, _pzN + _pw),
+    outer: '-z',
+    from: {'+x': _ground, '-x': _roofTop},
+  );
+  // West and east, in runs by the height of what stands against them.
+  for (final s in [-1.0, 1.0]) {
+    final x0 = s < 0 ? -_px : _px - _pw, x1 = s < 0 ? -_px + _pw : _px;
+    final outer = s < 0 ? '-x' : '+x';
+    const runs = [
+      (_pzN + _pw, 397.7, _parapet),
+      (397.7, 415.1, 32.0),
+      (415.1, 444.1, 61.0),
+      (444.1, _pzS - _pw, 32.0),
+    ];
+    for (var i = 0; i < runs.length; i++) {
+      final (z0, z1, top) = runs[i];
+      final before = i == 0 ? null : runs[i - 1].$3;
+      final after = i == runs.length - 1 ? null : runs[i + 1].$3;
+      final robinson = s < 0 && i == 2;
+      wallBlock(
+        V3(x0, _ground, z0),
+        V3(x1, top, z1),
+        outer: outer,
+        open: {
+          if (before == null || before >= top) '-z',
+          if (after == null || after >= top) '+z',
+        },
+        from: {'-z': ?before, '+z': ?after},
+        holes: robinson
+            ? {
+                '-x': [(const V3(-_px, 0, 420), const V3(-_px, 14, 440))],
+                '+x': [
+                  (const V3(-_px + _pw, 0, 420), const V3(-_px + _pw, 14, 440)),
+                ],
+              }
+            : const {},
+      );
+    }
+  }
+  // South: the back of the royal cloister, its ends the mount's corners.
+  b.scoped(() {
+    b
+      ..tex = Tex.herodian
+      ..color = 0xFFF1E9DA;
+    b.rect(
+      const V3(0, 0, 1),
+      const V3(-_px, _ground, _pzS),
+      const V3(_px, 32, _pzS),
+      cell: 10,
+      holes: _southGateHoles,
+      depth: 8,
+      back: (a, du, dv) => b.scoped(() {
+        b
+          ..tex = Tex.solid
+          ..color = 0xFF2A241C;
+        b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
+      }),
+    );
+    for (final s in [-1.0, 1.0]) {
+      b.rect(
+        V3(s, 0, 0),
+        V3(s * _px, _ground, _pzS - _pw),
+        V3(s * _px, 32, _pzS),
+        cell: 10,
+      );
+    }
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    b.rect(
+      const V3(0, 0, -1),
+      const V3(-_px + _pw, 0, _pzS - _pw),
+      const V3(_px - _pw, _aisleRoof, _pzS - _pw),
+      cell: 10,
+    );
+    b.rect(
+      const V3(0, 0, -1),
+      const V3(-_px + _pw, _aisleRoof + 1.5, _pzS - _pw),
+      const V3(_px - _pw, 32, _pzS - _pw),
+      cell: 10,
+    );
+    b.rect(
+      V3.up,
+      const V3(-_px, 32, _pzS - _pw),
+      const V3(268, 32, _pzS),
+      cell: 10,
+    );
+  });
+}
+
+/// The double gate and the triple gate in the south wall.
+const _southGateHoles = <(V3, V3)>[
+  (V3(-110, -40, _pzS), V3(-103, -30, _pzS)),
+  (V3(-97, -40, _pzS), V3(-90, -30, _pzS)),
+  (V3(66, -40, _pzS), V3(72, -30, _pzS)),
+  (V3(77, -40, _pzS), V3(83, -30, _pzS)),
+  (V3(88, -40, _pzS), V3(94, -30, _pzS)),
+];
+
+void _southGates(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  // The broad steps before the double gate, and before the triple.
+  stairs(b, const V3(-100, _ground, _pzS + 10), const V3(0, 0, -1), 140, 10);
+  stairs(b, const V3(80, _ground, _pzS + 10), const V3(0, 0, -1), 50, 10);
+}
+
+void _robinsonsArch(MeshBuilder b) {
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFF1E9DA;
+  // The span from the wall to its pier, open beneath.
+  block(b, const V3(-310, -7, 420), const V3(-_px, 0, 440), open: {'+x'});
+  b.rect(const V3(0, -1, 0), const V3(-310, -7, 420), const V3(-_px, -7, 440));
+  block(b, const V3(-322, _ground, 418), const V3(-310, 0, 442));
+  // And the flight down to the street, southward.
+  stairs(b, const V3(-316, _ground, 532), const V3(0, 0, -1), 12, 90);
+}
+
+// --- The cloisters -------------------------------------------------------------
+
+/// A pillar of the cloisters: one stone of white marble (War 5.5.2).
+void _column(MeshBuilder b, V3 foot, double height, double r) {
+  b.scoped(() {
+    b
+      ..tex = Tex.marble
+      ..color = TempleColor.white
+      ..maxSegments = 8;
+    b.box(
+      foot + V3(-r * 1.3, 0, -r * 1.3),
+      foot + V3(r * 1.3, .8, r * 1.3),
+      open: {'bottom'},
+      cell: 9,
+    );
+    b.cylinder(
+      foot + const V3(0, .8, 0),
+      foot + V3(0, height - 1.2, 0),
+      r,
+      segments: 8,
+      caps: false,
+      piece: 9,
+    );
+    b.box(
+      foot + V3(-r * 1.4, height - 1.2, -r * 1.4),
+      foot + V3(r * 1.4, height, r * 1.4),
+      open: {'bottom'},
+      cell: 9,
+    );
+  });
+}
+
+/// A double cloister thirty cubits broad (War 5.5.2) against the wall
+/// whose inner face runs from [a] to [c] at the court's level, the court
+/// lying toward [inward].
+void _doubleCloister(
+  MeshBuilder b,
+  V3 a,
+  V3 c,
+  V3 inward, {
+  double? from,
+  double? to,
+}) {
+  final along = (c - a).unit, length = (c - a).length;
+  for (var d = 7.0; d < length; d += 14) {
+    for (final out in [15.0, 30.0]) {
+      _column(b, a + along * d + inward * out, _roofLow, 1.25);
+    }
+  }
+  // The roof of cedar: coffered beneath, flat above, its edge to the court.
+  final edge = a + inward * 31.5, edgeEnd = c + inward * 31.5;
+  V3 lo(V3 p, V3 q) => V3(math.min(p.x, q.x), p.y, math.min(p.z, q.z));
+  V3 hi(V3 p, V3 q) => V3(math.max(p.x, q.x), p.y, math.max(p.z, q.z));
+  b.scoped(() {
+    b
+      ..tex = Tex.coffer
+      ..color = TempleColor.white;
+    b.rect(
+      const V3(0, -1, 0),
+      lo(a, edgeEnd) + const V3(0, _roofLow, 0),
+      hi(a, edgeEnd) + const V3(0, _roofLow, 0),
+      cell: 14,
+    );
+    b
+      ..tex = Tex.wood
+      ..color = 0xFFD9C7A8;
+    b.rect(
+      V3.up,
+      lo(a, edgeEnd) + const V3(0, _roofTop, 0),
+      hi(a, edgeEnd) + const V3(0, _roofTop, 0),
+      cell: 14,
+    );
+    final s = from ?? 0, e = to ?? length;
+    b.rect(
+      inward,
+      lo(edge + along * s, edge + along * e) + const V3(0, _roofLow, 0),
+      hi(edge + along * s, edge + along * e) + const V3(0, _roofTop, 0),
+      cell: 14,
+    );
+  });
+}
+
+void _cloisters(MeshBuilder b) {
+  // North, the whole breadth; its edge leaves the corners to the others.
+  _doubleCloister(
+    b,
+    const V3(-_px + _pw, 0, _pzN + _pw),
+    const V3(_px - _pw, 0, _pzN + _pw),
+    const V3(0, 0, 1),
+    from: 31.5,
+    to: 2 * (_px - _pw) - 31.5,
+  );
+  // West, from the north cloister to the royal cloister.
+  _doubleCloister(
+    b,
+    const V3(-_px + _pw, 0, _pzN + _pw + 31.5),
+    const V3(-_px + _pw, 0, _row1 - 1.5),
+    const V3(1, 0, 0),
+  );
+}
+
+void _eastCloister(MeshBuilder b) {
+  _doubleCloister(
+    b,
+    const V3(_px - _pw, 0, _pzN + _pw + 31.5),
+    const V3(_px - _pw, 0, _row1 - 1.5),
+    const V3(-1, 0, 0),
+  );
+}
+
+/// The royal cloister's 162 pillars: rows of 41, 40, 41 and 40 from the
+/// court to the wall.
+List<V3> royalStoaColumns() {
+  const span = 2 * (_px - _pw);
+  final out = <V3>[];
+  for (final (z, n) in const [
+    (_row1, 41),
+    (_row2, 40),
+    (_row3, 41),
+    (_row4, 40),
+  ]) {
+    for (var i = 0; i < n; i++) {
+      out.add(V3(-_px + _pw + (i + .5) * span / n, 0, z));
+    }
+  }
+  return out;
+}
+
+void _royalStoa(MeshBuilder b) {
+  for (final p in royalStoaColumns()) {
+    _column(b, p, _columnTop, 1.55);
+  }
+  const x0 = -_px + _pw, x1 = _px - _pw;
+  // The walls over the pillars: over the front row to the side walk's
+  // roof, over the middle rows to the middle walk's.
+  List<(V3, V3)> clerestory(double z) => [
+    for (var x = x0 + 10; x < x1 - 8; x += 14) (V3(x, 37, z), V3(x + 4, 52, z)),
+  ];
+  void lattice(V3 a, V3 du, V3 dv, V3 n) => b.scoped(() {
+    b
+      ..tex = Tex.lattice
+      ..color = TempleColor.white;
+    b.quad(a + dv, a + du + dv, a + du, a, normal: n);
+  });
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  const t = 1.5, top1 = _aisleRoof + 1.5, top2 = _naveRoof + 1.5;
+  // The front row's wall.
+  block(
+    b,
+    const V3(x0, _columnTop, _row1 - t),
+    const V3(x1, top1, _row1 + t),
+    open: {'top', '-x', '+x'},
+    cell: 10,
+  );
+  // The middle rows' walls: below the side roofs within, above them
+  // without, with the windows of the middle walk.
+  block(
+    b,
+    const V3(x0, _columnTop, _row2 - t),
+    const V3(x1, top2, _row2 + t),
+    open: {'top', '-x', '+x', '-z'},
+    cell: 10,
+  );
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(x0, _columnTop, _row2 - t),
+    const V3(x1, _aisleRoof, _row2 - t),
+    cell: 10,
+  );
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(x0, top1, _row2 - t),
+    const V3(x1, top2, _row2 - t),
+    cell: 10,
+    holes: clerestory(_row2 - t),
+    depth: 1.5,
+    back: (a, du, dv) => lattice(a, du, dv, const V3(0, 0, -1)),
+  );
+  block(
+    b,
+    const V3(x0, _columnTop, _row3 - t),
+    const V3(x1, top2, _row3 + t),
+    open: {'top', '-x', '+x', '+z'},
+    cell: 10,
+  );
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(x0, _columnTop, _row3 + t),
+    const V3(x1, _aisleRoof, _row3 + t),
+    cell: 10,
+  );
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(x0, top1, _row3 + t),
+    const V3(x1, top2, _row3 + t),
+    cell: 10,
+    holes: clerestory(_row3 + t),
+    depth: 1.5,
+    back: (a, du, dv) => lattice(a, du, dv, const V3(0, 0, 1)),
+  );
+  // The undersides of the walls between the pillars.
+  for (final z in [_row1, _row2, _row3]) {
+    b.rect(
+      const V3(0, -1, 0),
+      V3(x0, _columnTop, z - t),
+      V3(x1, _columnTop, z + t),
+      cell: 10,
+    );
+  }
+  // Roofs: coffered beneath (Antiquities 15.11.5), flat above.
+  void roof(double z0, double z1, double under, double over) {
+    b.scoped(() {
+      b
+        ..tex = Tex.coffer
+        ..color = TempleColor.white;
+      b.rect(
+        const V3(0, -1, 0),
+        V3(x0, under, z0),
+        V3(x1, under, z1),
+        cell: 14,
+      );
+      b
+        ..tex = Tex.wood
+        ..color = 0xFFD9C7A8;
+      b.rect(V3.up, V3(x0, over, z0), V3(x1, over, z1), cell: 14);
+    });
+  }
+
+  roof(_row1 + t, _row2 - t, _aisleRoof, top1);
+  roof(_row2 + t, _row3 - t, _naveRoof, top2);
+  roof(_row3 + t, _pzS - _pw, _aisleRoof, top1);
+  // Over the walls' tops at the side roofs.
+  b.rect(
+    V3.up,
+    const V3(x0, top1, _row1 - t),
+    const V3(x1, top1, _row1 + t),
+    cell: 14,
+  );
+  for (final z in [_row2, _row3]) {
+    b.rect(V3.up, V3(x0, top2, z - t), V3(x1, top2, z + t), cell: 14);
+  }
+}
+
+void _pinnacle(MeshBuilder b) {
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFF1E9DA;
+  const lo = V3(268, 32, 448), hi = V3(_px, 72, _pzS);
+  block(b, lo, hi, from: {'-x': 30.5, '-z': 30.5}, cell: 8);
+  // Its battlements.
+  for (var i = 0; i < 4; i++) {
+    final x = 268 + i * 4.6;
+    b.box(V3(x, 72, _pzS - 1.5), V3(x + 2.4, 74, _pzS), open: {'bottom'});
+    b.box(
+      V3(_px - 1.5, 72, 448 + i * 4.6),
+      V3(_px, 74, 450.4 + i * 4.6),
+      open: {'bottom'},
+    );
+  }
+}
+
+// --- Antonia ---------------------------------------------------------------------
+
+void _antonia(MeshBuilder b) {
+  const x0 = -_px, x1 = -115.0, z0 = -545.0, z1 = _pzN;
+  // The rock, fifty cubits (War 5.5.8): from the ground to the court.
+  b.scoped(() {
+    b
+      ..layer = HerodLayer.below.index
+      ..tex = Tex.rock
+      ..color = 0xFFD8C8A8;
+    block(
+      b,
+      const V3(x0, _ground, z0),
+      const V3(x1, 0, z1),
+      open: {'+z', 'top'},
+      cell: 12,
+    );
+  });
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  block(
+    b,
+    const V3(x0, 0, z0),
+    const V3(x1, 40, z1),
+    from: {'+z': _roofTop},
+    holes: {
+      '+z': [(const V3(-200, _roofTop, z1), const V3(-190, 36, z1))],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF2A241C;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
+    }),
+    cell: 10,
+  );
+  // Four towers, the south-east one seventy cubits.
+  for (final (x, z, h) in const [
+    (x0, z0, 50.0),
+    (x1 - 16, z0, 50.0),
+    (x0, z1 - 16, 50.0),
+    (x1 - 16, z1 - 16, 70.0),
+  ]) {
+    block(b, V3(x, 40, z), V3(x + 16, h, z + 16), cell: 8);
+  }
+  // The stairs down from the north cloister's roof into the court (Acts
+  // 21:35, 40).
+  stairs(
+    b,
+    const V3(-195, 0, _pzN + _pw + 31.5 + 54),
+    const V3(0, 0, -1),
+    8,
+    54,
+  );
+}
+
+// --- The partition and the courts' walls --------------------------------------
+
+/// The gates through the inner courts' north and south walls: three of the
+/// inner court's and one of the women's on each side.
+const _sideGates = [-80.0, -40.0, 0.0, 167.0];
+
+void _soreg(MeshBuilder b) {
+  const h = 3.0, t = .8;
+  const z = _chelHalf + _steps + 3, xw = _chelW - _steps - 3;
+  const xe = _chelE + _steps + 3;
+  const gap = 6.0;
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  final stelae = <(V3, V3)>[];
+  // North and south, broken before each gate.
+  for (final s in [-1.0, 1.0]) {
+    final zs = s < 0 ? -z - t : z;
+    var x = xw;
+    for (final g in [..._sideGates, xe + gap]) {
+      final end = g - gap;
+      if (end > x) {
+        block(b, V3(x, 0, zs), V3(end, h, zs + t), cell: 8);
+        stelae.add((V3(end - 1.2, 0, zs), V3(0, 0, s)));
+        if (x > xw) stelae.add((V3(x + 1.2, 0, zs), V3(0, 0, s)));
+      }
+      x = g + gap;
+    }
+  }
+  // West whole, east broken before its gate.
+  block(b, const V3(xw - t, 0, -z - t), const V3(xw, h, z + t), cell: 8);
+  for (final (z0, z1) in const [(-z, -gap), (gap, z)]) {
+    block(b, V3(xe, 0, z0), V3(xe + t, h, z1), cell: 8);
+  }
+  stelae.add((const V3(xe, 0, -gap - 1.2), const V3(1, 0, 0)));
+  stelae.add((const V3(xe, 0, gap + 1.2), const V3(1, 0, 0)));
+  // Pillars along it, every forty cubits, and by every opening, with the
+  // warning toward the outer court.
+  for (var x = xw + 20; x < xe - 20; x += 40) {
+    if (_sideGates.any((g) => (x - g).abs() < 14)) continue;
+    stelae.add((V3(x, 0, -z - t), const V3(0, 0, -1)));
+    stelae.add((V3(x, 0, z), const V3(0, 0, 1)));
+  }
+  for (final (at, out) in stelae) {
+    _stele(b, at, out);
+  }
+}
+
+/// A pillar on the partition bearing the warning (War 5.5.2).
+void _stele(MeshBuilder b, V3 at, V3 out) {
+  final across = out.cross(V3.up);
+  final c = at + out * .4;
+  final lo = c - across * .8 - out * .5, hi = c + across * .8 + out * .5;
+  final min = V3(math.min(lo.x, hi.x), 0, math.min(lo.z, hi.z));
+  final max = V3(math.max(lo.x, hi.x), 5.5, math.max(lo.z, hi.z));
+  final face = switch ((out.x, out.z)) {
+    (1, 0) => '+x',
+    (-1, 0) => '-x',
+    (0, 1) => '+z',
+    _ => '-z',
+  };
+  final p = out.x != 0
+      ? (out.x > 0 ? max.x : min.x)
+      : (out.z > 0 ? max.z : min.z);
+  V3 onFace(double u, double y) =>
+      out.x != 0 ? V3(p, y, c.z + u) : V3(c.x + u, y, p);
+  block(
+    b,
+    min,
+    max,
+    cell: 6,
+    holes: {
+      face: [(onFace(-.7, 1.6), onFace(.7, 5.2))],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.inscription
+        ..color = TempleColor.white;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: out);
+    }),
+  );
+}
+
+/// A run of court wall in plan [min]–[max], its faces starting at [from]
+/// (the court or terrace before each), [top] high.
+void _courtWall(
+  V3 min,
+  V3 max,
+  MeshBuilder b,
+  double top,
+  Map<String, double> from, {
+  Set<String> open = const {},
+}) {
+  b.scoped(() {
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    block(
+      b,
+      V3(min.x, 0, min.z),
+      V3(max.x, top, max.z),
+      from: from,
+      open: open,
+      cell: 8,
+    );
+  });
+}
+
+/// Runs of wall along x at [z0]…[z1], from [x0] to [x1], broken by gates
+/// thirty wide at [gates].
+void _wallAlongX(
+  MeshBuilder b,
+  double x0,
+  double x1,
+  double z0,
+  double z1,
+  double top,
+  Map<String, double> from,
+  List<double> gates, {
+  Set<String> openEnds = const {},
+}) {
+  var x = x0;
+  final cuts = [...gates.where((g) => g > x0 && g < x1), x1 + 15];
+  for (var i = 0; i < cuts.length; i++) {
+    final end = math.min(cuts[i] - 15, x1);
+    if (end > x) {
+      _courtWall(
+        V3(x, 0, z0),
+        V3(end, 0, z1),
+        b,
+        top,
+        from,
+        open: {
+          if (x > x0 || openEnds.contains('-x')) '-x',
+          if (end < x1 || openEnds.contains('+x')) '+x',
+        },
+      );
+    }
+    x = cuts[i] + 15;
+  }
+}
+
+const _innerTop = innerCourt + 25, _womenTop = womenCourt + 25;
+
+void _innerWalls(MeshBuilder b) {
+  for (final s in [-1.0, 1.0]) {
+    final zIn = s * _half, zOut = s * (_half + _wall);
+    final outer = s < 0 ? '-z' : '+z', inner = s < 0 ? '+z' : '-z';
+    _wallAlongX(
+      b,
+      _innerW - _wall,
+      _innerE + _wall,
+      math.min(zIn, zOut),
+      math.max(zIn, zOut),
+      _innerTop,
+      {outer: terrace, inner: innerCourt, '-x': terrace, '+x': _womenTop},
+      _sideGates,
+    );
+  }
+  // West, whole.
+  _courtWall(
+    const V3(_innerW - _wall, 0, -_half),
+    const V3(_innerW, 0, _half),
+    b,
+    _innerTop,
+    {'-x': terrace, '+x': innerCourt},
+    open: {'-z', '+z'},
+  );
+  // East, either side of the Corinthian gate, the women's court before it.
+  for (final (z0, z1) in const [(-_half, -20.0), (20.0, _half)]) {
+    _courtWall(
+      V3(_innerE, 0, z0),
+      V3(_innerE + _wall, 0, z1),
+      b,
+      _innerTop,
+      {'-x': innerCourt, '+x': womenCourt},
+      open: {'-z', '+z'},
+    );
+  }
+}
+
+void _womenWalls(MeshBuilder b) {
+  for (final s in [-1.0, 1.0]) {
+    final zIn = s * _half, zOut = s * (_half + _wall);
+    final outer = s < 0 ? '-z' : '+z', inner = s < 0 ? '+z' : '-z';
+    _wallAlongX(
+      b,
+      _innerE + _wall,
+      _womenE + _wall,
+      math.min(zIn, zOut),
+      math.max(zIn, zOut),
+      _womenTop,
+      {outer: terrace, inner: womenCourt, '+x': terrace},
+      _sideGates,
+      openEnds: {'-x'},
+    );
+  }
+  for (final (z0, z1) in const [(-_half, -15.0), (15.0, _half)]) {
+    _courtWall(
+      V3(_womenE, 0, z0),
+      V3(_womenE + _wall, 0, z1),
+      b,
+      _womenTop,
+      {'+x': terrace, '-x': womenCourt},
+      open: {'-z', '+z'},
+    );
+  }
+}
+
+/// A gate house thirty cubits along its wall and twenty through, built as
+/// for the south wall: the wall from z 0 (the court's side) to 6, the
+/// court toward −z. Doors thirty high and fifteen broad (War 5.5.3), open.
+void _gatehouse(
+  MeshBuilder b, {
+  required double courtY,
+  required double wallTop,
+}) {
+  const hw = 15.0, inner = -8.0, outer = 12.0, half = 7.5;
+  const out = terrace, sill = terrace + 2.5, doorTop = sill + 30;
+  final top = courtY + 40;
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(-hw, out, outer),
+    V3(hw, top, outer),
+    cell: 8,
+    holes: [(const V3(-half, sill, outer), const V3(half, doorTop, outer))],
+    depth: 0,
+    through: true,
+  );
+  b.rect(
+    const V3(0, 0, -1),
+    V3(-hw, courtY, inner),
+    V3(hw, top, inner),
+    cell: 8,
+    holes: [(V3(-half, courtY, inner), const V3(half, doorTop, inner))],
+    depth: 0,
+    through: true,
+  );
+  for (final s in [-1.0, 1.0]) {
+    final n = V3(s, 0, 0);
+    b.rect(n, V3(s * hw, out, _wall), V3(s * hw, top, outer), cell: 8);
+    b.rect(n, V3(s * hw, courtY, inner), V3(s * hw, top, 0), cell: 8);
+    b.rect(n, V3(s * hw, wallTop, 0), V3(s * hw, top, _wall), cell: 8);
+    // The way through.
+    b.rect(
+      -n,
+      V3(s * half, sill, inner),
+      V3(s * half, doorTop, outer),
+      cell: 8,
+    );
+  }
+  b.rect(V3.up, V3(-hw, top, inner), V3(hw, top, outer), cell: 8);
+  b.rect(
+    const V3(0, -1, 0),
+    const V3(-half, doorTop, inner),
+    const V3(half, doorTop, outer),
+    cell: 8,
+  );
+  if (courtY > sill) {
+    final count = ((courtY - sill) / .5).round();
+    stairs(
+      b,
+      const V3(0, sill, outer),
+      const V3(0, 0, -1),
+      half * 2,
+      count,
+      run: (outer - inner) / count,
+      sides: false,
+    );
+  } else {
+    b.rect(
+      V3.up,
+      const V3(-half, sill, inner),
+      const V3(half, sill, outer),
+      cell: 8,
+    );
+  }
+  // Five steps up from the terrace (War 5.5.2).
+  stairs(
+    b,
+    const V3(0, out, outer + 4),
+    const V3(0, 0, -1),
+    half * 2 + 4,
+    5,
+    run: .8,
+  );
+  // Two doors plated with gold and silver, standing open.
+  b.scoped(() {
+    b
+      ..tex = Tex.bronzeDoor
+      ..color = 0xFFF0E2B6
+      ..doubleSided = true;
+    for (final s in [-1.0, 1.0]) {
+      final hinge = V3(s * half, sill, outer - 1);
+      final leaf = V3(-s * .34, 0, -.94) * half;
+      b.quad(
+        hinge + const V3(0, 30, 0),
+        hinge + leaf + const V3(0, 30, 0),
+        hinge + leaf,
+        hinge,
+      );
+    }
+  });
+}
+
+void _gates(MeshBuilder b) {
+  // [b.origin] is the sanctuary's; each gate house is set and turned on it.
+  final o = b.origin;
+  for (final x in _sideGates) {
+    final women = x > _innerE;
+    final courtY = women ? womenCourt : innerCourt;
+    final wallTop = women ? _womenTop : _innerTop;
+    b.scoped(() {
+      b.origin = o + V3(x, 0, _half);
+      _gatehouse(b, courtY: courtY, wallTop: wallTop);
+    });
+    b.scoped(() {
+      b
+        ..origin = o + V3(x, 0, -_half)
+        ..turns = 2;
+      _gatehouse(b, courtY: courtY, wallTop: wallTop);
+    });
+  }
+  // The women's court's great gate on the east.
+  b.scoped(() {
+    b
+      ..origin = o + const V3(_womenE, 0, 0)
+      ..turns = 3;
+    _gatehouse(b, courtY: womenCourt, wallTop: _womenTop);
+  });
+}
+
+void _corinthianGate(MeshBuilder b) {
+  const x0 = _innerE - 6, x1 = _innerE + _wall, hz = 20.0, door = 10.0;
+  const top = innerCourt + 50, doorTop = innerCourt + 40;
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  final way = [(const V3(x1, innerCourt, -door), const V3(x1, doorTop, door))];
+  block(
+    b,
+    const V3(x0, 0, -hz),
+    const V3(x1, top, hz),
+    from: {'+x': womenCourt, '-x': innerCourt},
+    open: {'-z', '+z'},
+    holes: {
+      '+x': way,
+      '-x': [(const V3(x0, innerCourt, -door), const V3(x0, doorTop, door))],
+    },
+    cell: 8,
+  );
+  // Its sides: within the inner court, and above the wall it stands in.
+  for (final s in [-1.0, 1.0]) {
+    final n = V3(0, 0, s);
+    b.rect(n, V3(x0, innerCourt, s * hz), V3(_innerE, top, s * hz), cell: 8);
+    b.rect(n, V3(_innerE, _innerTop, s * hz), V3(x1, top, s * hz), cell: 8);
+  }
+  // Fifteen steps up from the women's court (War 5.5.3).
+  stairs(b, const V3(x1 + 15, womenCourt, 0), const V3(-1, 0, 0), 30, 15);
+  // Its doors of Corinthian bronze, forty cubits high, standing open.
+  b.scoped(() {
+    b
+      ..tex = Tex.bronzeDoor
+      ..color = 0xFFD49A5A
+      ..doubleSided = true;
+    for (final s in [-1.0, 1.0]) {
+      final hinge = V3(x1 - 1, innerCourt, s * door);
+      final leaf = V3(-.94, 0, -s * .34) * door;
+      b.quad(
+        hinge + const V3(0, 40, 0),
+        hinge + leaf + const V3(0, 40, 0),
+        hinge + leaf,
+        hinge,
+      );
+    }
+  });
+}
+
+// --- The altar ---------------------------------------------------------------------
+
+void _altar(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFEAE2D2;
+  // Fifty square and fifteen high, of unhewn stone (War 5.5.6).
+  block(
+    b,
+    const V3(22, innerCourt, -25),
+    const V3(72, innerCourt + 15, 25),
+    cell: 8,
+  );
+  for (final x in [22.0, 69.0]) {
+    for (final z in [-25.0, 22.0]) {
+      b.box(
+        V3(x, innerCourt + 15, z),
+        V3(x + 3, innerCourt + 17.5, z + 3),
+        open: {'bottom'},
+      );
+    }
+  }
+  // The gentle slope, on the south.
+  const top = innerCourt + 15, x0 = 39.0, x1 = 55.0, z0 = 25.0, z1 = 57.0;
+  final slope = const V3(0, z1 - z0, top - innerCourt).unit;
+  b.quad(
+    const V3(x0, top, z0),
+    const V3(x0, innerCourt, z1),
+    const V3(x1, innerCourt, z1),
+    const V3(x1, top, z0),
+    normal: slope,
+  );
+  b.tri(
+    const V3(x0, innerCourt, z0),
+    const V3(x0, innerCourt, z1),
+    const V3(x0, top, z0),
+    normal: const V3(-1, 0, 0),
+  );
+  b.tri(
+    const V3(x1, innerCourt, z0),
+    const V3(x1, top, z0),
+    const V3(x1, innerCourt, z1),
+    normal: const V3(1, 0, 0),
+  );
+  // The fire.
+  b.scoped(() {
+    b
+      ..emissive = true
+      ..tex = Tex.solid
+      ..color = TempleColor.ember;
+    final rnd = math.Random(9);
+    for (var i = 0; i < 18; i++) {
+      final at = V3(
+        47 + rnd.nextDouble() * 24 - 12,
+        top,
+        rnd.nextDouble() * 24 - 12,
+      );
+      b.cylinder(
+        at,
+        at + V3(0, 1 + rnd.nextDouble() * 1.4, 0),
+        .9,
+        r2: 0,
+        segments: 5,
+      );
+    }
+  });
+  // The low wall before it, a cubit high (War 5.5.6).
+  b.color = _white;
+  for (final (z0, z1) in const [(-_half, -4.0), (4.0, _half)]) {
+    b.box(
+      V3(83, innerCourt, z0),
+      V3(83.6, innerCourt + 1, z1),
+      open: {'bottom'},
+      cell: 8,
+    );
+  }
+}
+
+// --- The holy house ---------------------------------------------------------------
+
+const _frontTop = houseFloor + 100, _lowerTop = houseFloor + 60;
+
+void _house(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFFBF8F1;
+  // The porch's block: a hundred broad and a hundred high (War 5.5.4).
+  for (final s in [-1.0, 1.0]) {
+    b.rect(
+      V3(0, 0, s),
+      V3(-31, houseFloor, s * 50),
+      V3(0, _frontTop, s * 50),
+      cell: 8,
+    );
+    // Its back, beside the narrower house behind.
+    b.rect(
+      const V3(-1, 0, 0),
+      V3(-31, houseFloor, s < 0 ? -50 : 30),
+      V3(-31, _lowerTop, s < 0 ? -30 : 50),
+      cell: 8,
+    );
+    b.rect(
+      const V3(-1, 0, 0),
+      V3(-31, _lowerTop, s < 0 ? -50 : 16),
+      V3(-31, _frontTop, s < 0 ? -16 : 50),
+      cell: 8,
+    );
+    // The house behind: sixty broad below, its upper part narrower.
+    b.rect(
+      V3(0, 0, s),
+      V3(-100, houseFloor, s * 30),
+      V3(-31, _lowerTop, s * 30),
+      cell: 8,
+    );
+    b.rect(
+      V3(0, 0, s),
+      V3(-100, _lowerTop, s * 16),
+      V3(-31, _frontTop, s * 16),
+      cell: 8,
+    );
+    b.rect(
+      V3.up,
+      V3(-100, _lowerTop, s < 0 ? -30 : 16),
+      V3(-31, _lowerTop, s < 0 ? -16 : 30),
+      cell: 8,
+    );
+  }
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-100, houseFloor, -30),
+    const V3(-100, _lowerTop, 30),
+    cell: 8,
+  );
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-100, _lowerTop, -16),
+    const V3(-100, _frontTop, 16),
+    cell: 8,
+  );
+  b.rect(
+    V3.up,
+    const V3(-31, _frontTop, -50),
+    const V3(0, _frontTop, 50),
+    cell: 8,
+  );
+  b.rect(
+    V3.up,
+    const V3(-100, _frontTop, -16),
+    const V3(-31, _frontTop, 16),
+    cell: 8,
+  );
+  // The front, plated with gold (War 5.5.4, 6), its gate seventy high and
+  // twenty-five broad, without doors, through to the porch.
+  b
+    ..tex = Tex.goldPlates
+    ..color = TempleColor.white;
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(0, houseFloor, -50),
+    const V3(0, _frontTop, 50),
+    cell: 8,
+    holes: [
+      (const V3(0, houseFloor, -12.5), const V3(0, houseFloor + 70, 12.5)),
+    ],
+    depth: 5,
+    through: true,
+  );
+  // Spikes of gold on its top (5.5.6).
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.gold
+    ..maxSegments = 4;
+  for (var z = -49.0; z <= 49; z += 2) {
+    b.cylinder(
+      V3(-1, _frontTop, z),
+      V3(-1, _frontTop + 1.6, z),
+      .22,
+      r2: 0,
+      caps: false,
+    );
+  }
+  for (var x = -29.0; x <= -3; x += 2) {
+    for (final s in [-1.0, 1.0]) {
+      b.cylinder(
+        V3(x, _frontTop, s * 49),
+        V3(x, _frontTop + 1.6, s * 49),
+        .22,
+        r2: 0,
+        caps: false,
+      );
+    }
+  }
+}
+
+/// Within the porch: ninety high, fifty long and twenty through (War
+/// 5.5.4), gilded; the doors of the house in its back.
+void _porch(MeshBuilder b) {
+  const top = houseFloor + 90;
+  b
+    ..tex = Tex.goldPlates
+    ..color = 0xFFF4E2B0;
+  for (final s in [-1.0, 1.0]) {
+    b.rect(
+      V3(0, 0, -s),
+      V3(-25, houseFloor, s * 25),
+      V3(-5, top, s * 25),
+      cell: 8,
+    );
+  }
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-5, houseFloor, -25),
+    const V3(-5, top, 25),
+    cell: 8,
+    holes: [
+      (const V3(-5, houseFloor, -12.5), const V3(-5, houseFloor + 70, 12.5)),
+    ],
+    depth: 0,
+    through: true,
+  );
+  b.rect(
+    const V3(0, -1, 0),
+    const V3(-25, top, -25),
+    const V3(-5, top, 25),
+    cell: 8,
+  );
+  // The back, with the doorway (55 by 16) and the vine above it.
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(-25, houseFloor, -25),
+    const V3(-25, top, 25),
+    cell: 8,
+    holes: [
+      (const V3(-25, houseFloor, -8), const V3(-25, houseFloor + 55, 8)),
+      (const V3(-25, houseFloor + 58, -14), const V3(-25, houseFloor + 72, 14)),
+    ],
+    depth: 6,
+    back: (a, du, dv) {
+      // The doorway goes through to the holy place; the vine's recess is
+      // shallow.
+      if (dv.y > 50) return;
+      b.scoped(() {
+        b
+          ..tex = Tex.vine
+          ..color = TempleColor.white;
+        final shallow = const V3(5.6, 0, 0);
+        b.quad(
+          a + dv + shallow,
+          a + du + dv + shallow,
+          a + du + shallow,
+          a + shallow,
+          normal: const V3(1, 0, 0),
+        );
+      });
+    },
+  );
+}
+
+void _vine(MeshBuilder b) {
+  // Clusters hanging from the vine, as tall as a man (War 5.5.4).
+  b
+    ..color = TempleColor.gold
+    ..maxSegments = 6;
+  for (var z = -12.0; z <= 12; z += 4) {
+    final top = V3(-24.6, houseFloor + 64, z);
+    b.cylinder(top, top - const V3(0, 3.4, 0), .9, r2: .25);
+  }
+}
+
+void _curtain(MeshBuilder b) {
+  b
+    ..tex = Tex.heavens
+    ..color = TempleColor.white
+    ..doubleSided = true;
+  b.grid(
+    const V3(-25.6, houseFloor + 55, 8),
+    const V3(0, 0, -16),
+    const V3(0, -55, 0),
+    1,
+    3,
+    normal: const V3(1, 0, 0),
+  );
+}
+
+void _holyPlace(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFF3E6C4
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(-71, houseFloor + .02, -10),
+    const V3(-31, houseFloor + .02, 10),
+    cell: 5,
+  );
+  b
+    ..ground = false
+    ..tex = Tex.goldPlates
+    ..color = TempleColor.white;
+  for (final s in [-1.0, 1.0]) {
+    b.rect(
+      V3(0, 0, -s),
+      V3(-71, houseFloor, s * 10),
+      V3(-31, _lowerTop, s * 10),
+      cell: 6,
+    );
+  }
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-31, houseFloor, -10),
+    const V3(-31, _lowerTop, 10),
+    cell: 6,
+    holes: [(const V3(-31, houseFloor, -8), const V3(-31, houseFloor + 55, 8))],
+    depth: 0,
+    through: true,
+  );
+  b.rect(
+    const V3(0, -1, 0),
+    const V3(-71, _lowerTop, -10),
+    const V3(-31, _lowerTop, 10),
+    cell: 6,
+  );
+  // The golden doors, standing open within.
+  b
+    ..tex = Tex.goldCarved
+    ..doubleSided = true;
+  for (final s in [-1.0, 1.0]) {
+    final hinge = V3(-31, houseFloor, s * 8);
+    final leaf = V3(-.97, 0, s * .24) * 8;
+    b.quad(
+      hinge + const V3(0, 55, 0),
+      hinge + leaf + const V3(0, 55, 0),
+      hinge + leaf,
+      hinge,
+    );
+  }
+}
+
+void _holyOfHolies(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFE9DCC0
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(-91, houseFloor + .02, -10),
+    const V3(-71, houseFloor + .02, 10),
+    cell: 5,
+  );
+  b
+    ..ground = false
+    ..tex = Tex.goldPlates
+    ..color = 0xFFD8CCB0;
+  for (final s in [-1.0, 1.0]) {
+    b.rect(
+      V3(0, 0, -s),
+      V3(-91, houseFloor, s * 10),
+      V3(-71, _lowerTop, s * 10),
+      cell: 6,
+    );
+  }
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(-91, houseFloor, -10),
+    const V3(-91, _lowerTop, 10),
+    cell: 6,
+  );
+  b.rect(
+    const V3(0, -1, 0),
+    const V3(-91, _lowerTop, -10),
+    const V3(-71, _lowerTop, 10),
+    cell: 6,
+  );
+}
+
+void _veil(MeshBuilder b) {
+  b
+    ..tex = Tex.screen
+    ..color = TempleColor.white
+    ..doubleSided = true;
+  b.grid(
+    const V3(-71, _lowerTop, 10),
+    const V3(0, 0, -20),
+    const V3(0, -60, 0),
+    2,
+    4,
+    normal: const V3(1, 0, 0),
+  );
+}

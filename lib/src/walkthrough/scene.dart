@@ -174,6 +174,10 @@ class MeshBuilder {
   /// drawn many times over.
   int maxSegments = 64;
 
+  /// Quarter turns about the vertical, east toward south, applied before
+  /// [origin]: builds a shape turned to face another way.
+  int turns = 0;
+
   int get length => _color.length;
 
   /// Runs [build] with the current state restored after.
@@ -189,6 +193,7 @@ class MeshBuilder {
       emissive,
       origin,
       maxSegments,
+      turns,
     );
     build();
     part = saved.$1;
@@ -201,6 +206,7 @@ class MeshBuilder {
     emissive = saved.$8;
     origin = saved.$9;
     maxSegments = saved.$10;
+    turns = saved.$11;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -221,7 +227,13 @@ class MeshBuilder {
     (double, double) ub = (1, 0),
     (double, double) uc = (1, 1),
   }) {
-    final n = (normal ?? (b - a).cross(c - a)).unit;
+    var n = (normal ?? (b - a).cross(c - a)).unit;
+    if (turns % 4 != 0) {
+      a = _turn(a);
+      b = _turn(b);
+      c = _turn(c);
+      n = _turn(n);
+    }
     final o = origin;
     _pos.addAll([
       a.x + o.x,
@@ -251,6 +263,13 @@ class MeshBuilder {
           (emissive ? TriFlag.emissive : 0),
     );
   }
+
+  V3 _turn(V3 p) => switch (turns % 4) {
+    1 => V3(-p.z, p.y, p.x),
+    2 => V3(-p.x, p.y, -p.z),
+    3 => V3(p.z, p.y, -p.x),
+    _ => p,
+  };
 
   /// A quad a, b, c, d going round, with the texture's corners in order.
   void quad(V3 a, V3 b, V3 c, V3 d, {V3? normal}) {

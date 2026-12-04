@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/walkthrough/models.dart';
+import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
 
@@ -110,6 +111,29 @@ void main() {
       expect(insideHekhal(const V3(-41, floor + 1, 0)), isFalse);
       expect(insideOracle(const V3(-59, floor + 19, 9)), isTrue);
       expect(insideOracle(const V3(-50, floor + 21, 0)), isFalse);
+    });
+  });
+
+  group('the temple of Herod, by Josephus', () {
+    test('162 pillars in the royal cloister, in four rows', () {
+      final columns = royalStoaColumns();
+      expect(columns, hasLength(162));
+      expect(columns.map((c) => c.z).toSet(), hasLength(4));
+    });
+
+    test('fourteen steps, five more, then fifteen to the Corinthian gate', () {
+      expect(terrace, 14 * .5);
+      expect(womenCourt - terrace, 5 * .5);
+      expect(innerCourt - womenCourt, 15 * .5);
+      expect(houseFloor - innerCourt, 12 * .5);
+    });
+
+    test('within the house, sixty long and twenty broad', () {
+      const front = sanctuaryAt;
+      expect(insideHouse(front + const V3(-32, houseFloor + 2, 0)), isTrue);
+      expect(insideHouse(front + const V3(-90, houseFloor + 59, 9)), isTrue);
+      expect(insideHouse(front + const V3(-20, houseFloor + 2, 0)), isFalse);
+      expect(onMount(front + const V3(0, 1, 0)), isTrue);
     });
   });
 }

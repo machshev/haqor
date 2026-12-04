@@ -1,7 +1,8 @@
 # The tabernacle walkthrough
 
-**The tabernacle** in the reader's menu opens a 3D walk through the mishkan
-and its court (`lib/src/widgets/tabernacle_page.dart`). A guided way goes
+**Tabernacle and temples** in the reader's menu lists the 3D models (see
+`doc/temples.md`). The tabernacle opens a walk through the mishkan and its
+court (`lib/src/widgets/walkthrough_page.dart`). A guided way goes
 from the gate to the ark, with free walking at any point:
 
 - **Look:** drag.
@@ -19,7 +20,7 @@ and its verses; a verse opens the reader.
 
 ## How it is drawn
 
-`lib/src/tabernacle/scene.dart` is a small renderer in plain Dart over
+`lib/src/walkthrough/scene.dart` is a small renderer in plain Dart over
 `dart:ui`. The mesh, about 34,000 triangles, is built once. Each frame it is
 transformed, clipped at the near plane, sorted far to near (the painter's
 algorithm) and drawn in a single `Canvas.drawVertices`. There is no GPU API
@@ -103,7 +104,7 @@ shown on the part in the app.
 
 ## The camp of Israel
 
-`lib/src/tabernacle/camp.dart` adds the camp round the tent of meeting
+`lib/src/walkthrough/camp.dart` adds the camp round the tent of meeting
 (Numbers 2–3), on its own layer ("The camp of Israel"). The last six stations
 visit it: the whole camp, the Levites, then the four camps in their order of
 march. Every tribe, each Levite family, and Moses and Aaron can be tapped.

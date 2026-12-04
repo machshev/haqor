@@ -71,3 +71,84 @@ Readings chosen where the text leaves room:
 The view leaves out the outside from within the house, and leaves out the
 other room past the veil. The station "The plan of the house" lifts the
 walls and roof away.
+
+## The temple of Herod
+
+`herod_temple.dart` is the temple of the gospels and Acts. Scripture names
+its parts but gives few measures. The measures come from Josephus, a priest
+who served in it (Jewish War 5.5; Antiquities 15.11). Josephus can be relied
+on for things in his own day. Where he is silent, a measure comes from one
+of two places, and each part says which:
+
+- the Mishnah (Middot), written down later;
+- the walls of the mount that still stand.
+
+Each part lists its verses, then its sources outside scripture ("Other
+sources" in the panel). Scripture ties in at these stations:
+
+- the pinnacle (Matthew 4:5);
+- Solomon's porch (John 10:23; Acts 3:11);
+- the court without (Revelation 11:2);
+- the middle wall of partition (Ephesians 2:14; Acts 21:28);
+- the treasury in the women's court (Mark 12:41);
+- the gate Beautiful (Acts 3:2);
+- the altar (Matthew 23:35);
+- the altar of incense (Luke 1:11);
+- the veil rent (Matthew 27:51; Hebrews 10:20);
+- the stairs of the castle (Acts 21:35, 40).
+
+The levels are Josephus's steps at half a cubit each:
+
+- 14 steps up from the outer court to the terrace (חֵיל), 7 cubits;
+- 5 more to the gates, to the women's court at 9.5;
+- 15 up to the Corinthian gate and the inner court, at 17 (War 5.5.2–3);
+- 12 up to the house, at 23 (5.5.4).
+
+The tests check these and the 162 pillars of the royal cloister
+(Antiquities 15.11.5).
+
+Readings chosen:
+
+- **The mount** is a rectangle of 570 × 910 cubits, near the size of the
+  walls that remain: about 535 on the south, 600 on the north, 930 on the
+  west and 888 on the east. Josephus gives a furlong a side (Antiquities
+  15.11.3). The outer faces are drawn with the drafted margins those walls
+  show, standing 45 cubits above the ground about. The south gates (double
+  and triple) and the stair at the south-west corner are drawn where their
+  remains are.
+- **The cloisters** are double, 30 broad, with pillars of 25 cubits (War
+  5.5.2) drawn 14 apart. Josephus ties the east cloister to the old kings
+  (Antiquities 15.11.3), so it is drawn as Solomon's porch; John and Luke
+  give the name but not the place.
+- **The royal cloister's** 162 pillars are drawn in rows of 41, 40, 41 and
+  40. Its aisles of 30, 45 and 30 feet, 50 and 100 high, are converted at
+  the drawing's cubit.
+- **The partition** runs at the foot of the fourteen steps, open before
+  each gate. Its pillars carry the words of the Greek warning stone found in
+  1871.
+- **The courts** are the Mishnah's size: the women's court 135 square, the
+  inner court 135 broad (Middot 2:5; 5:1). The inner court is lengthened to
+  205 for Josephus's 50-cubit altar, which goes up by a slope on the south
+  (Middot 3:3).
+- **The gates.** War counts four on the north, four on the south and two
+  on the east. Antiquities counts three on each side of the inner court.
+  Both hold if the women's court has one of its own on each side. The gate
+  houses are drawn 20 deep, not 30, to fit the courts. The Corinthian gate
+  is 50 high with doors of 40 (War 5.5.3); it may be Luke's gate Beautiful,
+  but Luke does not say.
+- **The holy house.** Its front is 100 broad and 100 high; behind, 60
+  broad, the upper part 32 (War 5.5.4–5). It is 100 long (Antiquities
+  15.11.3). The porch is 90 high, 50 long and 20 through, with a doorless
+  gate of 70 × 25 and the golden vine over the doors. The doors are 55 ×
+  16, behind the Babylonian curtain worked with the heavens. Within, the
+  holy place is 40 and the holy of holies 20, both 60 high. One veil parts
+  them, as Josephus has it; the Mishnah has two. The holy of holies is
+  empty.
+- **Antonia** sits at the north-west on its rock, with four towers (the
+  south-east one 70), and stairs down from the north cloister's roof
+  (War 5.5.8; Acts 21:35).
+
+`onMount` leaves out what stands below the mount's top outside it (the
+south steps, the corner stair, Antonia's rock) whenever the eye is on the
+mount. Ground is drawn before everything else, so that geometry would
+otherwise show through the paving.
