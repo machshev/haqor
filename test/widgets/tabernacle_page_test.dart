@@ -139,9 +139,33 @@ void main() {
 
   testWidgets('the night button turns day to night and back', (tester) async {
     await pumpPage(tester);
-    expect(find.byTooltip('Night: the fire'), findsOneWidget);
+    expect(find.byTooltip('Night'), findsOneWidget);
     await tester.tap(find.byKey(const Key('tabernacle-night')));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byTooltip('Day: the cloud'), findsOneWidget);
+    expect(find.byTooltip('Day'), findsOneWidget);
+  });
+
+  testWidgets('night holds from station to station, but for the cloud', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('tabernacle-night')));
+    await tester.pump(const Duration(milliseconds: 100));
+    var at = 0;
+    Future<void> goTo(String title) async {
+      final i = tabernacleStations.indexWhere((s) => s.title == title);
+      for (; at < i; at++) {
+        await tester.tap(find.byKey(const Key('tabernacle-next')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 1600));
+    }
+
+    await goTo('The altar');
+    expect(find.byTooltip('Day'), findsOneWidget, reason: 'still night');
+    await goTo('The cloud by day');
+    expect(find.byTooltip('Night'), findsOneWidget, reason: 'the cloud');
+    await goTo('The camp of Israel');
+    expect(find.byTooltip('Day'), findsOneWidget, reason: 'night again');
   });
 }

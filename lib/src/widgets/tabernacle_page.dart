@@ -63,6 +63,12 @@ class _TabernaclePageState extends State<TabernaclePage>
   int _station = 0;
   int? _selected;
   int _hidden = tabernacleStations.first.hiddenMask;
+
+  /// The time of day the reader has chosen, kept from station to station.
+  bool _chosenNight = false;
+
+  /// The time of day shown: the chosen one, except at a station that is
+  /// by day or by night of itself (the cloud, the fire).
   bool _night = false;
 
   // A flight to a station.
@@ -197,7 +203,7 @@ class _TabernaclePageState extends State<TabernaclePage>
       _station = station;
       _selected = null;
       _hidden = s.hiddenMask;
-      _night = s.night ?? _night;
+      _night = s.night ?? _chosenNight;
       _from = _camera.copy();
       _to = s.camera;
       _flightStart = null;
@@ -275,12 +281,12 @@ class _TabernaclePageState extends State<TabernaclePage>
           ),
           IconButton(
             key: const Key('tabernacle-night'),
-            tooltip: _night ? 'Day: the cloud' : 'Night: the fire',
+            tooltip: _night ? 'Day' : 'Night',
             icon: Icon(
               _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             ),
             onPressed: () {
-              setState(() => _night = !_night);
+              setState(() => _night = _chosenNight = !_night);
               _redraw();
             },
           ),

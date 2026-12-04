@@ -556,7 +556,8 @@ class TabernacleStation {
 
   final String title;
 
-  /// Whether the station is seen by night, by day, or (null) as it is.
+  /// Whether the station is seen by night, by day, or (null) at the time
+  /// the reader has chosen.
   final bool? night;
 
   /// Whether the cloud (or fire) is shown here; elsewhere it would hide the
@@ -708,7 +709,6 @@ const tabernacleStations = <TabernacleStation>[
     parts: ['camp'],
     eye: V3(360, 250, 300),
     target: V3(0, 0, 0),
-    night: false,
     intro:
         '"Every man of the children of Israel shall pitch by his own '
         'standard … round about the tent of meeting" (Numbers 2:2). One tent '
