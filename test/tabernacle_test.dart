@@ -78,6 +78,38 @@ void main() {
   });
 
   group('what is drawn from where', () {
+    test('the cloud by day, fire in a thin cloud by night', () {
+      const eye = V3(120, 26, 95);
+      final day = tabernacleView(eye, 0);
+      expect(day.hiddenLayers & TabernacleLayer.cloud.bit, isZero);
+      expect(day.hiddenLayers & TabernacleLayer.fire.bit, isNonZero);
+      expect(day.dark, isFalse);
+      expect(day.glow, isNull);
+      final night = tabernacleView(eye, 0, night: true);
+      expect(night.hiddenLayers & TabernacleLayer.cloud.bit, isNonZero);
+      expect(night.hiddenLayers & TabernacleLayer.fire.bit, isZero);
+      expect(night.dark, isTrue);
+      expect(night.glow, fireLight);
+      final lifted = tabernacleView(
+        eye,
+        TabernacleLayer.presence.bit,
+        night: true,
+      );
+      expect(lifted.hiddenLayers & TabernacleLayer.fire.bit, isNonZero);
+      expect(lifted.hiddenLayers & TabernacleLayer.cloud.bit, isNonZero);
+    });
+
+    test('only the cloud and fire stations show them', () {
+      for (final s in tabernacleStations) {
+        final shows = s.hiddenMask & TabernacleLayer.presence.bit == 0;
+        expect(
+          shows,
+          s.parts.contains('cloud') || s.parts.contains('fire'),
+          reason: s.title,
+        );
+      }
+    });
+
     test('inside the linen, the outer coverings are left out', () {
       final o = tabernacleView(const V3(-10, eyeHeight, 0), 0);
       expect(o.lamp, isNotNull);
@@ -109,7 +141,9 @@ void main() {
 
   test('a frame of the most holy place draws, and picks the ark', () {
     final renderer = SceneRenderer(buildTabernacleMesh());
-    final station = tabernacleStations.last;
+    final station = tabernacleStations.firstWhere(
+      (s) => s.title == 'The most holy place',
+    );
     final camera = Camera.looking(const V3(-21.5, 2.4, 0), const V3(-25, 1, 0));
     final recorder = ui.PictureRecorder();
     renderer.paint(

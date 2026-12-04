@@ -266,6 +266,7 @@ class MeshBuilder {
     double? r2,
     int segments = 10,
     bool caps = true,
+    bool inward = false,
   }) {
     final axis = (b - a).unit;
     final p = axis.perpendicular, q = axis.cross(p);
@@ -280,7 +281,9 @@ class MeshBuilder {
     for (var i = 0; i < segments; i++) {
       final t = (i + .5) / segments * math.pi * 2;
       final out = p * math.cos(t) + q * math.sin(t);
-      final n = (out + axis * slope).unit;
+      final side = (out + axis * slope).unit;
+      // The inside of a vessel faces in.
+      final n = inward ? -side : side;
       quad(
         ring(a, r, i),
         ring(a, r, i + 1),
@@ -291,6 +294,30 @@ class MeshBuilder {
       if (caps) {
         if (r > 0) tri(a, ring(a, r, i + 1), ring(a, r, i), normal: -axis);
         if (rb > 0) tri(b, ring(b, rb, i), ring(b, rb, i + 1), normal: axis);
+      }
+    }
+  }
+
+  /// A flat ring about the vertical axis at [c], from radius [r0] to [r1]
+  /// (a disc when [r0] is 0), facing up, or down with [down].
+  void annulus(
+    V3 c,
+    double r0,
+    double r1, {
+    int segments = 16,
+    bool down = false,
+  }) {
+    V3 at(double r, int i) {
+      final t = i / segments * math.pi * 2;
+      return c + V3(math.cos(t) * r, 0, math.sin(t) * r);
+    }
+
+    final n = down ? const V3(0, -1, 0) : V3.up;
+    for (var i = 0; i < segments; i++) {
+      if (r0 <= 0) {
+        tri(c, at(r1, i), at(r1, i + 1), normal: n);
+      } else {
+        quad(at(r0, i), at(r1, i), at(r1, i + 1), at(r0, i + 1), normal: n);
       }
     }
   }
@@ -416,6 +443,7 @@ class RenderOptions {
     this.dark = false,
     this.hideIndoor = false,
     this.backdropLayers = 0,
+    this.glow,
   });
 
   /// A bit for each layer index left out.
@@ -434,6 +462,9 @@ class RenderOptions {
   /// Layers drawn behind everything but the ground, whatever their depth:
   /// walls the eye is inside.
   final int backdropLayers;
+
+  /// A light outdoors besides the sun, as the fire over the tent by night.
+  final V3? glow;
 }
 
 /// Draws a [Mesh] and remembers what it drew where, for picking.
@@ -546,6 +577,7 @@ class SceneRenderer {
     final f = camera.forward, r = camera.right, u = r.cross(f);
     final eye = camera.position;
     final focal = (h / 2) / math.tan(camera.fovY / 2);
+    if (dark) _stars(canvas, w, h, f, r, u, focal);
     final m = mesh, n = m.length;
     final pos = m.positions, nor = m.normals;
     final lamp = options.lamp;
@@ -614,7 +646,17 @@ class SceneRenderer {
         light = .32 + 1.05 * (.35 + .65 * lambert) / (1 + d2 * .006);
       } else {
         final lambert = math.max(0.0, nx * _sun.x + ny * _sun.y + nz * _sun.z);
-        light = dark ? .28 + .35 * lambert : .52 + .58 * lambert;
+        light = dark ? .2 + .22 * lambert : .52 + .58 * lambert;
+        final g = options.glow;
+        if (g != null) {
+          final gx = g.x - cx, gy = g.y - cy, gz = g.z - cz;
+          final d2 = gx * gx + gy * gy + gz * gz;
+          final towards = math.max(
+            0.0,
+            (nx * gx + ny * gy + nz * gz) / math.sqrt(d2),
+          );
+          light += (.25 + .9 * towards) / (1 + d2 * .00045);
+        }
       }
       var c = _scale(m.colors[t], light);
       if (options.highlightPart != null &&
@@ -738,6 +780,53 @@ class SceneRenderer {
     }
     canvas.drawVertices(vertices, ui.BlendMode.modulate, paint);
     vertices.dispose();
+  }
+
+  static final List<V3> _starDirections = () {
+    final rnd = math.Random(40);
+    final out = <V3>[];
+    while (out.length < 420) {
+      final d = V3(
+        rnd.nextDouble() * 2 - 1,
+        rnd.nextDouble(),
+        rnd.nextDouble() * 2 - 1,
+      );
+      final l = d.length;
+      if (l > 1 || l < .1 || d.y / l < .06) continue;
+      out.add(d * (1 / l));
+    }
+    return out;
+  }();
+
+  static void _stars(
+    ui.Canvas canvas,
+    double w,
+    double h,
+    V3 f,
+    V3 r,
+    V3 u,
+    double focal,
+  ) {
+    final bright = <ui.Offset>[], dim = <ui.Offset>[];
+    for (var i = 0; i < _starDirections.length; i++) {
+      final d = _starDirections[i];
+      final z = d.dot(f);
+      if (z <= .05) continue;
+      final p = ui.Offset(
+        w / 2 + d.dot(r) * focal / z,
+        h / 2 - d.dot(u) * focal / z,
+      );
+      (i % 5 == 0 ? bright : dim).add(p);
+    }
+    final paint = ui.Paint()
+      ..strokeCap = ui.StrokeCap.round
+      ..color = const ui.Color(0x99FFFFFF)
+      ..strokeWidth = 1.6;
+    canvas.drawPoints(ui.PointMode.points, dim, paint);
+    paint
+      ..color = const ui.Color(0xEEFFF6E0)
+      ..strokeWidth = 2.6;
+    canvas.drawPoints(ui.PointMode.points, bright, paint);
   }
 
   /// How many triangles the last frame drew.

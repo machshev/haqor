@@ -62,7 +62,8 @@ class _TabernaclePageState extends State<TabernaclePage>
   late Camera _camera = tabernacleStations.first.camera;
   int _station = 0;
   int? _selected;
-  int _hidden = 0;
+  int _hidden = tabernacleStations.first.hiddenMask;
+  bool _night = false;
 
   // A flight to a station.
   Camera? _from, _to;
@@ -71,7 +72,28 @@ class _TabernaclePageState extends State<TabernaclePage>
 
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
-  final _keys = <LogicalKeyboardKey>{};
+
+  /// Keys held through the on-screen buttons; the keyboard's own are read
+  /// from [HardwareKeyboard] each frame, so a key let go while focus was
+  /// elsewhere cannot stick.
+  final _held = <LogicalKeyboardKey>{};
+
+  static final _movementKeys = {
+    LogicalKeyboardKey.keyW,
+    LogicalKeyboardKey.keyA,
+    LogicalKeyboardKey.keyS,
+    LogicalKeyboardKey.keyD,
+    LogicalKeyboardKey.keyQ,
+    LogicalKeyboardKey.keyE,
+    LogicalKeyboardKey.keyR,
+    LogicalKeyboardKey.keyF,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.pageDown,
+  };
   Offset _stick = Offset.zero;
   final _focus = FocusNode(debugLabel: 'tabernacle');
 
@@ -114,7 +136,10 @@ class _TabernaclePageState extends State<TabernaclePage>
     }
 
     var forward = 0.0, strafe = 0.0, turn = 0.0, rise = 0.0;
-    bool down(LogicalKeyboardKey k) => _keys.contains(k);
+    final pressed = _focus.hasFocus
+        ? HardwareKeyboard.instance.logicalKeysPressed
+        : const <LogicalKeyboardKey>{};
+    bool down(LogicalKeyboardKey k) => _held.contains(k) || pressed.contains(k);
     if (down(LogicalKeyboardKey.keyW) || down(LogicalKeyboardKey.arrowUp)) {
       forward += 1;
     }
@@ -171,7 +196,8 @@ class _TabernaclePageState extends State<TabernaclePage>
     setState(() {
       _station = station;
       _selected = null;
-      _hidden = s.hidden.fold(0, (m, l) => m | l.bit);
+      _hidden = s.hiddenMask;
+      _night = s.night ?? _night;
       _from = _camera.copy();
       _to = s.camera;
       _flightStart = null;
@@ -184,13 +210,12 @@ class _TabernaclePageState extends State<TabernaclePage>
     _redraw();
   }
 
-  void _onKey(KeyEvent e) {
-    if (e is KeyDownEvent) {
-      _keys.add(e.logicalKey);
-    } else if (e is KeyUpEvent) {
-      _keys.remove(e.logicalKey);
-    }
-  }
+  /// Keeps the movement keys from moving focus or scrolling; what is held
+  /// is read in [_tick].
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) =>
+      _movementKeys.contains(e.logicalKey)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
 
   void _look(Offset delta) {
     _cancelFlight();
@@ -249,6 +274,17 @@ class _TabernaclePageState extends State<TabernaclePage>
             ],
           ),
           IconButton(
+            key: const Key('tabernacle-night'),
+            tooltip: _night ? 'Day: the cloud' : 'Night: the fire',
+            icon: Icon(
+              _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+            onPressed: () {
+              setState(() => _night = !_night);
+              _redraw();
+            },
+          ),
+          IconButton(
             tooltip: 'About this model',
             icon: const Icon(Icons.info_outline),
             onPressed: () => _showAbout(context),
@@ -283,7 +319,7 @@ class _TabernaclePageState extends State<TabernaclePage>
 
   Widget _viewport(ThemeData theme) {
     final station = tabernacleStations[_station];
-    return KeyboardListener(
+    return Focus(
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _onKey,
@@ -306,6 +342,7 @@ class _TabernaclePageState extends State<TabernaclePage>
                       _camera.position,
                       _hidden,
                       highlightPart: _highlight,
+                      night: _night,
                     ),
                     atlas: _atlas,
                     repaint: _frame,
@@ -413,7 +450,7 @@ class _TabernaclePageState extends State<TabernaclePage>
   }
 
   void _hold(LogicalKeyboardKey key, bool held) =>
-      held ? _keys.add(key) : _keys.remove(key);
+      held ? _held.add(key) : _held.remove(key);
 
   Widget _panel(ThemeData theme) {
     final station = tabernacleStations[_station];

@@ -9,6 +9,10 @@ from the gate to the ark, with free walking at any point:
 - **Turn:** the arrow keys, or Q and E.
 - **Rise and descend:** R and F, or the round buttons.
 - **Go faster:** hold Shift.
+- **Day and night:** the sun/moon button. The cloud covers the tent by day;
+  by night there is fire in it, which lights the camp (Exodus 40:34–38;
+  Numbers 9:15–16). They show at their own two stations, and from the layers
+  menu ("Cloud and fire"), but are lifted elsewhere so the tent can be seen.
 
 Tapping any part shows what the text says of it, what the text leaves open
 and its verses; a verse opens the reader.
@@ -89,7 +93,10 @@ shown on the part in the app.
     - the fillets (drawn as rods);
     - the lampstand's height and the shape of its branches (drawn as arcs);
     - the laver's size;
-    - the cherubim's form (drawn as kneeling winged figures).
+    - the cherubim's form (drawn as kneeling winged figures);
+    - the cloud's shape: drawn lying over the tent and rising as a
+      pillar (Numbers 12:5), with the fire inside it by night ("fire was in
+      it", 40:38).
 - **Sockets** are drawn at the volume of a talent of silver: 3,000 shekels
   (38:25–26), taking a shekel as about 11.4 g, a figure the text does not
   give.

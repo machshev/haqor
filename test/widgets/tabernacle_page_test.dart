@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/tabernacle/tabernacle_model.dart';
 import 'package:haqor/src/widgets/tabernacle_page.dart';
@@ -106,5 +107,27 @@ void main() {
     final view = tester.getRect(find.byKey(const Key('tabernacle-view')));
     final panel = tester.getRect(find.byKey(const Key('tabernacle-panel')));
     expect(panel.top, greaterThanOrEqualTo(view.bottom));
+  });
+
+  testWidgets('arrow keys turn the view without moving focus away', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final focus = FocusManager.instance.primaryFocus;
+    expect(focus?.debugLabel, 'tabernacle');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(FocusManager.instance.primaryFocus, same(focus));
+    expect(HardwareKeyboard.instance.logicalKeysPressed, isEmpty);
+  });
+
+  testWidgets('the night button turns day to night and back', (tester) async {
+    await pumpPage(tester);
+    expect(find.byTooltip('Night: the fire'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tabernacle-night')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byTooltip('Day: the cloud'), findsOneWidget);
   });
 }

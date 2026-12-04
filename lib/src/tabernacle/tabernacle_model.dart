@@ -41,7 +41,13 @@ enum TabernacleLayer {
 
   /// The goats' hair over the roof, apart from its sides, so the skins can
   /// stand in for it; shown and hidden with [goatHair].
-  goatHairTop('Goats\u2019 hair roof', menu: false);
+  goatHairTop('Goats\u2019 hair roof', menu: false),
+
+  /// The cloud by day and the fire by night; the reader hides or shows
+  /// both together, and the time of day chooses between [cloud] and [fire].
+  presence('Cloud and fire'),
+  cloud('Cloud', menu: false),
+  fire('Fire', menu: false);
 
   const TabernacleLayer(this.label, {this.menu = true});
   final String label;
@@ -473,6 +479,49 @@ const tabernacleParts = <TabernaclePart>[
     notStated:
         'Exodus gives no form or height: drawn as kneeling winged figures.',
   ),
+  TabernaclePart(
+    id: 'cloud',
+    name: 'The cloud',
+    hebrew: 'הֶעָנָן',
+    transliteration: 'heʿanan',
+    text:
+        'The cloud covered the tent of meeting, and the glory of Yahweh '
+        'filled the mishkan, so that Moses could not enter (40:34–35). When '
+        'the cloud was taken up from over the mishkan, Israel went onward in '
+        'all their journeys; if it was not taken up, they did not journey '
+        '(40:36–37). On the day the mishkan was raised the cloud covered it, '
+        'and so it was always: the cloud covered it by day (Numbers 9:15–16).',
+    passages: [
+      TabernaclePassage(1, 40, 34, 38),
+      TabernaclePassage(TabernaclePassage.numbers, 9, 15, 23),
+    ],
+    notStated:
+        'Its shape and height. Drawn lying over the tent and rising as a '
+        'pillar, as the pillar of cloud that stood over the door of the tent '
+        '(Numbers 12:5; Deuteronomy 31:15).',
+    seeAlso: [
+      TabernaclePassage(1, 13, 21, 22),
+      TabernaclePassage(TabernaclePassage.numbers, 12, 5),
+      TabernaclePassage(TabernaclePassage.kings1, 8, 10, 11),
+    ],
+  ),
+  TabernaclePart(
+    id: 'fire',
+    name: 'The appearance of fire',
+    hebrew: 'כְּמַרְאֵה אֵשׁ',
+    transliteration: 'kemarʾeh ʾesh',
+    text:
+        'The cloud of Yahweh was upon the mishkan by day, and fire was in it '
+        'by night, in the sight of all the house of Israel, throughout all '
+        'their journeys (40:38). At evening it was upon the mishkan as the '
+        'appearance of fire, until the morning (Numbers 9:15–16).',
+    passages: [
+      TabernaclePassage(1, 40, 38),
+      TabernaclePassage(TabernaclePassage.numbers, 9, 15, 16),
+    ],
+    notStated: 'Its form: drawn as fire within the cloud (40:38, "in it").',
+    seeAlso: [TabernaclePassage(1, 13, 21, 22)],
+  ),
 ];
 
 int partIndex(String id) {
@@ -491,9 +540,24 @@ class TabernacleStation {
     required this.target,
     this.hidden = const {},
     this.intro,
+    this.night,
+    this.presence = false,
   });
 
   final String title;
+
+  /// Whether the station is seen by night, by day, or (null) as it is.
+  final bool? night;
+
+  /// Whether the cloud (or fire) is shown here; elsewhere it would hide the
+  /// tent, so it is lifted unless the reader shows it.
+  final bool presence;
+
+  /// The layers lifted away on arriving.
+  int get hiddenMask => hidden.fold(
+    presence ? 0 : TabernacleLayer.presence.bit,
+    (m, l) => m | l.bit,
+  );
   final List<String> parts;
   final V3 eye, target;
   final Set<TabernacleLayer> hidden;
@@ -607,10 +671,35 @@ const tabernacleStations = <TabernacleStation>[
     target: V3(-25, 1.9, 0),
     intro: 'Within the veil, a cube of ten cubits (26:33).',
   ),
+  TabernacleStation(
+    title: 'The cloud by day',
+    parts: ['cloud'],
+    eye: V3(120, 26, 95),
+    target: V3(-12, 30, 0),
+    night: false,
+    presence: true,
+    intro:
+        'The cloud covered the tent of meeting, and the glory of Yahweh '
+        'filled the mishkan (Exodus 40:34).',
+  ),
+  TabernacleStation(
+    title: 'Fire by night',
+    parts: ['fire'],
+    eye: V3(120, 26, 95),
+    target: V3(-12, 30, 0),
+    night: true,
+    presence: true,
+    intro:
+        '"In the sight of all the house of Israel, throughout all their '
+        'journeys" (Exodus 40:38).',
+  ),
 ];
 
 /// Where the lampstand’s flames are, for lighting the inside.
 const lampLight = V3(-10, 3.3, 3);
+
+/// The heart of the fire over the tent by night, which lights the camp.
+const fireLight = V3(-15, 20, 0);
 
 /// Whether [p] is inside the tent.
 bool insideTent(V3 p) =>
@@ -623,10 +712,17 @@ RenderOptions tabernacleView(
   V3 eye,
   int hidden, {
   int? highlightPart,
-  bool dark = false,
+  bool night = false,
 }) {
   var mask = hidden;
   bool shown(TabernacleLayer l) => mask & l.bit == 0;
+  // The cloud by day; by night, fire in it (40:38).
+  if (!shown(TabernacleLayer.presence)) {
+    mask |= TabernacleLayer.cloud.bit | TabernacleLayer.fire.bit;
+  } else {
+    // By night the fire layer brings its own cloud, lit from within.
+    mask |= night ? TabernacleLayer.cloud.bit : TabernacleLayer.fire.bit;
+  }
   if (!shown(TabernacleLayer.goatHair)) mask |= TabernacleLayer.goatHairTop.bit;
   final inside = insideTent(eye);
   var backdrop = 0;
@@ -638,7 +734,9 @@ RenderOptions tabernacleView(
         TabernacleLayer.goatHairTop.bit |
         TabernacleLayer.ramSkins.bit |
         TabernacleLayer.tachash.bit |
-        TabernacleLayer.court.bit;
+        TabernacleLayer.court.bit |
+        TabernacleLayer.cloud.bit |
+        TabernacleLayer.fire.bit;
     backdrop = TabernacleLayer.linen.bit;
   } else if (!inside) {
     if (shown(TabernacleLayer.tachash)) mask |= TabernacleLayer.ramSkins.bit;
@@ -652,7 +750,8 @@ RenderOptions tabernacleView(
     hiddenLayers: mask,
     highlightPart: highlightPart,
     lamp: inside ? lampLight : null,
-    dark: dark,
+    dark: night,
+    glow: night && !inside && shown(TabernacleLayer.fire) ? fireLight : null,
     hideIndoor: hideIndoor,
     backdropLayers: backdrop,
   );
@@ -714,6 +813,8 @@ Mesh buildTabernacleMesh() {
     TabernacleLayer.tachash,
     () => _roof(b, 10.28, .25, Tex.tachash),
   );
+  part('cloud', TabernacleLayer.cloud, () => _cloud(b));
+  part('fire', TabernacleLayer.fire, () => _fire(b));
   return b.build();
 }
 
@@ -998,33 +1099,39 @@ void _laver(MeshBuilder b) {
     r2: .16,
     segments: 10,
   );
+  // The bowl, its wall a little thick: outside, rim, inside and floor.
+  const bottom = 1.6, top = 2.45, wall = .07;
   b.cylinder(
-    c + const V3(0, 1.6, 0),
-    c + const V3(0, 2.4, 0),
+    c + const V3(0, bottom, 0),
+    c + const V3(0, top, 0),
     .45,
     r2: 1.2,
-    segments: 16,
+    segments: 20,
     caps: false,
   );
+  b.annulus(c + const V3(0, bottom, 0), 0, .45, segments: 20, down: true);
+  b.annulus(c + const V3(0, top, 0), 1.2 - wall, 1.2, segments: 20);
+  const innerBottom = bottom + wall, innerFoot = .45 - wall;
+  const innerTop = 1.2 - wall;
+  b.cylinder(
+    c + const V3(0, innerBottom, 0),
+    c + const V3(0, top, 0),
+    innerFoot,
+    r2: innerTop,
+    segments: 20,
+    caps: false,
+    inward: true,
+  );
+  b.annulus(c + const V3(0, innerBottom, 0), 0, innerFoot, segments: 20);
+  // The water, filling the bowl to within a little of the rim, inside the
+  // wall at that height.
+  const level = 2.3;
+  const atLevel =
+      innerFoot +
+      (innerTop - innerFoot) * (level - innerBottom) / (top - innerBottom);
   b.scoped(() {
-    b.doubleSided = true;
-    b.cylinder(
-      c + const V3(0, 1.6, 0),
-      c + const V3(0, 2.4, 0),
-      .44,
-      r2: 1.19,
-      segments: 16,
-      caps: false,
-    );
-    b
-      ..color = _C.water
-      ..doubleSided = false;
-    b.cylinder(
-      c + const V3(0, 2.2, 0),
-      c + const V3(0, 2.25, 0),
-      1.08,
-      segments: 16,
-    );
+    b.color = _C.water;
+    b.annulus(c + const V3(0, level, 0), 0, atLevel - .01, segments: 20);
   });
 }
 
@@ -1656,5 +1763,100 @@ void _cherubim(MeshBuilder b) {
         }
       }
     });
+  }
+}
+
+// --- The cloud and the fire ------------------------------------------------
+
+/// Puffs of the cloud: lying over the tent, then rising as a pillar.
+List<(V3, double)> _cloudPuffs() {
+  final rnd = math.Random(7);
+  double jitter(double s) => (rnd.nextDouble() * 2 - 1) * s;
+  final out = <(V3, double)>[];
+  for (var x = -28.5; x <= -1; x += 3.4) {
+    for (final z in [-4.2, 0.0, 4.2]) {
+      out.add((V3(x + jitter(.8), 11.6 + jitter(.5), z + jitter(.6)), 3.1));
+    }
+  }
+  for (var level = 0; level < 15; level++) {
+    final y = 15.0 + level * 4.0;
+    final spread = 3.5 + level * .25;
+    final turn = rnd.nextDouble() * math.pi;
+    out.add((V3(-15 + jitter(1), y, jitter(1)), 4.4 + level * .1));
+    for (var k = 0; k < 5; k++) {
+      final a = turn + k / 5 * math.pi * 2;
+      out.add((
+        V3(
+          -15 + math.cos(a) * spread + jitter(.8),
+          y + jitter(1.2),
+          math.sin(a) * spread + jitter(.8),
+        ),
+        3.6 + level * .1 + jitter(.4),
+      ));
+    }
+  }
+  return out;
+}
+
+void _cloud(MeshBuilder b) {
+  b.color = 0xD6F3F3F5;
+  for (final (at, r) in _cloudPuffs()) {
+    b.sphere(at, r, segments: 10, squash: .72);
+  }
+}
+
+void _fire(MeshBuilder b) {
+  b.emissive = true;
+  final rnd = math.Random(11);
+  // The cloud by night: thin, and lit by the fire in it.
+  b.color = 0x3CFFB27A;
+  for (final (at, r) in _cloudPuffs()) {
+    b.sphere(at, r, segments: 10, squash: .72);
+  }
+  // A glow in the heart of the cloud.
+  b.color = 0x99FF7A1F;
+  for (var level = 0; level < 13; level++) {
+    final y = 13.0 + level * 4.2;
+    b.sphere(
+      V3(-15 + (rnd.nextDouble() - .5) * 2, y, (rnd.nextDouble() - .5) * 2),
+      3.6 + rnd.nextDouble() * 1.4,
+      segments: 10,
+      squash: .8,
+    );
+  }
+  // Tongues of flame within it.
+  const colours = [0xF2FFB02E, 0xF2FF7A1C, 0xF2FFD45A];
+  for (var i = 0; i < 110; i++) {
+    final y = 10.6 + rnd.nextDouble() * 58;
+    final spread = 2.0 + (y - 10) * .05;
+    final a = rnd.nextDouble() * math.pi * 2;
+    final base = V3(
+      -15 + math.cos(a) * spread * rnd.nextDouble(),
+      y,
+      math.sin(a) * spread * rnd.nextDouble(),
+    );
+    b.color = colours[i % colours.length];
+    final h = 2.2 + rnd.nextDouble() * 3;
+    b.cylinder(
+      base,
+      base + V3((rnd.nextDouble() - .5) * .8, h, (rnd.nextDouble() - .5) * .8),
+      .9 + rnd.nextDouble() * 1.1,
+      r2: 0,
+      segments: 6,
+    );
+  }
+  // Over the length of the tent, where the cloud lies on it.
+  for (var x = -28.0; x <= -2; x += 2.6) {
+    for (final z in [-3.0, 0.0, 3.0]) {
+      b.color = colours[(x * 3 + z).round().abs() % colours.length];
+      final base = V3(x + (rnd.nextDouble() - .5), 10.5, z);
+      b.cylinder(
+        base,
+        base + V3(0, 1.8 + rnd.nextDouble() * 2, 0),
+        .7,
+        r2: 0,
+        segments: 6,
+      );
+    }
   }
 }
