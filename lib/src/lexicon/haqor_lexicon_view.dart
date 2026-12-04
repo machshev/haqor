@@ -2487,10 +2487,17 @@ class LexiconSignOffIcon extends StatelessWidget {
     super.key,
     required this.entry,
     this.tooltip = true,
+    this.size = 18,
+    this.label,
   });
 
   final LexiconEntryDraft entry;
   final bool tooltip;
+  final double size;
+
+  /// Which entry the tooltip is about, before where it stands: a root's row
+  /// in the review list names each of its names' marks.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -2514,8 +2521,12 @@ class LexiconSignOffIcon extends StatelessWidget {
         'Draft: not signed off',
       ),
     };
-    final glyph = Icon(icon, size: 18, color: color);
-    return tooltip ? Tooltip(message: message, child: glyph) : glyph;
+    final glyph = Icon(icon, size: size, color: color);
+    if (!tooltip) return glyph;
+    return Tooltip(
+      message: label == null ? message : '$label: $message',
+      child: glyph,
+    );
   }
 }
 

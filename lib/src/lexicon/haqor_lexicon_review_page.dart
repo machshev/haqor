@@ -1294,6 +1294,10 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     bool closeDrawer,
   ) {
     final rootOf = _nameRoots(review);
+    final namesOf = <int, List<LexiconEntryDraft>>{};
+    for (final MapEntry(key: name, value: root) in rootOf.entries) {
+      (namesOf[root] ??= []).add(review.entries[name]);
+    }
     final shown = {for (final (i, _) in visible) i};
     final rows = <Widget>[];
     int? group;
@@ -1301,21 +1305,38 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       final root = rootOf[i];
       if (root != null && root != group && !shown.contains(root)) {
         rows.add(
-          _listRow(root, review.entries[root], closeDrawer, outside: true),
+          _listRow(
+            root,
+            review.entries[root],
+            closeDrawer,
+            outside: true,
+            names: namesOf[root] ?? const [],
+          ),
         );
       }
       group = root ?? i;
-      rows.add(_listRow(i, e, closeDrawer, indented: root != null));
+      rows.add(
+        _listRow(
+          i,
+          e,
+          closeDrawer,
+          indented: root != null,
+          names: namesOf[i] ?? const [],
+        ),
+      );
     }
     return rows;
   }
 
+  /// A row of the list; a root's row marks where each of its [names] stands
+  /// in review too, small, before its own mark.
   Widget _listRow(
     int index,
     LexiconEntryDraft entry,
     bool closeDrawer, {
     bool indented = false,
     bool outside = false,
+    List<LexiconEntryDraft> names = const [],
   }) {
     final theme = Theme.of(context);
     final faint = outside ? theme.colorScheme.onSurfaceVariant : null;
@@ -1365,7 +1386,22 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
         overflow: TextOverflow.ellipsis,
         style: faint == null ? null : TextStyle(color: faint),
       ),
-      trailing: LexiconSignOffIcon(entry: entry),
+      trailing: names.isEmpty
+          ? LexiconSignOffIcon(entry: entry)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final name in names)
+                  LexiconSignOffIcon(
+                    key: ValueKey('lexicon-name-mark-${entry.id}-${name.id}'),
+                    entry: name,
+                    size: 14,
+                    label: _title(name),
+                  ),
+                const SizedBox(width: 6),
+                LexiconSignOffIcon(entry: entry),
+              ],
+            ),
       onTap: () async {
         if (closeDrawer) Navigator.of(context).pop();
         await _select(index);

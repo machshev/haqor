@@ -715,6 +715,14 @@ void main() {
     // Signing off a name opened from its root goes back to the root.
     expect(find.text('Lexicon: changed'), findsOneWidget);
     expect(mark().icon, Icons.verified);
+    // The root's row in the list marks its name too.
+    final listMark = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('lexicon-name-mark-changed-shifrah')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(listMark.icon, Icons.verified);
   });
 
   testWidgets('a refused sign-off leaves the entry as it was', (tester) async {
