@@ -754,6 +754,12 @@ RenderOptions tabernacleView(
     glow: night && !inside && shown(TabernacleLayer.fire) ? fireLight : null,
     hideIndoor: hideIndoor,
     backdropLayers: backdrop,
+    biasLayers: inside
+        ? 0
+        : TabernacleLayer.goatHair.bit |
+              TabernacleLayer.goatHairTop.bit |
+              TabernacleLayer.ramSkins.bit |
+              TabernacleLayer.tachash.bit,
   );
 }
 
@@ -866,6 +872,10 @@ List<V3> courtPillarPositions() {
 
 const _courtHeight = 5.0;
 
+/// How far within the pillar line the hangings hang: past the pillars'
+/// sockets.
+const _hangingInset = .35;
+
 void _hangings(MeshBuilder b) {
   b
     ..tex = Tex.courtLinen
@@ -876,12 +886,14 @@ void _hangings(MeshBuilder b) {
     const V3(0, -(_courtHeight - .25), 0),
     cell: 2.5,
   );
-  // South, west and north whole; the east in its two fifteens.
-  run(const V3(50, 0, 25), const V3(-50, 0, 25));
-  run(const V3(-50, 0, 25), const V3(-50, 0, -25));
-  run(const V3(-50, 0, -25), const V3(50, 0, -25));
-  run(const V3(50, 0, -25), const V3(50, 0, -10));
-  run(const V3(50, 0, 10), const V3(50, 0, 25));
+  // Hung within the pillars, clear of them and their sockets: south, west
+  // and north whole; the east in its two fifteens.
+  const e = 50 - _hangingInset, s = 25 - _hangingInset;
+  run(const V3(e, 0, s), const V3(-e, 0, s));
+  run(const V3(-e, 0, s), const V3(-e, 0, -s));
+  run(const V3(-e, 0, -s), const V3(e, 0, -s));
+  run(const V3(e, 0, -s), const V3(e, 0, -10));
+  run(const V3(e, 0, 10), const V3(e, 0, s));
 }
 
 void _gate(MeshBuilder b) {
@@ -889,7 +901,7 @@ void _gate(MeshBuilder b) {
     ..tex = Tex.screen
     ..doubleSided = true;
   b.panel(
-    const V3(50.05, _courtHeight - .1, -10),
+    const V3(50 - _hangingInset, _courtHeight - .1, -10),
     const V3(0, 0, 20),
     const V3(0, -(_courtHeight - .25), 0),
     cell: 2.5,
@@ -959,7 +971,7 @@ const _laverAt = V3(12, 0, 0);
 void _altar(MeshBuilder b) {
   final c = _altarAt;
   b.color = _C.bronze;
-  const t = .15;
+  const t = .25;
   // Hollow, of boards: four walls, open above.
   b.box(c + const V3(-2.5, 0, -2.5), c + const V3(2.5, 3, -2.5 + t));
   b.box(c + const V3(-2.5, 0, 2.5 - t), c + const V3(2.5, 3, 2.5));
@@ -1015,8 +1027,9 @@ void _altar(MeshBuilder b) {
   // Horns, of one piece with it.
   for (final sx in [-1.0, 1.0]) {
     for (final sz in [-1.0, 1.0]) {
-      final base = c + V3(sx * 2.25, 3, sz * 2.25);
-      b.cylinder(base, base + const V3(0, .6, 0), .2, r2: .07, segments: 8);
+      // On the corner where the walls meet.
+      final base = c + V3(sx * 2.375, 3, sz * 2.375);
+      b.cylinder(base, base + const V3(0, .6, 0), .12, r2: .05, segments: 8);
     }
   }
   // Rings at the grating's corners and the poles through them.
@@ -1056,7 +1069,12 @@ void _altar(MeshBuilder b) {
     }
     b.color = 0xFF5A2A14;
     b.emissive = false;
-    b.box(c + const V3(-2.35, 1.9, -2.35), c + const V3(2.35, 2.1, 2.35));
+    // Only its top shows, within the walls.
+    b.box(
+      c + const V3(-2.24, 1.9, -2.24),
+      c + const V3(2.24, 2.1, 2.24),
+      open: {'+x', '-x', '+z', '-z', 'bottom'},
+    );
   });
 }
 
@@ -1140,6 +1158,9 @@ void _laver(MeshBuilder b) {
 /// The frames' depth, not given in the text.
 const frameDepth = .25;
 
+/// The breadth of each of a frame's two hands (uprights).
+const framePost = .15;
+
 /// The frames, as (x0, x1 or z0, z1 along the wall, side): every one.
 List<(double, double, String)> frameSpans() {
   final out = <(double, double, String)>[];
@@ -1181,8 +1202,9 @@ void _onWall(
 
 void _frames(MeshBuilder b) {
   b.color = _C.gold;
-  const post = .22;
-  const rungs = [.32, 3.4, 6.6, 9.82];
+  const post = framePost;
+  // The lowest rung clears the sockets.
+  const rungs = [.62, 3.6, 6.6, 9.82];
   for (final (a, c, side) in frameSpans()) {
     // Two hands joined like a ladder's rungs.
     _onWall(b, side, a, a + post, 0, 10, 0, frameDepth);
@@ -1195,22 +1217,30 @@ void _frames(MeshBuilder b) {
 
 void _sockets(MeshBuilder b) {
   b.color = _C.silver;
-  const s = .32;
+  // A talent each: about .033 cubic cubits. As narrow as the hand it takes,
+  // so neighbours do not run into one another.
+  // Wider and deeper than the hand standing in it; set in from the frame's
+  // edge, so it keeps clear of the next frame's socket.
+  const along = .2, depth = .34, height = .48;
   for (final (a, c, side) in frameSpans()) {
-    for (final m in [a + .11, c - .11]) {
+    for (final (from, to) in [
+      (a + .005, a + .005 + along),
+      (c - .005 - along, c - .005),
+    ]) {
       _onWall(
         b,
         side,
-        m - s / 2,
-        m + s / 2,
+        from,
+        to,
         0,
-        s,
-        frameDepth / 2 - s / 2,
-        frameDepth / 2 + s / 2,
+        height,
+        frameDepth / 2 - depth / 2,
+        frameDepth / 2 + depth / 2,
       );
     }
   }
   // The veil's four, silver; the door's five are with the door.
+  const s = .32;
   for (final z in veilPillarZ) {
     b.box(V3(-20 - s / 2, 0, z - s / 2), V3(-20 + s / 2, s, z + s / 2));
   }
@@ -1218,7 +1248,7 @@ void _sockets(MeshBuilder b) {
 
 void _bars(MeshBuilder b) {
   b.color = _C.gold;
-  const out = frameDepth + .1;
+  const out = frameDepth + .12;
   void bar(String side, double from, double to, double y, double d) {
     V3 at(double s) => switch (side) {
       'south' => V3(s, y, 5 + d),
@@ -1241,9 +1271,9 @@ void _bars(MeshBuilder b) {
     // The middle bar, through the midst of the frames from end to end.
     bar(side, from, to, 5, frameDepth / 2);
   }
-  // Gold rings on the frames for the outer bars.
-  for (final (a, c, side) in frameSpans()) {
-    final m = (a + c) / 2;
+  // Gold rings on the frames for the outer bars, each against a hand.
+  for (final (a, _, side) in frameSpans()) {
+    final m = a + framePost / 2;
     for (final y in [8.6, 1.6]) {
       V3 at(double s) => switch (side) {
         'south' => V3(s, y, 5 + out),
@@ -1263,7 +1293,7 @@ void _door(MeshBuilder b) {
     b.color = _C.bronze;
     b.box(V3(.1 - .2, 0, z - .2), V3(.1 + .2, .3, z + .2));
     b.color = _C.gold;
-    b.cylinder(V3(.1, .3, z), V3(.1, 9.6, z), .16, segments: 8);
+    b.cylinder(V3(.1, .3, z), V3(.1, 9.6, z), .16, segments: 8, piece: 1);
     b.cylinder(V3(.1, 9.6, z), V3(.1, 10, z), .18, r2: .26, segments: 8);
   }
   b.cylinder(const V3(.1, 9.85, -5), const V3(.1, 9.85, 5), .04, segments: 5);
@@ -1273,7 +1303,7 @@ void _door(MeshBuilder b) {
     ..doubleSided = true;
   // Hung within the pillars.
   b.panel(
-    const V3(-.12, 9.8, -4.98),
+    const V3(-.35, 9.8, -4.98),
     const V3(0, 0, 9.96),
     const V3(0, -9.8, 0),
     cell: 2.6,
@@ -1290,8 +1320,8 @@ void _veil(MeshBuilder b) {
     ..color = _C.white
     ..doubleSided = true;
   b.panel(
-    const V3(-20.25, 9.95, -5),
-    const V3(0, 0, 10),
+    const V3(-20.25, 9.95, -4.98),
+    const V3(0, 0, 9.96),
     const V3(0, -9.95, 0),
     cell: 2,
   );
@@ -1384,13 +1414,14 @@ void _goatHair(MeshBuilder b) {
     5,
     5,
   );
-  // The sixth curtain doubled over the front.
+  // The sixth curtain doubled over the front, in small cells, since the
+  // door's pillars stand just behind it.
   b.grid(
     const V3(front, y, -w),
     const V3(0, 0, 2 * w),
     const V3(0, -2, 0),
-    5,
-    1,
+    22,
+    4,
   );
   // Fifty bronze clasps.
   b
@@ -1478,8 +1509,8 @@ void _table(MeshBuilder b) {
     b.box(V3(x, .62, bmin.z), V3(x + .03, .62 + hand, bmax.z));
   }
   _crown(b, bmin, bmax, .62 + hand, .04, .03);
-  // Rings on the feet by the border, and the poles.
-  for (final z in [min.z - .05, max.z + .05]) {
+  // Rings on the feet by the border, against the legs, and the poles.
+  for (final z in [min.z - .04, max.z + .04]) {
     for (final x in [min.x + .1, max.x - .1]) {
       b.cylinder(V3(x - .03, .55, z), V3(x + .03, .55, z), .09, segments: 6);
     }
@@ -1511,7 +1542,7 @@ void _showbread(MeshBuilder b) {
   }
   // Dishes, pans, jars and bowls.
   b.color = _C.gold;
-  for (final dx in [-.93, .93]) {
+  for (final dx in [-.86, .86]) {
     b.cylinder(
       c + V3(dx, 0, -.3),
       c + V3(dx, .18, -.3),
@@ -1647,7 +1678,7 @@ void _incenseAltar(MeshBuilder b) {
       b.cylinder(V3(x, 2, z), V3(x, 2.22, z), .07, r2: .025, segments: 6);
     }
   }
-  for (final z in [min.z - .07, max.z + .07]) {
+  for (final z in [min.z - .09, max.z + .09]) {
     b.cylinder(
       V3(c.x - .03, 1.65, z),
       V3(c.x + .03, 1.65, z),
@@ -1694,7 +1725,7 @@ void _ark(MeshBuilder b) {
   b.box(V3(min.x, .15, min.z), V3(max.x, _arkTop, max.z), open: {'top'});
   _crown(b, min, max, _arkTop - .14, .14, .05);
   // Two rings on each side, in its feet, and the poles.
-  for (final z in [min.z - .07, max.z + .07]) {
+  for (final z in [min.z - .11, max.z + .11]) {
     for (final x in [min.x + .25, max.x - .25]) {
       b.cylinder(V3(x - .04, .4, z), V3(x + .04, .4, z), .11, segments: 6);
     }
@@ -1775,7 +1806,11 @@ List<(V3, double)> _cloudPuffs() {
   final out = <(V3, double)>[];
   for (var x = -28.5; x <= -1; x += 3.4) {
     for (final z in [-4.2, 0.0, 4.2]) {
-      out.add((V3(x + jitter(.8), 11.6 + jitter(.5), z + jitter(.6)), 3.1));
+      // Resting on the skins, not sunk into them.
+      out.add((
+        V3(x + jitter(.8), 12.6 + rnd.nextDouble() * .5, z + jitter(.6)),
+        3.1,
+      ));
     }
   }
   for (var level = 0; level < 15; level++) {
@@ -1816,7 +1851,7 @@ void _fire(MeshBuilder b) {
   // A glow in the heart of the cloud.
   b.color = 0x99FF7A1F;
   for (var level = 0; level < 13; level++) {
-    final y = 13.0 + level * 4.2;
+    final y = 15.5 + level * 4.0;
     b.sphere(
       V3(-15 + (rnd.nextDouble() - .5) * 2, y, (rnd.nextDouble() - .5) * 2),
       3.6 + rnd.nextDouble() * 1.4,

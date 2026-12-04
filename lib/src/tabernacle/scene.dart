@@ -258,7 +258,9 @@ class MeshBuilder {
     );
   }
 
-  /// A cylinder, or a cone's frustum with [r2], from [a] to [b].
+  /// A cylinder, or a cone's frustum with [r2], from [a] to [b]. Long ones
+  /// are cut into pieces of at most [piece], so each sorts against what is
+  /// near it.
   void cylinder(
     V3 a,
     V3 b,
@@ -267,10 +269,12 @@ class MeshBuilder {
     int segments = 10,
     bool caps = true,
     bool inward = false,
+    double piece = 2.5,
   }) {
+    final rb = r2 ?? r;
+    final pieces = math.max(1, ((b - a).length / piece).ceil());
     final axis = (b - a).unit;
     final p = axis.perpendicular, q = axis.cross(p);
-    final rb = r2 ?? r;
     // Slope of the side, for the normals of a frustum.
     final slope = (r - rb) / math.max((b - a).length, 1e-6);
     V3 ring(V3 centre, double radius, int i) {
@@ -278,20 +282,27 @@ class MeshBuilder {
       return centre + (p * math.cos(t) + q * math.sin(t)) * radius;
     }
 
-    for (var i = 0; i < segments; i++) {
-      final t = (i + .5) / segments * math.pi * 2;
-      final out = p * math.cos(t) + q * math.sin(t);
-      final side = (out + axis * slope).unit;
-      // The inside of a vessel faces in.
-      final n = inward ? -side : side;
-      quad(
-        ring(a, r, i),
-        ring(a, r, i + 1),
-        ring(b, rb, i + 1),
-        ring(b, rb, i),
-        normal: n,
-      );
-      if (caps) {
+    for (var k = 0; k < pieces; k++) {
+      final t0 = k / pieces, t1 = (k + 1) / pieces;
+      final c0 = lerp3(a, b, t0), c1 = lerp3(a, b, t1);
+      final r0 = r + (rb - r) * t0, r1 = r + (rb - r) * t1;
+      for (var i = 0; i < segments; i++) {
+        final t = (i + .5) / segments * math.pi * 2;
+        final out = p * math.cos(t) + q * math.sin(t);
+        final side = (out + axis * slope).unit;
+        // The inside of a vessel faces in.
+        final n = inward ? -side : side;
+        quad(
+          ring(c0, r0, i),
+          ring(c0, r0, i + 1),
+          ring(c1, r1, i + 1),
+          ring(c1, r1, i),
+          normal: n,
+        );
+      }
+    }
+    if (caps) {
+      for (var i = 0; i < segments; i++) {
         if (r > 0) tri(a, ring(a, r, i + 1), ring(a, r, i), normal: -axis);
         if (rb > 0) tri(b, ring(b, rb, i), ring(b, rb, i + 1), normal: axis);
       }
@@ -444,6 +455,7 @@ class RenderOptions {
     this.hideIndoor = false,
     this.backdropLayers = 0,
     this.glow,
+    this.biasLayers = 0,
   });
 
   /// A bit for each layer index left out.
@@ -465,6 +477,12 @@ class RenderOptions {
 
   /// A light outdoors besides the sun, as the fire over the tent by night.
   final V3? glow;
+
+  /// Layers drawn as if [bias] nearer than they are: outer coverings seen
+  /// from outside, which nothing stands just in front of, but which hang
+  /// close before what they cover.
+  final int biasLayers;
+  static const bias = .6;
 }
 
 /// Draws a [Mesh] and remembers what it drew where, for picking.
@@ -733,7 +751,10 @@ class SceneRenderer {
             // Far first: a larger key sorts later, so key on nearness.
             // A backdrop keys below everything else.
             final backdrop = options.backdropLayers & (1 << m.layers[t]) != 0;
-            final near = math.min(depth, 1500.0) * 64;
+            final biased = options.biasLayers & (1 << m.layers[t]) != 0
+                ? math.max(0.0, depth - RenderOptions.bias)
+                : depth;
+            final near = math.min(biased, 1500.0) * 64;
             final q = ((backdrop ? 9e5 : 1e6) - near).floorToDouble();
             _keys[out] = q * 1048576 + out;
           }
