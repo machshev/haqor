@@ -1602,7 +1602,7 @@ void _showbread(MeshBuilder b) {
   }
 }
 
-void _lampstand(MeshBuilder b) {
+void _lampstand(MeshBuilder b, {bool blossoms = true}) {
   b.color = _C.gold;
   final c = _lampAt;
   const top = 3.0;
@@ -1624,6 +1624,7 @@ void _lampstand(MeshBuilder b) {
   // A cup like an almond blossom, with its knop and flower, along a stem
   // pointing [dir] at [at].
   void blossom(V3 at, V3 dir) {
+    if (!blossoms) return;
     final d = dir.unit;
     b.sphere(at - d * .1, .075, segments: 6);
     b.cylinder(at, at + d * .14, .03, r2: .09, segments: 8);
@@ -1929,4 +1930,40 @@ void _fire(MeshBuilder b) {
       );
     }
   }
+}
+
+// --- For the temples -------------------------------------------------------
+
+/// The holy vessels as the tabernacle has them, set elsewhere: the temples
+/// follow their pattern (1 Chronicles 28:11–19) where the text gives no
+/// other form. Each is built about [at] on the floor.
+abstract final class HolyVessels {
+  static void _at(MeshBuilder b, V3 at, V3 from, void Function() build) =>
+      b.scoped(() {
+        b.origin = b.origin + at - V3(from.x, 0, from.z);
+        build();
+      });
+
+  static void table(MeshBuilder b, V3 at, {bool bread = true}) =>
+      _at(b, at, _tableAt, () {
+        _table(b);
+        if (bread) _showbread(b);
+      });
+
+  /// Without [blossoms], the cups, knops and flowers are left off: for
+  /// lampstands drawn many times over.
+  static void lampstand(MeshBuilder b, V3 at, {bool blossoms = true}) =>
+      _at(b, at, _lampAt, () => _lampstand(b, blossoms: blossoms));
+
+  static void incenseAltar(MeshBuilder b, V3 at) =>
+      _at(b, at, _incenseAt, () => _incenseAltar(b));
+
+  /// The ark with its poles, east to west (1 Kings 8:8).
+  static void ark(MeshBuilder b, V3 at) => _at(b, at, _arkAt, () => _ark(b));
+
+  /// The kapporet and its two cherubim.
+  static void kapporet(MeshBuilder b, V3 at) => _at(b, at, _arkAt, () {
+    _kapporet(b);
+    _cherubim(b);
+  });
 }

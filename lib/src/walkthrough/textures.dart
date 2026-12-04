@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'camp.dart';
 import 'scene.dart';
+import 'temple_textures.dart';
 
 const _blue = ui.Color(0xFF2F4FA2);
 const _purple = ui.Color(0xFF6B2D7B);
@@ -245,6 +246,21 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
       _noise(canvas, 41, const ui.Color(0x14FFFFFF), 200, 2);
     case Tex.faceLion || Tex.faceMan || Tex.faceOx || Tex.faceEagle:
       _faceRoundel(canvas, tex);
+    case Tex.ashlar ||
+        Tex.herodian ||
+        Tex.paving ||
+        Tex.rock ||
+        Tex.goldCarved ||
+        Tex.goldPlanks ||
+        Tex.lattice ||
+        Tex.bronzeDoor ||
+        Tex.marble ||
+        Tex.goldPlates ||
+        Tex.vine ||
+        Tex.heavens ||
+        Tex.coffer ||
+        Tex.inscription:
+      paintTempleCell(canvas, tex);
     default:
       _banner(canvas, campTribes.firstWhere((t) => t.banner == tex));
   }

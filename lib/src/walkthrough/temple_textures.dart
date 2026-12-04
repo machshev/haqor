@@ -1,0 +1,405 @@
+// The temples' cells of the texture atlas: stone, paving and rock, the
+// carved gold of Solomon's house, its windows, bronze doors, and the marble,
+// gold plates, golden vine, curtain, coffered roofs and warning inscription
+// of Herod's. Painted once, with the rest, by textures.dart.
+
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'scene.dart';
+
+ui.Paint _fill(ui.Color c) => ui.Paint()..color = c;
+ui.Paint _line(ui.Color c, double w) => ui.Paint()
+  ..color = c
+  ..strokeWidth = w
+  ..style = ui.PaintingStyle.stroke;
+
+const _full = ui.Rect.fromLTWH(0, 0, 256, 256);
+
+const _goldHi = ui.Color(0xFFF8E2A0);
+const _goldMid = ui.Color(0xFFD9AA45);
+const _goldLo = ui.Color(0xFF8A5E1C);
+
+void _speckle(ui.Canvas c, int seed, ui.Color color, int n, double size) {
+  final rnd = math.Random(seed);
+  final p = _fill(color);
+  for (var i = 0; i < n; i++) {
+    c.drawCircle(
+      ui.Offset(rnd.nextDouble() * 256, rnd.nextDouble() * 256),
+      rnd.nextDouble() * size,
+      p,
+    );
+  }
+}
+
+/// Paints [tex], one of the temples' cells.
+void paintTempleCell(ui.Canvas c, Tex tex) {
+  switch (tex) {
+    case Tex.ashlar:
+      _ashlar(c);
+    case Tex.herodian:
+      _herodian(c);
+    case Tex.paving:
+      _paving(c);
+    case Tex.rock:
+      c.drawRect(_full, _fill(const ui.Color(0xFFCDB894)));
+      _speckle(c, 51, const ui.Color(0x2A6B5434), 420, 4);
+      _speckle(c, 52, const ui.Color(0x22FFFFFF), 260, 3);
+      _speckle(c, 53, const ui.Color(0x18403020), 40, 14);
+    case Tex.goldCarved:
+      _goldCarved(c);
+    case Tex.goldPlanks:
+      c.drawRect(_full, _fill(_goldMid));
+      for (var x = 0.0; x < 256; x += 32) {
+        c.drawRect(
+          ui.Rect.fromLTWH(x + 2, 0, 28, 256),
+          _fill(const ui.Color(0x22FFF4C8)),
+        );
+        c.drawLine(
+          ui.Offset(x, 0),
+          ui.Offset(x, 256),
+          _line(const ui.Color(0x66704A14), 2.5),
+        );
+      }
+      _speckle(c, 61, const ui.Color(0x14FFFFFF), 120, 2);
+    case Tex.lattice:
+      // Windows of fixed lattices (1 Kings 6:4): dark, with bars.
+      c.drawRect(_full, _fill(const ui.Color(0xFF15110D)));
+      final bar = _line(const ui.Color(0xFF8E7A5E), 14);
+      for (var x = 32.0; x < 256; x += 64) {
+        c.drawLine(ui.Offset(x, 0), ui.Offset(x, 256), bar);
+      }
+      for (var y = 32.0; y < 256; y += 64) {
+        c.drawLine(ui.Offset(0, y), ui.Offset(256, y), bar);
+      }
+    case Tex.bronzeDoor:
+      // Doors overlaid with bronze (2 Chronicles 4:9): panels and studs.
+      c.drawRect(_full, _fill(const ui.Color(0xFFFFFFFF)));
+      final edge = _line(const ui.Color(0x66402410), 6);
+      c.drawRect(const ui.Rect.fromLTWH(14, 14, 228, 104), edge);
+      c.drawRect(const ui.Rect.fromLTWH(14, 138, 228, 104), edge);
+      final stud = _fill(const ui.Color(0x55FFF2D0));
+      for (var x = 30.0; x < 240; x += 32) {
+        for (final y in [6.0, 128.0, 250.0]) {
+          c.drawCircle(ui.Offset(x, y), 4, stud);
+        }
+      }
+    case Tex.marble:
+      c.drawRect(_full, _fill(const ui.Color(0xFFF8F5EE)));
+      final rnd = math.Random(71);
+      final vein = _line(const ui.Color(0x229A9488), 1.6);
+      for (var i = 0; i < 9; i++) {
+        var x = rnd.nextDouble() * 256;
+        final path = ui.Path()..moveTo(x, 0);
+        for (var y = 0.0; y <= 256; y += 32) {
+          x += rnd.nextDouble() * 30 - 15;
+          path.lineTo(x, y);
+        }
+        c.drawPath(path, vein);
+      }
+    case Tex.goldPlates:
+      // Plates of gold over the front (War 5.5.4, 6).
+      c.drawRect(_full, _fill(_goldMid));
+      for (var y = 0.0; y < 256; y += 64) {
+        for (var x = 0.0; x < 256; x += 64) {
+          final r = ui.Rect.fromLTWH(x + 3, y + 3, 58, 58);
+          c.drawRect(r, _fill(const ui.Color(0x26FFF4C8)));
+          c.drawRect(r, _line(const ui.Color(0x55704A14), 2.5));
+          c.drawCircle(r.center, 5, _fill(const ui.Color(0x44FFF8E0)));
+        }
+      }
+    case Tex.vine:
+      _vine(c);
+    case Tex.heavens:
+      _heavens(c);
+    case Tex.coffer:
+      // A ceiling of cedar in deep coffers (Antiquities 15.11.5).
+      c.drawRect(_full, _fill(const ui.Color(0xFF7A4E2A)));
+      for (var y = 0.0; y < 256; y += 128) {
+        for (var x = 0.0; x < 256; x += 128) {
+          c.drawRect(
+            ui.Rect.fromLTWH(x + 14, y + 14, 100, 100),
+            _fill(const ui.Color(0xFF4E2F17)),
+          );
+          c.drawRect(
+            ui.Rect.fromLTWH(x + 30, y + 30, 68, 68),
+            _fill(const ui.Color(0xFF603A1D)),
+          );
+          c.drawCircle(
+            ui.Offset(x + 64, y + 64),
+            14,
+            _fill(const ui.Color(0xFFB08A4A)),
+          );
+        }
+      }
+    case Tex.inscription:
+      _inscription(c);
+    default:
+      throw ArgumentError('$tex is not a temple cell');
+  }
+}
+
+/// Hewn stone in courses, the joints broken (1 Kings 6:7, 36). The vertex
+/// colour gives the stone its hue.
+void _ashlar(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFF2EEE6)));
+  final joint = _line(const ui.Color(0x55786A58), 3);
+  final rnd = math.Random(81);
+  for (var row = 0; row < 4; row++) {
+    final y = row * 64.0;
+    c.drawLine(ui.Offset(0, y), ui.Offset(256, y), joint);
+    final offset = row.isEven ? 0.0 : 64.0;
+    for (var x = offset; x < 256; x += 128) {
+      c.drawLine(ui.Offset(x, y), ui.Offset(x, y + 64), joint);
+    }
+    for (var k = 0; k < 2; k++) {
+      c.drawRect(
+        ui.Rect.fromLTWH(rnd.nextDouble() * 200, y + 6, 50, 52),
+        _fill(const ui.Color(0x0C5A4A38)),
+      );
+    }
+  }
+  _speckle(c, 82, const ui.Color(0x1A5A4A38), 260, 1.8);
+}
+
+/// Herod's stones, with the drafted margin round a flat boss still seen in
+/// the walls of the platform: two courses of two blocks.
+void _herodian(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFE9E1D2)));
+  for (var row = 0; row < 2; row++) {
+    final y = row * 128.0;
+    final offset = row.isEven ? 0.0 : -96.0;
+    for (var x = offset; x < 256; x += 192) {
+      final block = ui.Rect.fromLTWH(x, y, 192, 128);
+      c.drawRect(block.deflate(2), _fill(const ui.Color(0xFFDDD3C1)));
+      // The boss stands out within the margin.
+      final boss = block.deflate(16);
+      c.drawRect(boss, _fill(const ui.Color(0xFFF1EADD)));
+      c.drawRect(boss, _line(const ui.Color(0x33806A4A), 2));
+      c.drawRect(block, _line(const ui.Color(0x66705C40), 3));
+    }
+  }
+  _speckle(c, 91, const ui.Color(0x16604A30), 300, 2);
+}
+
+/// Squared paving stones.
+void _paving(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFEDE6D8)));
+  final rnd = math.Random(101);
+  for (var y = 0.0; y < 256; y += 64) {
+    for (var x = 0.0; x < 256; x += 64) {
+      final shade = 0x10 + rnd.nextInt(0x14);
+      c.drawRect(
+        ui.Rect.fromLTWH(x + 2, y + 2, 60, 60),
+        _fill(ui.Color((shade << 24) | 0x6A5A44)),
+      );
+    }
+  }
+  final joint = _line(const ui.Color(0x55807058), 2.5);
+  for (var v = 0.0; v <= 256; v += 64) {
+    c.drawLine(ui.Offset(v, 0), ui.Offset(v, 256), joint);
+    c.drawLine(ui.Offset(0, v), ui.Offset(256, v), joint);
+  }
+}
+
+/// An open flower (פְּטוּרֵי צִצִּים) in relief at [o].
+void _flower(ui.Canvas c, ui.Offset o, double r) {
+  final petal = _fill(_goldHi);
+  for (var i = 0; i < 6; i++) {
+    final a = i / 6 * math.pi * 2;
+    c.drawCircle(
+      o + ui.Offset(math.cos(a), math.sin(a)) * (r * .55),
+      r * .42,
+      petal,
+    );
+  }
+  c.drawCircle(o, r * .35, _fill(_goldLo));
+}
+
+/// A palm tree (תִּמֹרָה) in relief, its foot at [foot].
+void _palm(ui.Canvas c, ui.Offset foot, double h) {
+  final trunk = ui.Path()
+    ..moveTo(foot.dx - 7, foot.dy)
+    ..lineTo(foot.dx - 4, foot.dy - h * .7)
+    ..lineTo(foot.dx + 4, foot.dy - h * .7)
+    ..lineTo(foot.dx + 7, foot.dy)
+    ..close();
+  c.drawPath(trunk, _fill(_goldLo));
+  for (var y = foot.dy - 8; y > foot.dy - h * .7; y -= 9) {
+    c.drawLine(
+      ui.Offset(foot.dx - 6, y),
+      ui.Offset(foot.dx + 6, y - 3),
+      _line(_goldHi, 2),
+    );
+  }
+  final crown = ui.Offset(foot.dx, foot.dy - h * .72);
+  final frond = _line(_goldHi, 6)..strokeCap = ui.StrokeCap.round;
+  for (var i = 0; i < 7; i++) {
+    final a = math.pi * (1.05 + i / 6 * .9);
+    final tip = crown + ui.Offset(math.cos(a), math.sin(a)) * (h * .3);
+    final path = ui.Path()
+      ..moveTo(crown.dx, crown.dy)
+      ..quadraticBezierTo(
+        (crown.dx + tip.dx) / 2,
+        math.min(crown.dy, tip.dy) - 10,
+        tip.dx,
+        tip.dy + 6,
+      );
+    c.drawPath(path, frond);
+  }
+}
+
+/// A cherub in relief, wings raised, facing [left] or right.
+void _reliefCherub(ui.Canvas c, ui.Offset at, double s, {bool left = false}) {
+  c.save();
+  c.translate(at.dx, at.dy);
+  if (left) c.scale(-1, 1);
+  c.scale(s / 100);
+  final wing = ui.Path()
+    ..moveTo(-6, -10)
+    ..quadraticBezierTo(-30, -66, -6, -92)
+    ..quadraticBezierTo(4, -50, 14, -10)
+    ..close();
+  c.drawPath(wing, _fill(_goldHi));
+  c.drawPath(wing, _line(_goldLo, 2));
+  final body = ui.Path()
+    ..moveTo(-8, -8)
+    ..lineTo(12, -8)
+    ..lineTo(18, 50)
+    ..lineTo(-12, 50)
+    ..close();
+  c.drawPath(body, _fill(const ui.Color(0xFFE8C15C)));
+  c.drawPath(body, _line(_goldLo, 2));
+  c.drawCircle(const ui.Offset(4, -22), 11, _fill(const ui.Color(0xFFE8C15C)));
+  c.drawCircle(const ui.Offset(4, -22), 11, _line(_goldLo, 2));
+  c.restore();
+}
+
+/// Carved cherubim, palm trees and open flowers, overlaid with gold (1
+/// Kings 6:29, 32, 35): a cherub on each side of a palm (as Ezekiel 41:18
+/// sets them), a row of flowers above and below.
+void _goldCarved(ui.Canvas c) {
+  c.drawRect(_full, _fill(_goldMid));
+  _speckle(c, 111, const ui.Color(0x12FFFFFF), 120, 2);
+  for (var x = 16.0; x < 256; x += 32) {
+    _flower(c, ui.Offset(x, 16), 11);
+    _flower(c, ui.Offset(x, 240), 11);
+  }
+  final band = _line(_goldLo, 3);
+  c.drawLine(const ui.Offset(0, 32), const ui.Offset(256, 32), band);
+  c.drawLine(const ui.Offset(0, 224), const ui.Offset(256, 224), band);
+  _palm(c, const ui.Offset(128, 214), 170);
+  _reliefCherub(c, const ui.Offset(58, 160), 96);
+  _reliefCherub(c, const ui.Offset(198, 160), 96, left: true);
+}
+
+/// A golden vine with clusters "as tall as a man" (War 5.5.4): stems,
+/// leaves and grapes on the dark of the opening above the doors.
+void _vine(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFF3A2C18)));
+  final stem = _line(_goldLo, 7)..strokeCap = ui.StrokeCap.round;
+  final path = ui.Path()
+    ..moveTo(0, 140)
+    ..cubicTo(64, 80, 128, 200, 256, 120);
+  c.drawPath(path, stem);
+  final leaf = _fill(_goldMid);
+  for (final (x, y) in [(40.0, 96.0), (120.0, 150.0), (196.0, 110.0)]) {
+    final l = ui.Path()
+      ..moveTo(x, y)
+      ..quadraticBezierTo(x + 26, y - 30, x + 50, y - 6)
+      ..quadraticBezierTo(x + 26, y + 6, x, y)
+      ..close();
+    c.drawPath(l, leaf);
+  }
+  final grape = _fill(_goldHi);
+  final shade = _line(_goldLo, 1.5);
+  for (final (cx, cy) in [(84.0, 130.0), (170.0, 160.0), (236.0, 140.0)]) {
+    for (var row = 0; row < 6; row++) {
+      final n = 6 - row;
+      for (var k = 0; k < n; k++) {
+        final o = ui.Offset(cx + (k - (n - 1) / 2) * 11, cy + row * 10);
+        c.drawCircle(o, 5.5, grape);
+        c.drawCircle(o, 5.5, shade);
+      }
+    }
+  }
+}
+
+/// The Babylonian curtain: blue, fine linen, scarlet and purple, with the
+/// heavens worked on it (War 5.5.4).
+void _heavens(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFF203A86)));
+  final thread = _line(const ui.Color(0x22000000), 2);
+  for (var x = 0.0; x < 256; x += 5) {
+    c.drawLine(ui.Offset(x, 0), ui.Offset(x, 256), thread);
+  }
+  c.drawRect(
+    const ui.Rect.fromLTWH(0, 0, 256, 20),
+    _fill(const ui.Color(0xFF6B2D7B)),
+  );
+  c.drawRect(
+    const ui.Rect.fromLTWH(0, 20, 256, 6),
+    _fill(const ui.Color(0xFFF4EFE2)),
+  );
+  c.drawRect(
+    const ui.Rect.fromLTWH(0, 236, 256, 20),
+    _fill(const ui.Color(0xFFB3202A)),
+  );
+  final rnd = math.Random(121);
+  for (var i = 0; i < 70; i++) {
+    final o = ui.Offset(rnd.nextDouble() * 256, 30 + rnd.nextDouble() * 200);
+    c.drawCircle(
+      o,
+      .8 + rnd.nextDouble() * 2.4,
+      _fill(const ui.Color(0xFFF4EFE2)),
+    );
+  }
+  // A crescent and a sun.
+  c.drawCircle(const ui.Offset(70, 90), 16, _fill(const ui.Color(0xFFE9C46A)));
+  c.drawCircle(
+    const ui.Offset(190, 150),
+    13,
+    _fill(const ui.Color(0xFFF4EFE2)),
+  );
+  c.drawCircle(
+    const ui.Offset(196, 146),
+    11,
+    _fill(const ui.Color(0xFF203A86)),
+  );
+}
+
+/// The warning on the partition (War 5.5.2; Antiquities 15.11.5), in the
+/// words of the Greek stone found in 1871.
+void _inscription(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFEDE5D3)));
+  c.drawRect(_full.deflate(6), _line(const ui.Color(0x66806A4A), 3));
+  const lines = [
+    'ΜΗΘΕΝΑ ΑΛΛΟΓΕΝΗ ΕΙΣΠΟ',
+    'ΡΕΥΕΣΘΑΙ ΕΝΤΟΣ ΤΟΥ ΠΕ',
+    'ΡΙ ΤΟ ΙΕΡΟΝ ΤΡΥΦΑΚΤΟΥ',
+    'ΚΑΙ ΠΕΡΙΒΟΛΟΥ ΟΣ Δ ΑΝ',
+    'ΛΗΦΘΗ ΕΑΥΤΩΙ ΑΙΤΙΟΣ',
+    'ΕΣΤΑΙ ΔΙΑ ΤΟ ΕΞΑΚΟΛΟΥ',
+    'ΘΕΙΝ ΘΑΝΑΤΟΝ',
+  ];
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: ui.TextAlign.center,
+            fontSize: 19,
+            height: 1.45,
+          ),
+        )
+        ..pushStyle(
+          ui.TextStyle(
+            color: const ui.Color(0xFF8A2A1E),
+            fontWeight: ui.FontWeight.w700,
+            letterSpacing: .6,
+          ),
+        )
+        ..addText(lines.join('\n'));
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: 244));
+  c.drawParagraph(paragraph, ui.Offset(6, (256 - paragraph.height) / 2));
+  paragraph.dispose();
+}

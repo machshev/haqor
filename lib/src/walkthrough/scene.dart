@@ -78,6 +78,23 @@ enum Tex {
   faceMan,
   faceOx,
   faceEagle,
+
+  // The temples: hewn and Herodian stone, paving, carved gold, the
+  // windows, and Herod's house's vine, curtain and inscription.
+  ashlar,
+  herodian,
+  paving,
+  rock,
+  goldCarved,
+  goldPlanks,
+  lattice,
+  bronzeDoor,
+  marble,
+  goldPlates,
+  vine,
+  heavens,
+  coffer,
+  inscription,
 }
 
 const atlasCell = 256;
@@ -150,6 +167,13 @@ class MeshBuilder {
   bool ground = false;
   bool emissive = false;
 
+  /// Added to every point: builds a shape somewhere else.
+  V3 origin = V3.zero;
+
+  /// The most sides a cylinder or sphere is given: lowered for vessels
+  /// drawn many times over.
+  int maxSegments = 64;
+
   int get length => _color.length;
 
   /// Runs [build] with the current state restored after.
@@ -163,6 +187,8 @@ class MeshBuilder {
       indoor,
       ground,
       emissive,
+      origin,
+      maxSegments,
     );
     build();
     part = saved.$1;
@@ -173,6 +199,8 @@ class MeshBuilder {
     indoor = saved.$6;
     ground = saved.$7;
     emissive = saved.$8;
+    origin = saved.$9;
+    maxSegments = saved.$10;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -194,7 +222,18 @@ class MeshBuilder {
     (double, double) uc = (1, 1),
   }) {
     final n = (normal ?? (b - a).cross(c - a)).unit;
-    _pos.addAll([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]);
+    final o = origin;
+    _pos.addAll([
+      a.x + o.x,
+      a.y + o.y,
+      a.z + o.z,
+      b.x + o.x,
+      b.y + o.y,
+      b.z + o.z,
+      c.x + o.x,
+      c.y + o.y,
+      c.z + o.z,
+    ]);
     for (final (u, v) in [ua, ub, uc]) {
       final (x, y) = _atlas(u, v);
       _uv
@@ -293,6 +332,7 @@ class MeshBuilder {
     bool inward = false,
     double piece = 2.5,
   }) {
+    segments = math.min(segments, maxSegments);
     final rb = r2 ?? r;
     final pieces = math.max(1, ((b - a).length / piece).ceil());
     final axis = (b - a).unit;
@@ -356,6 +396,7 @@ class MeshBuilder {
   }
 
   void sphere(V3 c, double r, {int segments = 8, double squash = 1}) {
+    segments = math.max(4, math.min(segments, maxSegments));
     final rings = math.max(3, segments ~/ 2);
     V3 at(int i, int j) {
       final phi = math.pi * j / rings - math.pi / 2;
@@ -374,6 +415,26 @@ class MeshBuilder {
         final n = (a + b + cc + d).unit;
         quad(c + a * r, c + b * r, c + cc * r, c + d * r, normal: n);
       }
+    }
+  }
+
+  /// A small eight-sided bead at [c]: pomegranates, knops.
+  void bead(V3 c, double r) {
+    const axes = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
+    for (var i = 0; i < 4; i++) {
+      final a = c + axes[i] * r, d = c + axes[(i + 1) % 4] * r;
+      tri(
+        c + V3(0, r, 0),
+        d,
+        a,
+        normal: (axes[i] + axes[(i + 1) % 4] + V3.up).unit,
+      );
+      tri(
+        c - V3(0, r, 0),
+        a,
+        d,
+        normal: (axes[i] + axes[(i + 1) % 4] - V3.up).unit,
+      );
     }
   }
 
@@ -399,6 +460,107 @@ class MeshBuilder {
       quad(a - p, a + p, b + p, b - p);
       quad(a - q, a + q, b + q, b - q);
     });
+  }
+
+  /// The axis-aligned rectangle from [min] to [max] (equal in one
+  /// coordinate) facing [n], one of the six axis directions, cut into
+  /// cells of about [cell]. Each of [holes], a rectangle (min, max) on the
+  /// face, is left open and lined to [depth] behind the face, and closed
+  /// there by [back] (given the hole's corner and sides, facing [n]) or a
+  /// plain quad, unless [through]. A hole is a real opening, so what fills
+  /// it never has to sort against the face round it.
+  void rect(
+    V3 n,
+    V3 min,
+    V3 max, {
+    double cell = 2.5,
+    List<(V3, V3)> holes = const [],
+    double depth = .5,
+    bool through = false,
+    void Function(V3 corner, V3 du, V3 dv)? back,
+  }) {
+    final (V3 u, V3 v, V3 o) = switch ((n.x, n.y, n.z)) {
+      (1, 0, 0) => (const V3(0, 0, -1), V3.up, V3(min.x, min.y, max.z)),
+      (-1, 0, 0) => (const V3(0, 0, 1), V3.up, V3(min.x, min.y, min.z)),
+      (0, 1, 0) => (
+        const V3(1, 0, 0),
+        const V3(0, 0, -1),
+        V3(min.x, min.y, max.z),
+      ),
+      (0, -1, 0) => (
+        const V3(1, 0, 0),
+        const V3(0, 0, 1),
+        V3(min.x, min.y, min.z),
+      ),
+      (0, 0, 1) => (const V3(1, 0, 0), V3.up, V3(min.x, min.y, min.z)),
+      (0, 0, -1) => (const V3(-1, 0, 0), V3.up, V3(max.x, min.y, min.z)),
+      _ => throw ArgumentError('rect faces an axis, not $n'),
+    };
+    double along(V3 p, V3 axis) => (p - o).dot(axis);
+    final lu = (max - min).dot(V3(u.x.abs(), u.y.abs(), u.z.abs()));
+    final lv = (max - min).dot(V3(v.x.abs(), v.y.abs(), v.z.abs()));
+    final cuts = [
+      for (final (a, c) in holes)
+        (
+          math.min(along(a, u), along(c, u)),
+          math.max(along(a, u), along(c, u)),
+          math.min(along(a, v), along(c, v)),
+          math.max(along(a, v), along(c, v)),
+        ),
+    ];
+    List<double> breaks(double length, Iterable<double> at) {
+      final fixed = {
+        0.0,
+        length,
+        ...at.where((t) => t > 0 && t < length),
+      }.toList()..sort();
+      final out = <double>[fixed.first];
+      for (var i = 0; i + 1 < fixed.length; i++) {
+        final span = fixed[i + 1] - fixed[i];
+        if (span < 1e-6) continue;
+        final k = math.max(1, (span / cell).round());
+        for (var j = 1; j <= k; j++) {
+          out.add(fixed[i] + span * j / k);
+        }
+      }
+      return out;
+    }
+
+    final us = breaks(lu, [
+      for (final h in cuts) ...[h.$1, h.$2],
+    ]);
+    final vs = breaks(lv, [
+      for (final h in cuts) ...[h.$3, h.$4],
+    ]);
+    for (var i = 0; i + 1 < us.length; i++) {
+      for (var j = 0; j + 1 < vs.length; j++) {
+        final mu = (us[i] + us[i + 1]) / 2, mv = (vs[j] + vs[j + 1]) / 2;
+        if (cuts.any((h) => mu > h.$1 && mu < h.$2 && mv > h.$3 && mv < h.$4)) {
+          continue;
+        }
+        final a = o + u * us[i] + v * vs[j];
+        final du = u * (us[i + 1] - us[i]), dv = v * (vs[j + 1] - vs[j]);
+        // From the top, so the texture stands upright on a wall.
+        quad(a + dv, a + du + dv, a + du, a, normal: n);
+      }
+    }
+    for (final (u0, u1, v0, v1) in cuts) {
+      final a = o + u * u0 + v * v0;
+      final du = u * (u1 - u0), dv = v * (v1 - v0);
+      final d = -n * depth;
+      if (depth <= 0) continue;
+      // The lining, facing into the hole.
+      quad(a, a + d, a + du + d, a + du, normal: v);
+      quad(a + dv, a + dv + du, a + dv + du + d, a + dv + d, normal: -v);
+      quad(a, a + dv, a + dv + d, a + d, normal: u);
+      quad(a + du, a + du + d, a + du + dv + d, a + du + dv, normal: -u);
+      if (through) continue;
+      if (back != null) {
+        back(a + d, du, dv);
+      } else {
+        quad(a + d + dv, a + d + du + dv, a + d + du, a + d, normal: n);
+      }
+    }
   }
 
   Mesh build() => Mesh._(
