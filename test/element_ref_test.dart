@@ -47,6 +47,7 @@ void main() {
           (bookIndex: 11, chapter: 7, verse: 14),
         ),
         ElementRef.reference(page: 'concept', card: 'dagesh', label: 'Dagesh'),
+        ElementRef.idiom(expression: 'one’s nose burns', detail: 'was angry'),
       ];
       for (final ref in refs) {
         final again = ElementRef.fromJson(jsonDecode(jsonEncode(ref.toJson())));
@@ -63,6 +64,12 @@ void main() {
       );
       expect(refs[8].label, 'Isaiah 7:14 ↔ Matthew 1:23');
       expect(refs[4].id, 'the-seed-of-the-woman-will-bruise-the-serpents-head');
+      // An idiom is known by its expression as the core keys it (idiom_key).
+      expect(refs.last.id, 'ones-nose-burns');
+      expect(
+        ElementRef.idiom(expression: 'Who will give?').id,
+        ElementRef.idiom(expression: 'who will give').id,
+      );
       // A root and one of its forms are different elements.
       expect(refs[1].key, isNot(refs[2].key));
     });

@@ -14,6 +14,7 @@ import '../request_failure.dart' show requestTimeout;
 import '../study_workspace.dart';
 import '../tutor/pronunciation_data.dart' show soundSignFor;
 import 'bible_timeline_page.dart' show bibleTimeline, bibleTimelineEntries;
+import 'idioms_page.dart' show idiomElement;
 import 'prophecy_card.dart' show prophecyElement;
 import 'name_details.dart'
     show mentionsLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
@@ -194,6 +195,7 @@ Future<BibleEvents>? _events;
 Future<Journeys>? _journeys;
 Future<Outlines>? _outlines;
 Future<Apologetics>? _apologetics;
+Future<Idioms>? _idioms;
 
 /// [list], or fetched by [fetch] and kept, unless it fails.
 Future<T> _kept<T>(
@@ -274,6 +276,22 @@ Future<Apologetics> _allApologetics() => _kept(_apologetics, () {
   );
 }, (f) => _apologetics = f);
 
+Future<Idioms> _allIdioms() => _kept(_idioms, () {
+  final id = _nextRequestId++;
+  return _ask(
+    Idioms.rustSignalStream,
+    (r) => r.requestId == id,
+    () => GetIdioms(
+      requestId: id,
+      query: '',
+      book: 0,
+      byFrequency: false,
+      limit: 100000,
+      offset: 0,
+    ).sendSignalToRust(),
+  );
+}, (f) => _idioms = f);
+
 /// What the core knows of [element], as a preview shows it; null where
 /// there is nothing more than its label and detail.
 Future<ElementSummary?> fetchElementSummary(ElementRef element) async {
@@ -319,6 +337,12 @@ Future<ElementSummary?> fetchElementSummary(ElementRef element) async {
           .map((s) => s.title)
           .firstOrNull;
       return apologeticsSummary(a, subject: subject);
+    case ElementKind.idiom:
+      final all = await _allIdioms();
+      final idiom = all.entries
+          .where((i) => idiomElement(i).id == element.id)
+          .firstOrNull;
+      return idiom == null ? null : idiomSummary(idiom);
     case ElementKind.word:
       final word = element.word;
       return word == null ? null : _word(word);
@@ -626,6 +650,30 @@ ElementSummary apologeticsSummary(ApologeticEntry a, {String? subject}) =>
       ],
       passages: [for (final p in a.passages.take(6)) _passageSpan(p)],
     );
+
+/// An idiom: what it means in its places, its Hebrew, and the first of them.
+ElementSummary idiomSummary(IdiomEntry idiom) {
+  final meanings = [
+    ...{for (final o in idiom.occurrences) o.meaning},
+  ];
+  final hebrew = [
+    ...{for (final o in idiom.occurrences) o.hebrew},
+  ];
+  return ElementSummary(
+    kind: 'Idiom',
+    lead: idiom.expression,
+    body: _list(meanings),
+    hebrew: hebrew.isEmpty ? '' : hebrew.first,
+    facts: [
+      ('Places', _plural(idiom.occurrences.length, 'place')),
+      if (hebrew.length > 1) ('Hebrew', _list(hebrew, most: 4)),
+    ],
+    passages: [
+      for (final o in idiom.occurrences.take(6))
+        _spanLabel(o.book, o.chapter, o.verse, o.chapter, o.verse),
+    ],
+  );
+}
 
 // --- words and the lexicon ----------------------------------------------------
 

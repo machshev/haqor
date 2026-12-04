@@ -62,6 +62,7 @@ void main() {
           (bookIndex: 39, chapter: 1, verse: 23),
         ),
         ElementRef.reference(page: 'concept', card: 'dagesh', label: 'Dagesh'),
+        ElementRef.idiom(expression: 'one’s nose burns', detail: 'was angry'),
       ];
       for (final ref in refs) {
         final link = elementLink(ref);

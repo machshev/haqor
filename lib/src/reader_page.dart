@@ -5552,6 +5552,13 @@ class _ReaderSessionState extends State<_ReaderSession>
           useEnglishBookNames: _englishBookNames,
           onNavigateToPassage: verse,
         );
+      case ElementKind.idiom:
+        IdiomsPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          initialElementId: element.id,
+          onNavigateToPassage: verse,
+        );
       case ElementKind.journey:
         PlacesPage.open(
           context,

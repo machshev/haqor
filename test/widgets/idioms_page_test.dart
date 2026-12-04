@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/widgets/idioms_page.dart';
+import 'package:haqor/src/widgets/element_summary.dart' show idiomSummary;
 
 IdiomOccurrenceEntry _place(
   int book,
@@ -51,7 +52,7 @@ Future<List<GetIdioms>> _pump(
   WidgetTester tester, {
   Size size = const Size(400, 800),
   void Function(int, int, int)? onNavigate,
-  int? initialIdiomId,
+  String? initialElementId,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -65,7 +66,7 @@ Future<List<GetIdioms>> _pump(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => IdiomsPage(
-                  initialIdiomId: initialIdiomId,
+                  initialElementId: initialElementId,
                   useEnglishBookNames: true,
                   onNavigateToPassage: onNavigate,
                   sendRequest: requests.add,
@@ -98,6 +99,18 @@ void _deliver(GetIdioms request, List<IdiomEntry> entries) {
 }
 
 void main() {
+  test('an idiom is an element, summarised for its preview', () {
+    final element = idiomElement(_idioms[0]);
+    expect(element.key, 'idiom:cut-a-covenant');
+    expect(element.label, 'cut a covenant');
+    expect(element.detail, 'made a covenant; made a treaty; make a treaty');
+    final summary = idiomSummary(_idioms[0]);
+    expect(summary.lead, 'cut a covenant');
+    expect(summary.hebrew, 'כָּרַת בְּרִית');
+    expect(summary.facts, contains(('Places', '3 places')));
+    expect(summary.passages, ['Genesis 15:18', 'Genesis 21:27', 'Joshua 9:6']);
+  });
+
   testWidgets('lists every idiom with its meanings and places', (tester) async {
     final requests = await _pump(tester);
     final request = requests.single;
@@ -184,7 +197,7 @@ void main() {
   });
 
   testWidgets('opens on the idiom a verse mark chose', (tester) async {
-    final requests = await _pump(tester, initialIdiomId: 2);
+    final requests = await _pump(tester, initialElementId: 'ones-nose-burns');
     _deliver(requests.single, _idioms);
     await tester.pumpAndSettle();
     // On a phone, its own page over the list.

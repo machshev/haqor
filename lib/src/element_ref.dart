@@ -44,6 +44,9 @@ enum ElementKind {
   outline('Outlines'),
   apologetics('Apologetics'),
 
+  /// An Old Testament idiom: a literal expression the translation explains.
+  idiom('Idioms'),
+
   /// A pericope of the gospel parallels.
   parallel('Gospel parallels'),
 
@@ -343,6 +346,17 @@ class ElementRef {
     label: title,
     detail: detail,
   );
+
+  /// An Old Testament idiom, known by its expression (as the core files it:
+  /// case, apostrophes and punctuation aside), since its row id is renumbered
+  /// by each build.
+  factory ElementRef.idiom({required String expression, String detail = ''}) =>
+      ElementRef(
+        kind: ElementKind.idiom.name,
+        id: _slug(expression),
+        label: expression,
+        detail: detail,
+      );
 
   /// One of the reader's studies, by its id.
   factory ElementRef.study(String id, {required String name}) => ElementRef(

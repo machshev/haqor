@@ -5,6 +5,8 @@ import 'package:rinf/rinf.dart';
 
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../element_ref.dart';
+import 'element_actions.dart';
 import 'verse_text_cache.dart';
 import 'word_info_sheet.dart' show OccurrenceVerseRow;
 
@@ -23,11 +25,11 @@ class IdiomsPage extends StatefulWidget {
     this.onNavigateToPassage,
     this.sendRequest,
     this.sendVerseTextsRequest,
-    this.initialIdiomId,
+    this.initialElementId,
   });
 
-  /// The idiom to show once they arrive, by its id.
-  final int? initialIdiomId;
+  /// The idiom to show once they arrive, by its element id ([idiomElement]).
+  final String? initialElementId;
 
   final bool useEnglishBookNames;
 
@@ -43,11 +45,11 @@ class IdiomsPage extends StatefulWidget {
     BuildContext context, {
     bool useEnglishBookNames = false,
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
-    int? initialIdiomId,
+    String? initialElementId,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => IdiomsPage(
-        initialIdiomId: initialIdiomId,
+        initialElementId: initialElementId,
         useEnglishBookNames: useEnglishBookNames,
         onNavigateToPassage: onNavigateToPassage,
       ),
@@ -89,7 +91,7 @@ class _IdiomsPageState extends State<IdiomsPage> {
   /// The idiom shown beside the list on a wide screen.
   int? _selectedId;
 
-  /// Whether [IdiomsPage.initialIdiomId] has been shown.
+  /// Whether [IdiomsPage.initialElementId] has been shown.
   bool _openedInitial = false;
 
   @override
@@ -102,10 +104,12 @@ class _IdiomsPageState extends State<IdiomsPage> {
         _shown = reply.entries;
         _any ??= reply.entries.isNotEmpty;
       });
-      final wanted = widget.initialIdiomId;
+      final wanted = widget.initialElementId;
       if (wanted == null || _openedInitial) return;
       _openedInitial = true;
-      final idiom = reply.entries.where((i) => i.id == wanted).firstOrNull;
+      final idiom = reply.entries
+          .where((i) => idiomElement(i).id == wanted)
+          .firstOrNull;
       if (idiom == null) return;
       // Once laid out, so the page knows whether it is wide.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -373,6 +377,11 @@ class _IdiomsPageState extends State<IdiomsPage> {
       children: [
         if (showTitle)
           Text(idiom.expression, style: theme.textTheme.headlineSmall),
+        ElementActions(
+          element: idiomElement(idiom),
+          compact: true,
+          padding: const EdgeInsets.only(top: 4),
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: Text(
@@ -427,6 +436,20 @@ class _IdiomsPageState extends State<IdiomsPage> {
   }
 }
 
+/// [idiom] as an element, to bookmark, comment on, link and share: known by
+/// its expression, its meanings as its detail.
+ElementRef idiomElement(IdiomEntry idiom) {
+  final meanings = [
+    ...{for (final o in idiom.occurrences) o.meaning},
+  ];
+  return ElementRef.idiom(
+    expression: idiom.expression,
+    detail: meanings.length > 3
+        ? '${meanings.take(3).join('; ')}; …'
+        : meanings.join('; '),
+  );
+}
+
 /// The idioms of one verse, from the reader's mark: each expression with what
 /// it means there and its Hebrew. Choosing one opens the idioms page on it,
 /// with every place it is used.
@@ -475,7 +498,9 @@ Future<void> showVerseIdioms(
                   context,
                   useEnglishBookNames: useEnglishBookNames,
                   onNavigateToPassage: onNavigateToPassage,
-                  initialIdiomId: idiom.idiomId,
+                  initialElementId: ElementRef.idiom(
+                    expression: idiom.expression,
+                  ).id,
                 );
               },
             ),

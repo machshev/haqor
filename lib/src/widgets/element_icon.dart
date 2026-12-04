@@ -23,6 +23,7 @@ IconData elementIcon(ElementRef element) => switch (element.knownKind) {
   ElementKind.sequence => Icons.account_tree_outlined,
   ElementKind.outline => Icons.list_alt,
   ElementKind.apologetics => Icons.balance_outlined,
+  ElementKind.idiom => Icons.format_quote_outlined,
   ElementKind.parallel => Icons.view_column_outlined,
   ElementKind.commentary => Icons.comment_outlined,
   ElementKind.study => Icons.folder_outlined,
