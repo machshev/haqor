@@ -420,7 +420,7 @@ the entries, morphology and text content are unmodified.
 
 **Pronunciation recordings** — the IPA sound samples played on the
 pronunciation page, from Wikimedia Commons: consonants recorded by Peter
-Isotalo, vowels by Denelson83, licensed
+Isotalo, the lateral ś by tFighterPilot, vowels by Denelson83, licensed
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Haqor
 converts them to MP3, trimming silence and evening out the volume; the files
 and their sources are listed in

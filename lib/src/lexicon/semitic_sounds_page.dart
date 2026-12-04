@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../element_ref.dart';
+import '../tutor/sound_popout.dart';
 import '../widgets/element_actions.dart';
 import 'haqor_lexicon_view.dart';
 
@@ -86,9 +87,10 @@ class SemiticSoundsPage extends StatelessWidget {
             para(
               'Each row is one older consonant, in the standard notation of '
               'Semitic studies, with the letter each language uses for it. '
-              'A dash (∅) means the sound was lost. The pronunciation '
-              'guide gives a practical approximation; the precise ancient '
-              'sounds, especially the emphatic consonants, are debated. '
+              'A dash (∅) means the sound was lost. Tap an older sound to hear '
+              'it and see how it is made; the next column gives a practical '
+              'approximation. The precise ancient sounds, especially the '
+              'emphatic consonants, are debated. '
               'Phoenician has the same 22-letter system as Hebrew, so one '
               'Phoenician sign can also stand for several older sounds. '
               'Old South and Old North Arabian write more of them apart.',
@@ -809,16 +811,31 @@ class _SoundTable extends StatelessWidget {
             for (final s in _sounds)
               TableRow(
                 children: [
-                  cell(
-                    Text(
-                      s.sound,
-                      style: const TextStyle(
-                        fontFamily: 'Cardo',
-                        fontStyle: FontStyle.italic,
-                        fontSize: 19,
+                  SemiticSoundTap(
+                    translit: s.sound,
+                    borderRadius: BorderRadius.zero,
+                    child: cell(
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.sound,
+                            style: const TextStyle(
+                              fontFamily: 'Cardo',
+                              fontStyle: FontStyle.italic,
+                              fontSize: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.volume_up_outlined,
+                            size: 16,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ],
                       ),
+                      centre: false,
                     ),
-                    centre: false,
                   ),
                   cell(
                     Text(

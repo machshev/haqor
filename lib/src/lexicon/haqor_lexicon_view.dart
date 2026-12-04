@@ -6,6 +6,8 @@ import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart' show HaqorLexiconNameRoot;
 import '../element_ref.dart';
+import '../tutor/pronunciation_data.dart' show semiticSoundFor;
+import '../tutor/sound_popout.dart';
 import '../widgets/element_actions.dart';
 import 'haqor_lexicon_review_page.dart';
 import 'haqor_lexicon_store.dart';
@@ -1137,8 +1139,11 @@ class _OriginHeading extends StatelessWidget {
                 for (final MapEntry(:key, :value) in sounds.entries)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: Tooltip(
-                      message: '$key from the older sound $value',
+                    child: SemiticSoundTap(
+                      translit: '$value',
+                      tooltip:
+                          '$key from the older sound $value: hear it and see '
+                          'how it is made',
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -1148,11 +1153,22 @@ class _OriginHeading extends StatelessWidget {
                           color: theme.colorScheme.secondaryContainer,
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text(
-                          '$key $value',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: theme.colorScheme.onSecondaryContainer,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$key $value',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.volume_up_outlined,
+                              size: 14,
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1674,10 +1690,8 @@ class _CognateRow extends StatelessWidget {
     final translit = _str(cognate, 'translit');
     final relation = _str(cognate, 'relation');
     final sounds = cognate['sounds'] is Map
-        ? (cognate['sounds'] as Map).entries
-              .map((e) => '${e.key} = ${e.value}')
-              .join(', ')
-        : '';
+        ? (cognate['sounds'] as Map).entries.toList()
+        : const <MapEntry<dynamic, dynamic>>[];
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -1716,14 +1730,20 @@ class _CognateRow extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         labelStyle: theme.textTheme.labelSmall,
                       ),
-                    if (sounds.isNotEmpty)
+                    for (final MapEntry(:key, :value) in sounds)
                       Tooltip(
                         message:
-                            'The older sound this cognate shows behind the letter',
-                        child: Chip(
-                          label: Text(sounds),
+                            'The older sound this cognate shows behind the '
+                            'letter: hear it and see how it is made',
+                        child: ActionChip(
+                          label: Text('$key = $value'),
+                          avatar: const Icon(
+                            Icons.volume_up_outlined,
+                            size: 14,
+                          ),
                           visualDensity: VisualDensity.compact,
-                          labelStyle: foreignStyle(sounds, size: 13),
+                          labelStyle: foreignStyle('$key', size: 13),
+                          onPressed: () => showSemiticSound(context, '$value'),
                         ),
                       ),
                   ],
@@ -2107,6 +2127,17 @@ class _SoundTags extends StatelessWidget {
       ].join(' · ');
     }
 
+    /// The older sound the cognate shows, when it is one the pronunciation
+    /// guide can play.
+    String? firstSound(String id) {
+      final sounds = cognates[id]?['sounds'];
+      if (sounds is! Map) return null;
+      for (final v in sounds.values) {
+        if (semiticSoundFor('$v') != null) return '$v';
+      }
+      return null;
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Wrap(
@@ -2114,19 +2145,37 @@ class _SoundTags extends StatelessWidget {
         runSpacing: 4,
         children: [
           for (final id in ids)
-            Tooltip(
-              message: 'Cognate evidence for this sense',
-              child: Chip(
-                avatar: Icon(
-                  Icons.call_split,
-                  size: 14,
-                  color: theme.colorScheme.tertiary,
+            if (firstSound(id) case final sound?)
+              Tooltip(
+                message:
+                    'Cognate evidence for this sense: tap to hear $sound '
+                    'and see how it is made',
+                child: ActionChip(
+                  avatar: Icon(
+                    Icons.call_split,
+                    size: 14,
+                    color: theme.colorScheme.tertiary,
+                  ),
+                  label: Text(label(id)),
+                  visualDensity: VisualDensity.compact,
+                  labelStyle: foreignStyle(label(id), size: 13),
+                  onPressed: () => showSemiticSound(context, sound),
                 ),
-                label: Text(label(id)),
-                visualDensity: VisualDensity.compact,
-                labelStyle: foreignStyle(label(id), size: 13),
+              )
+            else
+              Tooltip(
+                message: 'Cognate evidence for this sense',
+                child: Chip(
+                  avatar: Icon(
+                    Icons.call_split,
+                    size: 14,
+                    color: theme.colorScheme.tertiary,
+                  ),
+                  label: Text(label(id)),
+                  visualDensity: VisualDensity.compact,
+                  labelStyle: foreignStyle(label(id), size: 13),
+                ),
               ),
-            ),
         ],
       ),
     );

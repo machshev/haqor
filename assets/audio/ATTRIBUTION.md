@@ -7,6 +7,7 @@ normalised). The pronunciation page plays them.
 - Consonants (and the glottal stop): recorded by Peter Isotalo
   (User:Karmosin), each sound between two [a]s.
 - Vowels: recorded by Denelson83.
+- The voiceless lateral fricative (older ś): recorded by tFighterPilot.
 
 All are licensed under the Creative Commons Attribution-ShareAlike 3.0
 licence (https://creativecommons.org/licenses/by-sa/3.0/), migrated from the
@@ -39,6 +40,7 @@ GFDL.
 | `voiced_uvular_fricative.mp3` | https://commons.wikimedia.org/wiki/File:Voiced_uvular_fricative.ogg |
 | `voiced_velar_fricative.mp3` | https://commons.wikimedia.org/wiki/File:Voiced_velar_fricative.ogg |
 | `voiced_velar_plosive.mp3` | https://commons.wikimedia.org/wiki/File:Voiced_velar_plosive.ogg |
+| `voiceless_alveolar_lateral_fricative.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_alveolar_lateral_fricative.ogg |
 | `voiceless_alveolar_plosive.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_alveolar_plosive.ogg |
 | `voiceless_alveolar_sibilant_affricate.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_alveolar_sibilant_affricate.oga |
 | `voiceless_alveolar_sibilant.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_alveolar_sibilant.ogg |

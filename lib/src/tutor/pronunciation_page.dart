@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../element_ref.dart';
@@ -8,6 +5,7 @@ import '../external_link.dart';
 import '../widgets/element_actions.dart';
 import 'mouth_diagram.dart';
 import 'pronunciation_data.dart';
+import 'sound_player.dart';
 
 const String _hebrewFont = 'Cardo';
 const List<String> _hebrewFallback = ['Noto Serif Hebrew'];
@@ -15,58 +13,48 @@ const List<String> _hebrewFallback = ['Noto Serif Hebrew'];
 /// How each Hebrew sound is made: a side view of the mouth that moves into
 /// place for the chosen letter or vowel, with a recording of the sound.
 class PronunciationPage extends StatefulWidget {
-  const PronunciationPage({super.key, this.initialGlyph});
+  const PronunciationPage({super.key, this.initialGlyph, this.initialReading});
 
-  /// The letter or vowel point to show first; Alef when null or unknown.
+  /// The letter, vowel point or older sound to show first; Alef when null or
+  /// unknown.
   final String? initialGlyph;
 
-  static Future<void> open(BuildContext context, {String? glyph}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PronunciationPage(initialGlyph: glyph),
-        ),
-      );
+  /// Which of its readings to show first.
+  final int? initialReading;
+
+  static Future<void> open(
+    BuildContext context, {
+    String? glyph,
+    int? reading,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          PronunciationPage(initialGlyph: glyph, initialReading: reading),
+    ),
+  );
 
   @override
   State<PronunciationPage> createState() => _PronunciationPageState();
 }
 
 class _PronunciationPageState extends State<PronunciationPage> {
-  /// Made on the first play, so opening the page touches no audio plugin.
-  AudioPlayer? _player;
-  StreamSubscription<PlayerState>? _state;
+  final _player = SoundPlayer();
   late SoundSign _sign =
       (widget.initialGlyph == null
           ? null
           : soundSignFor(widget.initialGlyph!)) ??
       kConsonantSounds.first;
-  int _reading = 0;
-  bool _playing = false;
-  String? _error;
+  late int _reading = (widget.initialReading ?? 0).clamp(
+    0,
+    _sign.readings.length - 1,
+  );
 
   Articulation get _sound => _sign.readings[_reading].sound;
 
   @override
   void dispose() {
-    _state?.cancel();
-    _player?.dispose();
+    _player.dispose();
     super.dispose();
-  }
-
-  Future<void> _play() async {
-    final sound = _sound;
-    if (sound.audio == null) return;
-    try {
-      final player = _player ??= AudioPlayer();
-      _state ??= player.onPlayerStateChanged.listen((s) {
-        if (mounted) setState(() => _playing = s == PlayerState.playing);
-      });
-      await player.stop();
-      await player.play(AssetSource(sound.assetPath));
-      if (_error != null && mounted) setState(() => _error = null);
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Could not play the recording.');
-    }
   }
 
   void _choose(SoundSign sign, [int reading = 0]) {
@@ -74,7 +62,7 @@ class _PronunciationPageState extends State<PronunciationPage> {
       _sign = sign;
       _reading = reading;
     });
-    _play();
+    _player.play(_sound);
     // On a phone the letters sit below the diagram: bring it back into view
     // so the mouth can be seen moving.
     final diagram = _diagramKey.currentContext;
@@ -98,21 +86,31 @@ class _PronunciationPageState extends State<PronunciationPage> {
       constraints: const BoxConstraints(maxWidth: 660),
       child: Text(s, style: style ?? text.bodyLarge),
     );
+    final small = text.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final diagram = ConstrainedBox(
       key: _diagramKey,
       constraints: const BoxConstraints(maxWidth: 460),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: MouthDiagram(sound: _sound, playing: _playing),
+        child: ListenableBuilder(
+          listenable: _player,
+          builder: (context, _) =>
+              MouthDiagram(sound: _sound, playing: _player.playing),
+        ),
       ),
     );
-    final detail = _Detail(
-      sign: _sign,
-      reading: _reading,
-      playing: _playing,
-      error: _error,
-      onReading: (i) => _choose(_sign, i),
-      onPlay: _play,
+    final detail = ListenableBuilder(
+      listenable: _player,
+      builder: (context, _) => SoundDetail(
+        sign: _sign,
+        reading: _reading,
+        playing: _player.playing,
+        error: _player.error,
+        onReading: (i) => _choose(_sign, i),
+        onPlay: () => _player.play(_sound),
+      ),
     );
 
     return Scaffold(
@@ -182,29 +180,43 @@ class _PronunciationPageState extends State<PronunciationPage> {
             Text('Vowels', style: text.titleMedium),
             const SizedBox(height: 8),
             _SignGrid(signs: kVowelSounds, selected: _sign, onSelect: _choose),
+            const SizedBox(height: 20),
+            Text('Older Semitic consonants', style: text.titleMedium),
+            const SizedBox(height: 4),
+            para(
+              'The 22 letters write about 29 older consonants, which '
+              'languages such as Arabic and Ugaritic keep apart. So one '
+              'Hebrew spelling can hide two roots: חול is ḥ in “strength” '
+              'and ḫ in “writhe in labour”. Each sound is shown with the '
+              'letter that writes it, and with how modern Hebrew says that '
+              'letter where it differs.',
+              style: text.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            _SignGrid(
+              signs: kSemiticSounds,
+              selected: _sign,
+              onSelect: _choose,
+            ),
             const SizedBox(height: 28),
             para(
               'Each consonant is recorded between two a sounds, as in “aba”, '
               'so you can hear how it starts and ends. Modern Israeli speech '
               'merges some letters: ח and כ both sound like “Bach”, ט like ת, '
               'and ע is usually a catch in the throat or silent. The classical '
-              'sounds are those reconstructed for biblical Hebrew. No recording '
-              'is given for the emphatic ṭ and ṣ because how they sounded is '
-              'debated.',
-              style: text.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              'and older sounds are those reconstructed for biblical Hebrew '
+              'and its relatives. No recording is given for the emphatic '
+              'consonants (ṭ, ṣ, ṯ̣, ṣ́) because how they sounded is debated.',
+              style: small,
             ),
             const SizedBox(height: 8),
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Recordings: Peter Isotalo (consonants) and Denelson83 '
-                  '(vowels), from Wikimedia Commons, under ',
-                  style: text.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  'Recordings: Peter Isotalo (consonants), tFighterPilot (ś) and '
+                  'Denelson83 (vowels), from Wikimedia Commons, under ',
+                  style: small,
                 ),
                 InkWell(
                   onTap: () => openExternalLink(
@@ -230,8 +242,34 @@ class _PronunciationPageState extends State<PronunciationPage> {
   }
 }
 
-class _Detail extends StatelessWidget {
-  const _Detail({
+/// The glyph of a sign: a Hebrew letter or point, or an older sound's
+/// transliteration in italic.
+class SignGlyph extends StatelessWidget {
+  const SignGlyph(this.sign, {super.key, required this.size, this.color});
+
+  final SoundSign sign;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    sign.glyph,
+    textDirection: sign.isOlder ? TextDirection.ltr : TextDirection.rtl,
+    style: TextStyle(
+      fontFamily: _hebrewFont,
+      fontFamilyFallback: _hebrewFallback,
+      fontStyle: sign.isOlder ? FontStyle.italic : null,
+      fontSize: size,
+      height: 1.2,
+      color: color,
+    ),
+  );
+}
+
+/// The chosen sign's name, readings, play button and how it is made.
+class SoundDetail extends StatelessWidget {
+  const SoundDetail({
+    super.key,
     required this.sign,
     required this.reading,
     required this.playing,
@@ -265,22 +303,20 @@ class _Detail extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              sign.glyph,
-              textDirection: TextDirection.rtl,
-              style: const TextStyle(
-                fontFamily: _hebrewFont,
-                fontFamilyFallback: _hebrewFallback,
-                fontSize: 48,
-                height: 1.2,
-              ),
-            ),
+            SignGlyph(sign, size: 48),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sign.name, style: text.titleLarge),
+                  if (sign.writtenAs != null)
+                    Text(
+                      'Written ${sign.writtenAs} in Hebrew',
+                      style: text.bodyMedium?.copyWith(
+                        fontFamilyFallback: _hebrewFallback,
+                      ),
+                    ),
                   Text(
                     '[${sound.ipa}]  ${sound.summary}',
                     style: text.bodyMedium?.copyWith(color: muted),
@@ -421,22 +457,18 @@ class _SignTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  sign.glyph,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: _hebrewFont,
-                    fontFamilyFallback: _hebrewFallback,
-                    fontSize: 26,
-                    height: 1.1,
-                    color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                  ),
+                SignGlyph(
+                  sign,
+                  size: 26,
+                  color: selected ? cs.onPrimaryContainer : cs.onSurface,
                 ),
                 Text(
-                  sign.name,
+                  sign.writtenAs ?? sign.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
+                    fontFamilyFallback: _hebrewFallback,
+                    fontSize: sign.isOlder ? 14 : null,
                     color: selected
                         ? cs.onPrimaryContainer
                         : cs.onSurfaceVariant,

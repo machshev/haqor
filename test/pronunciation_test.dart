@@ -6,9 +6,10 @@ import 'package:haqor/src/tutor/alphabet_data.dart';
 import 'package:haqor/src/tutor/mouth_diagram.dart';
 import 'package:haqor/src/tutor/pronunciation_data.dart';
 import 'package:haqor/src/tutor/pronunciation_page.dart';
+import 'package:haqor/src/tutor/sound_popout.dart';
 
 void main() {
-  final signs = [...kConsonantSounds, ...kVowelSounds];
+  final signs = [...kConsonantSounds, ...kVowelSounds, ...kSemiticSounds];
 
   test('every recording the page names is bundled, and none is unused', () {
     final named = {
@@ -118,6 +119,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.byType(MouthDiagram)).dy, greaterThan(-1));
     expect(find.textContaining('Voiceless alveolar stop'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test(
+    'the older Semitic consonants: 29, each found by its transliteration',
+    () {
+      expect(kSemiticSounds, hasLength(29));
+      expect(kSemiticSounds.map((s) => s.glyph).toSet(), hasLength(29));
+      // Every older sound the lexicon's cognates name behind a merged letter.
+      for (final t in [
+        'ʿ',
+        'ġ',
+        'ḥ',
+        'ḫ',
+        'š',
+        'ṯ',
+        'ś',
+        'ṣ',
+        'ṣ́',
+        'ṯ̣',
+        'ḏ',
+        'z',
+      ]) {
+        expect(semiticSoundFor(t), isNotNull, reason: t);
+      }
+      expect(semiticSoundFor('ḥ')!.readings.first.sound.ipa, 'ħ');
+      expect(semiticSoundFor('ḫ')!.readings.first.sound.ipa, 'x');
+      expect(semiticSoundFor('ś')!.writtenAs, 'שׂ');
+      expect(semiticSoundFor('xyz'), isNull);
+      expect(soundSignFor('ġ')!.name, 'Older ġ');
+    },
+  );
+
+  testWidgets('a sound popout shows the throat and switches readings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: Builder(
+              builder: (context) =>
+                  SemiticSoundTap(translit: 'ḥ', child: const Text('ח ḥ')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ח ḥ'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MouthDiagram), findsOneWidget);
+    expect(find.text('Older ḥ'), findsOneWidget);
+    expect(find.text('Written ח in Hebrew'), findsOneWidget);
+    expect(
+      find.textContaining('Voiceless pharyngeal fricative'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Modern Hebrew'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Voiceless uvular fricative'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    // The dialog's exit transition, then its removal.
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(MouthDiagram), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

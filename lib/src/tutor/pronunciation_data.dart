@@ -3,7 +3,8 @@
 ///
 /// The recordings are IPA samples from Wikimedia Commons: consonants recorded
 /// by Peter Isotalo (each between two [a]s, as in [aba]), vowels by
-/// Denelson83, all CC BY-SA 3.0. See `assets/audio/ATTRIBUTION.md`.
+/// Denelson83, the lateral fricative by tFighterPilot, all CC BY-SA 3.0.
+/// See `assets/audio/ATTRIBUTION.md`.
 library;
 
 /// Where in the mouth the sound is shaped, front to back.
@@ -58,6 +59,11 @@ enum Manner {
   lateral(
     'Lateral',
     'The tongue tip touches the ridge and the air flows out around the '
+        'sides of the tongue.',
+  ),
+  lateralFricative(
+    'Lateral fricative',
+    'The tongue tip touches the ridge and the air hisses out around the '
         'sides of the tongue.',
   ),
   vowel('Vowel', 'The air flows freely; the tongue and lips give the colour.');
@@ -153,7 +159,19 @@ class SoundSign {
   final List<Reading> readings;
   final bool isVowel;
 
-  const SoundSign(this.glyph, this.name, this.readings, {this.isVowel = false});
+  /// For an older Semitic consonant, the Hebrew letter that writes it.
+  final String? writtenAs;
+
+  const SoundSign(
+    this.glyph,
+    this.name,
+    this.readings, {
+    this.isVowel = false,
+    this.writtenAs,
+  });
+
+  /// An older Semitic consonant, shown by its transliteration.
+  bool get isOlder => writtenAs != null;
 }
 
 // The consonant samples.
@@ -576,10 +594,146 @@ const List<SoundSign> kVowelSounds = [
   ], isVowel: true),
 ];
 
+const _lateral = Articulation(
+  ipa: 'ɬ',
+  place: Place.alveolar,
+  manner: Manner.lateralFricative,
+  voiced: false,
+  audio: 'voiceless_alveolar_lateral_fricative',
+  hint:
+      'The ll of Welsh “Llanelli”: set the tongue for l and blow, so the air '
+      'hisses past its sides.',
+);
+const _lateralEmphatic = Articulation(
+  ipa: 'ɬˤ',
+  place: Place.alveolar,
+  manner: Manner.lateralFricative,
+  voiced: false,
+  emphatic: true,
+  audio: null,
+  hint:
+      'The sideways hiss of ś said with the tongue root pulled back into the '
+      'throat. Arabic ض comes from it.',
+);
+const _thEmphatic = Articulation(
+  ipa: 'θˤ',
+  place: Place.dental,
+  manner: Manner.fricative,
+  voiced: false,
+  emphatic: true,
+  audio: null,
+  hint:
+      'The th of “thin” said with the tongue root pulled back into the '
+      'throat. Arabic ظ comes from it.',
+);
+const _ghayin = Articulation(
+  ipa: 'ɣ',
+  place: Place.velar,
+  manner: Manner.fricative,
+  voiced: true,
+  audio: 'voiced_velar_fricative',
+  hint:
+      'A voiced ḫ, a soft gargle at the back of the mouth, as in Arabic غ; '
+      'close to the French r.',
+);
+
+const _older = 'Older sound';
+const _today = 'Modern Hebrew';
+
+/// The 29 older Semitic consonants, in the order of the Hebrew letters that
+/// write them: the sounds a Hebrew letter may stand for, which cognates in
+/// languages that kept them apart tell apart. Where modern Hebrew says the
+/// letter differently, that is given second.
+const List<SoundSign> kSemiticSounds = [
+  SoundSign('ʾ', 'Older ʾ', [
+    (label: _older, sound: _glottalStop),
+  ], writtenAs: 'א'),
+  SoundSign('b', 'Older b', [(label: _older, sound: _b)], writtenAs: 'ב'),
+  SoundSign('g', 'Older g', [(label: _older, sound: _g)], writtenAs: 'ג'),
+  SoundSign('d', 'Older d', [(label: _older, sound: _d)], writtenAs: 'ד'),
+  SoundSign('ḏ', 'Older ḏ', [
+    (label: _older, sound: _dh),
+    (label: _today, sound: _z),
+  ], writtenAs: 'ז'),
+  SoundSign('h', 'Older h', [(label: _older, sound: _h)], writtenAs: 'ה'),
+  SoundSign('w', 'Older w', [
+    (label: _older, sound: _w),
+    (label: _today, sound: _v),
+  ], writtenAs: 'ו'),
+  SoundSign('z', 'Older z', [(label: _older, sound: _z)], writtenAs: 'ז'),
+  SoundSign('ḥ', 'Older ḥ', [
+    (label: _older, sound: _hPharyngeal),
+    (label: _today, sound: _chUvular),
+  ], writtenAs: 'ח'),
+  SoundSign('ḫ', 'Older ḫ', [
+    (label: _older, sound: _chVelar),
+    (label: _today, sound: _chUvular),
+  ], writtenAs: 'ח'),
+  SoundSign('ṭ', 'Older ṭ', [
+    (label: '$_older (no recording)', sound: _tEmphatic),
+    (label: _today, sound: _t),
+  ], writtenAs: 'ט'),
+  SoundSign('ṯ̣', 'Older ṯ̣', [
+    (label: '$_older (no recording)', sound: _thEmphatic),
+    (label: _today, sound: _ts),
+  ], writtenAs: 'צ'),
+  SoundSign('y', 'Older y', [(label: _older, sound: _y)], writtenAs: 'י'),
+  SoundSign('k', 'Older k', [(label: _older, sound: _k)], writtenAs: 'כ'),
+  SoundSign('l', 'Older l', [(label: _older, sound: _l)], writtenAs: 'ל'),
+  SoundSign('m', 'Older m', [(label: _older, sound: _m)], writtenAs: 'מ'),
+  SoundSign('n', 'Older n', [(label: _older, sound: _n)], writtenAs: 'נ'),
+  SoundSign('s', 'Older s', [(label: _older, sound: _s)], writtenAs: 'ס'),
+  SoundSign('ś', 'Older ś', [
+    (label: _older, sound: _lateral),
+    (label: _today, sound: _s),
+  ], writtenAs: 'שׂ'),
+  SoundSign('š', 'Older š', [(label: _older, sound: _sh)], writtenAs: 'שׁ'),
+  SoundSign('ṣ', 'Older ṣ', [
+    (label: '$_older (no recording)', sound: _sEmphatic),
+    (label: _today, sound: _ts),
+  ], writtenAs: 'צ'),
+  SoundSign('ṣ́', 'Older ṣ́', [
+    (label: '$_older (no recording)', sound: _lateralEmphatic),
+    (label: _today, sound: _ts),
+  ], writtenAs: 'צ'),
+  SoundSign('ʿ', 'Older ʿ', [
+    (label: _older, sound: _ayin),
+    (label: _today, sound: _glottalStop),
+  ], writtenAs: 'ע'),
+  SoundSign('ġ', 'Older ġ', [
+    (label: _older, sound: _ghayin),
+    (label: _today, sound: _glottalStop),
+  ], writtenAs: 'ע'),
+  SoundSign('p', 'Older p', [(label: _older, sound: _p)], writtenAs: 'פ'),
+  SoundSign('q', 'Older q', [
+    (label: _older, sound: _q),
+    (label: _today, sound: _k),
+  ], writtenAs: 'ק'),
+  SoundSign('r', 'Older r', [
+    (label: _older, sound: _rTrill),
+    (label: _today, sound: _rUvular),
+  ], writtenAs: 'ר'),
+  SoundSign('ṯ', 'Older ṯ', [
+    (label: _older, sound: _th),
+    (label: _today, sound: _sh),
+  ], writtenAs: 'שׁ'),
+  SoundSign('t', 'Older t', [(label: _older, sound: _t)], writtenAs: 'ת'),
+];
+
+/// The older Semitic consonant written [translit] (`ḫ`), as the lexicon's
+/// cognates and the Semitic sounds table name them.
+SoundSign? semiticSoundFor(String translit) {
+  final key = translit.trim();
+  for (final s in kSemiticSounds) {
+    if (s.glyph == key) return s;
+  }
+  return null;
+}
+
 /// Every sign on the page, for looking one up by its glyph.
 SoundSign? soundSignFor(String glyph) {
   final bare = glyph.replaceAll('◌', '');
-  for (final s in [...kConsonantSounds, ...kVowelSounds]) {
+  for (final s in [...kConsonantSounds, ...kVowelSounds, ...kSemiticSounds]) {
     if (s.glyph.replaceAll('◌', '') == bare) return s;
   }
   // Final forms and dageshed letters without a pair of their own.
