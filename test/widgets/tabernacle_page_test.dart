@@ -67,6 +67,20 @@ void main() {
     expect(find.byType(TabernaclePage), findsNothing);
   });
 
+  testWidgets('the station arrows stay put as the title changes', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final prev = find.byKey(const Key('tabernacle-previous'));
+    final next = find.byKey(const Key('tabernacle-next'));
+    final before = (tester.getCenter(prev), tester.getCenter(next));
+    for (var i = 1; i < tabernacleStations.length; i++) {
+      await tester.tap(next);
+      await tester.pump(const Duration(milliseconds: 1600));
+      expect((tester.getCenter(prev), tester.getCenter(next)), before);
+    }
+  });
+
   testWidgets('the layers menu hides and shows a covering', (tester) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key('tabernacle-layers')));

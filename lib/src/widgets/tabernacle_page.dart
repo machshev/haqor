@@ -370,25 +370,55 @@ class _TabernaclePageState extends State<TabernaclePage>
                           ? null
                           : () => _goTo(_station - 1),
                     ),
-                    PopupMenuButton<int>(
-                      key: const Key('tabernacle-stations'),
-                      tooltip: 'Go to',
-                      onSelected: _goTo,
-                      itemBuilder: (_) => [
-                        for (var i = 0; i < tabernacleStations.length; i++)
-                          PopupMenuItem(
-                            value: i,
-                            child: Text(
-                              '${i + 1}. ${tabernacleStations[i].title}',
+                    Flexible(
+                      child: PopupMenuButton<int>(
+                        key: const Key('tabernacle-stations'),
+                        tooltip: 'Go to',
+                        onSelected: _goTo,
+                        itemBuilder: (_) => [
+                          for (var i = 0; i < tabernacleStations.length; i++)
+                            PopupMenuItem(
+                              value: i,
+                              child: Text(
+                                '${i + 1}. ${tabernacleStations[i].title}',
+                              ),
                             ),
+                        ],
+                        // Every title is laid out, only the current one
+                        // shown, so the label is as wide as the longest and
+                        // the arrows either side stay put between stations.
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              for (
+                                var i = 0;
+                                i < tabernacleStations.length;
+                                i++
+                              )
+                                if (i != _station)
+                                  ExcludeSemantics(
+                                    child: Opacity(
+                                      opacity: 0,
+                                      child: Text(
+                                        '${i + 1}/${tabernacleStations.length} '
+                                        '${tabernacleStations[i].title}',
+                                        style: theme.textTheme.titleSmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                              Text(
+                                '${_station + 1}/${tabernacleStations.length} '
+                                '${station.title}',
+                                style: theme.textTheme.titleSmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          '${_station + 1}/${tabernacleStations.length} '
-                          '${station.title}',
-                          style: theme.textTheme.titleSmall,
                         ),
                       ),
                     ),
