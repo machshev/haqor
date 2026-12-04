@@ -1,8 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:haqor/src/tabernacle/scene.dart';
-import 'package:haqor/src/tabernacle/tabernacle_model.dart';
+import 'package:haqor/src/walkthrough/scene.dart';
+import 'package:haqor/src/walkthrough/tabernacle_model.dart';
 import 'package:haqor/src/verse_counts.dart';
 
 void main() {
@@ -101,7 +101,8 @@ void main() {
 
     test('only the cloud and fire stations show them', () {
       for (final s in tabernacleStations) {
-        final shows = s.hiddenMask & TabernacleLayer.presence.bit == 0;
+        final shows =
+            tabernacleModel.hiddenMask(s) & TabernacleLayer.presence.bit == 0;
         expect(
           shows,
           s.parts.contains('cloud') || s.parts.contains('fire'),

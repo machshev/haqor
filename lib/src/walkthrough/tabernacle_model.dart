@@ -11,31 +11,13 @@ import 'dart:math' as math;
 
 import 'camp.dart';
 import 'scene.dart';
+import 'walk_model.dart';
 
 export 'camp.dart';
-
-/// A royal cubit in metres: the reader's chosen measure, for scale only.
-const cubitMetres = .525;
-
-/// Eye height of someone standing, in cubits.
-const eyeHeight = 1.7 / cubitMetres;
-
-/// A passage: 0-based book index as the reader counts, chapter, verse and
-/// last verse.
-class TabernaclePassage {
-  const TabernaclePassage(this.book, this.chapter, this.verse, [int? last])
-    : lastVerse = last ?? verse;
-  final int book, chapter, verse, lastVerse;
-
-  static const genesis = 0, exodus = 1, leviticus = 2, numbers = 3;
-  // The reader's books are in the Tanakh's order (kEnglishBookNames).
-  static const deuteronomy = 4, joshua = 5, kings1 = 9, ezekiel = 13;
-  static const psalms = 26;
-  static const matthew = 39, romans = 44, hebrews = 57, revelation = 65;
-}
+export 'walk_model.dart';
 
 /// What can be hidden, a bit each in [RenderOptions.hiddenLayers].
-enum TabernacleLayer {
+enum TabernacleLayer implements WalkLayer {
   ground('Ground'),
   court('Court hangings'),
   tachash('Tachash skins'),
@@ -59,47 +41,21 @@ enum TabernacleLayer {
   fire('Fire', menu: false);
 
   const TabernacleLayer(this.label, {this.menu = true});
+  @override
   final String label;
 
   /// Whether the reader can show and hide it.
+  @override
   final bool menu;
+  @override
   int get bit => 1 << index;
 }
 
-/// A part of the tabernacle as the text gives it.
-class TabernaclePart {
-  const TabernaclePart({
-    required this.id,
-    required this.name,
-    required this.hebrew,
-    required this.transliteration,
-    required this.text,
-    required this.passages,
-    this.notStated,
-    this.seeAlso = const [],
-  });
-
-  final String id;
-  final String name;
-  final String hebrew;
-  final String transliteration;
-
-  /// What the text says of it, with references.
-  final String text;
-  final List<TabernaclePassage> passages;
-
-  /// What the text does not give, and how the model fills it.
-  final String? notStated;
-
-  /// Other scripture that speaks of it.
-  final List<TabernaclePassage> seeAlso;
-}
-
 /// Every part: the sanctuary's, then the camp's.
-final tabernacleParts = <TabernaclePart>[..._sanctuaryParts, ...campParts];
+final tabernacleParts = <WalkPart>[..._sanctuaryParts, ...campParts];
 
-const _sanctuaryParts = <TabernaclePart>[
-  TabernaclePart(
+const _sanctuaryParts = <WalkPart>[
+  WalkPart(
     id: 'court',
     name: 'The court',
     hebrew: 'חֲצַר הַמִּשְׁכָּן',
@@ -109,16 +65,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'the west and on the east, its hangings of fine twined linen, five '
         'cubits high (Exodus 27:9–18). The whole is made "according to the '
         'pattern" shown to Moses in the mount (25:9, 40).',
-    passages: [
-      TabernaclePassage(1, 27, 9, 19),
-      TabernaclePassage(1, 38, 9, 20),
-    ],
+    passages: [ScripturePassage(1, 27, 9, 19), ScripturePassage(1, 38, 9, 20)],
     notStated:
         'Where the tent stands within the court is not given. It is drawn in '
         'the western half, the ark at the middle of the western square.',
-    seeAlso: [TabernaclePassage(TabernaclePassage.hebrews, 8, 5)],
+    seeAlso: [ScripturePassage(ScripturePassage.hebrews, 8, 5)],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'courtPillars',
     name: 'Pillars of the court',
     hebrew: 'עַמֻּדֵי הֶחָצֵר',
@@ -128,13 +81,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'and on the east three, four and three: sixty in all (27:10–16). '
         'Their sockets bronze, their hooks and fillets silver, their capitals '
         'overlaid with silver (38:17).',
-    passages: [TabernaclePassage(1, 27, 10, 17), TabernaclePassage(1, 38, 17)],
+    passages: [ScripturePassage(1, 27, 10, 17), ScripturePassage(1, 38, 17)],
     notStated:
         'Their thickness; and whether "bronze" in 27:10 covers the pillars or '
         'only their sockets (drawn as wood). The fillets (חֲשֻׁקִים) are drawn '
         'as rods joining the pillars’ tops.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'gate',
     name: 'The gate of the court',
     hebrew: 'מָסַךְ שַׁעַר הֶחָצֵר',
@@ -145,11 +98,11 @@ const _sanctuaryParts = <TabernaclePart>[
         'cubits high, answering to the hangings (38:18). The way in is from '
         'the east (27:13).',
     passages: [
-      TabernaclePassage(1, 27, 13, 16),
-      TabernaclePassage(1, 38, 18, 19),
+      ScripturePassage(1, 27, 13, 16),
+      ScripturePassage(1, 38, 18, 19),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'pins',
     name: 'Pins and cords',
     hebrew: 'יְתֵדֹת וּמֵיתָרִים',
@@ -158,13 +111,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'All the pins of the mishkan and of the court are bronze (27:19; '
         '38:20); the cords are named with them (35:18; 39:40).',
     passages: [
-      TabernaclePassage(1, 27, 19),
-      TabernaclePassage(1, 35, 18),
-      TabernaclePassage(1, 39, 40),
+      ScripturePassage(1, 27, 19),
+      ScripturePassage(1, 35, 18),
+      ScripturePassage(1, 39, 40),
     ],
     notStated: 'How they were set: drawn as one cord to each pillar.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'altar',
     name: 'The altar of burnt offering',
     hebrew: 'מִזְבַּח הָעֹלָה',
@@ -176,13 +129,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'bronze, under the ledge, reaching halfway up the altar, with a ring '
         'at each corner for the poles (27:4–7). Set before the door of the '
         'tent (40:6, 29).',
-    passages: [TabernaclePassage(1, 27, 1, 8), TabernaclePassage(1, 38, 1, 7)],
+    passages: [ScripturePassage(1, 27, 1, 8), ScripturePassage(1, 38, 1, 7)],
     notStated:
         'Its distance from the door and the size of the horns. The grating '
         'is drawn on the outside, since the poles go through its rings '
         '(27:7; 38:5–7).',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'altarVessels',
     name: 'Vessels of the altar',
     hebrew: 'כְּלֵי הַמִּזְבֵּחַ',
@@ -190,10 +143,10 @@ const _sanctuaryParts = <TabernaclePart>[
     text:
         'Its pots to take away the ashes, its shovels, basins, forks and '
         'firepans, all of bronze (27:3; 38:3).',
-    passages: [TabernaclePassage(1, 27, 3), TabernaclePassage(1, 38, 3)],
+    passages: [ScripturePassage(1, 27, 3), ScripturePassage(1, 38, 3)],
     notStated: 'Their sizes and shapes.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'laver',
     name: 'The laver and its base',
     hebrew: 'כִּיּוֹר וְכַנּוֹ',
@@ -204,10 +157,10 @@ const _sanctuaryParts = <TabernaclePart>[
         'altar, with water, for Aaron and his sons to wash their hands and '
         'feet when they go in or come near to the altar (30:17–21; '
         '40:30–32).',
-    passages: [TabernaclePassage(1, 30, 17, 21), TabernaclePassage(1, 38, 8)],
+    passages: [ScripturePassage(1, 30, 17, 21), ScripturePassage(1, 38, 8)],
     notStated: 'No size or shape is given.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'door',
     name: 'The screen of the door',
     hebrew: 'מָסָךְ לְפֶתַח הָאֹהֶל',
@@ -218,11 +171,11 @@ const _sanctuaryParts = <TabernaclePart>[
         'sockets of bronze (26:36–37); their capitals and fillets gold '
         '(36:38).',
     passages: [
-      TabernaclePassage(1, 26, 36, 37),
-      TabernaclePassage(1, 36, 37, 38),
+      ScripturePassage(1, 26, 36, 37),
+      ScripturePassage(1, 36, 37, 38),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'frames',
     name: 'The frames',
     hebrew: 'קְרָשִׁים',
@@ -233,8 +186,8 @@ const _sanctuaryParts = <TabernaclePart>[
         'Twenty on the south, twenty on the north, six on the west and two '
         'for the corners behind (26:18–25), overlaid with gold (26:29).',
     passages: [
-      TabernaclePassage(1, 26, 15, 30),
-      TabernaclePassage(1, 36, 20, 34),
+      ScripturePassage(1, 26, 15, 30),
+      ScripturePassage(1, 36, 20, 34),
     ],
     notStated:
         'Their thickness is not given. Drawn as open frames, two uprights '
@@ -245,9 +198,9 @@ const _sanctuaryParts = <TabernaclePart>[
         'of silver sockets, for Merari’s four wagons (Numbers 7:8). The '
         'number of rungs, and the corner frames’ form (26:24), are not '
         'clear.',
-    seeAlso: [TabernaclePassage(TabernaclePassage.numbers, 7, 8)],
+    seeAlso: [ScripturePassage(ScripturePassage.numbers, 7, 8)],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'sockets',
     name: 'The sockets',
     hebrew: 'אֲדָנִים',
@@ -257,15 +210,15 @@ const _sanctuaryParts = <TabernaclePart>[
         '(26:19–25). With the four under the veil’s pillars they are a '
         'hundred, a talent to a socket (38:27).',
     passages: [
-      TabernaclePassage(1, 26, 19, 25),
-      TabernaclePassage(1, 38, 25, 28),
+      ScripturePassage(1, 26, 19, 25),
+      ScripturePassage(1, 38, 25, 28),
     ],
     notStated:
         'Their shape. Each is drawn as a block the size of a talent of silver '
         '(3,000 shekels, 38:25–26), taking a shekel at about 11.4 g, which '
         'the text does not give.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'bars',
     name: 'The bars',
     hebrew: 'בְּרִיחִם',
@@ -275,14 +228,14 @@ const _sanctuaryParts = <TabernaclePart>[
         'overlaid with gold, in gold rings; the middle bar passes through the '
         'midst of the frames from end to end (26:26–29).',
     passages: [
-      TabernaclePassage(1, 26, 26, 29),
-      TabernaclePassage(1, 36, 31, 34),
+      ScripturePassage(1, 26, 26, 29),
+      ScripturePassage(1, 36, 31, 34),
     ],
     notStated:
         'The other bars’ lengths and heights: drawn two above and two '
         'below, each half the wall.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'linen',
     name: 'The curtains of the mishkan',
     hebrew: 'יְרִיעֹת הַמִּשְׁכָּן',
@@ -293,13 +246,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'joined to one another and five to one another, coupled by fifty '
         'loops of blue and fifty clasps of gold, "and it shall be one '
         'mishkan" (26:1–6).',
-    passages: [TabernaclePassage(1, 26, 1, 6), TabernaclePassage(1, 36, 8, 13)],
+    passages: [ScripturePassage(1, 26, 1, 6), ScripturePassage(1, 36, 8, 13)],
     notStated:
         'Laid over the frames: the 28 cubits fall nine down each side, the '
         'forty cubits’ length ten down the back, and the clasps come 20 '
         'cubits in, where the veil hangs under them (26:33).',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'goatHair',
     name: 'The tent of goats’ hair',
     hebrew: 'יְרִיעֹת עִזִּים',
@@ -311,25 +264,22 @@ const _sanctuaryParts = <TabernaclePart>[
         'tent into one (26:11). The half curtain that remains hangs over the '
         'back, and the cubit on each side, which is over in its length, '
         'hangs over the sides to cover it (26:12–13).',
-    passages: [
-      TabernaclePassage(1, 26, 7, 13),
-      TabernaclePassage(1, 36, 14, 18),
-    ],
+    passages: [ScripturePassage(1, 26, 7, 13), ScripturePassage(1, 36, 14, 18)],
     notStated:
         'Folding two cubits down over the front, it reaches twenty cubits in '
         'to its clasps, over the gold ones, and then ten more and ten down '
         'the back: 42 cubits from its 44.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'ramSkins',
     name: 'Rams’ skins dyed red',
     hebrew: 'עֹרֹת אֵילִם מְאָדָּמִים',
     transliteration: 'ʿorot ʾeilim meʾoddamim',
     text: 'A covering for the tent (26:14; 36:19).',
-    passages: [TabernaclePassage(1, 26, 14), TabernaclePassage(1, 36, 19)],
+    passages: [ScripturePassage(1, 26, 14), ScripturePassage(1, 36, 19)],
     notStated: 'Its size is not given: drawn over the roof.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'tachash',
     name: 'Tachash skins',
     hebrew: 'עֹרֹת תְּחָשִׁים',
@@ -337,12 +287,12 @@ const _sanctuaryParts = <TabernaclePart>[
     text:
         'A covering above the rams’ skins (26:14), put "above upon it" '
         'when the tent was raised (40:19).',
-    passages: [TabernaclePassage(1, 26, 14), TabernaclePassage(1, 40, 19)],
+    passages: [ScripturePassage(1, 26, 14), ScripturePassage(1, 40, 19)],
     notStated:
         'The animal is not identified, nor the colour or size: drawn over '
         'the roof.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'table',
     name: 'The table',
     hebrew: 'שֻׁלְחָן',
@@ -355,14 +305,14 @@ const _sanctuaryParts = <TabernaclePart>[
         '(25:23–28). On the north side of the tent, outside the veil (26:35; '
         '40:22).',
     passages: [
-      TabernaclePassage(1, 25, 23, 29),
-      TabernaclePassage(1, 37, 10, 16),
+      ScripturePassage(1, 25, 23, 29),
+      ScripturePassage(1, 37, 10, 16),
     ],
     notStated:
         'Where the border sits on the legs (drawn between them), and how far '
         'from the veil the table stands.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'showbread',
     name: 'The bread of the presence',
     hebrew: 'לֶחֶם פָּנִים',
@@ -373,12 +323,12 @@ const _sanctuaryParts = <TabernaclePart>[
         'sabbath (Leviticus 24:5–9). With its dishes, pans, jars and bowls of '
         'pure gold (25:29).',
     passages: [
-      TabernaclePassage(1, 25, 29, 30),
-      TabernaclePassage(TabernaclePassage.leviticus, 24, 5, 9),
+      ScripturePassage(1, 25, 29, 30),
+      ScripturePassage(ScripturePassage.leviticus, 24, 5, 9),
     ],
     notStated: 'The cakes’ size and the vessels’ shapes.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'lampstand',
     name: 'The lampstand',
     hebrew: 'מְנֹרָה',
@@ -392,18 +342,18 @@ const _sanctuaryParts = <TabernaclePart>[
         'gold, with its tongs and snuff dishes (25:38–39). On the south side, '
         'over against the table (26:35; 40:24).',
     passages: [
-      TabernaclePassage(1, 25, 31, 40),
-      TabernaclePassage(1, 37, 17, 24),
+      ScripturePassage(1, 25, 31, 40),
+      ScripturePassage(1, 37, 17, 24),
     ],
     notStated:
         'Its height and the shape of its branches are not given: drawn as '
         'arcs rising to one height.',
     seeAlso: [
-      TabernaclePassage(TabernaclePassage.leviticus, 24, 1, 4),
-      TabernaclePassage(TabernaclePassage.numbers, 8, 1, 4),
+      ScripturePassage(ScripturePassage.leviticus, 24, 1, 4),
+      ScripturePassage(ScripturePassage.numbers, 8, 1, 4),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'incenseAltar',
     name: 'The altar of incense',
     hebrew: 'מִזְבַּח מִקְטַר קְטֹרֶת',
@@ -414,12 +364,9 @@ const _sanctuaryParts = <TabernaclePart>[
         'and horns, with a gold crown; two gold rings under the crown on two '
         'sides for the poles (30:1–5). Before the veil that is by the ark, '
         'before the kapporet (30:6; 40:26).',
-    passages: [
-      TabernaclePassage(1, 30, 1, 10),
-      TabernaclePassage(1, 37, 25, 28),
-    ],
+    passages: [ScripturePassage(1, 30, 1, 10), ScripturePassage(1, 37, 25, 28)],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'veil',
     name: 'The veil',
     hebrew: 'פָּרֹכֶת',
@@ -430,15 +377,15 @@ const _sanctuaryParts = <TabernaclePart>[
         'their hooks gold, on four sockets of silver; hung under the clasps, '
         'it divides the holy place from the most holy (26:31–33).',
     passages: [
-      TabernaclePassage(1, 26, 31, 33),
-      TabernaclePassage(1, 36, 35, 36),
+      ScripturePassage(1, 26, 31, 33),
+      ScripturePassage(1, 36, 35, 36),
     ],
     seeAlso: [
-      TabernaclePassage(TabernaclePassage.matthew, 27, 51),
-      TabernaclePassage(TabernaclePassage.hebrews, 10, 19, 20),
+      ScripturePassage(ScripturePassage.matthew, 27, 51),
+      ScripturePassage(ScripturePassage.hebrews, 10, 19, 20),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'ark',
     name: 'The ark of the testimony',
     hebrew: 'אֲרוֹן הָעֵדֻת',
@@ -449,16 +396,13 @@ const _sanctuaryParts = <TabernaclePart>[
         'about; four gold rings in its four feet, two on each side, and poles '
         'of acacia overlaid with gold that are not taken from it (25:10–15). '
         'The testimony is put in it (25:16, 21).',
-    passages: [
-      TabernaclePassage(1, 25, 10, 16),
-      TabernaclePassage(1, 37, 1, 5),
-    ],
+    passages: [ScripturePassage(1, 25, 10, 16), ScripturePassage(1, 37, 1, 5)],
     notStated:
         'The poles’ direction: drawn east to west, their ends seen from '
         'the holy place (1 Kings 8:8).',
-    seeAlso: [TabernaclePassage(TabernaclePassage.kings1, 8, 8)],
+    seeAlso: [ScripturePassage(ScripturePassage.kings1, 8, 8)],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'kapporet',
     name: 'The kapporet (covering)',
     hebrew: 'כַּפֹּרֶת',
@@ -468,14 +412,14 @@ const _sanctuaryParts = <TabernaclePart>[
         'put above upon the ark (25:17, 21). "There I will meet with thee, '
         'and I will commune with thee from above the kapporet, from between '
         'the two cherubim" (25:22).',
-    passages: [TabernaclePassage(1, 25, 17, 22), TabernaclePassage(1, 37, 6)],
+    passages: [ScripturePassage(1, 25, 17, 22), ScripturePassage(1, 37, 6)],
     seeAlso: [
-      TabernaclePassage(TabernaclePassage.leviticus, 16, 2),
-      TabernaclePassage(TabernaclePassage.romans, 3, 25),
-      TabernaclePassage(TabernaclePassage.hebrews, 9, 5),
+      ScripturePassage(ScripturePassage.leviticus, 16, 2),
+      ScripturePassage(ScripturePassage.romans, 3, 25),
+      ScripturePassage(ScripturePassage.hebrews, 9, 5),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'cherubim',
     name: 'The cherubim',
     hebrew: 'כְּרֻבִים',
@@ -484,14 +428,11 @@ const _sanctuaryParts = <TabernaclePart>[
         'Two cherubim of beaten gold, of one piece with the kapporet at its '
         'two ends, their wings spread out on high covering it, their faces '
         'one to another, toward the kapporet (25:18–20).',
-    passages: [
-      TabernaclePassage(1, 25, 18, 20),
-      TabernaclePassage(1, 37, 7, 9),
-    ],
+    passages: [ScripturePassage(1, 25, 18, 20), ScripturePassage(1, 37, 7, 9)],
     notStated:
         'Exodus gives no form or height: drawn as kneeling winged figures.',
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'cloud',
     name: 'The cloud',
     hebrew: 'הֶעָנָן',
@@ -504,20 +445,20 @@ const _sanctuaryParts = <TabernaclePart>[
         '(40:36–37). On the day the mishkan was raised the cloud covered it, '
         'and so it was always: the cloud covered it by day (Numbers 9:15–16).',
     passages: [
-      TabernaclePassage(1, 40, 34, 38),
-      TabernaclePassage(TabernaclePassage.numbers, 9, 15, 23),
+      ScripturePassage(1, 40, 34, 38),
+      ScripturePassage(ScripturePassage.numbers, 9, 15, 23),
     ],
     notStated:
         'Its shape and height. Drawn lying over the tent and rising as a '
         'pillar, as the pillar of cloud that stood over the door of the tent '
         '(Numbers 12:5; Deuteronomy 31:15).',
     seeAlso: [
-      TabernaclePassage(1, 13, 21, 22),
-      TabernaclePassage(TabernaclePassage.numbers, 12, 5),
-      TabernaclePassage(TabernaclePassage.kings1, 8, 10, 11),
+      ScripturePassage(1, 13, 21, 22),
+      ScripturePassage(ScripturePassage.numbers, 12, 5),
+      ScripturePassage(ScripturePassage.kings1, 8, 10, 11),
     ],
   ),
-  TabernaclePart(
+  WalkPart(
     id: 'fire',
     name: 'The appearance of fire',
     hebrew: 'כְּמַרְאֵה אֵשׁ',
@@ -528,62 +469,19 @@ const _sanctuaryParts = <TabernaclePart>[
         'their journeys (40:38). At evening it was upon the mishkan as the '
         'appearance of fire, until the morning (Numbers 9:15–16).',
     passages: [
-      TabernaclePassage(1, 40, 38),
-      TabernaclePassage(TabernaclePassage.numbers, 9, 15, 16),
+      ScripturePassage(1, 40, 38),
+      ScripturePassage(ScripturePassage.numbers, 9, 15, 16),
     ],
     notStated: 'Its form: drawn as fire within the cloud (40:38, "in it").',
-    seeAlso: [TabernaclePassage(1, 13, 21, 22)],
+    seeAlso: [ScripturePassage(1, 13, 21, 22)],
   ),
 ];
-
-int partIndex(String id) {
-  final i = tabernacleParts.indexWhere((p) => p.id == id);
-  if (i < 0) throw ArgumentError('No tabernacle part $id');
-  return i;
-}
-
-/// A stop on the walk: where to stand, what to look at, and which layers
-/// to lift away to see it.
-class TabernacleStation {
-  const TabernacleStation({
-    required this.title,
-    required this.parts,
-    required this.eye,
-    required this.target,
-    this.hidden = const {},
-    this.intro,
-    this.night,
-    this.presence = false,
-  });
-
-  final String title;
-
-  /// Whether the station is seen by night, by day, or (null) at the time
-  /// the reader has chosen.
-  final bool? night;
-
-  /// Whether the cloud (or fire) is shown here; elsewhere it would hide the
-  /// tent, so it is lifted unless the reader shows it.
-  final bool presence;
-
-  /// The layers lifted away on arriving.
-  int get hiddenMask => hidden.fold(
-    presence ? 0 : TabernacleLayer.presence.bit,
-    (m, l) => m | l.bit,
-  );
-  final List<String> parts;
-  final V3 eye, target;
-  final Set<TabernacleLayer> hidden;
-  final String? intro;
-
-  Camera get camera => Camera.looking(eye, target);
-}
 
 const _coveringsEye = V3(22, 22, 30);
 const _coveringsTarget = V3(-14, 4, 0);
 
-const tabernacleStations = <TabernacleStation>[
-  TabernacleStation(
+const tabernacleStations = <WalkStation>[
+  WalkStation(
     title: 'The court',
     parts: ['court', 'courtPillars'],
     eye: V3(88, 46, 72),
@@ -593,44 +491,44 @@ const tabernacleStations = <TabernacleStation>[
         '(Exodus 25:8). Measures are in cubits; a cubit is drawn as a royal '
         'cubit of about 52.5 cm.',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The gate',
     parts: ['gate', 'pins'],
     eye: V3(66, eyeHeight, 3),
     target: V3(50, 2.6, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The altar',
     parts: ['altar', 'altarVessels'],
     eye: V3(37, 4.4, 7),
     target: V3(25, 1.6, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The laver',
     parts: ['laver'],
     eye: V3(18.5, 3.8, 4.5),
     target: V3(12, 1.8, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The door of the tent',
     parts: ['door'],
     eye: V3(9, eyeHeight, 0),
     target: V3(0, 4.4, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The coverings',
     parts: ['tachash', 'ramSkins'],
     eye: _coveringsEye,
     target: _coveringsTarget,
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The tent of goats’ hair',
     parts: ['goatHair'],
     eye: _coveringsEye,
     target: _coveringsTarget,
     hidden: {TabernacleLayer.tachash, TabernacleLayer.ramSkins},
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The mishkan',
     parts: ['linen'],
     eye: _coveringsEye,
@@ -641,7 +539,7 @@ const tabernacleStations = <TabernacleStation>[
       TabernacleLayer.goatHair,
     },
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'Frames, bars and sockets',
     parts: ['frames', 'bars', 'sockets'],
     eye: V3(8, 13, 17),
@@ -653,60 +551,60 @@ const tabernacleStations = <TabernacleStation>[
       TabernacleLayer.linen,
     },
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The table',
     parts: ['table', 'showbread'],
     eye: V3(-5.5, eyeHeight, 1),
     target: V3(-10, 1.3, -3),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The lampstand',
     parts: ['lampstand'],
     eye: V3(-5.5, eyeHeight, -1.5),
     target: V3(-10, 2.4, 3),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The altar of incense',
     parts: ['incenseAltar'],
     eye: V3(-12.5, eyeHeight, 1.2),
     target: V3(-17.5, 1.5, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The veil',
     parts: ['veil'],
     eye: V3(-11, eyeHeight, 0),
     target: V3(-20, 4.6, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The most holy place',
     parts: ['ark', 'kapporet', 'cherubim'],
     eye: V3(-21.2, 3.4, 2.8),
     target: V3(-25, 1.9, 0),
     intro: 'Within the veil, a cube of ten cubits (26:33).',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The cloud by day',
     parts: ['cloud'],
     eye: V3(120, 26, 95),
     target: V3(-12, 30, 0),
     night: false,
-    presence: true,
+    shown: {TabernacleLayer.presence},
     intro:
         'The cloud covered the tent of meeting, and the glory of Yahweh '
         'filled the mishkan (Exodus 40:34).',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'Fire by night',
     parts: ['fire'],
     eye: V3(120, 26, 95),
     target: V3(-12, 30, 0),
     night: true,
-    presence: true,
+    shown: {TabernacleLayer.presence},
     intro:
         '"In the sight of all the house of Israel, throughout all their '
         'journeys" (Exodus 40:38).',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The camp of Israel',
     parts: ['camp'],
     eye: V3(360, 250, 300),
@@ -716,7 +614,7 @@ const tabernacleStations = <TabernacleStation>[
         'standard … round about the tent of meeting" (Numbers 2:2). One tent '
         'is drawn for every 500 men numbered.',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The Levites',
     parts: ['priests', 'kohath', 'merari', 'gershon'],
     eye: V3(110, 62, 105),
@@ -725,7 +623,7 @@ const tabernacleStations = <TabernacleStation>[
         '"The Levites shall pitch round about the mishkan of the testimony, '
         'that there be no wrath upon the congregation" (Numbers 1:53).',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The four faces',
     parts: ['faces', 'camp'],
     eye: V3(150, 210, 120),
@@ -735,25 +633,25 @@ const tabernacleStations = <TabernacleStation>[
         'you" (Numbers 6:24–25). The faces of the living creatures, drawn '
         'between the Levites and the tribes, look out on every camp.',
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The camp of Judah, east',
     parts: ['judah', 'issachar', 'zebulun'],
     eye: V3(132, 20, 0),
     target: V3(226, 3, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The camp of Reuben, south',
     parts: ['reuben', 'simeon', 'gad'],
     eye: V3(0, 20, 132),
     target: V3(0, 3, 226),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The camp of Ephraim, west',
     parts: ['ephraim', 'manasseh', 'benjamin'],
     eye: V3(-132, 20, 0),
     target: V3(-226, 3, 0),
   ),
-  TabernacleStation(
+  WalkStation(
     title: 'The camp of Dan, north',
     parts: ['dan', 'asher', 'naphtali'],
     eye: V3(0, 20, -132),
@@ -830,6 +728,60 @@ RenderOptions tabernacleView(
   );
 }
 
+/// The mishkan, its court and the camp round it, as a walkthrough.
+final tabernacleModel = TabernacleModel._();
+
+class TabernacleModel extends WalkModel {
+  TabernacleModel._();
+
+  @override
+  String get id => 'tabernacle';
+  @override
+  String get title => 'The mishkan';
+  @override
+  String get indexTitle => 'The tabernacle';
+  @override
+  String get summary =>
+      'The mishkan and its court from the measures of Exodus, the cloud and '
+      'the fire, and the camp of Israel round about (Numbers 2–3).';
+  @override
+  List<WalkPart> get parts => tabernacleParts;
+  @override
+  List<WalkStation> get stations => tabernacleStations;
+  @override
+  List<WalkLayer> get layers => TabernacleLayer.values;
+  @override
+  int get defaultHidden => TabernacleLayer.presence.bit;
+  @override
+  Mesh buildMesh() => buildTabernacleMesh();
+  @override
+  RenderOptions view(
+    V3 eye,
+    int hidden, {
+    int? highlightPart,
+    bool night = false,
+  }) => tabernacleView(eye, hidden, highlightPart: highlightPart, night: night);
+
+  @override
+  String get about =>
+      'Built from the measures of Exodus 25–27 and 35–40, in cubits. A '
+      'cubit is drawn as a royal cubit of about 52.5 cm; the court is '
+      'then about 52.5 m by 26 m.\n\n'
+      'Readings chosen where the text leaves room:\n'
+      '• The frames (קְרָשִׁים) are open frames, two hands joined like '
+      'rungs (26:17), not solid boards.\n'
+      '• The linen, "the mishkan" (26:1, 6), is laid over the frames, '
+      'its cherubim seen from within; it falls to a cubit from the '
+      'ground, and the goats’ hair covers that cubit (26:13).\n'
+      '• The veil hangs under the gold clasps, 20 cubits in (26:33), '
+      'making the most holy place a ten-cubit cube.\n'
+      '• The rams’ and tachash skins have no measures and are drawn '
+      'over the roof.\n'
+      '• Where the tent, altar and laver stand in the court, the height '
+      'of the lampstand, and the cherubim’s form are not given.\n\n'
+      'Tap a part to see what the text says and what it leaves open.';
+}
+
 abstract final class _C {
   static const gold = 0xFFE3B649;
   static const bronze = 0xFFB27A42;
@@ -846,7 +798,7 @@ Mesh buildTabernacleMesh() {
   final b = MeshBuilder();
   void part(String id, TabernacleLayer layer, void Function() build) {
     b.scoped(() {
-      b.part = partIndex(id);
+      b.part = tabernacleModel.partIndex(id);
       b.layer = layer.index;
       build();
     });

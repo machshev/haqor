@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:haqor/src/tabernacle/tabernacle_model.dart';
-import 'package:haqor/src/widgets/tabernacle_page.dart';
+import 'package:haqor/src/walkthrough/models.dart';
+import 'package:haqor/src/walkthrough/tabernacle_model.dart';
+import 'package:haqor/src/widgets/walkthrough_page.dart';
 
 void main() {
+  testWidgets('the index lists every model and opens one', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: WalkthroughIndexPage(textured: false)),
+    );
+    await tester.pump();
+    for (final m in walkModels) {
+      expect(find.text(m.indexTitle), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const Key('walk-model-tabernacle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('The mishkan'), findsOneWidget);
+  });
+
   Future<void> pumpPage(
     WidgetTester tester, {
     void Function(int, int, int)? navigate,
@@ -19,8 +37,9 @@ void main() {
           builder: (context) => Scaffold(
             body: Center(
               child: FilledButton(
-                onPressed: () => TabernaclePage.open(
+                onPressed: () => WalkthroughPage.open(
                   context,
+                  tabernacleModel,
                   useEnglishBookNames: true,
                   onNavigateToPassage: navigate,
                 ),
@@ -41,7 +60,7 @@ void main() {
     await pumpPage(tester);
     expect(find.text('The mishkan'), findsOneWidget);
     expect(
-      find.text('1/${tabernacleStations.length} The court'),
+      find.text('1/${tabernacleModel.stations.length} The court'),
       findsOneWidget,
     );
     expect(find.text('חֲצַר הַמִּשְׁכָּן'), findsOneWidget);
@@ -53,10 +72,10 @@ void main() {
   ) async {
     final opened = <(int, int, int)>[];
     await pumpPage(tester, navigate: (b, c, v) => opened.add((b, c, v)));
-    await tester.tap(find.byKey(const Key('tabernacle-next')));
+    await tester.tap(find.byKey(const Key('walk-next')));
     await tester.pump(const Duration(milliseconds: 1600));
     expect(
-      find.text('2/${tabernacleStations.length} The gate'),
+      find.text('2/${tabernacleModel.stations.length} The gate'),
       findsOneWidget,
     );
     await tester.tap(find.text('Exodus 27:13–16'));
@@ -64,17 +83,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
     expect(opened, [(1, 27, 13)]);
-    expect(find.byType(TabernaclePage), findsNothing);
+    expect(find.byType(WalkthroughPage), findsNothing);
   });
 
   testWidgets('the station arrows stay put as the title changes', (
     tester,
   ) async {
     await pumpPage(tester);
-    final prev = find.byKey(const Key('tabernacle-previous'));
-    final next = find.byKey(const Key('tabernacle-next'));
+    final prev = find.byKey(const Key('walk-previous'));
+    final next = find.byKey(const Key('walk-next'));
     final before = (tester.getCenter(prev), tester.getCenter(next));
-    for (var i = 1; i < tabernacleStations.length; i++) {
+    for (var i = 1; i < tabernacleModel.stations.length; i++) {
       await tester.tap(next);
       await tester.pump(const Duration(milliseconds: 1600));
       expect((tester.getCenter(prev), tester.getCenter(next)), before);
@@ -83,29 +102,29 @@ void main() {
 
   testWidgets('the layers menu hides and shows a covering', (tester) async {
     await pumpPage(tester);
-    await tester.tap(find.byKey(const Key('tabernacle-layers')));
+    await tester.tap(find.byKey(const Key('walk-layers')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Goats’ hair roof'), findsNothing);
     final item = find.widgetWithText(
-      CheckedPopupMenuItem<TabernacleLayer>,
+      CheckedPopupMenuItem<WalkLayer>,
       'Tachash skins',
     );
     expect(
-      tester.widget<CheckedPopupMenuItem<TabernacleLayer>>(item).checked,
+      tester.widget<CheckedPopupMenuItem<WalkLayer>>(item).checked,
       isTrue,
     );
     await tester.tap(item);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byKey(const Key('tabernacle-layers')));
+    await tester.tap(find.byKey(const Key('walk-layers')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
     expect(
       tester
-          .widget<CheckedPopupMenuItem<TabernacleLayer>>(
+          .widget<CheckedPopupMenuItem<WalkLayer>>(
             find.widgetWithText(
-              CheckedPopupMenuItem<TabernacleLayer>,
+              CheckedPopupMenuItem<WalkLayer>,
               'Tachash skins',
             ),
           )
@@ -118,8 +137,8 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester, size: const Size(400, 800));
-    final view = tester.getRect(find.byKey(const Key('tabernacle-view')));
-    final panel = tester.getRect(find.byKey(const Key('tabernacle-panel')));
+    final view = tester.getRect(find.byKey(const Key('walk-view')));
+    final panel = tester.getRect(find.byKey(const Key('walk-panel')));
     expect(panel.top, greaterThanOrEqualTo(view.bottom));
   });
 
@@ -128,7 +147,7 @@ void main() {
   ) async {
     await pumpPage(tester);
     final focus = FocusManager.instance.primaryFocus;
-    expect(focus?.debugLabel, 'tabernacle');
+    expect(focus?.debugLabel, 'walkthrough');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
@@ -140,7 +159,7 @@ void main() {
   testWidgets('the night button turns day to night and back', (tester) async {
     await pumpPage(tester);
     expect(find.byTooltip('Night'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tabernacle-night')));
+    await tester.tap(find.byKey(const Key('walk-night')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byTooltip('Day'), findsOneWidget);
   });
@@ -149,13 +168,13 @@ void main() {
     tester,
   ) async {
     await pumpPage(tester);
-    await tester.tap(find.byKey(const Key('tabernacle-night')));
+    await tester.tap(find.byKey(const Key('walk-night')));
     await tester.pump(const Duration(milliseconds: 100));
     var at = 0;
     Future<void> goTo(String title) async {
-      final i = tabernacleStations.indexWhere((s) => s.title == title);
+      final i = tabernacleModel.stations.indexWhere((s) => s.title == title);
       for (; at < i; at++) {
-        await tester.tap(find.byKey(const Key('tabernacle-next')));
+        await tester.tap(find.byKey(const Key('walk-next')));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pump(const Duration(milliseconds: 1600));

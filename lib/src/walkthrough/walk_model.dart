@@ -1,0 +1,171 @@
+// What every 3D walkthrough shares: the parts a model names, with their
+// verses and what the sources leave open; the stations of its guided way;
+// the layers the reader can lift away; and the model itself, which builds
+// its mesh and decides what the eye can see from where it stands.
+
+import 'scene.dart';
+
+/// A royal cubit in metres: the measure chosen for drawing, for scale only.
+const cubitMetres = .525;
+
+/// Eye height of someone standing, in cubits.
+const eyeHeight = 1.7 / cubitMetres;
+
+/// A passage: 0-based book index as the reader counts, chapter, verse and
+/// last verse.
+class ScripturePassage {
+  const ScripturePassage(this.book, this.chapter, this.verse, [int? last])
+    : lastVerse = last ?? verse;
+  final int book, chapter, verse, lastVerse;
+
+  static const genesis = 0, exodus = 1, leviticus = 2, numbers = 3;
+  // The reader's books are in the Tanakh's order (kEnglishBookNames).
+  static const deuteronomy = 4, joshua = 5, samuel2 = 8, kings1 = 9;
+  static const kings2 = 10, isaiah = 11, jeremiah = 12, ezekiel = 13;
+  static const haggai = 23, zechariah = 24, psalms = 26;
+  static const daniel = 34, ezra = 35, nehemiah = 36;
+  static const chronicles1 = 37, chronicles2 = 38;
+  static const matthew = 39, mark = 40, luke = 41, john = 42, acts = 43;
+  static const romans = 44, ephesians = 48, hebrews = 57, revelation = 65;
+}
+
+/// What a reader can show and hide: a bit each in
+/// [RenderOptions.hiddenLayers]. Each model's layers are an enum.
+abstract interface class WalkLayer {
+  String get label;
+
+  /// Whether the reader can show and hide it from the layers menu.
+  bool get menu;
+  int get index;
+  int get bit;
+}
+
+/// A part of a model as its sources give it.
+class WalkPart {
+  const WalkPart({
+    required this.id,
+    required this.name,
+    required this.hebrew,
+    required this.transliteration,
+    required this.text,
+    required this.passages,
+    this.notStated,
+    this.seeAlso = const [],
+    this.sources = const [],
+  });
+
+  final String id;
+  final String name;
+  final String hebrew;
+  final String transliteration;
+
+  /// What the sources say of it, with references.
+  final String text;
+  final List<ScripturePassage> passages;
+
+  /// What the sources do not give, and how the model fills it.
+  final String? notStated;
+
+  /// Other scripture that speaks of it.
+  final List<ScripturePassage> seeAlso;
+
+  /// Sources outside scripture, as "Josephus, War 5.5.4".
+  final List<String> sources;
+}
+
+/// A stop on the guided way: where to stand, what to look at, and which
+/// layers to lift away or bring back to see it.
+class WalkStation {
+  const WalkStation({
+    required this.title,
+    required this.parts,
+    required this.eye,
+    required this.target,
+    this.hidden = const {},
+    this.shown = const {},
+    this.intro,
+    this.night,
+  });
+
+  final String title;
+
+  /// Whether the station is seen by night, by day, or (null) at the time
+  /// the reader has chosen.
+  final bool? night;
+  final List<String> parts;
+  final V3 eye, target;
+
+  /// The layers lifted away on arriving.
+  final Set<WalkLayer> hidden;
+
+  /// Layers the model hides by default ([WalkModel.defaultHidden]) that
+  /// this station shows.
+  final Set<WalkLayer> shown;
+  final String? intro;
+
+  Camera get camera => Camera.looking(eye, target);
+}
+
+/// A model to walk through.
+abstract class WalkModel {
+  /// A short key, stable across releases.
+  String get id;
+
+  /// The page's title, as "The mishkan".
+  String get title;
+
+  /// The name in the index of models, as "The tabernacle".
+  String get indexTitle;
+
+  /// A line for the index.
+  String get summary;
+
+  /// The about dialog: the sources and the readings chosen.
+  String get about;
+
+  List<WalkPart> get parts;
+  List<WalkStation> get stations;
+
+  /// Every layer, in index order; those with [WalkLayer.menu] are listed
+  /// for the reader.
+  List<WalkLayer> get layers;
+
+  /// Layers hidden unless a station or the reader shows them.
+  int get defaultHidden => 0;
+
+  /// How far from the middle, in cubits, the reader may walk.
+  double get extent => 600;
+
+  /// How high the reader may rise.
+  double get ceiling => 400;
+
+  /// Builds the mesh; [mesh] keeps it.
+  Mesh buildMesh();
+  late final Mesh mesh = buildMesh();
+
+  /// What to draw from [eye], given the layers the reader has [hidden].
+  RenderOptions view(
+    V3 eye,
+    int hidden, {
+    int? highlightPart,
+    bool night = false,
+  });
+
+  int partIndex(String id) {
+    final i = parts.indexWhere((p) => p.id == id);
+    if (i < 0) throw ArgumentError('No part $id in $indexTitle');
+    return i;
+  }
+
+  /// The layers lifted away on arriving at [s].
+  int hiddenMask(WalkStation s) {
+    var mask = defaultHidden;
+    for (final l in s.shown) {
+      mask &= ~l.bit;
+    }
+    for (final l in s.hidden) {
+      mask |= l.bit;
+    }
+    return mask;
+  }
+}

@@ -70,12 +70,12 @@ class CampTribe {
 
   /// What its sign is drawn with, and why: the text gives no device.
   final String emblem, emblemQuote;
-  final TabernaclePassage emblemPassage;
+  final ScripturePassage emblemPassage;
 
   int get tents => (men / menPerTent).round();
 }
 
-const _gen = TabernaclePassage.genesis, _deut = TabernaclePassage.deuteronomy;
+const _gen = ScripturePassage.genesis, _deut = ScripturePassage.deuteronomy;
 
 /// The twelve, in the order of Numbers 2.
 const campTribes = <CampTribe>[
@@ -94,7 +94,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF9B1C1C,
     emblem: 'a lion',
     emblemQuote: '“Judah is a lion’s whelp”',
-    emblemPassage: TabernaclePassage(_gen, 49, 9),
+    emblemPassage: ScripturePassage(_gen, 49, 9),
   ),
   CampTribe(
     id: 'issachar',
@@ -111,7 +111,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF1F3A6B,
     emblem: 'an ass couching between two burdens',
     emblemQuote: '“Issachar is a strong ass couching down between two burdens”',
-    emblemPassage: TabernaclePassage(_gen, 49, 14),
+    emblemPassage: ScripturePassage(_gen, 49, 14),
   ),
   CampTribe(
     id: 'zebulun',
@@ -128,7 +128,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF14706E,
     emblem: 'a ship',
     emblemQuote: '“he shall be for a haven of ships”',
-    emblemPassage: TabernaclePassage(_gen, 49, 13),
+    emblemPassage: ScripturePassage(_gen, 49, 13),
   ),
   CampTribe(
     id: 'reuben',
@@ -145,7 +145,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF2D5A8C,
     emblem: 'waters',
     emblemQuote: '“unstable as water”',
-    emblemPassage: TabernaclePassage(_gen, 49, 4),
+    emblemPassage: ScripturePassage(_gen, 49, 4),
   ),
   CampTribe(
     id: 'simeon',
@@ -164,7 +164,7 @@ const campTribes = <CampTribe>[
     emblemQuote:
         '“instruments of violence are their swords” (the word, '
         'מְכֵרֹתֵיהֶם, is uncertain)',
-    emblemPassage: TabernaclePassage(_gen, 49, 5),
+    emblemPassage: ScripturePassage(_gen, 49, 5),
   ),
   CampTribe(
     id: 'gad',
@@ -181,7 +181,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF3B2F2A,
     emblem: 'a lioness',
     emblemQuote: '“he dwells as a lioness (לָבִיא)”',
-    emblemPassage: TabernaclePassage(_deut, 33, 20),
+    emblemPassage: ScripturePassage(_deut, 33, 20),
   ),
   CampTribe(
     id: 'ephraim',
@@ -200,7 +200,7 @@ const campTribes = <CampTribe>[
     emblemQuote:
         '“his glory is like the firstling of his bullock … they are the ten '
         'thousands of Ephraim”, said of Joseph',
-    emblemPassage: TabernaclePassage(_deut, 33, 17),
+    emblemPassage: ScripturePassage(_deut, 33, 17),
   ),
   CampTribe(
     id: 'manasseh',
@@ -219,7 +219,7 @@ const campTribes = <CampTribe>[
     emblemQuote:
         '“his horns are like the horns of a wild ox (רְאֵם) … they are the '
         'thousands of Manasseh”',
-    emblemPassage: TabernaclePassage(_deut, 33, 17),
+    emblemPassage: ScripturePassage(_deut, 33, 17),
   ),
   CampTribe(
     id: 'benjamin',
@@ -236,7 +236,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF5A2D7A,
     emblem: 'a wolf',
     emblemQuote: '“Benjamin shall ravin as a wolf”',
-    emblemPassage: TabernaclePassage(_gen, 49, 27),
+    emblemPassage: ScripturePassage(_gen, 49, 27),
   ),
   CampTribe(
     id: 'dan',
@@ -253,7 +253,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF3E4A55,
     emblem: 'a serpent',
     emblemQuote: '“Dan shall be a serpent by the way”',
-    emblemPassage: TabernaclePassage(_gen, 49, 17),
+    emblemPassage: ScripturePassage(_gen, 49, 17),
   ),
   CampTribe(
     id: 'asher',
@@ -270,7 +270,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF7A3E1E,
     emblem: 'an olive branch',
     emblemQuote: '“let him dip his foot in oil”',
-    emblemPassage: TabernaclePassage(_deut, 33, 24),
+    emblemPassage: ScripturePassage(_deut, 33, 24),
   ),
   CampTribe(
     id: 'naphtali',
@@ -287,7 +287,7 @@ const campTribes = <CampTribe>[
     colour: 0xFF6E1F45,
     emblem: 'a hind',
     emblemQuote: '“Naphtali is a hind let loose”',
-    emblemPassage: TabernaclePassage(_gen, 49, 21),
+    emblemPassage: ScripturePassage(_gen, 49, 21),
   ),
 ];
 
@@ -311,8 +311,8 @@ const campLevites = <(String, CampSide, int?)>[
   ('priests', CampSide.east, null),
 ];
 
-const _num = TabernaclePassage.numbers;
-const _ezek = TabernaclePassage.ezekiel;
+const _num = ScripturePassage.numbers;
+const _ezek = ScripturePassage.ezekiel;
 
 /// The face of the living creatures toward each camp, as the model reads
 /// Ezekiel 1:10 against the camps' first tribes: the face, its Hebrew, its
@@ -324,7 +324,7 @@ const campFaces = <CampSide, (String, String, Tex)>{
   CampSide.north: ('an eagle', 'נֶשֶׁר', Tex.faceEagle),
 };
 
-const _facesPart = TabernaclePart(
+const _facesPart = WalkPart(
   id: 'faces',
   name: 'The four faces',
   hebrew: 'אַרְבָּעָה פָנִים',
@@ -342,10 +342,10 @@ const _facesPart = TabernaclePart(
       'on the west: opposite one another, as the lion’s face and the ox’s '
       'are.',
   passages: [
-    TabernaclePassage(_ezek, 1, 4, 12),
-    TabernaclePassage(_ezek, 1, 26, 28),
-    TabernaclePassage(_ezek, 10, 14, 15),
-    TabernaclePassage(_ezek, 10, 20, 22),
+    ScripturePassage(_ezek, 1, 4, 12),
+    ScripturePassage(_ezek, 1, 26, 28),
+    ScripturePassage(_ezek, 10, 14, 15),
+    ScripturePassage(_ezek, 10, 20, 22),
   ],
   notStated:
       'Nothing was set on the ground; the faces are drawn as a picture of '
@@ -359,16 +359,16 @@ const _facesPart = TabernaclePart(
       'beyond it the camp’s standard is laid the other way, upright to one '
       'looking out from the tent, so face meets face.',
   seeAlso: [
-    TabernaclePassage(TabernaclePassage.exodus, 25, 18, 22),
-    TabernaclePassage(_num, 6, 24, 27),
-    TabernaclePassage(TabernaclePassage.psalms, 80, 2, 4),
-    TabernaclePassage(TabernaclePassage.revelation, 4, 6, 8),
+    ScripturePassage(ScripturePassage.exodus, 25, 18, 22),
+    ScripturePassage(_num, 6, 24, 27),
+    ScripturePassage(ScripturePassage.psalms, 80, 2, 4),
+    ScripturePassage(ScripturePassage.revelation, 4, 6, 8),
   ],
 );
 
 /// The camp's parts: the standards, each tribe, and the Levites.
-final campParts = <TabernaclePart>[
-  const TabernaclePart(
+final campParts = <WalkPart>[
+  const WalkPart(
     id: 'camp',
     name: 'The standards of the camps',
     hebrew: 'דֶּגֶל',
@@ -384,10 +384,10 @@ final campParts = <TabernaclePart>[
         'every one by his standards (2:34); the tent of meeting set forward '
         'with the camp of the Levites in the midst of the camps (2:17).',
     passages: [
-      TabernaclePassage(_num, 2, 1, 2),
-      TabernaclePassage(_num, 2, 17),
-      TabernaclePassage(_num, 2, 32, 34),
-      TabernaclePassage(_num, 1, 52, 53),
+      ScripturePassage(_num, 2, 1, 2),
+      ScripturePassage(_num, 2, 17),
+      ScripturePassage(_num, 2, 32, 34),
+      ScripturePassage(_num, 1, 52, 53),
     ],
     notStated:
         'What the standards and signs bore, their colours, how far off '
@@ -400,13 +400,13 @@ final campParts = <TabernaclePart>[
         'Each camp’s standard is also laid on the ground beyond the face '
         'toward it, upright to one looking out from the tent.',
     seeAlso: [
-      TabernaclePassage(_num, 10, 11, 28),
-      TabernaclePassage(_num, 24, 2, 6),
-      TabernaclePassage(TabernaclePassage.joshua, 3, 4),
+      ScripturePassage(_num, 10, 11, 28),
+      ScripturePassage(_num, 24, 2, 6),
+      ScripturePassage(ScripturePassage.joshua, 3, 4),
     ],
   ),
   for (final t in campTribes) _tribePart(t),
-  const TabernaclePart(
+  const WalkPart(
     id: 'priests',
     name: 'Moses, Aaron and his sons',
     hebrew: 'מֹשֶׁה וְאַהֲרֹן וּבָנָיו',
@@ -416,12 +416,12 @@ final campParts = <TabernaclePart>[
         'of meeting toward the sunrising: Moses, and Aaron and his sons, '
         'keeping the charge of the sanctuary for the children of Israel; the '
         'stranger that comes near shall be put to death (Numbers 3:38).',
-    passages: [TabernaclePassage(_num, 3, 38)],
+    passages: [ScripturePassage(_num, 3, 38)],
     notStated:
         'Their tents’ number and place: drawn as four, either side of the '
         'way to the gate.',
   ),
-  const TabernaclePart(
+  const WalkPart(
     id: 'kohath',
     name: 'The families of Kohath',
     hebrew: 'קְהָת',
@@ -433,15 +433,15 @@ final campParts = <TabernaclePart>[
         'lampstand, the altars, the vessels of the sanctuary and the screen '
         '(Numbers 3:27–32), carried on the shoulder (7:9).',
     passages: [
-      TabernaclePassage(_num, 3, 27, 32),
-      TabernaclePassage(_num, 4, 4, 15),
+      ScripturePassage(_num, 3, 27, 32),
+      ScripturePassage(_num, 4, 4, 15),
     ],
     notStated:
         'How their tents lay: one drawn for every 500 males counted. The '
         'Levites were counted from a month old (3:15), not from twenty.',
-    seeAlso: [TabernaclePassage(_num, 7, 9)],
+    seeAlso: [ScripturePassage(_num, 7, 9)],
   ),
-  const TabernaclePart(
+  const WalkPart(
     id: 'merari',
     name: 'The families of Merari',
     hebrew: 'מְרָרִי',
@@ -453,13 +453,13 @@ final campParts = <TabernaclePart>[
         'pillars of the court round about, their sockets, pins and cords '
         '(Numbers 3:33–37), with four wagons and eight oxen (7:8).',
     passages: [
-      TabernaclePassage(_num, 3, 33, 37),
-      TabernaclePassage(_num, 4, 29, 33),
+      ScripturePassage(_num, 3, 33, 37),
+      ScripturePassage(_num, 4, 29, 33),
     ],
     notStated: 'How their tents lay: one drawn for every 500 males counted.',
-    seeAlso: [TabernaclePassage(_num, 7, 8)],
+    seeAlso: [ScripturePassage(_num, 7, 8)],
   ),
-  const TabernaclePart(
+  const WalkPart(
     id: 'gershon',
     name: 'The families of Gershon',
     hebrew: 'גֵּרְשׁוֹן',
@@ -471,11 +471,11 @@ final campParts = <TabernaclePart>[
         'the court and its screen, and its cords (Numbers 3:21–26), with two '
         'wagons and four oxen (7:7).',
     passages: [
-      TabernaclePassage(_num, 3, 21, 26),
-      TabernaclePassage(_num, 4, 24, 28),
+      ScripturePassage(_num, 3, 21, 26),
+      ScripturePassage(_num, 4, 24, 28),
     ],
     notStated: 'How their tents lay: one drawn for every 500 males counted.',
-    seeAlso: [TabernaclePassage(_num, 7, 7)],
+    seeAlso: [ScripturePassage(_num, 7, 7)],
   ),
   _facesPart,
 ];
@@ -487,7 +487,7 @@ String _thousands(int n) {
       : '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}';
 }
 
-TabernaclePart _tribePart(CampTribe t) {
+WalkPart _tribePart(CampTribe t) {
   final leader = campLeader(t.side);
   final (total, totalVerse, order) = campTotals[t.side]!;
   final where = t.rank == 0
@@ -500,7 +500,7 @@ TabernaclePart _tribePart(CampTribe t) {
       ? ' The camp of ${t.name}, ${_thousands(total)}, sets forth $order '
             '(2:$totalVerse).'
       : '';
-  return TabernaclePart(
+  return WalkPart(
     id: t.id,
     name: 'The tribe of ${t.name}',
     hebrew: t.hebrew,
@@ -509,8 +509,8 @@ TabernaclePart _tribePart(CampTribe t) {
         '$where Its prince ${t.prince}; its host ${_thousands(t.men)} '
         '(2:${t.verse + 1}; 1:${t.census}–${t.census + 1}).$camp',
     passages: [
-      TabernaclePassage(_num, 2, t.verse, t.verse + 1),
-      TabernaclePassage(_num, 1, t.census, t.census + 1),
+      ScripturePassage(_num, 2, t.verse, t.verse + 1),
+      ScripturePassage(_num, 1, t.census, t.census + 1),
     ],
     notStated:
         'What its sign (אוֹת, 2:2) showed, and its colour. Drawn with '

@@ -18,7 +18,7 @@ const _gold = ui.Color(0xFFD6A93A);
 ui.Image? _atlas;
 
 /// The atlas, painted on first use.
-ui.Image tabernacleAtlas() => _atlas ??= _paintAtlas();
+ui.Image walkAtlas() => _atlas ??= _paintAtlas();
 
 ui.Image _paintAtlas() {
   final recorder = ui.PictureRecorder();

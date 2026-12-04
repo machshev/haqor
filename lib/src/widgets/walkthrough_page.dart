@@ -6,23 +6,24 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../bible_data.dart';
-import '../tabernacle/scene.dart';
-import '../tabernacle/tabernacle_model.dart';
-import '../tabernacle/textures.dart';
+import '../walkthrough/scene.dart';
+import '../walkthrough/models.dart';
+import '../walkthrough/textures.dart';
 import 'apologetics_page.dart' show NavigateToPassage;
 
-/// A walk through the mishkan (the tabernacle) and its court, built from the
-/// measures of Exodus: a guided way from the gate to the ark, free walking
-/// (drag to look; keys, the stick or the wheel to move), and every part
-/// named, with its verses, by tapping it.
-class TabernaclePage extends StatefulWidget {
-  const TabernaclePage({
+/// A walk through one of the 3D models ([walkModels]): a guided way from
+/// station to station, free walking (drag to look; keys, the stick or the
+/// wheel to move), and every part named, with its sources, by tapping it.
+class WalkthroughPage extends StatefulWidget {
+  const WalkthroughPage({
     super.key,
+    required this.model,
     this.useEnglishBookNames = false,
     this.onNavigateToPassage,
     this.textured = true,
   });
 
+  final WalkModel model;
   final bool useEnglishBookNames;
   final NavigateToPassage? onNavigateToPassage;
 
@@ -30,12 +31,14 @@ class TabernaclePage extends StatefulWidget {
   final bool textured;
 
   static Future<void> open(
-    BuildContext context, {
+    BuildContext context,
+    WalkModel model, {
     bool useEnglishBookNames = false,
     NavigateToPassage? onNavigateToPassage,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => TabernaclePage(
+      builder: (_) => WalkthroughPage(
+        model: model,
         useEnglishBookNames: useEnglishBookNames,
         onNavigateToPassage: onNavigateToPassage,
       ),
@@ -43,26 +46,26 @@ class TabernaclePage extends StatefulWidget {
   );
 
   @override
-  State<TabernaclePage> createState() => _TabernaclePageState();
+  State<WalkthroughPage> createState() => _WalkthroughPageState();
 }
 
-String tabernaclePassageLabel(TabernaclePassage p, {required bool useEnglish}) {
+String scripturePassageLabel(ScripturePassage p, {required bool useEnglish}) {
   final book = bookDisplayName(p.book, useEnglish: useEnglish);
   final last = p.lastVerse == p.verse ? '' : '–${p.lastVerse}';
   return '$book ${p.chapter}:${p.verse}$last';
 }
 
-class _TabernaclePageState extends State<TabernaclePage>
+class _WalkthroughPageState extends State<WalkthroughPage>
     with SingleTickerProviderStateMixin {
-  static final Mesh _mesh = buildTabernacleMesh();
-  late final SceneRenderer _renderer = SceneRenderer(_mesh);
+  WalkModel get _m => widget.model;
+  late final SceneRenderer _renderer = SceneRenderer(_m.mesh);
   ui.Image? _atlas;
 
   final _frame = ValueNotifier<int>(0);
-  late Camera _camera = tabernacleStations.first.camera;
+  late Camera _camera = _m.stations.first.camera;
   int _station = 0;
   int? _selected;
-  int _hidden = tabernacleStations.first.hiddenMask;
+  late int _hidden = _m.hiddenMask(_m.stations.first);
 
   /// The time of day the reader has chosen, kept from station to station.
   bool _chosenNight = false;
@@ -104,12 +107,12 @@ class _TabernaclePageState extends State<TabernaclePage>
     LogicalKeyboardKey.pageDown,
   };
   Offset _stick = Offset.zero;
-  final _focus = FocusNode(debugLabel: 'tabernacle');
+  final _focus = FocusNode(debugLabel: 'walkthrough');
 
   @override
   void initState() {
     super.initState();
-    if (widget.textured) _atlas = tabernacleAtlas();
+    if (widget.textured) _atlas = walkAtlas();
     _ticker.start();
   }
 
@@ -206,18 +209,18 @@ class _TabernaclePageState extends State<TabernaclePage>
   void _move(V3 by) {
     final p = _camera.position + by;
     _camera.position = V3(
-      p.x.clamp(-600.0, 600.0),
-      p.y.clamp(.6, 400.0),
-      p.z.clamp(-600.0, 600.0),
+      p.x.clamp(-_m.extent, _m.extent),
+      p.y.clamp(.6, _m.ceiling),
+      p.z.clamp(-_m.extent, _m.extent),
     );
   }
 
   void _goTo(int station) {
-    final s = tabernacleStations[station];
+    final s = _m.stations[station];
     setState(() {
       _station = station;
       _selected = null;
-      _hidden = s.hiddenMask;
+      _hidden = _m.hiddenMask(s);
       _night = s.night ?? _chosenNight;
       _from = _camera.copy();
       _to = s.camera;
@@ -226,7 +229,7 @@ class _TabernaclePageState extends State<TabernaclePage>
     _redraw();
   }
 
-  void _toggleLayer(TabernacleLayer layer) {
+  void _toggleLayer(WalkLayer layer) {
     setState(() => _hidden ^= layer.bit);
     _redraw();
   }
@@ -259,7 +262,7 @@ class _TabernaclePageState extends State<TabernaclePage>
     }
   }
 
-  void _openPassage(TabernaclePassage p) {
+  void _openPassage(ScripturePassage p) {
     final go = widget.onNavigateToPassage;
     if (go == null) return;
     Navigator.of(context).pop();
@@ -268,24 +271,24 @@ class _TabernaclePageState extends State<TabernaclePage>
 
   int? get _highlight =>
       _selected ??
-      (tabernacleStations[_station].parts.isEmpty
+      (_m.stations[_station].parts.isEmpty
           ? null
-          : partIndex(tabernacleStations[_station].parts.first));
+          : _m.partIndex(_m.stations[_station].parts.first));
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('The mishkan'),
+        title: Text(_m.title),
         actions: [
-          PopupMenuButton<TabernacleLayer>(
-            key: const Key('tabernacle-layers'),
+          PopupMenuButton<WalkLayer>(
+            key: const Key('walk-layers'),
             tooltip: 'Show and hide',
             icon: const Icon(Icons.layers_outlined),
             onSelected: _toggleLayer,
             itemBuilder: (_) => [
-              for (final layer in TabernacleLayer.values.skip(1))
+              for (final layer in _m.layers.skip(1))
                 if (layer.menu)
                   CheckedPopupMenuItem(
                     value: layer,
@@ -295,7 +298,7 @@ class _TabernaclePageState extends State<TabernaclePage>
             ],
           ),
           IconButton(
-            key: const Key('tabernacle-night'),
+            key: const Key('walk-night'),
             tooltip: _night ? 'Day' : 'Night',
             icon: Icon(
               _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
@@ -339,7 +342,7 @@ class _TabernaclePageState extends State<TabernaclePage>
   }
 
   Widget _viewport(ThemeData theme) {
-    final station = tabernacleStations[_station];
+    final station = _m.stations[_station];
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -351,7 +354,7 @@ class _TabernaclePageState extends State<TabernaclePage>
             onPointerSignal: _scroll,
             onPointerDown: (_) => _focus.requestFocus(),
             child: GestureDetector(
-              key: const Key('tabernacle-view'),
+              key: const Key('walk-view'),
               onPanUpdate: (d) => _look(d.delta),
               onTapUp: (d) => _tap(d.localPosition),
               child: ClipRect(
@@ -359,7 +362,7 @@ class _TabernaclePageState extends State<TabernaclePage>
                   painter: _ScenePainter(
                     renderer: _renderer,
                     camera: () => _camera,
-                    options: () => tabernacleView(
+                    options: () => _m.view(
                       _camera.position,
                       _hidden,
                       highlightPart: _highlight,
@@ -384,7 +387,7 @@ class _TabernaclePageState extends State<TabernaclePage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      key: const Key('tabernacle-previous'),
+                      key: const Key('walk-previous'),
                       tooltip: 'Previous',
                       icon: const Icon(Icons.chevron_left),
                       onPressed: _station == 0
@@ -393,16 +396,14 @@ class _TabernaclePageState extends State<TabernaclePage>
                     ),
                     Flexible(
                       child: PopupMenuButton<int>(
-                        key: const Key('tabernacle-stations'),
+                        key: const Key('walk-stations'),
                         tooltip: 'Go to',
                         onSelected: _goTo,
                         itemBuilder: (_) => [
-                          for (var i = 0; i < tabernacleStations.length; i++)
+                          for (var i = 0; i < _m.stations.length; i++)
                             PopupMenuItem(
                               value: i,
-                              child: Text(
-                                '${i + 1}. ${tabernacleStations[i].title}',
-                              ),
+                              child: Text('${i + 1}. ${_m.stations[i].title}'),
                             ),
                         ],
                         // Every title is laid out, only the current one
@@ -413,18 +414,14 @@ class _TabernaclePageState extends State<TabernaclePage>
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              for (
-                                var i = 0;
-                                i < tabernacleStations.length;
-                                i++
-                              )
+                              for (var i = 0; i < _m.stations.length; i++)
                                 if (i != _station)
                                   ExcludeSemantics(
                                     child: Opacity(
                                       opacity: 0,
                                       child: Text(
-                                        '${i + 1}/${tabernacleStations.length} '
-                                        '${tabernacleStations[i].title}',
+                                        '${i + 1}/${_m.stations.length} '
+                                        '${_m.stations[i].title}',
                                         style: theme.textTheme.titleSmall,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -432,7 +429,7 @@ class _TabernaclePageState extends State<TabernaclePage>
                                     ),
                                   ),
                               Text(
-                                '${_station + 1}/${tabernacleStations.length} '
+                                '${_station + 1}/${_m.stations.length} '
                                 '${station.title}',
                                 style: theme.textTheme.titleSmall,
                                 maxLines: 1,
@@ -444,10 +441,10 @@ class _TabernaclePageState extends State<TabernaclePage>
                       ),
                     ),
                     IconButton(
-                      key: const Key('tabernacle-next'),
+                      key: const Key('walk-next'),
                       tooltip: 'Next',
                       icon: const Icon(Icons.chevron_right),
-                      onPressed: _station == tabernacleStations.length - 1
+                      onPressed: _station == _m.stations.length - 1
                           ? null
                           : () => _goTo(_station + 1),
                     ),
@@ -504,12 +501,12 @@ class _TabernaclePageState extends State<TabernaclePage>
       held ? _held.add(key) : _held.remove(key);
 
   Widget _panel(ThemeData theme) {
-    final station = tabernacleStations[_station];
+    final station = _m.stations[_station];
     final parts = _selected != null
-        ? [tabernacleParts[_selected!]]
-        : [for (final id in station.parts) tabernacleParts[partIndex(id)]];
+        ? [_m.parts[_selected!]]
+        : [for (final id in station.parts) _m.parts[_m.partIndex(id)]];
     return ListView(
-      key: const Key('tabernacle-panel'),
+      key: const Key('walk-panel'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         if (_selected == null) ...[
@@ -546,16 +543,16 @@ class _TabernaclePageState extends State<TabernaclePage>
     );
   }
 
-  Widget _partCard(ThemeData theme, TabernaclePart part) {
+  Widget _partCard(ThemeData theme, WalkPart part) {
     final english = widget.useEnglishBookNames;
-    Widget chips(List<TabernaclePassage> passages) => Wrap(
+    Widget chips(List<ScripturePassage> passages) => Wrap(
       spacing: 6,
       runSpacing: 4,
       children: [
         for (final p in passages)
           ActionChip(
             visualDensity: VisualDensity.compact,
-            label: Text(tabernaclePassageLabel(p, useEnglish: english)),
+            label: Text(scripturePassageLabel(p, useEnglish: english)),
             onPressed: widget.onNavigateToPassage == null
                 ? null
                 : () => _openPassage(p),
@@ -601,6 +598,12 @@ class _TabernaclePageState extends State<TabernaclePage>
             ),
             Text(part.notStated!, style: theme.textTheme.bodySmall),
           ],
+          if (part.sources.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Other sources', style: theme.textTheme.labelMedium),
+            const SizedBox(height: 2),
+            Text(part.sources.join('; '), style: theme.textTheme.bodySmall),
+          ],
           if (part.seeAlso.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('See also', style: theme.textTheme.labelMedium),
@@ -616,26 +619,7 @@ class _TabernaclePageState extends State<TabernaclePage>
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('About this model'),
-      content: const SingleChildScrollView(
-        child: Text(
-          'Built from the measures of Exodus 25–27 and 35–40, in cubits. A '
-          'cubit is drawn as a royal cubit of about 52.5 cm; the court is '
-          'then about 52.5 m by 26 m.\n\n'
-          'Readings chosen where the text leaves room:\n'
-          '• The frames (קְרָשִׁים) are open frames, two hands joined like '
-          'rungs (26:17), not solid boards.\n'
-          '• The linen, "the mishkan" (26:1, 6), is laid over the frames, '
-          'its cherubim seen from within; it falls to a cubit from the '
-          'ground, and the goats’ hair covers that cubit (26:13).\n'
-          '• The veil hangs under the gold clasps, 20 cubits in (26:33), '
-          'making the most holy place a ten-cubit cube.\n'
-          '• The rams’ and tachash skins have no measures and are drawn '
-          'over the roof.\n'
-          '• Where the tent, altar and laver stand in the court, the height '
-          'of the lampstand, and the cherubim’s form are not given.\n\n'
-          'Tap a part to see what the text says and what it leaves open.',
-        ),
-      ),
+      content: SingleChildScrollView(child: Text(_m.about)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -700,7 +684,7 @@ class _StickState extends State<_Stick> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
-      key: const Key('tabernacle-stick'),
+      key: const Key('walk-stick'),
       onPanStart: (d) => _set(d.localPosition),
       onPanUpdate: (d) => _set(d.localPosition),
       onPanEnd: (_) => _release(),
@@ -761,6 +745,166 @@ class _RoundButton extends StatelessWidget {
           ),
           child: Icon(icon, semanticLabel: tooltip),
         ),
+      ),
+    );
+  }
+}
+
+/// The index of 3D models: the tabernacle and the temples, each with a view
+/// from its first station.
+class WalkthroughIndexPage extends StatelessWidget {
+  const WalkthroughIndexPage({
+    super.key,
+    this.useEnglishBookNames = false,
+    this.onNavigateToPassage,
+    this.models,
+    this.textured = true,
+  });
+
+  final bool useEnglishBookNames;
+  final NavigateToPassage? onNavigateToPassage;
+
+  /// The models listed; [walkModels] when null.
+  final List<WalkModel>? models;
+
+  /// Whether to paint the textures; off in some tests.
+  final bool textured;
+
+  static Future<void> open(
+    BuildContext context, {
+    bool useEnglishBookNames = false,
+    NavigateToPassage? onNavigateToPassage,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WalkthroughIndexPage(
+        useEnglishBookNames: useEnglishBookNames,
+        onNavigateToPassage: onNavigateToPassage,
+      ),
+    ),
+  );
+
+  void _open(BuildContext context, WalkModel model) {
+    final go = onNavigateToPassage;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WalkthroughPage(
+          model: model,
+          useEnglishBookNames: useEnglishBookNames,
+          textured: textured,
+          // A verse leaves the model and the index for the reader.
+          onNavigateToPassage: go == null
+              ? null
+              : (book, chapter, verse) {
+                  Navigator.of(context).pop();
+                  go(book, chapter, verse);
+                },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final list = models ?? walkModels;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tabernacle and temples')),
+      body: ListView(
+        key: const Key('walk-index'),
+        padding: const EdgeInsets.all(12),
+        children: [
+          for (final model in list)
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('walk-model-${model.id}'),
+                onTap: () => _open(context, model),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final wide = box.maxWidth >= 560;
+                    final picture = SizedBox(
+                      width: wide ? 240 : double.infinity,
+                      height: wide ? 150 : 170,
+                      child: _Thumbnail(model: model, textured: textured),
+                    );
+                    final words = Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            model.indexTitle,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(model.summary),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${model.stations.length} stations · '
+                            '${model.parts.length} parts named',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    );
+                    return wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              picture,
+                              Expanded(child: words),
+                            ],
+                          )
+                        : Column(children: [picture, words]);
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A model seen from its first station, painted once.
+class _Thumbnail extends StatefulWidget {
+  const _Thumbnail({required this.model, required this.textured});
+  final WalkModel model;
+  final bool textured;
+
+  @override
+  State<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends State<_Thumbnail> {
+  SceneRenderer? _renderer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Built after the first frame, so the index shows at once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() => _renderer = SceneRenderer(widget.model.mesh));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final renderer = _renderer;
+    if (renderer == null) {
+      return ColoredBox(color: Theme.of(context).colorScheme.surfaceContainer);
+    }
+    final m = widget.model;
+    final first = m.stations.first;
+    return CustomPaint(
+      painter: _ScenePainter(
+        renderer: renderer,
+        camera: () => first.camera,
+        options: () => m.view(first.eye, m.hiddenMask(first)),
+        atlas: widget.textured ? walkAtlas() : null,
+        repaint: const AlwaysStoppedAnimation(0),
       ),
     );
   }
