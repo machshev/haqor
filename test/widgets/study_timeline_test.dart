@@ -46,6 +46,7 @@ Future<List<VerseEntry>> _chapter(int book, int chapter) async => [
       names: const [],
       ketivs: const [],
       crossReferenceScores: const [],
+      idioms: const [],
     ),
 ];
 

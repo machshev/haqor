@@ -2348,6 +2348,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   final Map<(int, int, int), Set<int>?> _revealed = {};
   bool _highlightProperNames = false;
   bool _syntaxRoles = false;
+  bool _markIdioms = true;
   SyntaxView _syntaxView = SyntaxView.outline;
   ReaderText _readerText = ReaderText.source;
   bool _studyWorkspaceVisible = false;
@@ -3266,6 +3267,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _morphologyInterlinear = settings.morphologyInterlinear;
     _highlightProperNames = settings.highlightProperNames;
     _syntaxRoles = settings.syntaxRoles;
+    _markIdioms = settings.markIdioms;
     _syntaxView = settings.syntaxView;
     _readerText = settings.readerText;
     _rapidReading = settings.rapidReading;
@@ -3292,6 +3294,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     fontFamily: _fontFamily,
     readerLayoutMode: _readerLayoutMode,
     syntaxRoles: _syntaxRoles,
+    markIdioms: _markIdioms,
     syntaxView: _syntaxView,
     readerText: _readerText,
     rapidReading: _rapidReading,
@@ -7737,6 +7740,17 @@ class _ReaderSessionState extends State<_ReaderSession>
               onApologetics: () => openApologeticsAt(
                 context,
                 apologetics,
+                useEnglishBookNames: _englishBookNames,
+                onNavigateToPassage: (book, chapter, verse) =>
+                    _navigateTo(book, chapter, verse: verse),
+              ),
+              markIdioms: _markIdioms,
+              onIdioms: () => showVerseIdioms(
+                context,
+                title:
+                    '${bookDisplayName(b, useEnglish: _englishBookNames)} '
+                    '$c:${entry.verse}',
+                idioms: entry.idioms,
                 useEnglishBookNames: _englishBookNames,
                 onNavigateToPassage: (book, chapter, verse) =>
                     _navigateTo(book, chapter, verse: verse),

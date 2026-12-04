@@ -45,6 +45,7 @@ class _FakeRust {
                 roots: const [],
                 ketivs: const [],
                 crossReferenceScores: const [],
+                idioms: const [],
               ),
           ],
         ).bincodeSerialize(),

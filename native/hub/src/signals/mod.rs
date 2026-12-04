@@ -403,6 +403,22 @@ pub struct VerseEntry {
     /// strongest first; empty for many verses. Scores rather than a count, so the reader marks only the links as
     /// strong as it is set to show without asking for the chapter again.
     pub cross_reference_scores: Vec<f32>,
+    /// The OT idioms the verse uses, in the order the review lists them;
+    /// empty for most verses, and for the New Testament.
+    pub idioms: Vec<VerseIdiomEntry>,
+}
+
+/// An idiom one verse uses: the literal expression the translation explains,
+/// what it means here, and the verse's words it spans.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct VerseIdiomEntry {
+    /// The idiom's [`IdiomEntry::id`], for the idioms page.
+    pub idiom_id: u32,
+    pub expression: String,
+    pub hebrew: String,
+    pub meaning: String,
+    /// Lexical positions of the verse's words it spans.
+    pub positions: Vec<u32>,
 }
 
 #[derive(Debug, Serialize, RustSignal)]

@@ -15,6 +15,7 @@ void main() {
     roots: [],
     ketivs: [],
     crossReferenceScores: [],
+    idioms: [],
   );
   TranslationWordEntry at(int position) =>
       TranslationWordEntry(chapter: 1, verse: 1, position: position);
@@ -144,6 +145,7 @@ void main() {
               roots: [],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: false,
@@ -211,6 +213,7 @@ void main() {
               roots: [],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: false,

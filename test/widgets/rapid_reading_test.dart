@@ -19,6 +19,7 @@ void main() {
                 roots: [],
                 ketivs: [],
                 crossReferenceScores: [],
+                idioms: [],
               ),
               isSelected: false,
               hebrewNumerals: false,

@@ -23,7 +23,11 @@ class IdiomsPage extends StatefulWidget {
     this.onNavigateToPassage,
     this.sendRequest,
     this.sendVerseTextsRequest,
+    this.initialIdiomId,
   });
+
+  /// The idiom to show once they arrive, by its id.
+  final int? initialIdiomId;
 
   final bool useEnglishBookNames;
 
@@ -39,9 +43,11 @@ class IdiomsPage extends StatefulWidget {
     BuildContext context, {
     bool useEnglishBookNames = false,
     void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
+    int? initialIdiomId,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => IdiomsPage(
+        initialIdiomId: initialIdiomId,
         useEnglishBookNames: useEnglishBookNames,
         onNavigateToPassage: onNavigateToPassage,
       ),
@@ -83,6 +89,9 @@ class _IdiomsPageState extends State<IdiomsPage> {
   /// The idiom shown beside the list on a wide screen.
   int? _selectedId;
 
+  /// Whether [IdiomsPage.initialIdiomId] has been shown.
+  bool _openedInitial = false;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +101,15 @@ class _IdiomsPageState extends State<IdiomsPage> {
       setState(() {
         _shown = reply.entries;
         _any ??= reply.entries.isNotEmpty;
+      });
+      final wanted = widget.initialIdiomId;
+      if (wanted == null || _openedInitial) return;
+      _openedInitial = true;
+      final idiom = reply.entries.where((i) => i.id == wanted).firstOrNull;
+      if (idiom == null) return;
+      // Once laid out, so the page knows whether it is wide.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _choose(idiom);
       });
     });
     _request();
@@ -408,3 +426,61 @@ class _IdiomsPageState extends State<IdiomsPage> {
     );
   }
 }
+
+/// The idioms of one verse, from the reader's mark: each expression with what
+/// it means there and its Hebrew. Choosing one opens the idioms page on it,
+/// with every place it is used.
+Future<void> showVerseIdioms(
+  BuildContext context, {
+  required String title,
+  required List<VerseIdiomEntry> idioms,
+  bool useEnglishBookNames = false,
+  void Function(int bookIndex, int chapter, int verse)? onNavigateToPassage,
+}) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  builder: (sheetContext) {
+    final theme = Theme.of(sheetContext);
+    return SafeArea(
+      child: ListView(
+        key: const ValueKey('verse-idioms-sheet'),
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              idioms.length == 1 ? 'Idiom in $title' : 'Idioms in $title',
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          for (final idiom in idioms)
+            ListTile(
+              key: ValueKey('verse-idiom-${idiom.idiomId}'),
+              title: Text(idiom.expression),
+              subtitle: Text(idiom.meaning),
+              trailing: Text(
+                idiom.hebrew,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: 'Cardo',
+                  fontFamilyFallback: const ['Noto Serif Hebrew'],
+                  fontSize: 18,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                IdiomsPage.open(
+                  context,
+                  useEnglishBookNames: useEnglishBookNames,
+                  onNavigateToPassage: onNavigateToPassage,
+                  initialIdiomId: idiom.idiomId,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  },
+);

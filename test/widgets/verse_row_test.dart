@@ -62,6 +62,7 @@ void main() {
             roots: const [],
             ketivs: const [],
             crossReferenceScores: scores,
+            idioms: const [],
           ),
           isSelected: false,
           hebrewNumerals: false,
@@ -117,6 +118,7 @@ void main() {
                     roots: const [],
                     ketivs: const [],
                     crossReferenceScores: const [20],
+                    idioms: const [],
                   ),
                   isSelected: false,
                   hebrewNumerals: false,
@@ -171,6 +173,7 @@ void main() {
                   roots: [],
                   ketivs: [],
                   crossReferenceScores: [20],
+                  idioms: [],
                 ),
                 isSelected: false,
                 hebrewNumerals: false,
@@ -216,6 +219,7 @@ void main() {
       roots: [],
       ketivs: [],
       crossReferenceScores: [],
+      idioms: [],
     );
     TranslationWordEntry at(int position) =>
         TranslationWordEntry(chapter: 1, verse: 1, position: position);
@@ -335,6 +339,94 @@ void main() {
     });
   });
 
+  testWidgets('idioms are waved under, Hebrew and English, and marked', (
+    tester,
+  ) async {
+    const entry = VerseEntry(
+      verse: 18,
+      text: 'כָּרַת יְהוָה אֶת־ אַבְרָם בְּרִית',
+      glosses: [],
+      morphologies: [],
+      names: [],
+      roots: [],
+      ketivs: [],
+      crossReferenceScores: [],
+      idioms: [
+        VerseIdiomEntry(
+          idiomId: 7,
+          expression: 'cut a covenant',
+          hebrew: 'כָּרַת בְּרִית',
+          meaning: 'made a covenant',
+          positions: [0, 4],
+        ),
+      ],
+    );
+    TranslationWordEntry at(int position) =>
+        TranslationWordEntry(chapter: 15, verse: 18, position: position);
+    final english = [
+      TranslationSpanEntry(text: 'Yahweh', supplied: false, words: [at(1)]),
+      const TranslationSpanEntry(text: ' ', supplied: false, words: []),
+      TranslationSpanEntry(text: 'cut', supplied: false, words: [at(0)]),
+      const TranslationSpanEntry(text: ' a ', supplied: false, words: []),
+      TranslationSpanEntry(text: 'covenant', supplied: false, words: [at(4)]),
+    ];
+    var opened = 0;
+    Widget row({required bool mark, ReaderText text = ReaderText.parallel}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: VerseRow(
+              entry: entry,
+              isSelected: false,
+              hebrewNumerals: false,
+              onTap: () {},
+              onWordTap: (_, _, _, _) {},
+              readerText: text,
+              translation: english,
+              markIdioms: mark,
+              onIdioms: () => opened++,
+            ),
+          ),
+        );
+    List<TextSpan> spansOf(TextDirection direction) => [
+      for (final text
+          in find
+              .byType(SelectableText)
+              .evaluate()
+              .map((e) => e.widget as SelectableText)
+              .where((t) => t.textDirection == direction))
+        ...text.textSpan!.children!.whereType<TextSpan>(),
+    ];
+    TextDecorationStyle? wave(TextDirection direction, String word) => spansOf(
+      direction,
+    ).firstWhere((s) => s.text == word).style?.decorationStyle;
+
+    await tester.pumpWidget(row(mark: true));
+    expect(wave(TextDirection.rtl, 'כָּרַת'), TextDecorationStyle.wavy);
+    expect(wave(TextDirection.rtl, 'בְּרִית'), TextDecorationStyle.wavy);
+    expect(wave(TextDirection.rtl, 'יְהוָה'), isNull);
+    expect(wave(TextDirection.ltr, 'cut'), TextDecorationStyle.wavy);
+    expect(wave(TextDirection.ltr, 'covenant'), TextDecorationStyle.wavy);
+    expect(wave(TextDirection.ltr, 'Yahweh'), isNull);
+
+    final marker = find.byKey(const ValueKey('verse-idioms-18'));
+    expect(
+      tester
+          .widget<Tooltip>(
+            find.ancestor(of: marker, matching: find.byType(Tooltip)),
+          )
+          .message,
+      'cut a covenant: made a covenant',
+    );
+    await tester.tap(marker);
+    expect(opened, 1);
+
+    // Turned off, nothing is marked.
+    await tester.pumpWidget(row(mark: false));
+    expect(wave(TextDirection.rtl, 'כָּרַת'), isNull);
+    expect(wave(TextDirection.ltr, 'cut'), isNull);
+    expect(marker, findsNothing);
+  });
+
   testWidgets('syntax roles underline words and clauses are ruled off', (
     tester,
   ) async {
@@ -350,6 +442,7 @@ void main() {
             roots: [],
             ketivs: [],
             crossReferenceScores: [],
+            idioms: [],
           ),
           isSelected: false,
           hebrewNumerals: false,
@@ -409,6 +502,7 @@ void main() {
               roots: [],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -446,6 +540,7 @@ void main() {
               roots: [],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -478,6 +573,7 @@ void main() {
               roots: ['דבר', 'יהוה'],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -513,6 +609,7 @@ void main() {
               roots: ['דבר'],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -569,6 +666,7 @@ void main() {
               roots: ['דבר', 'יהוה'],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -603,6 +701,7 @@ void main() {
               roots: ['מלל', 'מלל'],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: false,
@@ -653,6 +752,7 @@ void main() {
               roots: ['מלל'],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: false,
@@ -709,6 +809,7 @@ void main() {
                   roots: ['ברא', 'ברא', 'אחר'],
                   ketivs: [],
                   crossReferenceScores: [],
+                  idioms: [],
                 ),
                 isSelected: false,
                 hebrewNumerals: false,
@@ -762,6 +863,7 @@ void main() {
                   names: [],
                   ketivs: [],
                   crossReferenceScores: [],
+                  idioms: [],
                 ),
                 isSelected: false,
                 hebrewNumerals: false,
@@ -822,6 +924,7 @@ void main() {
               roots: [],
               ketivs: [],
               crossReferenceScores: [],
+              idioms: [],
             ),
             isSelected: false,
             hebrewNumerals: true,
@@ -878,6 +981,7 @@ void main() {
                 roots: const [],
                 ketivs: const [],
                 crossReferenceScores: const [],
+                idioms: const [],
               ),
               isSelected: false,
               hebrewNumerals: true,
@@ -928,6 +1032,7 @@ void main() {
       roots: const [],
       ketivs: ketivs,
       crossReferenceScores: const [],
+      idioms: const [],
     );
 
     Future<void> pump(

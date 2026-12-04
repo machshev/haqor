@@ -51,6 +51,7 @@ Future<List<GetIdioms>> _pump(
   WidgetTester tester, {
   Size size = const Size(400, 800),
   void Function(int, int, int)? onNavigate,
+  int? initialIdiomId,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -64,6 +65,7 @@ Future<List<GetIdioms>> _pump(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => IdiomsPage(
+                  initialIdiomId: initialIdiomId,
                   useEnglishBookNames: true,
                   onNavigateToPassage: onNavigate,
                   sendRequest: requests.add,
@@ -179,6 +181,23 @@ void main() {
     expect(navigated, [(5, 9, 6)]);
     // The page has closed onto the reader.
     expect(find.text('reader'), findsOneWidget);
+  });
+
+  testWidgets('opens on the idiom a verse mark chose', (tester) async {
+    final requests = await _pump(tester, initialIdiomId: 2);
+    _deliver(requests.single, _idioms);
+    await tester.pumpAndSettle();
+    // On a phone, its own page over the list.
+    expect(find.text('became angry'), findsOneWidget);
+    expect(find.text('1 place'), findsOneWidget);
+    // A later reply (a new search) does not open it again.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Most used'));
+    await tester.pumpAndSettle();
+    _deliver(requests.last, _idioms);
+    await tester.pumpAndSettle();
+    expect(find.text('1 place'), findsNothing);
   });
 
   testWidgets('a database without idioms says so', (tester) async {

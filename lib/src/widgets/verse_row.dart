@@ -178,6 +178,8 @@ class VerseRow extends StatefulWidget {
     this.onApologetics,
     this.parallels,
     this.onParallels,
+    this.markIdioms = false,
+    this.onIdioms,
     this.studyWordHighlightColors = const {},
     this.studyFormHighlightColors = const {},
     this.studyPhraseHighlightColors = const {},
@@ -263,6 +265,12 @@ class VerseRow extends StatefulWidget {
   /// shows their accounts.
   final String? parallels;
   final VoidCallback? onParallels;
+
+  /// Whether the verse's idioms ([VerseEntry.idioms]) are marked: their
+  /// words, Hebrew and English, underlined with a wave, and a marker that
+  /// [onIdioms] opens.
+  final bool markIdioms;
+  final VoidCallback? onIdioms;
   final Map<String, Color> studyWordHighlightColors;
   final Map<String, Color> studyFormHighlightColors;
 
@@ -737,6 +745,10 @@ class _VerseRowState extends State<VerseRow> {
     // are.
     final selectionColor = theme.colorScheme.primary.withValues(alpha: 0.3);
     final syntaxMarks = widget.syntaxMarks;
+    final idiomPositions = widget.markIdioms
+        ? {for (final idiom in widget.entry.idioms) ...idiom.positions}
+        : const <int>{};
+    final idiomColor = theme.colorScheme.tertiary;
     TextStyle styleForWord(String word, int lexicalPosition) {
       final lexical = lexicalStyleForWord(word, lexicalPosition);
       final style = widget.selectedPositions.contains(lexicalPosition)
@@ -745,7 +757,13 @@ class _VerseRowState extends State<VerseRow> {
       final role = syntaxMarks?.roles[lexicalPosition];
       if (role == null) {
         if (!widget.commentaryPositions.contains(lexicalPosition)) {
-          return style;
+          if (!idiomPositions.contains(lexicalPosition)) return style;
+          return style.copyWith(
+            decoration: TextDecoration.underline,
+            decorationStyle: TextDecorationStyle.wavy,
+            decorationColor: idiomColor,
+            decorationThickness: 1.5,
+          );
         }
         return style.copyWith(
           decoration: TextDecoration.underline,
@@ -887,6 +905,28 @@ class _VerseRowState extends State<VerseRow> {
                       Icons.view_column_outlined,
                       size: 14,
                       color: theme.colorScheme.secondary,
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.markIdioms && widget.entry.idioms.isNotEmpty)
+              Padding(
+                padding: stacked
+                    ? const EdgeInsets.only(bottom: 4)
+                    : const EdgeInsets.only(right: 2),
+                child: Tooltip(
+                  message: [
+                    for (final idiom in widget.entry.idioms)
+                      '${idiom.expression}: ${idiom.meaning}',
+                  ].join('\n'),
+                  child: InkWell(
+                    key: ValueKey('verse-idioms-${widget.entry.verse}'),
+                    onTap: widget.onIdioms,
+                    customBorder: const CircleBorder(),
+                    child: Icon(
+                      Icons.format_quote,
+                      size: 14,
+                      color: idiomColor,
                     ),
                   ),
                 ),
@@ -1116,14 +1156,36 @@ class _VerseRowState extends State<VerseRow> {
           ? widget.translationVerseSelected && span.text.trim().isNotEmpty
           : selected != null && span.words.any(selected);
       final hasCommentary = commentary != null && span.words.any(commentary);
-      if (!span.supplied && !isSelected && !hasCommentary) return null;
+      // Commentary's dots take precedence over an idiom's wave.
+      final idiom =
+          !hasCommentary &&
+          span.words.any(
+            (w) =>
+                w.verse == widget.entry.verse &&
+                idiomPositions.contains(w.position),
+          );
+      if (!span.supplied && !isSelected && !hasCommentary && !idiom) {
+        return null;
+      }
       return TextStyle(
         fontStyle: span.supplied ? FontStyle.italic : null,
         backgroundColor: isSelected ? selectionColor : null,
-        decoration: hasCommentary ? TextDecoration.underline : null,
-        decorationStyle: hasCommentary ? TextDecorationStyle.dotted : null,
-        decorationColor: hasCommentary ? theme.colorScheme.secondary : null,
-        decorationThickness: hasCommentary ? 2 : null,
+        decoration: hasCommentary || idiom ? TextDecoration.underline : null,
+        decorationStyle: hasCommentary
+            ? TextDecorationStyle.dotted
+            : idiom
+            ? TextDecorationStyle.wavy
+            : null,
+        decorationColor: hasCommentary
+            ? theme.colorScheme.secondary
+            : idiom
+            ? idiomColor
+            : null,
+        decorationThickness: hasCommentary
+            ? 2
+            : idiom
+            ? 1.5
+            : null,
       );
     }
 

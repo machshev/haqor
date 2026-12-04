@@ -15,6 +15,7 @@ List<VerseEntry> _chapter(int count) => [
       names: const [],
       ketivs: const [],
       crossReferenceScores: const [],
+      idioms: const [],
     ),
 ];
 

@@ -765,6 +765,7 @@ pub async fn get_chapter_text(bible: SharedBible) {
                     .chapter_cross_reference_scores(req.book, req.chapter)
                     .map(|scores| scores.into_iter().collect())
                     .unwrap_or_default();
+                let mut idioms = chapter_idiom_entries(&bible_guard, req.book, req.chapter);
                 let verses = raw
                     .into_iter()
                     .map(|(verse, text)| {
@@ -800,6 +801,7 @@ pub async fn get_chapter_text(bible: SharedBible) {
                             cross_reference_scores: cross_references
                                 .remove(&verse)
                                 .unwrap_or_default(),
+                            idioms: idioms.remove(&verse).unwrap_or_default(),
                         }
                     })
                     .collect();
@@ -819,6 +821,32 @@ pub async fn get_chapter_text(bible: SharedBible) {
             Err(e) => debug_print!("get_chapter_text error: {:?}", e),
         }
     }
+}
+
+/// A chapter's idioms as the reader marks them, by verse.
+fn chapter_idiom_entries(
+    bible: &haqor_core::bible::Bible,
+    book: u8,
+    chapter: u8,
+) -> std::collections::HashMap<u8, Vec<crate::signals::VerseIdiomEntry>> {
+    let mut by_verse: std::collections::HashMap<u8, Vec<_>> = std::collections::HashMap::new();
+    for idiom in bible.chapter_idioms(book, chapter).unwrap_or_else(|e| {
+        debug_print!("chapter_idioms error: {:?}", e);
+        Vec::new()
+    }) {
+        let o = idiom.occurrence;
+        by_verse
+            .entry(o.verse.verse)
+            .or_default()
+            .push(crate::signals::VerseIdiomEntry {
+                idiom_id: idiom.idiom_id,
+                expression: idiom.expression,
+                hebrew: o.hebrew,
+                meaning: o.meaning,
+                positions: o.positions.into_iter().map(u32::from).collect(),
+            });
+    }
+    by_verse
 }
 
 /// A New Testament chapter in Greek, the TR, as [`get_chapter_text`] sends a
@@ -867,6 +895,7 @@ fn greek_chapter_text(bible: &haqor_core::bible::Bible, req: &GetChapter) {
                 },
                 ketivs: Vec::new(),
                 cross_reference_scores: cross_references.remove(&verse.verse).unwrap_or_default(),
+                idioms: Vec::new(),
             }
         })
         .collect();

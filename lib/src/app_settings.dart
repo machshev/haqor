@@ -180,6 +180,7 @@ class AppReadingSettings {
     required this.readerLayoutMode,
     this.syntaxRoles = false,
     this.syntaxView = SyntaxView.outline,
+    this.markIdioms = true,
     this.readerText = ReaderText.source,
     this.rapidReading = false,
     this.showInterlinear = true,
@@ -209,6 +210,10 @@ class AppReadingSettings {
   /// Whether the reader underlines each word in the colour of its syntax
   /// role (subject, verb, object, …) and marks where clauses begin.
   final bool syntaxRoles;
+
+  /// Whether the reader marks the Old Testament's idioms: their words
+  /// underlined with a wave, and a marker on the verse giving their meaning.
+  final bool markIdioms;
 
   /// How a verse's Syntax view first shows its tree.
   final SyntaxView syntaxView;
@@ -240,6 +245,7 @@ class AppReadingSettings {
     ReaderLayoutMode? readerLayoutMode,
     bool? syntaxRoles,
     SyntaxView? syntaxView,
+    bool? markIdioms,
     ReaderText? readerText,
     bool? rapidReading,
     bool? showInterlinear,
@@ -258,6 +264,7 @@ class AppReadingSettings {
     fontFamily: fontFamily ?? this.fontFamily,
     readerLayoutMode: readerLayoutMode ?? this.readerLayoutMode,
     syntaxRoles: syntaxRoles ?? this.syntaxRoles,
+    markIdioms: markIdioms ?? this.markIdioms,
     syntaxView: syntaxView ?? this.syntaxView,
     readerText: readerText ?? this.readerText,
     rapidReading: rapidReading ?? this.rapidReading,
@@ -303,6 +310,7 @@ const _showInterlinearKey = 'show_interlinear';
 const _rapidRevealKey = 'rapid_reveal';
 const _highlightProperNamesKey = 'highlight_proper_names';
 const _syntaxRolesKey = 'syntax_roles';
+const _markIdiomsKey = 'mark_idioms';
 const _syntaxViewKey = 'syntax_view';
 const _readerTextKey = 'reader_text';
 const _ketivDisplayKey = 'ketiv_display';
@@ -351,6 +359,7 @@ AppReadingSettings readReadingSettings(SharedPreferences prefs) {
       defaults.readerLayoutMode,
     ),
     syntaxRoles: prefs.readBool(_syntaxRolesKey) ?? defaults.syntaxRoles,
+    markIdioms: prefs.readBool(_markIdiomsKey) ?? defaults.markIdioms,
     syntaxView: named(SyntaxView.values, _syntaxViewKey, defaults.syntaxView),
     readerText: named(ReaderText.values, _readerTextKey, defaults.readerText),
     rapidReading:
@@ -381,6 +390,7 @@ Future<void> writeReadingSettings(
   prefs.setString(_rapidRevealKey, settings.rapidReveal.name),
   prefs.setBool(_highlightProperNamesKey, settings.highlightProperNames),
   prefs.setBool(_syntaxRolesKey, settings.syntaxRoles),
+  prefs.setBool(_markIdiomsKey, settings.markIdioms),
   prefs.setString(_syntaxViewKey, settings.syntaxView.name),
   prefs.setString(_readerTextKey, settings.readerText.name),
   prefs.setString(_ketivDisplayKey, settings.ketivDisplay.name),
@@ -794,6 +804,18 @@ class _AppSettingsSheetState extends State<_AppSettingsSheet> {
       value: _readingSettings.syntaxRoles,
       onChanged: (value) =>
           _updateReadingSettings(_readingSettings.copyWith(syntaxRoles: value)),
+    ),
+    SwitchListTile(
+      key: const ValueKey('mark-idioms-setting'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Mark idioms'),
+      subtitle: const Text(
+        'Underline the Old Testament\'s idioms with a wave, Hebrew and '
+        'English, and mark their verses with what they mean.',
+      ),
+      value: _readingSettings.markIdioms,
+      onChanged: (value) =>
+          _updateReadingSettings(_readingSettings.copyWith(markIdioms: value)),
     ),
     const SizedBox(height: 8),
     const _SectionLabel('Word and verse details'),
