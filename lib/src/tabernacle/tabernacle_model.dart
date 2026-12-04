@@ -28,8 +28,10 @@ class TabernaclePassage {
   final int book, chapter, verse, lastVerse;
 
   static const genesis = 0, exodus = 1, leviticus = 2, numbers = 3;
-  static const deuteronomy = 4, joshua = 5, kings1 = 10;
-  static const matthew = 39, romans = 44, hebrews = 57;
+  // The reader's books are in the Tanakh's order (kEnglishBookNames).
+  static const deuteronomy = 4, joshua = 5, kings1 = 9, ezekiel = 13;
+  static const psalms = 26;
+  static const matthew = 39, romans = 44, hebrews = 57, revelation = 65;
 }
 
 /// What can be hidden, a bit each in [RenderOptions.hiddenLayers].
@@ -722,6 +724,16 @@ const tabernacleStations = <TabernacleStation>[
     intro:
         '"The Levites shall pitch round about the mishkan of the testimony, '
         'that there be no wrath upon the congregation" (Numbers 1:53).',
+  ),
+  TabernacleStation(
+    title: 'The four faces',
+    parts: ['faces'],
+    eye: V3(150, 210, 120),
+    target: V3(0, 0, 0),
+    intro:
+        '"Yahweh bless you, and keep you: Yahweh make his face shine upon '
+        'you" (Numbers 6:24–25). The faces of the living creatures, drawn '
+        'between the Levites and the tribes, look out on every camp.',
   ),
   TabernacleStation(
     title: 'The camp of Judah, east',

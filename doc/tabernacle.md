@@ -150,6 +150,18 @@ What the text leaves open, and the model's choices:
 - **Arrangement.** Each camp's first tribe is drawn in the middle of its
   side. Which side of it the other two camped is not given. The tents are
   drawn in blocks, their doors toward the tent of meeting.
+- **The four faces.** Nothing was laid on the ground. The faces of the
+  living creatures (Ezekiel 1:10; cherubim, 10:20) are drawn as a picture
+  of Yahweh, enthroned between the cherubim, looking out on every camp.
+  Each is a roundel 120 cubits out, upright to the people looking toward
+  the tent. Which face looks to which camp is not given. The lion
+  (אַרְיֵה) is Judah's likeness (Genesis 49:9), on the east. The ox (שׁוֹר)
+  is Joseph's (Deuteronomy 33:17), whose Ephraim is on the west. The two
+  are opposite, as the lion's face and the ox's are in Ezekiel 1:10. The
+  man and the eagle follow from the creatures as Ezekiel saw them come out
+  of the north toward him (1:4): the man toward him (south, Reuben), the
+  lion on his right (east), the ox on his left (west), the eagle beyond
+  (north, Dan).
 
 ## Checks
 

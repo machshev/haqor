@@ -243,9 +243,260 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         );
       }
       _noise(canvas, 41, const ui.Color(0x14FFFFFF), 200, 2);
+    case Tex.faceLion || Tex.faceMan || Tex.faceOx || Tex.faceEagle:
+      _faceRoundel(canvas, tex);
     default:
       _banner(canvas, campTribes.firstWhere((t) => t.banner == tex));
   }
+}
+
+const _faceGold = ui.Color(0xFFE0B24A);
+const _faceShade = ui.Color(0xFFB0812A);
+const _faceLine = ui.Color(0xFF4A3410);
+
+/// A face of the living creatures (Ezekiel 1:10), seen from the front, in
+/// gold on a field like the sapphire under the throne (1:26), with its
+/// Hebrew beneath. The cell is mapped onto a disc, so its corners are not
+/// seen.
+void _faceRoundel(ui.Canvas c, Tex tex) {
+  c.drawRect(
+    const ui.Rect.fromLTWH(0, 0, 256, 256),
+    _fill(const ui.Color(0xFF1C2C66)),
+  );
+  final ring = ui.Paint()
+    ..color = _faceGold
+    ..style = ui.PaintingStyle.stroke;
+  c
+    ..drawCircle(const ui.Offset(128, 128), 122, ring..strokeWidth = 8)
+    ..drawCircle(const ui.Offset(128, 128), 110, ring..strokeWidth = 2.5);
+  final (word, draw) = switch (tex) {
+    Tex.faceLion => ('אַרְיֵה', _lionFace),
+    Tex.faceMan => ('אָדָם', _manFace),
+    Tex.faceOx => ('שׁוֹר', _oxFace),
+    _ => ('נֶשֶׁר', _eagleFace),
+  };
+  draw(c);
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: ui.TextAlign.center,
+            textDirection: ui.TextDirection.rtl,
+            fontFamily: 'Cardo',
+            fontSize: 30,
+            maxLines: 1,
+          ),
+        )
+        ..pushStyle(ui.TextStyle(color: _faceGold, fontFamily: 'Cardo'))
+        ..addText(word);
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: 256));
+  c.drawParagraph(paragraph, ui.Offset(0, 226 - paragraph.height));
+  paragraph.dispose();
+}
+
+ui.Paint _line(double w) => ui.Paint()
+  ..color = _faceLine
+  ..style = ui.PaintingStyle.stroke
+  ..strokeWidth = w
+  ..strokeCap = ui.StrokeCap.round
+  ..strokeJoin = ui.StrokeJoin.round;
+
+void _ovalOf(
+  ui.Canvas c,
+  ui.Color colour,
+  double x,
+  double y,
+  double w,
+  double h, [
+  double turn = 0,
+]) {
+  c
+    ..save()
+    ..translate(x, y)
+    ..rotate(turn)
+    ..drawOval(
+      ui.Rect.fromCenter(center: ui.Offset.zero, width: w, height: h),
+      _fill(colour),
+    )
+    ..restore();
+}
+
+/// Two eyes, mirrored about the middle, at [dx] out and [y] down.
+void _eyes(ui.Canvas c, double dx, double y, double size) {
+  for (final s in [-1.0, 1.0]) {
+    _ovalOf(c, _faceLine, 128 + s * dx, y, size * 1.6, size);
+  }
+}
+
+void _lionFace(ui.Canvas c) {
+  // The mane, in points round the head.
+  final mane = ui.Path();
+  const points = 18;
+  for (var i = 0; i <= points * 2; i++) {
+    final a = i * math.pi / points - math.pi / 2;
+    final r = i.isEven ? 84.0 : 64.0;
+    final p = ui.Offset(128 + math.cos(a) * r, 108 + math.sin(a) * r);
+    i == 0 ? mane.moveTo(p.dx, p.dy) : mane.lineTo(p.dx, p.dy);
+  }
+  c.drawPath(mane..close(), _fill(_faceShade));
+  for (final s in [-1.0, 1.0]) {
+    _ovalOf(c, _faceGold, 128 + s * 40, 58, 24, 22);
+    _ovalOf(c, _faceShade, 128 + s * 40, 60, 12, 11);
+  }
+  _ovalOf(c, _faceGold, 128, 112, 100, 112);
+  _eyes(c, 22, 96, 9);
+  // Brows, the nose's bridge and its broad end, the muzzle and mouth.
+  for (final s in [-1.0, 1.0]) {
+    c.drawLine(
+      ui.Offset(128 + s * 12, 86),
+      ui.Offset(128 + s * 34, 82),
+      _line(3.5),
+    );
+    _ovalOf(c, const ui.Color(0xFFEAC56C), 128 + s * 15, 140, 32, 24);
+  }
+  c.drawPath(
+    ui.Path()
+      ..moveTo(114, 118)
+      ..lineTo(142, 118)
+      ..lineTo(128, 132)
+      ..close(),
+    _fill(_faceLine),
+  );
+  c.drawPath(
+    ui.Path()
+      ..moveTo(128, 132)
+      ..lineTo(128, 146)
+      ..moveTo(110, 152)
+      ..quadraticBezierTo(128, 160, 146, 152),
+    _line(3),
+  );
+}
+
+void _manFace(ui.Canvas c) {
+  // Hair and beard, then the face within them.
+  _ovalOf(c, _faceShade, 128, 92, 108, 96);
+  c.drawPath(
+    ui.Path()
+      ..moveTo(78, 108)
+      ..quadraticBezierTo(80, 180, 128, 192)
+      ..quadraticBezierTo(176, 180, 178, 108)
+      ..close(),
+    _fill(_faceShade),
+  );
+  for (final s in [-1.0, 1.0]) {
+    _ovalOf(c, _faceGold, 128 + s * 44, 112, 14, 26);
+  }
+  _ovalOf(c, _faceGold, 128, 112, 84, 104);
+  // The beard over the jaw, leaving the mouth.
+  c.drawPath(
+    ui.Path()
+      ..moveTo(86, 124)
+      ..quadraticBezierTo(92, 176, 128, 184)
+      ..quadraticBezierTo(164, 176, 170, 124)
+      ..quadraticBezierTo(156, 150, 128, 148)
+      ..quadraticBezierTo(100, 150, 86, 124)
+      ..close(),
+    _fill(_faceShade),
+  );
+  _eyes(c, 18, 104, 7);
+  for (final s in [-1.0, 1.0]) {
+    c.drawLine(
+      ui.Offset(128 + s * 10, 92),
+      ui.Offset(128 + s * 28, 92),
+      _line(3),
+    );
+  }
+  c.drawPath(
+    ui.Path()
+      ..moveTo(126, 104)
+      ..lineTo(122, 128)
+      ..lineTo(132, 130),
+    _line(2.5),
+  );
+  c.drawLine(const ui.Offset(116, 140), const ui.Offset(140, 140), _line(3));
+}
+
+void _oxFace(ui.Canvas c) {
+  // Horns out and up, then ears below them.
+  for (final s in [-1.0, 1.0]) {
+    c.drawPath(
+      ui.Path()
+        ..moveTo(128 + s * 26, 72)
+        ..cubicTo(128 + s * 58, 78, 128 + s * 80, 66, 128 + s * 66, 46),
+      ui.Paint()
+        ..color = const ui.Color(0xFFF1DDA8)
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..strokeCap = ui.StrokeCap.round,
+    );
+    _ovalOf(c, _faceShade, 128 + s * 58, 94, 46, 20, s * .35);
+  }
+  // The head, broad above and narrowing to the muzzle.
+  c.drawPath(
+    ui.Path()
+      ..moveTo(84, 78)
+      ..quadraticBezierTo(128, 56, 172, 78)
+      ..lineTo(156, 164)
+      ..quadraticBezierTo(128, 176, 100, 164)
+      ..close(),
+    _fill(_faceGold),
+  );
+  _ovalOf(c, const ui.Color(0xFFEAC56C), 128, 166, 70, 42);
+  for (final s in [-1.0, 1.0]) {
+    _ovalOf(c, _faceLine, 128 + s * 32, 102, 12, 9, s * .3);
+    _ovalOf(c, _faceLine, 128 + s * 14, 166, 9, 12, s * -.3);
+  }
+  // A curl of hair on the brow.
+  c.drawPath(
+    ui.Path()
+      ..moveTo(116, 78)
+      ..quadraticBezierTo(128, 70, 140, 78)
+      ..quadraticBezierTo(128, 90, 120, 82),
+    _line(3),
+  );
+}
+
+void _eagleFace(ui.Canvas c) {
+  // Ruff of feathers below, the head over it.
+  final ruff = ui.Path();
+  const points = 14;
+  for (var i = 0; i <= points * 2; i++) {
+    final a = math.pi * (.05 + .9 * i / (points * 2));
+    final r = i.isEven ? 74.0 : 60.0;
+    final p = ui.Offset(128 + math.cos(a) * r, 118 + math.sin(a) * r);
+    i == 0 ? ruff.moveTo(p.dx, p.dy) : ruff.lineTo(p.dx, p.dy);
+  }
+  c.drawPath(ruff..close(), _fill(_faceShade));
+  _ovalOf(c, _faceGold, 128, 106, 104, 104);
+  // Brows drawn down over the eyes, which are set to the sides.
+  for (final s in [-1.0, 1.0]) {
+    _ovalOf(c, _faceLine, 128 + s * 30, 98, 13, 13);
+    _ovalOf(c, const ui.Color(0xFFF6E3B0), 128 + s * 32, 96, 4, 4);
+    c.drawLine(
+      ui.Offset(128 + s * 14, 86),
+      ui.Offset(128 + s * 46, 82),
+      _line(4),
+    );
+  }
+  // The hooked beak, from the brow down past the chin.
+  c.drawPath(
+    ui.Path()
+      ..moveTo(116, 92)
+      ..quadraticBezierTo(128, 86, 140, 92)
+      ..lineTo(142, 140)
+      ..quadraticBezierTo(140, 160, 128, 170)
+      ..quadraticBezierTo(116, 160, 114, 140)
+      ..close(),
+    _fill(const ui.Color(0xFFF1DDA8)),
+  );
+  c.drawPath(
+    ui.Path()
+      ..moveTo(128, 100)
+      ..lineTo(128, 150)
+      ..moveTo(116, 140)
+      ..quadraticBezierTo(128, 148, 140, 140),
+    _line(2.5),
+  );
 }
 
 const _cream = ui.Color(0xFFF4E9CF);

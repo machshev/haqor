@@ -71,6 +71,13 @@ enum Tex {
   bannerDan,
   bannerAsher,
   bannerNaphtali,
+
+  // The four faces of the living creatures (Ezekiel 1:10), laid on the
+  // ground between the Levites and the tribes.
+  faceLion,
+  faceMan,
+  faceOx,
+  faceEagle,
 }
 
 const atlasCell = 256;

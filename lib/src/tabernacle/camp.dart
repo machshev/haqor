@@ -312,6 +312,57 @@ const campLevites = <(String, CampSide, int?)>[
 ];
 
 const _num = TabernaclePassage.numbers;
+const _ezek = TabernaclePassage.ezekiel;
+
+/// The face of the living creatures toward each camp, as the model reads
+/// Ezekiel 1:10 against the camps' first tribes: the face, its Hebrew, its
+/// texture.
+const campFaces = <CampSide, (String, String, Tex)>{
+  CampSide.east: ('a lion', 'אַרְיֵה', Tex.faceLion),
+  CampSide.south: ('a man', 'אָדָם', Tex.faceMan),
+  CampSide.west: ('an ox', 'שׁוֹר', Tex.faceOx),
+  CampSide.north: ('an eagle', 'נֶשֶׁר', Tex.faceEagle),
+};
+
+const _facesPart = TabernaclePart(
+  id: 'faces',
+  name: 'The four faces',
+  hebrew: 'אַרְבָּעָה פָנִים',
+  transliteration: 'arbaʿah phanim',
+  text:
+      'Yahweh speaks with Moses “from above the kapporet, from between the '
+      'two cherubim” (Exodus 25:22; Numbers 7:89). Ezekiel saw the cherubim '
+      '(10:20) as living creatures with four faces each: “the face of a '
+      'man, and the face of a lion on the right side, and the face of an ox '
+      'on the left side, and the face of an eagle” (1:10). They went every '
+      'one straight forward, and turned not when they went (1:9, 12), and '
+      'above them was the likeness of the glory of Yahweh (1:26–28). The '
+      'lion (אַרְיֵה) is Judah’s likeness (Genesis 49:9), camped on the east, '
+      'and the ox (שׁוֹר) Joseph’s (Deuteronomy 33:17), whose Ephraim camped '
+      'on the west: opposite one another, as the lion’s face and the ox’s '
+      'are.',
+  passages: [
+    TabernaclePassage(_ezek, 1, 4, 12),
+    TabernaclePassage(_ezek, 1, 26, 28),
+    TabernaclePassage(_ezek, 10, 14, 15),
+    TabernaclePassage(_ezek, 10, 20, 22),
+  ],
+  notStated:
+      'Nothing was set on the ground; the faces are drawn as a picture of '
+      'Yahweh, enthroned between the cherubim, looking out on every camp. '
+      'Which face looks to which camp is not given. Drawn as Ezekiel saw '
+      'them come out of the north toward him (1:4): the man toward him (the '
+      'south, Reuben), the lion on his right (the east, Judah), the ox on '
+      'his left (the west, Ephraim), the eagle beyond (the north, Dan). In '
+      '10:14 a cherub’s face stands where the ox’s is in 1:10. Each face is '
+      'drawn upright to the people looking toward the tent, 120 cubits out.',
+  seeAlso: [
+    TabernaclePassage(TabernaclePassage.exodus, 25, 18, 22),
+    TabernaclePassage(_num, 6, 24, 27),
+    TabernaclePassage(TabernaclePassage.psalms, 80, 2, 4),
+    TabernaclePassage(TabernaclePassage.revelation, 4, 6, 8),
+  ],
+);
 
 /// The camp's parts: the standards, each tribe, and the Levites.
 final campParts = <TabernaclePart>[
@@ -422,6 +473,7 @@ final campParts = <TabernaclePart>[
     notStated: 'How their tents lay: one drawn for every 500 males counted.',
     seeAlso: [TabernaclePassage(_num, 7, 7)],
   ),
+  _facesPart,
 ];
 
 String _thousands(int n) {
@@ -538,6 +590,11 @@ V3 tribeSignAt(CampTribe t) =>
 /// Where a camp's standard stands, before the middle of its first tribe.
 V3 campStandardAt(CampSide side) => side.out * (campInner - 22);
 
+/// Where the face toward a camp lies, between the Levites and the tribes,
+/// and its radius.
+V3 campFaceAt(CampSide side) => side.out * 120;
+const campFaceRadius = 20.0;
+
 // --- Mesh --------------------------------------------------------------------
 
 const _tentTints = [0xFFFFFFFF, 0xFFE6D9C2, 0xFFCDBBA0, 0xFFF0E4CC];
@@ -562,6 +619,42 @@ void buildCamp(
   part('camp', () {
     for (final side in CampSide.values) {
       _sign(b, campStandardAt(side), -side.out, campLeader(side).banner, true);
+    }
+  });
+  part('faces', () {
+    for (final side in CampSide.values) {
+      _face(b, side);
+    }
+  });
+}
+
+/// The face toward [side], a roundel laid on the ground: drawn with the
+/// ground, after the sand, and upright to one looking in toward the tent.
+void _face(MeshBuilder b, CampSide side) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..tex = campFaces[side]!.$3
+      ..color = 0xFFFFFFFF;
+    final c = campFaceAt(side) + V3.up * .02;
+    // The texture's top toward the tent, its right to the onlooker's right.
+    final up = -side.out, right = V3(side.out.z, 0, -side.out.x);
+    const n = 32;
+    (double, double) uv(double a) =>
+        (.5 + math.cos(a) * .5, .5 - math.sin(a) * .5);
+    V3 at(double a) =>
+        c + (right * math.cos(a) + up * math.sin(a)) * campFaceRadius;
+    for (var i = 0; i < n; i++) {
+      final a0 = i * 2 * math.pi / n, a1 = (i + 1) * 2 * math.pi / n;
+      b.tri(
+        c,
+        at(a1),
+        at(a0),
+        normal: V3.up,
+        ua: (.5, .5),
+        ub: uv(a1),
+        uc: uv(a0),
+      );
     }
   });
 }
