@@ -161,7 +161,9 @@ What the text leaves open, and the model's choices:
   man and the eagle follow from the creatures as Ezekiel saw them come out
   of the north toward him (1:4): the man toward him (south, Reuben), the
   lion on his right (east), the ox on his left (west), the eagle beyond
-  (north, Dan).
+  (north, Dan). Beyond each face, the camp's standard is laid on the ground
+  the other way, upright to one looking out from the tent, so the faces of
+  Yahweh and the "faces" of the tribes meet.
 
 ## Checks
 

@@ -355,7 +355,9 @@ const _facesPart = TabernaclePart(
       'south, Reuben), the lion on his right (the east, Judah), the ox on '
       'his left (the west, Ephraim), the eagle beyond (the north, Dan). In '
       '10:14 a cherub’s face stands where the ox’s is in 1:10. Each face is '
-      'drawn upright to the people looking toward the tent, 120 cubits out.',
+      'drawn upright to the people looking toward the tent, 120 cubits out; '
+      'beyond it the camp’s standard is laid the other way, upright to one '
+      'looking out from the tent, so face meets face.',
   seeAlso: [
     TabernaclePassage(TabernaclePassage.exodus, 25, 18, 22),
     TabernaclePassage(_num, 6, 24, 27),
@@ -394,7 +396,9 @@ final campParts = <TabernaclePart>[
         'the tribes 200 cubits from the court’s middle, in blocks facing the '
         'tent, one tent for every 500 men numbered, the first tribe in the '
         'middle of its side. On the march the people kept 2,000 cubits from '
-        'the ark (Joshua 3:4), but that is not said of the camp.',
+        'the ark (Joshua 3:4), but that is not said of the camp. '
+        'Each camp’s standard is also laid on the ground beyond the face '
+        'toward it, upright to one looking out from the tent.',
     seeAlso: [
       TabernaclePassage(_num, 10, 11, 28),
       TabernaclePassage(_num, 24, 2, 6),
@@ -595,6 +599,11 @@ V3 campStandardAt(CampSide side) => side.out * (campInner - 22);
 V3 campFaceAt(CampSide side) => side.out * 120;
 const campFaceRadius = 20.0;
 
+/// Where the camp's standard lies on the ground, just beyond its face, and
+/// half its side.
+V3 campGroundStandardAt(CampSide side) => side.out * 156;
+const campGroundStandardHalf = 14.0;
+
 // --- Mesh --------------------------------------------------------------------
 
 const _tentTints = [0xFFFFFFFF, 0xFFE6D9C2, 0xFFCDBBA0, 0xFFF0E4CC];
@@ -619,12 +628,34 @@ void buildCamp(
   part('camp', () {
     for (final side in CampSide.values) {
       _sign(b, campStandardAt(side), -side.out, campLeader(side).banner, true);
+      _groundStandard(b, side);
     }
   });
   part('faces', () {
     for (final side in CampSide.values) {
       _face(b, side);
     }
+  });
+}
+
+/// The camp's standard laid on the ground beyond its face, upright to one
+/// looking out from the tent: the tribes' "face" over against Yahweh's.
+void _groundStandard(MeshBuilder b, CampSide side) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..tex = campLeader(side).banner
+      ..color = 0xFFFFFFFF;
+    final c = campGroundStandardAt(side) + V3.up * .02;
+    final up = side.out * campGroundStandardHalf;
+    final right = side.across * campGroundStandardHalf;
+    b.quad(
+      c + up - right,
+      c + up + right,
+      c - up + right,
+      c - up - right,
+      normal: V3.up,
+    );
   });
 }
 

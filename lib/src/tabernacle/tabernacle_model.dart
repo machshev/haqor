@@ -727,7 +727,7 @@ const tabernacleStations = <TabernacleStation>[
   ),
   TabernacleStation(
     title: 'The four faces',
-    parts: ['faces'],
+    parts: ['faces', 'camp'],
     eye: V3(150, 210, 120),
     target: V3(0, 0, 0),
     intro:
