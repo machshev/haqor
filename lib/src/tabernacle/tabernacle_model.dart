@@ -1,0 +1,1660 @@
+// The mishkan (tabernacle) and its court, built from the measures of Exodus
+// 25–27 and 35–40, in cubits, with each part's Hebrew name, the verses that
+// give it and what the text leaves open. See doc/tabernacle.md for the
+// readings chosen.
+//
+// Layout, x east, z south: the court runs x −50…50, z −25…25, its gate on
+// the east. The tent's inside runs x −30…0 and z −5…5; the veil stands at
+// x = −20, so the most holy place is the cube x −30…−20.
+
+import 'dart:math' as math;
+
+import 'scene.dart';
+
+/// A royal cubit in metres: the reader's chosen measure, for scale only.
+const cubitMetres = .525;
+
+/// Eye height of someone standing, in cubits.
+const eyeHeight = 1.7 / cubitMetres;
+
+/// A passage: 0-based book index as the reader counts, chapter, verse and
+/// last verse.
+class TabernaclePassage {
+  const TabernaclePassage(this.book, this.chapter, this.verse, [int? last])
+    : lastVerse = last ?? verse;
+  final int book, chapter, verse, lastVerse;
+
+  static const exodus = 1, leviticus = 2, numbers = 3, kings1 = 10;
+  static const matthew = 39, romans = 44, hebrews = 57;
+}
+
+/// What can be hidden, a bit each in [RenderOptions.hiddenLayers].
+enum TabernacleLayer {
+  ground('Ground'),
+  court('Court hangings'),
+  tachash('Tachash skins'),
+  ramSkins('Rams’ skins'),
+  goatHair('Goats’ hair tent'),
+  linen('Linen curtains'),
+  structure('Frames, pillars, screens'),
+  furniture('Furniture'),
+
+  /// The goats' hair over the roof, apart from its sides, so the skins can
+  /// stand in for it; shown and hidden with [goatHair].
+  goatHairTop('Goats\u2019 hair roof', menu: false);
+
+  const TabernacleLayer(this.label, {this.menu = true});
+  final String label;
+
+  /// Whether the reader can show and hide it.
+  final bool menu;
+  int get bit => 1 << index;
+}
+
+/// A part of the tabernacle as the text gives it.
+class TabernaclePart {
+  const TabernaclePart({
+    required this.id,
+    required this.name,
+    required this.hebrew,
+    required this.transliteration,
+    required this.text,
+    required this.passages,
+    this.notStated,
+    this.seeAlso = const [],
+  });
+
+  final String id;
+  final String name;
+  final String hebrew;
+  final String transliteration;
+
+  /// What the text says of it, with references.
+  final String text;
+  final List<TabernaclePassage> passages;
+
+  /// What the text does not give, and how the model fills it.
+  final String? notStated;
+
+  /// Other scripture that speaks of it.
+  final List<TabernaclePassage> seeAlso;
+}
+
+const tabernacleParts = <TabernaclePart>[
+  TabernaclePart(
+    id: 'court',
+    name: 'The court',
+    hebrew: 'חֲצַר הַמִּשְׁכָּן',
+    transliteration: 'chatsar hammishkan',
+    text:
+        'A hundred cubits long on the south and on the north, fifty broad on '
+        'the west and on the east, its hangings of fine twined linen, five '
+        'cubits high (Exodus 27:9–18). The whole is made "according to the '
+        'pattern" shown to Moses in the mount (25:9, 40).',
+    passages: [
+      TabernaclePassage(1, 27, 9, 19),
+      TabernaclePassage(1, 38, 9, 20),
+    ],
+    notStated:
+        'Where the tent stands within the court is not given. It is drawn in '
+        'the western half, the ark at the middle of the western square.',
+    seeAlso: [TabernaclePassage(TabernaclePassage.hebrews, 8, 5)],
+  ),
+  TabernaclePart(
+    id: 'courtPillars',
+    name: 'Pillars of the court',
+    hebrew: 'עַמֻּדֵי הֶחָצֵר',
+    transliteration: 'ammudei hechatser',
+    text:
+        'Twenty pillars on the south, twenty on the north, ten on the west, '
+        'and on the east three, four and three: sixty in all (27:10–16). '
+        'Their sockets bronze, their hooks and fillets silver, their capitals '
+        'overlaid with silver (38:17).',
+    passages: [TabernaclePassage(1, 27, 10, 17), TabernaclePassage(1, 38, 17)],
+    notStated:
+        'Their thickness; and whether "bronze" in 27:10 covers the pillars or '
+        'only their sockets (drawn as wood). The fillets (חֲשֻׁקִים) are drawn '
+        'as rods joining the pillars’ tops.',
+  ),
+  TabernaclePart(
+    id: 'gate',
+    name: 'The gate of the court',
+    hebrew: 'מָסַךְ שַׁעַר הֶחָצֵר',
+    transliteration: 'masakh shaʿar hechatser',
+    text:
+        'A screen of twenty cubits, blue, purple, scarlet and fine twined '
+        'linen, the embroiderer’s work, on four pillars (27:16), five '
+        'cubits high, answering to the hangings (38:18). The way in is from '
+        'the east (27:13).',
+    passages: [
+      TabernaclePassage(1, 27, 13, 16),
+      TabernaclePassage(1, 38, 18, 19),
+    ],
+  ),
+  TabernaclePart(
+    id: 'pins',
+    name: 'Pins and cords',
+    hebrew: 'יְתֵדֹת וּמֵיתָרִים',
+    transliteration: 'yetedot umeitarim',
+    text:
+        'All the pins of the mishkan and of the court are bronze (27:19; '
+        '38:20); the cords are named with them (35:18; 39:40).',
+    passages: [
+      TabernaclePassage(1, 27, 19),
+      TabernaclePassage(1, 35, 18),
+      TabernaclePassage(1, 39, 40),
+    ],
+    notStated: 'How they were set: drawn as one cord to each pillar.',
+  ),
+  TabernaclePart(
+    id: 'altar',
+    name: 'The altar of burnt offering',
+    hebrew: 'מִזְבַּח הָעֹלָה',
+    transliteration: 'mizbach haʿolah',
+    text:
+        'Five cubits long, five broad, foursquare, three high; acacia '
+        'overlaid with bronze, a horn on each corner of one piece with it '
+        '(27:1–2). Hollow, of boards (27:8). Its grating, a network of '
+        'bronze, under the ledge, reaching halfway up the altar, with a ring '
+        'at each corner for the poles (27:4–7). Set before the door of the '
+        'tent (40:6, 29).',
+    passages: [TabernaclePassage(1, 27, 1, 8), TabernaclePassage(1, 38, 1, 7)],
+    notStated:
+        'Its distance from the door and the size of the horns. The grating '
+        'is drawn on the outside, since the poles go through its rings '
+        '(27:7; 38:5–7).',
+  ),
+  TabernaclePart(
+    id: 'altarVessels',
+    name: 'Vessels of the altar',
+    hebrew: 'כְּלֵי הַמִּזְבֵּחַ',
+    transliteration: 'kelei hammizbeach',
+    text:
+        'Its pots to take away the ashes, its shovels, basins, forks and '
+        'firepans, all of bronze (27:3; 38:3).',
+    passages: [TabernaclePassage(1, 27, 3), TabernaclePassage(1, 38, 3)],
+    notStated: 'Their sizes and shapes.',
+  ),
+  TabernaclePart(
+    id: 'laver',
+    name: 'The laver and its base',
+    hebrew: 'כִּיּוֹר וְכַנּוֹ',
+    transliteration: 'kiyyor vekhanno',
+    text:
+        'Of bronze, made from the mirrors of the women who served at the '
+        'door of the tent of meeting (38:8). Set between the tent and the '
+        'altar, with water, for Aaron and his sons to wash their hands and '
+        'feet when they go in or come near to the altar (30:17–21; '
+        '40:30–32).',
+    passages: [TabernaclePassage(1, 30, 17, 21), TabernaclePassage(1, 38, 8)],
+    notStated: 'No size or shape is given.',
+  ),
+  TabernaclePart(
+    id: 'door',
+    name: 'The screen of the door',
+    hebrew: 'מָסָךְ לְפֶתַח הָאֹהֶל',
+    transliteration: 'masakh lefetach haʾohel',
+    text:
+        'Blue, purple, scarlet and fine twined linen, the embroiderer’s '
+        'work, on five pillars of acacia overlaid with gold, gold hooks, five '
+        'sockets of bronze (26:36–37); their capitals and fillets gold '
+        '(36:38).',
+    passages: [
+      TabernaclePassage(1, 26, 36, 37),
+      TabernaclePassage(1, 36, 37, 38),
+    ],
+  ),
+  TabernaclePart(
+    id: 'frames',
+    name: 'The frames',
+    hebrew: 'קְרָשִׁים',
+    transliteration: 'qerashim',
+    text:
+        'Of acacia, standing up, each ten cubits long and a cubit and a half '
+        'broad, with two hands (יָדוֹת) joined one to another (26:15–17). '
+        'Twenty on the south, twenty on the north, six on the west and two '
+        'for the corners behind (26:18–25), overlaid with gold (26:29).',
+    passages: [
+      TabernaclePassage(1, 26, 15, 30),
+      TabernaclePassage(1, 36, 20, 34),
+    ],
+    notStated:
+        'Their thickness is not given. Drawn as open frames, two uprights '
+        'joined like the rungs of a ladder (מְשֻׁלָּבֹת, 26:17), so the linen’s '
+        'cherubim show through from within, and so the 28-cubit linen falls '
+        'to a cubit from the ground (26:13). Solid boards even a quarter '
+        'cubit thick would be some 20 tonnes for the 48, besides 3½ tonnes '
+        'of silver sockets, for Merari’s four wagons (Numbers 7:8). The '
+        'number of rungs, and the corner frames’ form (26:24), are not '
+        'clear.',
+    seeAlso: [TabernaclePassage(TabernaclePassage.numbers, 7, 8)],
+  ),
+  TabernaclePart(
+    id: 'sockets',
+    name: 'The sockets',
+    hebrew: 'אֲדָנִים',
+    transliteration: 'ʾadanim',
+    text:
+        'Two sockets of silver under each frame, one for each of its hands '
+        '(26:19–25). With the four under the veil’s pillars they are a '
+        'hundred, a talent to a socket (38:27).',
+    passages: [
+      TabernaclePassage(1, 26, 19, 25),
+      TabernaclePassage(1, 38, 25, 28),
+    ],
+    notStated:
+        'Their shape. Each is drawn as a block the size of a talent of silver '
+        '(3,000 shekels, 38:25–26), taking a shekel at about 11.4 g, which '
+        'the text does not give.',
+  ),
+  TabernaclePart(
+    id: 'bars',
+    name: 'The bars',
+    hebrew: 'בְּרִיחִם',
+    transliteration: 'berichim',
+    text:
+        'Five bars of acacia for the frames of each side and of the west, '
+        'overlaid with gold, in gold rings; the middle bar passes through the '
+        'midst of the frames from end to end (26:26–29).',
+    passages: [
+      TabernaclePassage(1, 26, 26, 29),
+      TabernaclePassage(1, 36, 31, 34),
+    ],
+    notStated:
+        'The other bars’ lengths and heights: drawn two above and two '
+        'below, each half the wall.',
+  ),
+  TabernaclePart(
+    id: 'linen',
+    name: 'The curtains of the mishkan',
+    hebrew: 'יְרִיעֹת הַמִּשְׁכָּן',
+    transliteration: 'yeriʿot hammishkan',
+    text:
+        'Ten curtains of fine twined linen, blue, purple and scarlet, with '
+        'cherubim of skilled work, each 28 cubits long and 4 broad; five '
+        'joined to one another and five to one another, coupled by fifty '
+        'loops of blue and fifty clasps of gold, "and it shall be one '
+        'mishkan" (26:1–6).',
+    passages: [TabernaclePassage(1, 26, 1, 6), TabernaclePassage(1, 36, 8, 13)],
+    notStated:
+        'Laid over the frames: the 28 cubits fall nine down each side, the '
+        'forty cubits’ length ten down the back, and the clasps come 20 '
+        'cubits in, where the veil hangs under them (26:33).',
+  ),
+  TabernaclePart(
+    id: 'goatHair',
+    name: 'The tent of goats’ hair',
+    hebrew: 'יְרִיעֹת עִזִּים',
+    transliteration: 'yeriʿot ʿizzim',
+    text:
+        'Eleven curtains of goats’ hair, a tent over the mishkan, each 30 '
+        'cubits by 4, five joined and six joined, the sixth doubled in the '
+        'forefront of the tent (26:7–9); fifty clasps of bronze couple the '
+        'tent into one (26:11). The half curtain that remains hangs over the '
+        'back, and the cubit on each side, which is over in its length, '
+        'hangs over the sides to cover it (26:12–13).',
+    passages: [
+      TabernaclePassage(1, 26, 7, 13),
+      TabernaclePassage(1, 36, 14, 18),
+    ],
+    notStated:
+        'Folding two cubits down over the front, it reaches twenty cubits in '
+        'to its clasps, over the gold ones, and then ten more and ten down '
+        'the back: 42 cubits from its 44.',
+  ),
+  TabernaclePart(
+    id: 'ramSkins',
+    name: 'Rams’ skins dyed red',
+    hebrew: 'עֹרֹת אֵילִם מְאָדָּמִים',
+    transliteration: 'ʿorot ʾeilim meʾoddamim',
+    text: 'A covering for the tent (26:14; 36:19).',
+    passages: [TabernaclePassage(1, 26, 14), TabernaclePassage(1, 36, 19)],
+    notStated: 'Its size is not given: drawn over the roof.',
+  ),
+  TabernaclePart(
+    id: 'tachash',
+    name: 'Tachash skins',
+    hebrew: 'עֹרֹת תְּחָשִׁים',
+    transliteration: 'ʿorot techashim',
+    text:
+        'A covering above the rams’ skins (26:14), put "above upon it" '
+        'when the tent was raised (40:19).',
+    passages: [TabernaclePassage(1, 26, 14), TabernaclePassage(1, 40, 19)],
+    notStated:
+        'The animal is not identified, nor the colour or size: drawn over '
+        'the roof.',
+  ),
+  TabernaclePart(
+    id: 'table',
+    name: 'The table',
+    hebrew: 'שֻׁלְחָן',
+    transliteration: 'shulchan',
+    text:
+        'Acacia, two cubits long, a cubit broad, a cubit and a half high, '
+        'overlaid with pure gold, a gold crown round about; a border of a '
+        'handbreadth round about with a gold crown; four gold rings at the '
+        'four corners on its four feet, close by the border, for the poles '
+        '(25:23–28). On the north side of the tent, outside the veil (26:35; '
+        '40:22).',
+    passages: [
+      TabernaclePassage(1, 25, 23, 29),
+      TabernaclePassage(1, 37, 10, 16),
+    ],
+    notStated:
+        'Where the border sits on the legs (drawn between them), and how far '
+        'from the veil the table stands.',
+  ),
+  TabernaclePart(
+    id: 'showbread',
+    name: 'The bread of the presence',
+    hebrew: 'לֶחֶם פָּנִים',
+    transliteration: 'lechem panim',
+    text:
+        'On the table before me always (25:30): twelve cakes in two rows, '
+        'six to a row, pure frankincense on each row, set in order every '
+        'sabbath (Leviticus 24:5–9). With its dishes, pans, jars and bowls of '
+        'pure gold (25:29).',
+    passages: [
+      TabernaclePassage(1, 25, 29, 30),
+      TabernaclePassage(TabernaclePassage.leviticus, 24, 5, 9),
+    ],
+    notStated: 'The cakes’ size and the vessels’ shapes.',
+  ),
+  TabernaclePart(
+    id: 'lampstand',
+    name: 'The lampstand',
+    hebrew: 'מְנֹרָה',
+    transliteration: 'menorah',
+    text:
+        'Pure gold, beaten work: its base and shaft, its cups, knops and '
+        'flowers of one piece with it; six branches out of its sides, three '
+        'cups made like almond blossoms with a knop and a flower on each '
+        'branch, four on the shaft, and a knop under each pair of branches; '
+        'seven lamps to give light before it (25:31–37). A talent of pure '
+        'gold, with its tongs and snuff dishes (25:38–39). On the south side, '
+        'over against the table (26:35; 40:24).',
+    passages: [
+      TabernaclePassage(1, 25, 31, 40),
+      TabernaclePassage(1, 37, 17, 24),
+    ],
+    notStated:
+        'Its height and the shape of its branches are not given: drawn as '
+        'arcs rising to one height.',
+    seeAlso: [
+      TabernaclePassage(TabernaclePassage.leviticus, 24, 1, 4),
+      TabernaclePassage(TabernaclePassage.numbers, 8, 1, 4),
+    ],
+  ),
+  TabernaclePart(
+    id: 'incenseAltar',
+    name: 'The altar of incense',
+    hebrew: 'מִזְבַּח מִקְטַר קְטֹרֶת',
+    transliteration: 'mizbach miqtar qetoret',
+    text:
+        'Acacia, a cubit long and a cubit broad, foursquare, two cubits high, '
+        'its horns of one piece with it, overlaid with pure gold, top, sides '
+        'and horns, with a gold crown; two gold rings under the crown on two '
+        'sides for the poles (30:1–5). Before the veil that is by the ark, '
+        'before the kapporet (30:6; 40:26).',
+    passages: [
+      TabernaclePassage(1, 30, 1, 10),
+      TabernaclePassage(1, 37, 25, 28),
+    ],
+  ),
+  TabernaclePart(
+    id: 'veil',
+    name: 'The veil',
+    hebrew: 'פָּרֹכֶת',
+    transliteration: 'parokhet',
+    text:
+        'Blue, purple, scarlet and fine twined linen, with cherubim of '
+        'skilled work, hung on four pillars of acacia overlaid with gold, '
+        'their hooks gold, on four sockets of silver; hung under the clasps, '
+        'it divides the holy place from the most holy (26:31–33).',
+    passages: [
+      TabernaclePassage(1, 26, 31, 33),
+      TabernaclePassage(1, 36, 35, 36),
+    ],
+    seeAlso: [
+      TabernaclePassage(TabernaclePassage.matthew, 27, 51),
+      TabernaclePassage(TabernaclePassage.hebrews, 10, 19, 20),
+    ],
+  ),
+  TabernaclePart(
+    id: 'ark',
+    name: 'The ark of the testimony',
+    hebrew: 'אֲרוֹן הָעֵדֻת',
+    transliteration: 'ʾaron haʿedut',
+    text:
+        'Acacia, two cubits and a half long, a cubit and a half broad and '
+        'high, overlaid with pure gold within and without, a gold crown round '
+        'about; four gold rings in its four feet, two on each side, and poles '
+        'of acacia overlaid with gold that are not taken from it (25:10–15). '
+        'The testimony is put in it (25:16, 21).',
+    passages: [
+      TabernaclePassage(1, 25, 10, 16),
+      TabernaclePassage(1, 37, 1, 5),
+    ],
+    notStated:
+        'The poles’ direction: drawn east to west, their ends seen from '
+        'the holy place (1 Kings 8:8).',
+    seeAlso: [TabernaclePassage(TabernaclePassage.kings1, 8, 8)],
+  ),
+  TabernaclePart(
+    id: 'kapporet',
+    name: 'The kapporet (covering)',
+    hebrew: 'כַּפֹּרֶת',
+    transliteration: 'kapporet',
+    text:
+        'Pure gold, two cubits and a half long and a cubit and a half broad, '
+        'put above upon the ark (25:17, 21). "There I will meet with thee, '
+        'and I will commune with thee from above the kapporet, from between '
+        'the two cherubim" (25:22).',
+    passages: [TabernaclePassage(1, 25, 17, 22), TabernaclePassage(1, 37, 6)],
+    seeAlso: [
+      TabernaclePassage(TabernaclePassage.leviticus, 16, 2),
+      TabernaclePassage(TabernaclePassage.romans, 3, 25),
+      TabernaclePassage(TabernaclePassage.hebrews, 9, 5),
+    ],
+  ),
+  TabernaclePart(
+    id: 'cherubim',
+    name: 'The cherubim',
+    hebrew: 'כְּרֻבִים',
+    transliteration: 'kerubim',
+    text:
+        'Two cherubim of beaten gold, of one piece with the kapporet at its '
+        'two ends, their wings spread out on high covering it, their faces '
+        'one to another, toward the kapporet (25:18–20).',
+    passages: [
+      TabernaclePassage(1, 25, 18, 20),
+      TabernaclePassage(1, 37, 7, 9),
+    ],
+    notStated:
+        'Exodus gives no form or height: drawn as kneeling winged figures.',
+  ),
+];
+
+int partIndex(String id) {
+  final i = tabernacleParts.indexWhere((p) => p.id == id);
+  if (i < 0) throw ArgumentError('No tabernacle part $id');
+  return i;
+}
+
+/// A stop on the walk: where to stand, what to look at, and which layers
+/// to lift away to see it.
+class TabernacleStation {
+  const TabernacleStation({
+    required this.title,
+    required this.parts,
+    required this.eye,
+    required this.target,
+    this.hidden = const {},
+    this.intro,
+  });
+
+  final String title;
+  final List<String> parts;
+  final V3 eye, target;
+  final Set<TabernacleLayer> hidden;
+  final String? intro;
+
+  Camera get camera => Camera.looking(eye, target);
+}
+
+const _coveringsEye = V3(22, 22, 30);
+const _coveringsTarget = V3(-14, 4, 0);
+
+const tabernacleStations = <TabernacleStation>[
+  TabernacleStation(
+    title: 'The court',
+    parts: ['court', 'courtPillars'],
+    eye: V3(88, 46, 72),
+    target: V3(-6, 0, 0),
+    intro:
+        '"Let them make me a sanctuary; that I may dwell among them" '
+        '(Exodus 25:8). Measures are in cubits; a cubit is drawn as a royal '
+        'cubit of about 52.5 cm.',
+  ),
+  TabernacleStation(
+    title: 'The gate',
+    parts: ['gate', 'pins'],
+    eye: V3(66, eyeHeight, 3),
+    target: V3(50, 2.6, 0),
+  ),
+  TabernacleStation(
+    title: 'The altar',
+    parts: ['altar', 'altarVessels'],
+    eye: V3(37, 4.4, 7),
+    target: V3(25, 1.6, 0),
+  ),
+  TabernacleStation(
+    title: 'The laver',
+    parts: ['laver'],
+    eye: V3(18.5, 3.8, 4.5),
+    target: V3(12, 1.8, 0),
+  ),
+  TabernacleStation(
+    title: 'The door of the tent',
+    parts: ['door'],
+    eye: V3(9, eyeHeight, 0),
+    target: V3(0, 4.4, 0),
+  ),
+  TabernacleStation(
+    title: 'The coverings',
+    parts: ['tachash', 'ramSkins'],
+    eye: _coveringsEye,
+    target: _coveringsTarget,
+  ),
+  TabernacleStation(
+    title: 'The tent of goats’ hair',
+    parts: ['goatHair'],
+    eye: _coveringsEye,
+    target: _coveringsTarget,
+    hidden: {TabernacleLayer.tachash, TabernacleLayer.ramSkins},
+  ),
+  TabernacleStation(
+    title: 'The mishkan',
+    parts: ['linen'],
+    eye: _coveringsEye,
+    target: _coveringsTarget,
+    hidden: {
+      TabernacleLayer.tachash,
+      TabernacleLayer.ramSkins,
+      TabernacleLayer.goatHair,
+    },
+  ),
+  TabernacleStation(
+    title: 'Frames, bars and sockets',
+    parts: ['frames', 'bars', 'sockets'],
+    eye: V3(8, 13, 17),
+    target: V3(-14, 3, 2),
+    hidden: {
+      TabernacleLayer.tachash,
+      TabernacleLayer.ramSkins,
+      TabernacleLayer.goatHair,
+      TabernacleLayer.linen,
+    },
+  ),
+  TabernacleStation(
+    title: 'The table',
+    parts: ['table', 'showbread'],
+    eye: V3(-5.5, eyeHeight, 1),
+    target: V3(-10, 1.3, -3),
+  ),
+  TabernacleStation(
+    title: 'The lampstand',
+    parts: ['lampstand'],
+    eye: V3(-5.5, eyeHeight, -1.5),
+    target: V3(-10, 2.4, 3),
+  ),
+  TabernacleStation(
+    title: 'The altar of incense',
+    parts: ['incenseAltar'],
+    eye: V3(-12.5, eyeHeight, 1.2),
+    target: V3(-17.5, 1.5, 0),
+  ),
+  TabernacleStation(
+    title: 'The veil',
+    parts: ['veil'],
+    eye: V3(-11, eyeHeight, 0),
+    target: V3(-20, 4.6, 0),
+  ),
+  TabernacleStation(
+    title: 'The most holy place',
+    parts: ['ark', 'kapporet', 'cherubim'],
+    eye: V3(-21.2, 3.4, 2.8),
+    target: V3(-25, 1.9, 0),
+    intro: 'Within the veil, a cube of ten cubits (26:33).',
+  ),
+];
+
+/// Where the lampstand’s flames are, for lighting the inside.
+const lampLight = V3(-10, 3.3, 3);
+
+/// Whether [p] is inside the tent.
+bool insideTent(V3 p) =>
+    p.x > -30.3 && p.x < 0.3 && p.z.abs() < 5.3 && p.y < 10;
+
+/// What to draw from [eye], given the layers the reader has [hidden]: what
+/// is covered from the eye is left out, so near-flat layers cannot show
+/// through one another.
+RenderOptions tabernacleView(
+  V3 eye,
+  int hidden, {
+  int? highlightPart,
+  bool dark = false,
+}) {
+  var mask = hidden;
+  bool shown(TabernacleLayer l) => mask & l.bit == 0;
+  if (!shown(TabernacleLayer.goatHair)) mask |= TabernacleLayer.goatHairTop.bit;
+  final inside = insideTent(eye);
+  var backdrop = 0;
+  var hideIndoor = false;
+  if (inside && shown(TabernacleLayer.linen)) {
+    // Within the linen nothing beyond it shows.
+    mask |=
+        TabernacleLayer.goatHair.bit |
+        TabernacleLayer.goatHairTop.bit |
+        TabernacleLayer.ramSkins.bit |
+        TabernacleLayer.tachash.bit |
+        TabernacleLayer.court.bit;
+    backdrop = TabernacleLayer.linen.bit;
+  } else if (!inside) {
+    if (shown(TabernacleLayer.tachash)) mask |= TabernacleLayer.ramSkins.bit;
+    if (shown(TabernacleLayer.tachash) || shown(TabernacleLayer.ramSkins)) {
+      mask |= TabernacleLayer.goatHairTop.bit;
+    }
+    // The goats' hair reaches the ground all round.
+    hideIndoor = shown(TabernacleLayer.goatHair);
+  }
+  return RenderOptions(
+    hiddenLayers: mask,
+    highlightPart: highlightPart,
+    lamp: inside ? lampLight : null,
+    dark: dark,
+    hideIndoor: hideIndoor,
+    backdropLayers: backdrop,
+  );
+}
+
+abstract final class _C {
+  static const gold = 0xFFE3B649;
+  static const bronze = 0xFFB27A42;
+  static const silver = 0xFFD2D6DC;
+  static const wood = 0xFFA87A4C;
+  static const white = 0xFFFFFFFF;
+  static const water = 0xFF7FA9D4;
+  static const flame = 0xFFFFB12E;
+  static const bread = 0xFFD8B278;
+}
+
+/// The whole scene's mesh.
+Mesh buildTabernacleMesh() {
+  final b = MeshBuilder();
+  void part(String id, TabernacleLayer layer, void Function() build) {
+    b.scoped(() {
+      b.part = partIndex(id);
+      b.layer = layer.index;
+      build();
+    });
+  }
+
+  _ground(b);
+  part('court', TabernacleLayer.court, () => _hangings(b));
+  part('gate', TabernacleLayer.court, () => _gate(b));
+  part('courtPillars', TabernacleLayer.court, () => _courtPillars(b));
+  part('pins', TabernacleLayer.court, () => _pins(b));
+  part('altar', TabernacleLayer.furniture, () => _altar(b));
+  part('altarVessels', TabernacleLayer.furniture, () => _altarVessels(b));
+  part('laver', TabernacleLayer.furniture, () => _laver(b));
+  part('door', TabernacleLayer.structure, () => _door(b));
+  b.indoor = true;
+  part('frames', TabernacleLayer.structure, () => _frames(b));
+  part('sockets', TabernacleLayer.structure, () => _sockets(b));
+  part('bars', TabernacleLayer.structure, () => _bars(b));
+  part('veil', TabernacleLayer.structure, () => _veil(b));
+  part('linen', TabernacleLayer.linen, () => _linen(b));
+  part('table', TabernacleLayer.furniture, () => _table(b));
+  part('showbread', TabernacleLayer.furniture, () => _showbread(b));
+  part('lampstand', TabernacleLayer.furniture, () => _lampstand(b));
+  part('incenseAltar', TabernacleLayer.furniture, () => _incenseAltar(b));
+  part('ark', TabernacleLayer.furniture, () => _ark(b));
+  part('kapporet', TabernacleLayer.furniture, () => _kapporet(b));
+  part('cherubim', TabernacleLayer.furniture, () => _cherubim(b));
+  b.indoor = false;
+  part('goatHair', TabernacleLayer.goatHair, () => _goatHair(b));
+  part(
+    'ramSkins',
+    TabernacleLayer.ramSkins,
+    () => _roof(b, 10.2, .15, Tex.ramSkin),
+  );
+  part(
+    'tachash',
+    TabernacleLayer.tachash,
+    () => _roof(b, 10.28, .25, Tex.tachash),
+  );
+  return b.build();
+}
+
+void _ground(MeshBuilder b) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..layer = TabernacleLayer.ground.index
+      ..tex = Tex.sand
+      ..color = 0xFFF2E6D0;
+    // Finer near the court, where it is walked on.
+    for (var i = 0; i < 5; i++) {
+      for (var j = 0; j < 5; j++) {
+        final x0 = -200.0 + i * 80, z0 = -200.0 + j * 80;
+        final n = (i - 2).abs() <= 1 && (j - 2).abs() <= 1 ? 16 : 6;
+        b.grid(
+          V3(x0, 0, z0),
+          const V3(0, 0, 80),
+          const V3(80, 0, 0),
+          n,
+          n,
+          normal: V3.up,
+        );
+      }
+    }
+  });
+}
+
+// --- The court -------------------------------------------------------------
+
+/// The court's pillar positions, every five cubits round from the
+/// north-east corner, east side first: sixty.
+List<V3> courtPillarPositions() {
+  final out = <V3>[];
+  for (var i = 0; i < 60; i++) {
+    final s = i * 5.0;
+    if (s < 50) {
+      out.add(V3(50, 0, -25 + s));
+    } else if (s < 150) {
+      out.add(V3(50 - (s - 50), 0, 25));
+    } else if (s < 200) {
+      out.add(V3(-50, 0, 25 - (s - 150)));
+    } else {
+      out.add(V3(-50 + (s - 200), 0, -25));
+    }
+  }
+  return out;
+}
+
+const _courtHeight = 5.0;
+
+void _hangings(MeshBuilder b) {
+  b
+    ..tex = Tex.courtLinen
+    ..doubleSided = true;
+  void run(V3 from, V3 to) => b.panel(
+    from + const V3(0, _courtHeight - .1, 0),
+    to - from,
+    const V3(0, -(_courtHeight - .25), 0),
+    cell: 2.5,
+  );
+  // South, west and north whole; the east in its two fifteens.
+  run(const V3(50, 0, 25), const V3(-50, 0, 25));
+  run(const V3(-50, 0, 25), const V3(-50, 0, -25));
+  run(const V3(-50, 0, -25), const V3(50, 0, -25));
+  run(const V3(50, 0, -25), const V3(50, 0, -10));
+  run(const V3(50, 0, 10), const V3(50, 0, 25));
+}
+
+void _gate(MeshBuilder b) {
+  b
+    ..tex = Tex.screen
+    ..doubleSided = true;
+  b.panel(
+    const V3(50.05, _courtHeight - .1, -10),
+    const V3(0, 0, 20),
+    const V3(0, -(_courtHeight - .25), 0),
+    cell: 2.5,
+  );
+}
+
+void _courtPillars(MeshBuilder b) {
+  final at = courtPillarPositions();
+  for (var i = 0; i < at.length; i++) {
+    final p = at[i];
+    b.color = _C.bronze;
+    b.box(p + const V3(-.3, 0, -.3), p + const V3(.3, .35, .3));
+    b.color = _C.wood;
+    b.cylinder(
+      p + const V3(0, .35, 0),
+      p + const V3(0, 4.7, 0),
+      .17,
+      segments: 8,
+    );
+    b.color = _C.silver;
+    b.cylinder(
+      p + const V3(0, 4.7, 0),
+      p + const V3(0, 5.05, 0),
+      .2,
+      r2: .27,
+      segments: 8,
+    );
+    // Hooks and fillets.
+    final next = at[(i + 1) % at.length];
+    b.cylinder(
+      p + const V3(0, 4.9, 0),
+      next + const V3(0, 4.9, 0),
+      .04,
+      segments: 5,
+      caps: false,
+    );
+  }
+}
+
+void _pins(MeshBuilder b) {
+  b.color = _C.bronze;
+  for (final p in courtPillarPositions()) {
+    // Outward from the court's middle.
+    final out = V3(
+      p.x.abs() > 49.9 ? p.x.sign : 0,
+      0,
+      p.z.abs() > 24.9 ? p.z.sign : 0,
+    ).unit;
+    final peg = p + out * 3;
+    b.cylinder(peg, peg + const V3(0, .3, 0), .06, segments: 5);
+    b.scoped(() {
+      b.color = 0xFFCDBB95;
+      b.cord(
+        p + const V3(0, 4.8, 0) + out * .17,
+        peg + const V3(0, .25, 0),
+        .03,
+      );
+    });
+  }
+}
+
+// --- The altar and laver ---------------------------------------------------
+
+const _altarAt = V3(25, 0, 0);
+const _laverAt = V3(12, 0, 0);
+
+void _altar(MeshBuilder b) {
+  final c = _altarAt;
+  b.color = _C.bronze;
+  const t = .15;
+  // Hollow, of boards: four walls, open above.
+  b.box(c + const V3(-2.5, 0, -2.5), c + const V3(2.5, 3, -2.5 + t));
+  b.box(c + const V3(-2.5, 0, 2.5 - t), c + const V3(2.5, 3, 2.5));
+  b.box(c + const V3(-2.5, 0, -2.5 + t), c + const V3(-2.5 + t, 3, 2.5 - t));
+  b.box(c + const V3(2.5 - t, 0, -2.5 + t), c + const V3(2.5, 3, 2.5 - t));
+  // The ledge, halfway up.
+  b.scoped(() {
+    b.color = 0xFF9C6A38;
+    const l = .22;
+    b.box(
+      c + const V3(-2.5 - l, 1.4, -2.5 - l),
+      c + const V3(2.5 + l, 1.55, -2.5),
+    );
+    b.box(
+      c + const V3(-2.5 - l, 1.4, 2.5),
+      c + const V3(2.5 + l, 1.55, 2.5 + l),
+    );
+    b.box(c + const V3(-2.5 - l, 1.4, -2.5), c + const V3(-2.5, 1.55, 2.5));
+    b.box(c + const V3(2.5, 1.4, -2.5), c + const V3(2.5 + l, 1.55, 2.5));
+  });
+  // The grating, a network of bronze, from the ground to the ledge.
+  b.scoped(() {
+    b
+      ..tex = Tex.bronzeNet
+      ..color = _C.bronze
+      ..doubleSided = true;
+    const g = 2.58;
+    b.panel(
+      c + const V3(-g, 1.4, g),
+      const V3(2 * g, 0, 0),
+      const V3(0, -1.4, 0),
+      cell: 1,
+    );
+    b.panel(
+      c + const V3(g, 1.4, -g),
+      const V3(-2 * g, 0, 0),
+      const V3(0, -1.4, 0),
+      cell: 1,
+    );
+    b.panel(
+      c + const V3(g, 1.4, g),
+      const V3(0, 0, -2 * g),
+      const V3(0, -1.4, 0),
+      cell: 1,
+    );
+    b.panel(
+      c + const V3(-g, 1.4, -g),
+      const V3(0, 0, 2 * g),
+      const V3(0, -1.4, 0),
+      cell: 1,
+    );
+  });
+  // Horns, of one piece with it.
+  for (final sx in [-1.0, 1.0]) {
+    for (final sz in [-1.0, 1.0]) {
+      final base = c + V3(sx * 2.25, 3, sz * 2.25);
+      b.cylinder(base, base + const V3(0, .6, 0), .2, r2: .07, segments: 8);
+    }
+  }
+  // Rings at the grating's corners and the poles through them.
+  for (final sz in [-1.0, 1.0]) {
+    for (final sx in [-1.0, 1.0]) {
+      final ring = c + V3(sx * 2.2, 1.3, sz * 2.72);
+      b.cylinder(
+        ring - const V3(.04, 0, 0),
+        ring + const V3(.04, 0, 0),
+        .14,
+        segments: 6,
+      );
+    }
+    b.cylinder(
+      c + V3(-4.5, 1.3, sz * 2.72),
+      c + V3(4.5, 1.3, sz * 2.72),
+      .09,
+      segments: 6,
+    );
+  }
+  // Fire continually on the altar (Leviticus 6:13).
+  b.scoped(() {
+    b
+      ..emissive = true
+      ..color = _C.flame;
+    final rnd = math.Random(3);
+    for (var i = 0; i < 9; i++) {
+      final at =
+          c + V3(rnd.nextDouble() * 3 - 1.5, 2.1, rnd.nextDouble() * 3 - 1.5);
+      b.cylinder(
+        at,
+        at + V3(0, .6 + rnd.nextDouble() * .7, 0),
+        .32,
+        r2: 0,
+        segments: 5,
+      );
+    }
+    b.color = 0xFF5A2A14;
+    b.emissive = false;
+    b.box(c + const V3(-2.35, 1.9, -2.35), c + const V3(2.35, 2.1, 2.35));
+  });
+}
+
+void _altarVessels(MeshBuilder b) {
+  b.color = _C.bronze;
+  final c = _altarAt + const V3(0, 0, -4.6);
+  // Pots for the ashes.
+  for (final dx in [-1.6, -1.0]) {
+    b.cylinder(c + V3(dx, 0, 0), c + V3(dx, .45, 0), .22, r2: .26, segments: 8);
+  }
+  // Basins.
+  for (final dx in [-.2, .35]) {
+    b.cylinder(c + V3(dx, 0, 0), c + V3(dx, .2, 0), .12, r2: .26, segments: 8);
+  }
+  // Shovels, forks and firepans, laid down.
+  for (final dx in [1.0, 1.3, 1.6, 1.9]) {
+    b.cylinder(c + V3(dx, .03, -.6), c + V3(dx, .03, .5), .025, segments: 4);
+  }
+  b.box(c + const V3(.9, 0, .5), c + const V3(1.12, .04, .8));
+  b.box(c + const V3(1.2, 0, .5), c + const V3(1.42, .04, .8));
+  for (final dx in [1.55, 1.65, 1.75]) {
+    b.cylinder(c + V3(dx, .03, .5), c + V3(dx, .03, .8), .015, segments: 4);
+  }
+  b.cylinder(
+    c + const V3(1.95, 0, .65),
+    c + const V3(1.95, .06, .65),
+    .16,
+    segments: 8,
+  );
+}
+
+void _laver(MeshBuilder b) {
+  final c = _laverAt;
+  b.color = 0xFFC99252;
+  b.cylinder(c, c + const V3(0, .35, 0), .85, r2: .45, segments: 14);
+  b.cylinder(
+    c + const V3(0, .35, 0),
+    c + const V3(0, 1.6, 0),
+    .22,
+    r2: .16,
+    segments: 10,
+  );
+  b.cylinder(
+    c + const V3(0, 1.6, 0),
+    c + const V3(0, 2.4, 0),
+    .45,
+    r2: 1.2,
+    segments: 16,
+    caps: false,
+  );
+  b.scoped(() {
+    b.doubleSided = true;
+    b.cylinder(
+      c + const V3(0, 1.6, 0),
+      c + const V3(0, 2.4, 0),
+      .44,
+      r2: 1.19,
+      segments: 16,
+      caps: false,
+    );
+    b
+      ..color = _C.water
+      ..doubleSided = false;
+    b.cylinder(
+      c + const V3(0, 2.2, 0),
+      c + const V3(0, 2.25, 0),
+      1.08,
+      segments: 16,
+    );
+  });
+}
+
+// --- The tent's structure --------------------------------------------------
+
+/// The frames' depth, not given in the text.
+const frameDepth = .25;
+
+/// The frames, as (x0, x1 or z0, z1 along the wall, side): every one.
+List<(double, double, String)> frameSpans() {
+  final out = <(double, double, String)>[];
+  for (var i = 0; i < 20; i++) {
+    out.add((-30 + i * 1.5, -30 + (i + 1) * 1.5, 'south'));
+  }
+  for (var i = 0; i < 20; i++) {
+    out.add((-30 + i * 1.5, -30 + (i + 1) * 1.5, 'north'));
+  }
+  out.add((-5 - frameDepth, -4.5, 'west'));
+  for (var i = 0; i < 6; i++) {
+    out.add((-4.5 + i * 1.5, -4.5 + (i + 1) * 1.5, 'west'));
+  }
+  out.add((4.5, 5 + frameDepth, 'west'));
+  return out;
+}
+
+/// A box on a wall, from [a] to [b] along it, [y0] to [y1] up, [d0] to
+/// [d1] out from the inside face.
+void _onWall(
+  MeshBuilder b,
+  String side,
+  double a,
+  double c,
+  double y0,
+  double y1,
+  double d0,
+  double d1,
+) {
+  switch (side) {
+    case 'south':
+      b.box(V3(a, y0, 5 + d0), V3(c, y1, 5 + d1));
+    case 'north':
+      b.box(V3(a, y0, -5 - d1), V3(c, y1, -5 - d0));
+    default:
+      b.box(V3(-30 - d1, y0, a), V3(-30 - d0, y1, c));
+  }
+}
+
+void _frames(MeshBuilder b) {
+  b.color = _C.gold;
+  const post = .22;
+  const rungs = [.32, 3.4, 6.6, 9.82];
+  for (final (a, c, side) in frameSpans()) {
+    // Two hands joined like a ladder's rungs.
+    _onWall(b, side, a, a + post, 0, 10, 0, frameDepth);
+    _onWall(b, side, c - post, c, 0, 10, 0, frameDepth);
+    for (final y in rungs) {
+      _onWall(b, side, a + post, c - post, y, y + .18, .03, frameDepth - .03);
+    }
+  }
+}
+
+void _sockets(MeshBuilder b) {
+  b.color = _C.silver;
+  const s = .32;
+  for (final (a, c, side) in frameSpans()) {
+    for (final m in [a + .11, c - .11]) {
+      _onWall(
+        b,
+        side,
+        m - s / 2,
+        m + s / 2,
+        0,
+        s,
+        frameDepth / 2 - s / 2,
+        frameDepth / 2 + s / 2,
+      );
+    }
+  }
+  // The veil's four, silver; the door's five are with the door.
+  for (final z in veilPillarZ) {
+    b.box(V3(-20 - s / 2, 0, z - s / 2), V3(-20 + s / 2, s, z + s / 2));
+  }
+}
+
+void _bars(MeshBuilder b) {
+  b.color = _C.gold;
+  const out = frameDepth + .1;
+  void bar(String side, double from, double to, double y, double d) {
+    V3 at(double s) => switch (side) {
+      'south' => V3(s, y, 5 + d),
+      'north' => V3(s, y, -5 - d),
+      _ => V3(-30 - d, y, s),
+    };
+    b.cylinder(at(from), at(to), .08, segments: 6);
+  }
+
+  for (final (side, from, to) in [
+    ('south', -30.0, 0.0),
+    ('north', -30.0, 0.0),
+    ('west', -5.25, 5.25),
+  ]) {
+    final mid = (from + to) / 2;
+    for (final y in [8.6, 1.6]) {
+      bar(side, from, mid, y, out);
+      bar(side, mid, to, y, out);
+    }
+    // The middle bar, through the midst of the frames from end to end.
+    bar(side, from, to, 5, frameDepth / 2);
+  }
+  // Gold rings on the frames for the outer bars.
+  for (final (a, c, side) in frameSpans()) {
+    final m = (a + c) / 2;
+    for (final y in [8.6, 1.6]) {
+      V3 at(double s) => switch (side) {
+        'south' => V3(s, y, 5 + out),
+        'north' => V3(s, y, -5 - out),
+        _ => V3(-30 - out, y, s),
+      };
+      b.cylinder(at(m - .04), at(m + .04), .12, segments: 6);
+    }
+  }
+}
+
+const doorPillarZ = [-5.0, -2.5, 0.0, 2.5, 5.0];
+const veilPillarZ = [-3.75, -1.25, 1.25, 3.75];
+
+void _door(MeshBuilder b) {
+  for (final z in doorPillarZ) {
+    b.color = _C.bronze;
+    b.box(V3(.1 - .2, 0, z - .2), V3(.1 + .2, .3, z + .2));
+    b.color = _C.gold;
+    b.cylinder(V3(.1, .3, z), V3(.1, 9.6, z), .16, segments: 8);
+    b.cylinder(V3(.1, 9.6, z), V3(.1, 10, z), .18, r2: .26, segments: 8);
+  }
+  b.cylinder(const V3(.1, 9.85, -5), const V3(.1, 9.85, 5), .04, segments: 5);
+  b
+    ..tex = Tex.screen
+    ..color = _C.white
+    ..doubleSided = true;
+  // Hung within the pillars.
+  b.panel(
+    const V3(-.12, 9.8, -4.98),
+    const V3(0, 0, 9.96),
+    const V3(0, -9.8, 0),
+    cell: 2.6,
+  );
+}
+
+void _veil(MeshBuilder b) {
+  for (final z in veilPillarZ) {
+    b.color = _C.gold;
+    b.cylinder(V3(-20, .32, z), V3(-20, 10, z), .16, segments: 8);
+  }
+  b
+    ..tex = Tex.veil
+    ..color = _C.white
+    ..doubleSided = true;
+  b.panel(
+    const V3(-20.25, 9.95, -5),
+    const V3(0, 0, 10),
+    const V3(0, -9.95, 0),
+    cell: 2,
+  );
+}
+
+// --- The coverings ---------------------------------------------------------
+
+/// The tent's outer half width and west face, over the frames.
+const _halfWidth = 5 + frameDepth;
+const _back = -30 - frameDepth;
+
+void _linen(MeshBuilder b) {
+  b
+    ..tex = Tex.linen
+    ..color = _C.white
+    ..doubleSided = true;
+  const y = 10.02, w = _halfWidth + .25, back = _back - .25;
+  const drop = (28 - 2 * w) / 2;
+  // Over the top, then down each side and the back.
+  b.grid(
+    const V3(0, y, -w),
+    const V3(back, 0, 0),
+    const V3(0, 0, 2 * w),
+    15,
+    5,
+  );
+  b.grid(const V3(0, y, w), const V3(back, 0, 0), const V3(0, -drop, 0), 15, 4);
+  b.grid(
+    const V3(0, y, -w),
+    const V3(back, 0, 0),
+    const V3(0, -drop, 0),
+    15,
+    4,
+  );
+  b.grid(V3(back, y, -w), const V3(0, 0, 2 * w), V3(0, -(40 + back), 0), 5, 5);
+  // Fifty gold clasps where the two fives meet, 20 cubits in.
+  b
+    ..tex = Tex.solid
+    ..color = _C.gold
+    ..doubleSided = false;
+  for (var i = 0; i < 50; i++) {
+    final s = (i + .5) / 50 * 28;
+    final V3 at;
+    if (s < drop) {
+      at = V3(-20, y - drop + s, w - .05);
+    } else if (s < drop + 2 * w) {
+      at = V3(-20, y - .05, w - (s - drop));
+    } else {
+      at = V3(-20, y - (s - drop - 2 * w), -w + .05);
+    }
+    b.sphere(at, .06, segments: 4);
+  }
+}
+
+void _goatHair(MeshBuilder b) {
+  b
+    ..tex = Tex.goatHair
+    ..color = _C.white
+    ..doubleSided = true;
+  const y = 10.12, w = _halfWidth + .35, back = _back - .35, front = .4;
+  const drop = y; // to the ground
+  b.scoped(() {
+    b.layer = TabernacleLayer.goatHairTop.index;
+    b.grid(
+      const V3(front, y, -w),
+      const V3(back - front, 0, 0),
+      const V3(0, 0, 2 * w),
+      15,
+      5,
+    );
+  });
+  b.grid(
+    const V3(front, y, w),
+    const V3(back - front, 0, 0),
+    const V3(0, -drop, 0),
+    15,
+    5,
+  );
+  b.grid(
+    const V3(front, y, -w),
+    const V3(back - front, 0, 0),
+    const V3(0, -drop, 0),
+    15,
+    5,
+  );
+  b.grid(
+    const V3(back, y, -w),
+    const V3(0, 0, 2 * w),
+    const V3(0, -drop, 0),
+    5,
+    5,
+  );
+  // The sixth curtain doubled over the front.
+  b.grid(
+    const V3(front, y, -w),
+    const V3(0, 0, 2 * w),
+    const V3(0, -2, 0),
+    5,
+    1,
+  );
+  // Fifty bronze clasps.
+  b
+    ..tex = Tex.solid
+    ..color = _C.bronze
+    ..doubleSided = false;
+  for (var i = 0; i < 50; i++) {
+    final s = (i + .5) / 50 * (2 * drop + 2 * w);
+    final V3 at;
+    if (s < drop) {
+      at = V3(-20, s, w + .05);
+    } else if (s < drop + 2 * w) {
+      at = V3(-20, y + .05, w - (s - drop));
+    } else {
+      at = V3(-20, y - (s - drop - 2 * w), -w - .05);
+    }
+    b.sphere(at, .07, segments: 4);
+  }
+}
+
+void _roof(MeshBuilder b, double y, double over, Tex tex) {
+  b
+    ..tex = tex
+    ..color = _C.white
+    ..doubleSided = true;
+  final w = _halfWidth + over + .35;
+  b.grid(
+    V3(.4 + over, y, -w),
+    V3(_back - .35 - over - (.4 + over), 0, 0),
+    V3(0, 0, 2 * w),
+    12,
+    4,
+  );
+  // A hem down each edge.
+  b.grid(
+    V3(.4 + over, y, w),
+    V3(_back - .35 - over - (.4 + over), 0, 0),
+    const V3(0, -.3, 0),
+    12,
+    1,
+  );
+  b.grid(
+    V3(.4 + over, y, -w),
+    V3(_back - .35 - over - (.4 + over), 0, 0),
+    const V3(0, -.3, 0),
+    12,
+    1,
+  );
+}
+
+// --- The holy place --------------------------------------------------------
+
+const _tableAt = V3(-10, 0, -3);
+const _lampAt = V3(-10, 0, 3);
+const _incenseAt = V3(-17.5, 0, 0);
+
+/// A crown (זֵר): a gold moulding round the box [min]–[max] at height
+/// [y], standing out [out].
+void _crown(MeshBuilder b, V3 min, V3 max, double y, double h, double out) {
+  b.box(V3(min.x - out, y, min.z - out), V3(max.x + out, y + h, min.z));
+  b.box(V3(min.x - out, y, max.z), V3(max.x + out, y + h, max.z + out));
+  b.box(V3(min.x - out, y, min.z), V3(min.x, y + h, max.z));
+  b.box(V3(max.x, y, min.z), V3(max.x + out, y + h, max.z));
+}
+
+void _table(MeshBuilder b) {
+  b.color = _C.gold;
+  final c = _tableAt;
+  final min = c + const V3(-1, 0, -.5), max = c + const V3(1, 0, .5);
+  b.box(V3(min.x, 1.38, min.z), V3(max.x, 1.5, max.z));
+  _crown(b, min, max, 1.44, .1, .04);
+  const leg = .1;
+  for (final x in [min.x + .05, max.x - .05 - leg]) {
+    for (final z in [min.z + .05, max.z - .05 - leg]) {
+      b.box(V3(x, 0, z), V3(x + leg, 1.38, z + leg));
+    }
+  }
+  // The border, a handbreadth, between the legs, with its crown.
+  const hand = 1 / 6;
+  final bmin = min + const V3(.1, 0, .1), bmax = max - const V3(.1, 0, .1);
+  for (final z in [bmin.z, bmax.z - .03]) {
+    b.box(V3(bmin.x, .62, z), V3(bmax.x, .62 + hand, z + .03));
+  }
+  for (final x in [bmin.x, bmax.x - .03]) {
+    b.box(V3(x, .62, bmin.z), V3(x + .03, .62 + hand, bmax.z));
+  }
+  _crown(b, bmin, bmax, .62 + hand, .04, .03);
+  // Rings on the feet by the border, and the poles.
+  for (final z in [min.z - .05, max.z + .05]) {
+    for (final x in [min.x + .1, max.x - .1]) {
+      b.cylinder(V3(x - .03, .55, z), V3(x + .03, .55, z), .09, segments: 6);
+    }
+    b.cylinder(
+      V3(min.x - 1.4, .55, z),
+      V3(max.x + 1.4, .55, z),
+      .05,
+      segments: 6,
+    );
+  }
+}
+
+void _showbread(MeshBuilder b) {
+  final c = _tableAt + const V3(0, 1.5, 0);
+  for (final dx in [-.5, .5]) {
+    for (var i = 0; i < 6; i++) {
+      b.color = _C.bread;
+      final at = c + V3(dx, i * .085, 0);
+      b.cylinder(at, at + const V3(0, .075, 0), .31, segments: 12);
+    }
+    // Frankincense on each row.
+    b.color = _C.gold;
+    final top = c + V3(dx, 6 * .085, 0);
+    b.cylinder(top, top + const V3(0, .07, 0), .06, r2: .1, segments: 8);
+    b.scoped(() {
+      b.color = 0xFFF2EAD8;
+      b.sphere(top + const V3(0, .08, 0), .07, segments: 6, squash: .5);
+    });
+  }
+  // Dishes, pans, jars and bowls.
+  b.color = _C.gold;
+  for (final dx in [-.93, .93]) {
+    b.cylinder(
+      c + V3(dx, 0, -.3),
+      c + V3(dx, .18, -.3),
+      .05,
+      r2: .04,
+      segments: 8,
+    );
+    b.cylinder(
+      c + V3(dx, .18, -.3),
+      c + V3(dx, .24, -.3),
+      .03,
+      r2: .05,
+      segments: 8,
+    );
+    b.cylinder(
+      c + V3(dx, 0, .3),
+      c + V3(dx, .05, .3),
+      .05,
+      r2: .09,
+      segments: 8,
+    );
+  }
+}
+
+void _lampstand(MeshBuilder b) {
+  b.color = _C.gold;
+  final c = _lampAt;
+  const top = 3.0;
+  b.cylinder(c, c + const V3(0, .12, 0), .5, r2: .42, segments: 12);
+  b.cylinder(
+    c + const V3(0, .12, 0),
+    c + const V3(0, .4, 0),
+    .42,
+    r2: .12,
+    segments: 12,
+  );
+  b.cylinder(
+    c + const V3(0, .4, 0),
+    c + const V3(0, top + .1, 0),
+    .06,
+    segments: 8,
+  );
+
+  // A cup like an almond blossom, with its knop and flower, along a stem
+  // pointing [dir] at [at].
+  void blossom(V3 at, V3 dir) {
+    final d = dir.unit;
+    b.sphere(at - d * .1, .075, segments: 6);
+    b.cylinder(at, at + d * .14, .03, r2: .09, segments: 8);
+    b.cylinder(
+      at + d * .14,
+      at + d * .19,
+      .09,
+      r2: .11,
+      segments: 8,
+      caps: false,
+    );
+  }
+
+  // Four on the shaft; a knop under each pair of branches.
+  for (final y in [top - .05, 2.3, 1.75, 1.05]) {
+    blossom(c + V3(0, y - .15, 0), V3.up);
+  }
+  final lamps = <V3>[c + const V3(0, top + .1, 0)];
+  for (var i = 1; i <= 3; i++) {
+    final r = .42 * i;
+    b.sphere(c + V3(0, top - r, 0), .09, segments: 6);
+    for (final side in [-1.0, 1.0]) {
+      final points = <V3>[];
+      const steps = 9;
+      for (var k = 0; k <= steps; k++) {
+        final th = k / steps * math.pi / 2;
+        points.add(c + V3(side * r * math.sin(th), top - r * math.cos(th), 0));
+      }
+      points.add(c + V3(side * r, top + .1, 0));
+      for (var k = 0; k + 1 < points.length; k++) {
+        b.cylinder(points[k], points[k + 1], .045, segments: 6, caps: false);
+      }
+      // Three cups on each branch.
+      for (final f in [.45, .7, .9]) {
+        final th = f * math.pi / 2;
+        final at = c + V3(side * r * math.sin(th), top - r * math.cos(th), 0);
+        blossom(at, V3(side * math.cos(th), math.sin(th), 0));
+      }
+      lamps.add(c + V3(side * r, top + .1, 0));
+    }
+  }
+  // The seven lamps, giving light before it.
+  for (final l in lamps) {
+    b.sphere(l + const V3(0, .06, 0), .11, segments: 8, squash: .5);
+    b.scoped(() {
+      b
+        ..emissive = true
+        ..color = _C.flame;
+      b.cylinder(
+        l + const V3(0, .1, -.06),
+        l + const V3(0, .32, -.1),
+        .04,
+        r2: 0,
+        segments: 5,
+      );
+    });
+  }
+  // Tongs and snuff dishes.
+  b.cylinder(
+    c + const V3(.7, .02, -.4),
+    c + const V3(1.1, .02, -.4),
+    .012,
+    segments: 4,
+  );
+  b.cylinder(
+    c + const V3(.7, .02, -.36),
+    c + const V3(1.1, .02, -.37),
+    .012,
+    segments: 4,
+  );
+  b.cylinder(
+    c + const V3(-.9, 0, -.4),
+    c + const V3(-.9, .04, -.4),
+    .14,
+    segments: 8,
+  );
+}
+
+void _incenseAltar(MeshBuilder b) {
+  b.color = _C.gold;
+  final c = _incenseAt;
+  final min = c + const V3(-.5, 0, -.5), max = c + const V3(.5, 0, .5);
+  b.box(V3(min.x, 0, min.z), V3(max.x, 2, max.z));
+  _crown(b, min, max, 1.82, .1, .04);
+  for (final x in [min.x + .1, max.x - .1]) {
+    for (final z in [min.z + .1, max.z - .1]) {
+      b.cylinder(V3(x, 2, z), V3(x, 2.22, z), .07, r2: .025, segments: 6);
+    }
+  }
+  for (final z in [min.z - .07, max.z + .07]) {
+    b.cylinder(
+      V3(c.x - .03, 1.65, z),
+      V3(c.x + .03, 1.65, z),
+      .09,
+      segments: 6,
+    );
+    b.cylinder(
+      V3(c.x - 1.7, 1.65, z),
+      V3(c.x + 1.7, 1.65, z),
+      .045,
+      segments: 6,
+    );
+  }
+  // Incense burning on it.
+  b.scoped(() {
+    b
+      ..emissive = true
+      ..color = 0xFFFFD27A;
+    b.cylinder(
+      c + const V3(0, 2, 0),
+      c + const V3(0, 2.15, 0),
+      .2,
+      r2: .05,
+      segments: 6,
+    );
+  });
+}
+
+// --- The most holy place ---------------------------------------------------
+
+const _arkAt = V3(-25, 0, 0);
+const _arkTop = 1.65;
+
+void _ark(MeshBuilder b) {
+  b.color = _C.gold;
+  final c = _arkAt;
+  final min = c + const V3(-1.25, 0, -.75), max = c + const V3(1.25, 0, .75);
+  // Its four feet.
+  for (final x in [min.x, max.x - .2]) {
+    for (final z in [min.z, max.z - .2]) {
+      b.box(V3(x, 0, z), V3(x + .2, .15, z + .2));
+    }
+  }
+  b.box(V3(min.x, .15, min.z), V3(max.x, _arkTop, max.z), open: {'top'});
+  _crown(b, min, max, _arkTop - .14, .14, .05);
+  // Two rings on each side, in its feet, and the poles.
+  for (final z in [min.z - .07, max.z + .07]) {
+    for (final x in [min.x + .25, max.x - .25]) {
+      b.cylinder(V3(x - .04, .4, z), V3(x + .04, .4, z), .11, segments: 6);
+    }
+    b.cylinder(V3(c.x - 3.4, .4, z), V3(c.x + 3.4, .4, z), .06, segments: 6);
+  }
+}
+
+void _kapporet(MeshBuilder b) {
+  b.color = 0xFFF0C653;
+  final c = _arkAt;
+  b.box(
+    c + const V3(-1.25, _arkTop, -.75),
+    c + const V3(1.25, _arkTop + .1, .75),
+  );
+}
+
+void _cherubim(MeshBuilder b) {
+  b.color = 0xFFF0C653;
+  const base = _arkTop + .1;
+  for (final side in [-1.0, 1.0]) {
+    // At each end, kneeling, facing the other and the kapporet.
+    final at = _arkAt + V3(side * .98, base, 0);
+    final inward = V3(-side, 0, 0);
+    // Knees and thighs, then the body leaning in, the head bowed.
+    b.box(
+      at + V3(-.13, 0, -.16) + inward * .06,
+      at + V3(.13, .16, .16) + inward * .06,
+    );
+    final hips = at + const V3(0, .14, 0) - inward * .04;
+    final shoulders = at + const V3(0, .62, 0) + inward * .06;
+    b.cylinder(hips, shoulders, .12, r2: .1, segments: 10);
+    b.cylinder(shoulders, shoulders + const V3(0, .06, 0), .05, segments: 6);
+    b.sphere(shoulders + V3(0, .16, 0) + inward * .07, .09, segments: 8);
+    // Arms forward, toward the kapporet.
+    for (final z in [-1.0, 1.0]) {
+      final s = shoulders + V3(0, -.04, z * .11);
+      b.tube(
+        [
+          s,
+          s + inward * .16 + const V3(0, -.18, 0),
+          s + inward * .32 + const V3(0, -.2, 0),
+        ],
+        .028,
+        segments: 5,
+      );
+    }
+    // Wings spread out on high (25:20): each a tapering strip rising from
+    // the shoulder and reaching over the middle of the kapporet.
+    b.scoped(() {
+      b.doubleSided = true;
+      for (final z in [-1.0, 1.0]) {
+        final p0 = shoulders + V3(0, 0, z * .1);
+        final p1 = at + inward * .1 + V3(0, 1.1, z * .7);
+        final p2 = _arkAt + V3(side * .1, base + .98, z * .66);
+        const steps = 8;
+        V3 along(double t) =>
+            p0 * ((1 - t) * (1 - t)) + p1 * (2 * t * (1 - t)) + p2 * (t * t);
+        for (var i = 0; i < steps; i++) {
+          final t0 = i / steps, t1 = (i + 1) / steps;
+          // The wing's breadth, hanging below its leading edge.
+          double chord(double t) => .5 * (1 - t) + .18;
+          final a = along(t0), c = along(t1);
+          final down0 = V3(0, -chord(t0) * .45, 0) - inward * (chord(t0) * .9);
+          final down1 = V3(0, -chord(t1) * .45, 0) - inward * (chord(t1) * .9);
+          b.quad(a, c, c + down1, a + down0);
+        }
+      }
+    });
+  }
+}

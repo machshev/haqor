@@ -53,6 +53,7 @@ import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
 import 'reference_page.dart';
 import 'widgets/archaeology_page.dart';
+import 'widgets/tabernacle_page.dart';
 import 'widgets/idioms_page.dart';
 import 'widgets/outlines_page.dart';
 import 'widgets/prophecy_page.dart';
@@ -288,6 +289,7 @@ enum _ReaderMenuAction {
   prophecy,
   idioms,
   archaeology,
+  tabernacle,
   apologetics,
   lexiconReview,
   reference,
@@ -1567,6 +1569,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.people,
     _ReaderMenuAction.timeline,
     _ReaderMenuAction.archaeology,
+    _ReaderMenuAction.tabernacle,
     _ReaderMenuAction.prophecy,
     _ReaderMenuAction.idioms,
     _ReaderMenuAction.apologetics,
@@ -1606,6 +1609,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       Icons.account_balance_outlined,
       'Bible archaeology',
     ),
+    _ReaderMenuAction.tabernacle => (Icons.festival_outlined, 'The tabernacle'),
     _ReaderMenuAction.outlines => (Icons.toc, 'Book outlines'),
     _ReaderMenuAction.idioms => (Icons.format_quote_outlined, 'Bible idioms'),
     _ReaderMenuAction.apologetics => (Icons.shield_outlined, 'Apologetics'),
@@ -7316,6 +7320,13 @@ class _ReaderSessionState extends State<_ReaderSession>
           ntGreek: _ntGreek,
           onNtGreekChanged: _setNtGreek,
           bookmarks: _nameBookmarks,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
+        );
+      case _ReaderMenuAction.tabernacle:
+        TabernaclePage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
           onNavigateToPassage: (book, chapter, verse) =>
               _navigateTo(book, chapter, verse: verse),
         );

@@ -1,0 +1,745 @@
+// A small 3D renderer for the tabernacle walkthrough: a triangle mesh built
+// once, drawn each frame onto a Flutter canvas by the painter's algorithm
+// (far triangles first) in one drawVertices call. Plain Dart over dart:ui, so
+// it runs the same on every platform the app ships to, with no GPU API.
+//
+// World axes, in cubits: x east, y up, z south.
+
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+class V3 {
+  const V3(this.x, this.y, this.z);
+  final double x, y, z;
+
+  static const zero = V3(0, 0, 0);
+  static const up = V3(0, 1, 0);
+
+  V3 operator +(V3 o) => V3(x + o.x, y + o.y, z + o.z);
+  V3 operator -(V3 o) => V3(x - o.x, y - o.y, z - o.z);
+  V3 operator -() => V3(-x, -y, -z);
+  V3 operator *(double s) => V3(x * s, y * s, z * s);
+  double dot(V3 o) => x * o.x + y * o.y + z * o.z;
+  V3 cross(V3 o) => V3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x);
+  double get length => math.sqrt(dot(this));
+  V3 get unit {
+    final l = length;
+    return l == 0 ? this : this * (1 / l);
+  }
+
+  /// Some unit vector at right angles to this one.
+  V3 get perpendicular {
+    final a = x.abs() < .9 ? const V3(1, 0, 0) : const V3(0, 1, 0);
+    return cross(a).unit;
+  }
+
+  @override
+  String toString() =>
+      '(${x.toStringAsFixed(2)}, ${y.toStringAsFixed(2)}, '
+      '${z.toStringAsFixed(2)})';
+}
+
+V3 lerp3(V3 a, V3 b, double t) => a + (b - a) * t;
+
+/// The texture atlas's cells, each a square of [atlasCell] pixels; see
+/// textures.dart, which paints them.
+enum Tex {
+  solid,
+  linen,
+  veil,
+  screen,
+  goatHair,
+  ramSkin,
+  tachash,
+  courtLinen,
+  sand,
+  wood,
+  bronzeNet,
+}
+
+const atlasCell = 256;
+const atlasColumns = 4;
+const atlasSize = atlasCell * atlasColumns;
+
+/// What a triangle's flags hold.
+abstract final class TriFlag {
+  static const doubleSided = 1;
+
+  /// Lit by the lampstand when the eye is inside the tent.
+  static const indoor = 2;
+
+  /// Drawn before everything else, in mesh order: the ground.
+  static const ground = 4;
+
+  /// Unshaded: flames.
+  static const emissive = 8;
+}
+
+/// The triangles of a scene, flat in typed arrays.
+class Mesh {
+  Mesh._(
+    this.positions,
+    this.uvs,
+    this.normals,
+    this.colors,
+    this.parts,
+    this.layers,
+    this.flags,
+  );
+
+  /// Nine per triangle.
+  final Float32List positions;
+
+  /// Six per triangle, in atlas pixels.
+  final Float32List uvs;
+
+  /// Three per triangle.
+  final Float32List normals;
+
+  /// ARGB, one per triangle.
+  final Int32List colors;
+
+  /// Index into the scene's parts, or -1 for none (the ground).
+  final Int16List parts;
+  final Uint8List layers;
+  final Uint8List flags;
+
+  int get length => colors.length;
+}
+
+/// Builds a [Mesh]: set the current [part], [layer], [color], [tex] and
+/// flags, then add shapes.
+class MeshBuilder {
+  final _pos = <double>[];
+  final _uv = <double>[];
+  final _n = <double>[];
+  final _color = <int>[];
+  final _part = <int>[];
+  final _layer = <int>[];
+  final _flags = <int>[];
+
+  int part = -1;
+  int layer = 0;
+  int color = 0xFFFFFFFF;
+  Tex tex = Tex.solid;
+  bool doubleSided = false;
+  bool indoor = false;
+  bool ground = false;
+  bool emissive = false;
+
+  int get length => _color.length;
+
+  /// Runs [build] with the current state restored after.
+  void scoped(void Function() build) {
+    final saved = (
+      part,
+      layer,
+      color,
+      tex,
+      doubleSided,
+      indoor,
+      ground,
+      emissive,
+    );
+    build();
+    part = saved.$1;
+    layer = saved.$2;
+    color = saved.$3;
+    tex = saved.$4;
+    doubleSided = saved.$5;
+    indoor = saved.$6;
+    ground = saved.$7;
+    emissive = saved.$8;
+  }
+
+  (double, double) _atlas(double u, double v) {
+    final cell = tex.index;
+    final ox = (cell % atlasColumns) * atlasCell + 3.0;
+    final oy = (cell ~/ atlasColumns) * atlasCell + 3.0;
+    const span = atlasCell - 6.0;
+    return (ox + u.clamp(0.0, 1.0) * span, oy + v.clamp(0.0, 1.0) * span);
+  }
+
+  /// A triangle facing [normal], or the way its winding gives.
+  void tri(
+    V3 a,
+    V3 b,
+    V3 c, {
+    V3? normal,
+    (double, double) ua = (0, 0),
+    (double, double) ub = (1, 0),
+    (double, double) uc = (1, 1),
+  }) {
+    final n = (normal ?? (b - a).cross(c - a)).unit;
+    _pos.addAll([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]);
+    for (final (u, v) in [ua, ub, uc]) {
+      final (x, y) = _atlas(u, v);
+      _uv
+        ..add(x)
+        ..add(y);
+    }
+    _n.addAll([n.x, n.y, n.z]);
+    _color.add(color);
+    _part.add(part);
+    _layer.add(layer);
+    _flags.add(
+      (doubleSided ? TriFlag.doubleSided : 0) |
+          (indoor ? TriFlag.indoor : 0) |
+          (ground ? TriFlag.ground : 0) |
+          (emissive ? TriFlag.emissive : 0),
+    );
+  }
+
+  /// A quad a, b, c, d going round, with the texture's corners in order.
+  void quad(V3 a, V3 b, V3 c, V3 d, {V3? normal}) {
+    tri(a, b, c, normal: normal, ua: (0, 0), ub: (1, 0), uc: (1, 1));
+    tri(a, c, d, normal: normal, ua: (0, 0), ub: (1, 1), uc: (0, 1));
+  }
+
+  /// The parallelogram from [origin] along [u] and [v], cut into [nu] by
+  /// [nv] cells, each showing the whole texture once.
+  void grid(V3 origin, V3 u, V3 v, int nu, int nv, {V3? normal}) {
+    final du = u * (1 / nu), dv = v * (1 / nv);
+    final n = normal ?? u.cross(v);
+    for (var i = 0; i < nu; i++) {
+      for (var j = 0; j < nv; j++) {
+        final a = origin + du * i.toDouble() + dv * j.toDouble();
+        quad(a, a + du, a + du + dv, a + dv, normal: n);
+      }
+    }
+  }
+
+  /// Like [grid], with the cell count chosen so each cell is about [cell]
+  /// cubits across.
+  void panel(V3 origin, V3 u, V3 v, {double cell = 2, V3? normal}) => grid(
+    origin,
+    u,
+    v,
+    math.max(1, (u.length / cell).round()),
+    math.max(1, (v.length / cell).round()),
+    normal: normal,
+  );
+
+  /// The box at [c] with half-extent axes [ax], [ay], [az], its faces cut
+  /// into cells of about [cell] cubits. [open] leaves out faces: 'top',
+  /// 'bottom', '+x', '-x', '+z', '-z' (along the box's own axes).
+  void frameBox(
+    V3 c,
+    V3 ax,
+    V3 ay,
+    V3 az, {
+    double cell = 2.5,
+    Set<String> open = const {},
+  }) {
+    void face(String name, V3 centre, V3 a, V3 b, V3 n) {
+      if (open.contains(name)) return;
+      panel(centre - a - b, a * 2, b * 2, cell: cell, normal: n);
+    }
+
+    face('+x', c + ax, az, ay, ax);
+    face('-x', c - ax, ay, az, -ax);
+    face('top', c + ay, ax, az, ay);
+    face('bottom', c - ay, az, ax, -ay);
+    face('+z', c + az, ay, ax, az);
+    face('-z', c - az, ax, ay, -az);
+  }
+
+  /// The axis-aligned box from [min] to [max].
+  void box(V3 min, V3 max, {double cell = 2.5, Set<String> open = const {}}) {
+    final h = (max - min) * .5;
+    frameBox(
+      min + h,
+      V3(h.x, 0, 0),
+      V3(0, h.y, 0),
+      V3(0, 0, h.z),
+      cell: cell,
+      open: open,
+    );
+  }
+
+  /// A cylinder, or a cone's frustum with [r2], from [a] to [b].
+  void cylinder(
+    V3 a,
+    V3 b,
+    double r, {
+    double? r2,
+    int segments = 10,
+    bool caps = true,
+  }) {
+    final axis = (b - a).unit;
+    final p = axis.perpendicular, q = axis.cross(p);
+    final rb = r2 ?? r;
+    // Slope of the side, for the normals of a frustum.
+    final slope = (r - rb) / math.max((b - a).length, 1e-6);
+    V3 ring(V3 centre, double radius, int i) {
+      final t = i / segments * math.pi * 2;
+      return centre + (p * math.cos(t) + q * math.sin(t)) * radius;
+    }
+
+    for (var i = 0; i < segments; i++) {
+      final t = (i + .5) / segments * math.pi * 2;
+      final out = p * math.cos(t) + q * math.sin(t);
+      final n = (out + axis * slope).unit;
+      quad(
+        ring(a, r, i),
+        ring(a, r, i + 1),
+        ring(b, rb, i + 1),
+        ring(b, rb, i),
+        normal: n,
+      );
+      if (caps) {
+        if (r > 0) tri(a, ring(a, r, i + 1), ring(a, r, i), normal: -axis);
+        if (rb > 0) tri(b, ring(b, rb, i), ring(b, rb, i + 1), normal: axis);
+      }
+    }
+  }
+
+  void sphere(V3 c, double r, {int segments = 8, double squash = 1}) {
+    final rings = math.max(3, segments ~/ 2);
+    V3 at(int i, int j) {
+      final phi = math.pi * j / rings - math.pi / 2;
+      final th = math.pi * 2 * i / segments;
+      return V3(
+        math.cos(phi) * math.cos(th),
+        math.sin(phi) * squash,
+        math.cos(phi) * math.sin(th),
+      );
+    }
+
+    for (var i = 0; i < segments; i++) {
+      for (var j = 0; j < rings; j++) {
+        final a = at(i, j), b = at(i + 1, j);
+        final cc = at(i + 1, j + 1), d = at(i, j + 1);
+        final n = (a + b + cc + d).unit;
+        quad(c + a * r, c + b * r, c + cc * r, c + d * r, normal: n);
+      }
+    }
+  }
+
+  /// A rod along [points].
+  void tube(List<V3> points, double r, {int segments = 8}) {
+    for (var i = 0; i + 1 < points.length; i++) {
+      cylinder(points[i], points[i + 1], r, segments: segments, caps: false);
+    }
+    // Close the knees and ends.
+    for (final p in points) {
+      sphere(p, r, segments: segments ~/ 2 * 2);
+    }
+  }
+
+  /// A thin cord from [a] to [b], two crossed strips so it shows from any
+  /// side.
+  void cord(V3 a, V3 b, double w) {
+    scoped(() {
+      doubleSided = true;
+      tex = Tex.solid;
+      final d = (b - a).unit;
+      final p = d.perpendicular * (w / 2), q = d.cross(p).unit * (w / 2);
+      quad(a - p, a + p, b + p, b - p);
+      quad(a - q, a + q, b + q, b - q);
+    });
+  }
+
+  Mesh build() => Mesh._(
+    Float32List.fromList(_pos),
+    Float32List.fromList(_uv),
+    Float32List.fromList(_n),
+    Int32List.fromList(_color),
+    Int16List.fromList(_part),
+    Uint8List.fromList(_layer),
+    Uint8List.fromList(_flags),
+  );
+}
+
+/// Where the eye is and which way it looks.
+class Camera {
+  Camera({
+    this.position = const V3(80, 3.3, 0),
+    this.yaw = math.pi,
+    this.pitch = 0,
+    this.fovY = 68 * math.pi / 180,
+  });
+
+  V3 position;
+
+  /// Radians: 0 looks east, π/2 south.
+  double yaw;
+
+  /// Radians, up positive.
+  double pitch;
+  double fovY;
+
+  V3 get forward => V3(
+    math.cos(pitch) * math.cos(yaw),
+    math.sin(pitch),
+    math.cos(pitch) * math.sin(yaw),
+  );
+
+  /// Level, ignoring pitch: the way a walker steps.
+  V3 get heading => V3(math.cos(yaw), 0, math.sin(yaw));
+  V3 get right => forward.cross(V3.up).unit;
+
+  Camera copy() =>
+      Camera(position: position, yaw: yaw, pitch: pitch, fovY: fovY);
+
+  /// Looks from [eye] at [target].
+  static Camera looking(V3 eye, V3 target) {
+    final d = (target - eye).unit;
+    return Camera(
+      position: eye,
+      yaw: math.atan2(d.z, d.x),
+      pitch: math.asin(d.y.clamp(-1.0, 1.0)),
+    );
+  }
+
+  static double _angle(double a, double b, double t) {
+    var d = (b - a) % (math.pi * 2);
+    if (d > math.pi) d -= math.pi * 2;
+    return a + d * t;
+  }
+
+  static Camera between(Camera a, Camera b, double t) => Camera(
+    position: lerp3(a.position, b.position, t),
+    yaw: _angle(a.yaw, b.yaw, t),
+    pitch: a.pitch + (b.pitch - a.pitch) * t,
+    fovY: a.fovY + (b.fovY - a.fovY) * t,
+  );
+}
+
+/// How a frame is lit and what it leaves out.
+class RenderOptions {
+  const RenderOptions({
+    this.hiddenLayers = 0,
+    this.highlightPart,
+    this.lamp,
+    this.dark = false,
+    this.hideIndoor = false,
+    this.backdropLayers = 0,
+  });
+
+  /// A bit for each layer index left out.
+  final int hiddenLayers;
+  final int? highlightPart;
+
+  /// When the eye is inside the tent, the lampstand's flames: indoor
+  /// triangles are lit from here rather than by the sun.
+  final V3? lamp;
+  final bool dark;
+
+  /// Leave out the triangles flagged [TriFlag.indoor]: the eye is outside
+  /// a covered tent and cannot see them.
+  final bool hideIndoor;
+
+  /// Layers drawn behind everything but the ground, whatever their depth:
+  /// walls the eye is inside.
+  final int backdropLayers;
+}
+
+/// Draws a [Mesh] and remembers what it drew where, for picking.
+class SceneRenderer {
+  SceneRenderer(this.mesh)
+    : _cam = Float64List(mesh.length * 9),
+      _shade = Int32List(mesh.length),
+      _visible = Uint8List(mesh.length),
+      _maxOut = mesh.length * 2 {
+    _outPos = Float32List(_maxOut * 6);
+    _outUv = Float32List(_maxOut * 6);
+    _outColor = Int32List(_maxOut * 3);
+    _outPart = Int16List(_maxOut);
+    _keys = Float64List(_maxOut);
+    _sortedPos = Float32List(_maxOut * 6);
+    _sortedUv = Float32List(_maxOut * 6);
+    _sortedColor = Int32List(_maxOut * 3);
+    _sortedPart = Int16List(_maxOut);
+  }
+
+  final Mesh mesh;
+  final Float64List _cam;
+  final Int32List _shade;
+  final Uint8List _visible;
+  final int _maxOut;
+  late final Float32List _outPos, _outUv, _sortedPos, _sortedUv;
+  late final Int32List _outColor, _sortedColor;
+  late final Int16List _outPart, _sortedPart;
+  late final Float64List _keys;
+  int _drawn = 0;
+
+  static const near = 0.04;
+  static final _sun = const V3(.35, .85, .45).unit;
+  static const _highlight = 0xFFFFC940;
+
+  /// The part drawn frontmost at [p] in the last frame, or null.
+  int? pick(ui.Offset p) {
+    for (var i = _drawn - 1; i >= 0; i--) {
+      final o = i * 6;
+      if (_inside(
+        p.dx,
+        p.dy,
+        _sortedPos[o],
+        _sortedPos[o + 1],
+        _sortedPos[o + 2],
+        _sortedPos[o + 3],
+        _sortedPos[o + 4],
+        _sortedPos[o + 5],
+      )) {
+        final part = _sortedPart[i];
+        return part < 0 ? null : part;
+      }
+    }
+    return null;
+  }
+
+  static bool _inside(
+    double px,
+    double py,
+    double ax,
+    double ay,
+    double bx,
+    double by,
+    double cx,
+    double cy,
+  ) {
+    final d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+    final d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+    final d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    final neg = d1 < 0 || d2 < 0 || d3 < 0;
+    final pos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(neg && pos);
+  }
+
+  static int _mix(int c, int to, double t) {
+    int ch(int shift) {
+      final a = (c >> shift) & 0xFF, b = (to >> shift) & 0xFF;
+      return (a + (b - a) * t).round().clamp(0, 255);
+    }
+
+    return (c & 0xFF000000) | ch(16) << 16 | ch(8) << 8 | ch(0);
+  }
+
+  static int _scale(int c, double s) {
+    int ch(int shift) => (((c >> shift) & 0xFF) * s).round().clamp(0, 255);
+    return (c & 0xFF000000) | ch(16) << 16 | ch(8) << 8 | ch(0);
+  }
+
+  /// Draws the scene from [camera] into [size], the sky first.
+  void paint(
+    ui.Canvas canvas,
+    ui.Size size,
+    Camera camera, {
+    RenderOptions options = const RenderOptions(),
+    ui.Image? atlas,
+  }) {
+    final w = size.width, h = size.height;
+    final dark = options.dark;
+    final skyTop = dark ? 0xFF0B1426 : 0xFF6E9FD0;
+    final haze = dark ? 0xFF2A2C3A : 0xFFE9DFCB;
+    canvas.drawRect(
+      ui.Offset.zero & size,
+      ui.Paint()
+        ..shader = ui.Gradient.linear(ui.Offset.zero, ui.Offset(0, h), [
+          ui.Color(skyTop),
+          ui.Color(haze),
+        ]),
+    );
+
+    final f = camera.forward, r = camera.right, u = r.cross(f);
+    final eye = camera.position;
+    final focal = (h / 2) / math.tan(camera.fovY / 2);
+    final m = mesh, n = m.length;
+    final pos = m.positions, nor = m.normals;
+    final lamp = options.lamp;
+
+    // Camera space and shading, per triangle.
+    for (var t = 0; t < n; t++) {
+      _visible[t] = 0;
+      if (options.hiddenLayers & (1 << m.layers[t]) != 0) continue;
+      if (options.hideIndoor && m.flags[t] & TriFlag.indoor != 0) continue;
+      final o = t * 9;
+      var cx = 0.0, cy = 0.0, cz = 0.0;
+      var behind = 0;
+      for (var k = 0; k < 3; k++) {
+        final px = pos[o + k * 3] - eye.x;
+        final py = pos[o + k * 3 + 1] - eye.y;
+        final pz = pos[o + k * 3 + 2] - eye.z;
+        final x = px * r.x + py * r.y + pz * r.z;
+        final y = px * u.x + py * u.y + pz * u.z;
+        final z = px * f.x + py * f.y + pz * f.z;
+        _cam[o + k * 3] = x;
+        _cam[o + k * 3 + 1] = y;
+        _cam[o + k * 3 + 2] = z;
+        if (z < near) behind++;
+        cx += pos[o + k * 3];
+        cy += pos[o + k * 3 + 1];
+        cz += pos[o + k * 3 + 2];
+      }
+      if (behind == 3) continue;
+      cx /= 3;
+      cy /= 3;
+      cz /= 3;
+      var nx = nor[t * 3], ny = nor[t * 3 + 1], nz = nor[t * 3 + 2];
+      final tx = eye.x - cx, ty = eye.y - cy, tz = eye.z - cz;
+      final facing = nx * tx + ny * ty + nz * tz;
+      final flags = m.flags[t];
+      if (facing < 0) {
+        if (flags & TriFlag.doubleSided == 0) continue;
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+      }
+      // Off screen to the side: every corner beyond the same edge.
+      if (behind == 0) {
+        var left = 0, rightN = 0, top = 0, bottom = 0;
+        for (var k = 0; k < 3; k++) {
+          final x = _cam[o + k * 3], y = _cam[o + k * 3 + 1];
+          final z = _cam[o + k * 3 + 2];
+          final sx = x * focal / z, sy = y * focal / z;
+          if (sx < -w / 2) left++;
+          if (sx > w / 2) rightN++;
+          if (sy > h / 2) top++;
+          if (sy < -h / 2) bottom++;
+        }
+        if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
+      }
+      _visible[t] = 1;
+
+      double light;
+      if (flags & TriFlag.emissive != 0) {
+        light = 1.15;
+      } else if (lamp != null && flags & TriFlag.indoor != 0) {
+        final lx = lamp.x - cx, ly = lamp.y - cy, lz = lamp.z - cz;
+        final d2 = lx * lx + ly * ly + lz * lz;
+        final d = math.sqrt(d2);
+        final lambert = math.max(0.0, (nx * lx + ny * ly + nz * lz) / d);
+        light = .32 + 1.05 * (.35 + .65 * lambert) / (1 + d2 * .006);
+      } else {
+        final lambert = math.max(0.0, nx * _sun.x + ny * _sun.y + nz * _sun.z);
+        light = dark ? .28 + .35 * lambert : .52 + .58 * lambert;
+      }
+      var c = _scale(m.colors[t], light);
+      if (options.highlightPart != null &&
+          m.parts[t] == options.highlightPart) {
+        c = _mix(c, _highlight, .38);
+      }
+      final dist = math.sqrt(tx * tx + ty * ty + tz * tz);
+      final fog = ((dist - 90) / 500).clamp(0.0, .7);
+      if (fog > 0) c = _mix(c, haze, fog);
+      _shade[t] = c;
+    }
+
+    // Clip at the near plane, project, and key for sorting. The ground goes
+    // first, unsorted, being under everything.
+    var out = 0;
+    final cxs = List<double>.filled(4, 0), cys = List<double>.filled(4, 0);
+    final czs = List<double>.filled(4, 0);
+    final us = List<double>.filled(4, 0), vs = List<double>.filled(4, 0);
+    var groundCount = 0;
+    for (final groundPass in [true, false]) {
+      for (var t = 0; t < n; t++) {
+        if (_visible[t] == 0) continue;
+        final isGround = m.flags[t] & TriFlag.ground != 0;
+        if (isGround != groundPass) continue;
+        final o = t * 9, uo = t * 6;
+        // Sutherland–Hodgman against z = near.
+        var count = 0;
+        for (var k = 0; k < 3; k++) {
+          final k2 = (k + 1) % 3;
+          final az = _cam[o + k * 3 + 2], bz = _cam[o + k2 * 3 + 2];
+          final aIn = az >= near, bIn = bz >= near;
+          if (aIn) {
+            cxs[count] = _cam[o + k * 3];
+            cys[count] = _cam[o + k * 3 + 1];
+            czs[count] = az;
+            us[count] = m.uvs[uo + k * 2];
+            vs[count] = m.uvs[uo + k * 2 + 1];
+            count++;
+          }
+          if (aIn != bIn) {
+            final s = (near - az) / (bz - az);
+            cxs[count] =
+                _cam[o + k * 3] + (_cam[o + k2 * 3] - _cam[o + k * 3]) * s;
+            cys[count] =
+                _cam[o + k * 3 + 1] +
+                (_cam[o + k2 * 3 + 1] - _cam[o + k * 3 + 1]) * s;
+            czs[count] = near;
+            us[count] =
+                m.uvs[uo + k * 2] +
+                (m.uvs[uo + k2 * 2] - m.uvs[uo + k * 2]) * s;
+            vs[count] =
+                m.uvs[uo + k * 2 + 1] +
+                (m.uvs[uo + k2 * 2 + 1] - m.uvs[uo + k * 2 + 1]) * s;
+            count++;
+          }
+        }
+        if (count < 3) continue;
+        final depth = (_cam[o + 2] + _cam[o + 5] + _cam[o + 8]) / 3;
+        for (var fan = 1; fan + 1 < count; fan++) {
+          if (out >= _maxOut) break;
+          for (var k = 0; k < 3; k++) {
+            final i = k == 0 ? 0 : fan + k - 1;
+            _outPos[out * 6 + k * 2] = w / 2 + cxs[i] * focal / czs[i];
+            _outPos[out * 6 + k * 2 + 1] = h / 2 - cys[i] * focal / czs[i];
+            _outUv[out * 6 + k * 2] = us[i];
+            _outUv[out * 6 + k * 2 + 1] = vs[i];
+            _outColor[out * 3 + k] = _shade[t];
+          }
+          _outPart[out] = m.parts[t];
+          if (groundPass) {
+            _keys[out] = out.toDouble();
+            groundCount++;
+          } else {
+            // Far first: a larger key sorts later, so key on nearness.
+            // A backdrop keys below everything else.
+            final backdrop = options.backdropLayers & (1 << m.layers[t]) != 0;
+            final near = math.min(depth, 1500.0) * 64;
+            final q = ((backdrop ? 9e5 : 1e6) - near).floorToDouble();
+            _keys[out] = q * 1048576 + out;
+          }
+          out++;
+        }
+      }
+    }
+
+    // Sort the rest far to near.
+    final rest = Float64List.sublistView(_keys, groundCount, out)..sort();
+    for (var i = 0; i < out; i++) {
+      final src = i < groundCount
+          ? i
+          : (rest[i - groundCount] % 1048576).toInt();
+      for (var k = 0; k < 6; k++) {
+        _sortedPos[i * 6 + k] = _outPos[src * 6 + k];
+        _sortedUv[i * 6 + k] = _outUv[src * 6 + k];
+      }
+      for (var k = 0; k < 3; k++) {
+        _sortedColor[i * 3 + k] = _outColor[src * 3 + k];
+      }
+      _sortedPart[i] = _outPart[src];
+    }
+    _drawn = out;
+    if (out == 0) return;
+
+    final vertices = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.sublistView(_sortedPos, 0, out * 6),
+      textureCoordinates: atlas == null
+          ? null
+          : Float32List.sublistView(_sortedUv, 0, out * 6),
+      colors: Int32List.sublistView(_sortedColor, 0, out * 3),
+    );
+    final paint = ui.Paint()..color = const ui.Color(0xFFFFFFFF);
+    if (atlas != null) {
+      paint.shader = ui.ImageShader(
+        atlas,
+        ui.TileMode.clamp,
+        ui.TileMode.clamp,
+        Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+        filterQuality: ui.FilterQuality.medium,
+      );
+    }
+    canvas.drawVertices(vertices, ui.BlendMode.modulate, paint);
+    vertices.dispose();
+  }
+
+  /// How many triangles the last frame drew.
+  int get drawn => _drawn;
+}

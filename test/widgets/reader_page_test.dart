@@ -1396,7 +1396,7 @@ void main() {
     tester,
   ) async {
     // Wide enough for four tiles and every workspace action beside the tabs.
-    tester.view.physicalSize = const Size(1600, 800);
+    tester.view.physicalSize = const Size(1700, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

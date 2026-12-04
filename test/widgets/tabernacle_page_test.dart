@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/tabernacle/tabernacle_model.dart';
+import 'package:haqor/src/widgets/tabernacle_page.dart';
+
+void main() {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    void Function(int, int, int)? navigate,
+    Size size = const Size(1200, 800),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () => TabernaclePage.open(
+                  context,
+                  useEnglishBookNames: true,
+                  onNavigateToPassage: navigate,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    // The scene keeps a ticker, so pump rather than settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('opens on the court with its parts and verses', (tester) async {
+    await pumpPage(tester);
+    expect(find.text('The mishkan'), findsOneWidget);
+    expect(
+      find.text('1/${tabernacleStations.length} The court'),
+      findsOneWidget,
+    );
+    expect(find.text('חֲצַר הַמִּשְׁכָּן'), findsOneWidget);
+    expect(find.text('Exodus 27:9–19'), findsOneWidget);
+  });
+
+  testWidgets('next walks on to the gate, and a verse opens the reader', (
+    tester,
+  ) async {
+    final opened = <(int, int, int)>[];
+    await pumpPage(tester, navigate: (b, c, v) => opened.add((b, c, v)));
+    await tester.tap(find.byKey(const Key('tabernacle-next')));
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(
+      find.text('2/${tabernacleStations.length} The gate'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Exodus 27:13–16'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opened, [(1, 27, 13)]);
+    expect(find.byType(TabernaclePage), findsNothing);
+  });
+
+  testWidgets('the layers menu hides and shows a covering', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('tabernacle-layers')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Goats’ hair roof'), findsNothing);
+    final item = find.widgetWithText(
+      CheckedPopupMenuItem<TabernacleLayer>,
+      'Tachash skins',
+    );
+    expect(
+      tester.widget<CheckedPopupMenuItem<TabernacleLayer>>(item).checked,
+      isTrue,
+    );
+    await tester.tap(item);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('tabernacle-layers')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widget<CheckedPopupMenuItem<TabernacleLayer>>(
+            find.widgetWithText(
+              CheckedPopupMenuItem<TabernacleLayer>,
+              'Tachash skins',
+            ),
+          )
+          .checked,
+      isFalse,
+    );
+  });
+
+  testWidgets('a narrow screen puts the reading under the view', (
+    tester,
+  ) async {
+    await pumpPage(tester, size: const Size(400, 800));
+    final view = tester.getRect(find.byKey(const Key('tabernacle-view')));
+    final panel = tester.getRect(find.byKey(const Key('tabernacle-panel')));
+    expect(panel.top, greaterThanOrEqualTo(view.bottom));
+  });
+}

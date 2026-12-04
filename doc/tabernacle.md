@@ -1,0 +1,101 @@
+# The tabernacle walkthrough
+
+**The tabernacle** in the reader's menu opens a 3D walk through the mishkan
+and its court (`lib/src/widgets/tabernacle_page.dart`). A guided way goes
+from the gate to the ark, with free walking at any point:
+
+- **Look:** drag.
+- **Walk:** W A S D, the on-screen stick, or the mouse wheel.
+- **Turn:** the arrow keys, or Q and E.
+- **Rise and descend:** R and F, or the round buttons.
+- **Go faster:** hold Shift.
+
+Tapping any part shows what the text says of it, what the text leaves open
+and its verses; a verse opens the reader.
+
+## How it is drawn
+
+`lib/src/tabernacle/scene.dart` is a small renderer in plain Dart over
+`dart:ui`. The mesh, about 34,000 triangles, is built once. Each frame it is
+transformed, clipped at the near plane, sorted far to near (the painter's
+algorithm) and drawn in a single `Canvas.drawVertices`. There is no GPU API
+or new dependency, so it runs the same on Android, desktop and the web build.
+Textures come from one atlas painted at run time (`textures.dart`): the woven
+cherubim, the embroidered screens, the goats' hair weave, the skins and the
+sand.
+
+The painter's algorithm cannot order near-flat layers that lie close
+together, such as the four coverings. `tabernacleView` therefore leaves out
+whatever the eye cannot see:
+
+- Inside the tent, the coverings outside the linen are left out, and the
+  linen is drawn behind everything else.
+- Outside a tent covered with goats' hair, its inside is left out.
+- Where the skins cover the roof, the goats' hair roof is left out.
+
+The layers menu lifts coverings away by hand. The stations for the
+coverings, and the one for the frames, lift them for you.
+
+## Measures and readings
+
+Everything is in cubits, from Exodus 25–27 and 35–40. A cubit is drawn as a
+royal cubit of about 52.5 cm, which matters only for the eye height.
+
+Where the text leaves room, the model takes these readings. Each is also
+shown on the part in the app.
+
+- **Frames, not boards.** Each קֶרֶשׁ has two hands (יָדוֹת) joined one to
+  another (מְשֻׁלָּבֹת, 26:17), each standing in its own socket (26:19). They
+  are drawn as two gilded uprights joined by rungs.
+    - Solid boards even a quarter cubit thick come to about 20 tonnes for
+      the 48. With the 100 talents of silver sockets (38:27), about 3.4
+      tonnes, that is far beyond the four wagons Merari was given (Numbers
+      7:8).
+    - The number of rungs and the corner frames' form (26:24) are not
+      given.
+- **The linen over the frames.** The linen curtains are "the mishkan" (26:1,
+  6), and the goats' hair is a "tent over the mishkan" (26:7). Laid over a
+  frame ten cubits wide:
+    - The 28-cubit width falls nine cubits down each side, to a cubit from
+      the ground. The goats' hair, longer by a cubit on each side, covers
+      that cubit (26:13).
+    - The 40-cubit length covers the 30-cubit roof and falls ten cubits
+      down the back.
+    - The gold clasps come 20 cubits in. The veil hangs under them (26:33),
+      which makes the holy place 20 × 10 × 10 and the most holy place a
+      cube of 10.
+    - The cherubim are seen from inside, through the open frames.
+- **The goats' hair.** The sixth curtain is doubled two cubits down over the
+  front (26:9). The six-curtain set then reaches 20 cubits in, to the bronze
+  clasps, and the five-curtain set covers the last ten and falls ten down the
+  back: 42 cubits of its 44.
+- **The skins.** The rams' skins dyed red and the tachash skins (26:14) have
+  no measures, so they are drawn over the roof only.
+- **Placement.** The text does not say where things stand, so these are the
+  model's choices:
+    - The tent is in the western half of the court, with the ark at the
+      middle of the western square.
+    - The altar is in the middle of the eastern square, and the laver
+      halfway between it and the door (30:18; 40:7).
+    - The table stands north and the lampstand south (26:35). The incense
+      altar stands before the veil (30:6).
+- **The ark's poles** run east to west, their ends seen from the holy place
+  (1 Kings 8:8).
+- **The bronze altar's grating** is drawn on the outside, from the ground to
+  the ledge, because the poles go through its rings (27:4–7; 38:5–7).
+- **Not given at all**, and drawn as simply as possible:
+    - the court pillars' thickness, and whether "bronze" in 27:10 covers
+      them (drawn as wood);
+    - the fillets (drawn as rods);
+    - the lampstand's height and the shape of its branches (drawn as arcs);
+    - the laver's size;
+    - the cherubim's form (drawn as kneeling winged figures).
+- **Sockets** are drawn at the volume of a talent of silver: 3,000 shekels
+  (38:25–26), taking a shekel as about 11.4 g, a figure the text does not
+  give.
+
+The counts of the text are checked in `test/tabernacle_test.dart`:
+
+- 60 court pillars, 20 + 20 + 10 + 3 + 4 + 3;
+- 48 frames;
+- 100 silver sockets.
