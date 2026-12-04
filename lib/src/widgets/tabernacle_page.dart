@@ -79,6 +79,9 @@ class _TabernaclePageState extends State<TabernaclePage>
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
 
+  /// How long movement has been held, in seconds: walking gathers pace.
+  double _heldFor = 0;
+
   /// Keys held through the on-screen buttons; the keyboard's own are read
   /// from [HardwareKeyboard] each frame, so a key let go while focus was
   /// elsewhere cannot stick.
@@ -170,8 +173,9 @@ class _TabernaclePageState extends State<TabernaclePage>
     strafe += _stick.dx;
     if (forward != 0 || strafe != 0 || turn != 0 || rise != 0) {
       _cancelFlight();
+      _heldFor += dt;
       final fast = HardwareKeyboard.instance.isShiftPressed ? 3.0 : 1.0;
-      final speed = 7.0 * fast * dt;
+      final speed = _walkSpeed() * fast * dt;
       _camera.yaw += turn * 1.6 * dt;
       _move(
         _camera.heading * (forward * speed) +
@@ -179,8 +183,19 @@ class _TabernaclePageState extends State<TabernaclePage>
             V3.up * (rise * speed),
       );
       moved = true;
+    } else {
+      _heldFor = 0;
     }
     if (moved) _redraw();
+  }
+
+  /// Cubits a second: brisker the higher the eye, so the camp can be
+  /// crossed from above, and up to three times as fast after two seconds'
+  /// holding.
+  double _walkSpeed() {
+    final height = _camera.position.y;
+    final gather = 1 + 2 * (_heldFor / 2).clamp(0.0, 1.0);
+    return 8 * (1 + height / 8) * gather;
   }
 
   void _cancelFlight() {
@@ -239,7 +254,7 @@ class _TabernaclePageState extends State<TabernaclePage>
   void _scroll(PointerSignalEvent e) {
     if (e is PointerScrollEvent) {
       _cancelFlight();
-      _move(_camera.forward * (-e.scrollDelta.dy * .03));
+      _move(_camera.forward * (-e.scrollDelta.dy * _walkSpeed() * .004));
       _redraw();
     }
   }
