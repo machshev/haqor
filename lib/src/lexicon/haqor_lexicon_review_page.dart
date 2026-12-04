@@ -940,6 +940,10 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       showSignOff: true,
       onNavigateToPassage: navigate,
       onOpenName: (name) => _openName(name, navigate),
+      currentName: (name) => review.entries.firstWhere(
+        (e) => e.isName && e.id == name.id,
+        orElse: () => name,
+      ),
       onOpenRoot: entry.isName && nameFrom != null
           ? () => unawaited(_select(nameFrom))
           : null,

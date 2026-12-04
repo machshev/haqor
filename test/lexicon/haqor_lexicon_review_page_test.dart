@@ -697,6 +697,15 @@ void main() {
     await tester.tap(_listed('changed'));
     await tester.pumpAndSettle();
 
+    // Each name carries its sign-off mark, as the review list does.
+    Icon mark() => tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('haqor-name-sign-off-shifrah')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(mark().icon, Icons.radio_button_unchecked);
+
     await tester.tap(find.byKey(const ValueKey('haqor-name-row-shifrah')));
     await tester.pumpAndSettle();
     expect(find.text('Lexicon: shifrah'), findsOneWidget);
@@ -705,6 +714,7 @@ void main() {
     expect(store.saved['shifrah']!['status'], 'reviewed');
     // Signing off a name opened from its root goes back to the root.
     expect(find.text('Lexicon: changed'), findsOneWidget);
+    expect(mark().icon, Icons.verified);
   });
 
   testWidgets('a refused sign-off leaves the entry as it was', (tester) async {

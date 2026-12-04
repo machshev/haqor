@@ -221,6 +221,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.onOpenRoot,
     this.onOpenRootEntry,
     this.onOpenName,
+    this.currentName,
   });
 
   final LexiconEntryDraft entry;
@@ -269,6 +270,10 @@ class HaqorLexiconEntryView extends StatefulWidget {
   /// selects the name's own entry, to review it in full. When null, the name
   /// opens on a page of its own.
   final ValueChanged<LexiconEntryDraft>? onOpenName;
+
+  /// For a root entry, the latest copy of one of its names: the review page
+  /// gives its own, so a name signed off there is marked so on its root.
+  final LexiconEntryDraft Function(LexiconEntryDraft name)? currentName;
 
   @override
   State<HaqorLexiconEntryView> createState() => _HaqorLexiconEntryViewState();
@@ -697,7 +702,11 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
             onOpen: () => _openName(widget.entry.names.first),
             children: [
               for (final name in widget.entry.names)
-                _NameRow(name: name, onTap: () => _openName(name)),
+                _NameRow(
+                  name: widget.currentName?.call(name) ?? name,
+                  showSignOff: widget.showSignOff,
+                  onTap: () => _openName(name),
+                ),
             ],
           ),
         if (doctrine.isNotEmpty)
@@ -2689,10 +2698,18 @@ class _NameEntryBody extends StatelessWidget {
 
 /// A name formed from the root, in a root entry's overview.
 class _NameRow extends StatelessWidget {
-  const _NameRow({required this.name, required this.onTap});
+  const _NameRow({
+    required this.name,
+    required this.onTap,
+    this.showSignOff = false,
+  });
 
   final LexiconEntryDraft name;
   final VoidCallback onTap;
+
+  /// Mark where the name stands in review, as the review list does, to keep
+  /// track of which of a root's names are signed off.
+  final bool showSignOff;
 
   @override
   Widget build(BuildContext context) {
@@ -2732,6 +2749,13 @@ class _NameRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (showSignOff) ...[
+              const SizedBox(width: 6),
+              LexiconSignOffIcon(
+                key: ValueKey('haqor-name-sign-off-${name.id}'),
+                entry: name,
+              ),
+            ],
             Icon(
               Icons.chevron_right,
               size: 18,
