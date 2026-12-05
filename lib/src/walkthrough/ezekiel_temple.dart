@@ -1199,6 +1199,7 @@ class EzekielTempleModel extends WalkModel {
       fogStart: far ? 800 : 150,
       fogRange: far ? 160000 : 2400,
       fogMost: far ? .5 : .65,
+      landHides: shown(EzekielLayer.ground),
     );
   }
 

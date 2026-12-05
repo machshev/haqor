@@ -1428,12 +1428,16 @@ class SceneRenderer {
   /// 1 when the land hides the point at camera ([x], [y], [z]), else 0:
   /// it lies farther than the land drawn where it falls, with a little
   /// leeway for what stands on the land or follows it, or is set a little
-  /// into it.
+  /// into it. A point beyond the frame's edge is judged by the land at
+  /// the edge, so that a triangle reaching past it is not drawn whole
+  /// over the land for the sake of a corner no one sees.
   int _hiddenAt(double x, double y, double z) {
     if (z < near) return 0;
-    final i = (_landHalfW + x * _landFocal / z).floor();
-    final j = (_landHalfH - y * _landFocal / z).floor();
-    if (i < 0 || j < 0 || i >= _landW || j >= _landH) return 0;
+    final sx = _landHalfW + x * _landFocal / z;
+    final sy = _landHalfH - y * _landFocal / z;
+    if (!sx.isFinite || !sy.isFinite) return 0;
+    final i = sx.floor().clamp(0, _landW - 1);
+    final j = sy.floor().clamp(0, _landH - 1);
     final land = _landDepth[j * _landW + i];
     return land > 0 && z > 1.02 / land + 1.5 ? 1 : 0;
   }
