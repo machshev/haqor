@@ -194,6 +194,77 @@ class Mesh {
     return out;
   }
 
+  /// The same triangles, each cut in two across its longest edge till no
+  /// edge is longer than [maxEdge]: seen near and turned, a long piece
+  /// (a wing, a slab's face) sorted by its middle alone would flick in front
+  /// of what it passes and behind it again.
+  Mesh refined(double maxEdge) {
+    final max2 = maxEdge * maxEdge;
+    final pos = <double>[], uv = <double>[];
+    final from = <int>[];
+    // A triangle being cut: its corners and their texture places.
+    final stack = <List<double>>[];
+    for (var t = 0; t < length; t++) {
+      stack.add([
+        for (var k = 0; k < 3; k++) ...[
+          positions[t * 9 + k * 3],
+          positions[t * 9 + k * 3 + 1],
+          positions[t * 9 + k * 3 + 2],
+          uvs[t * 6 + k * 2],
+          uvs[t * 6 + k * 2 + 1],
+        ],
+      ]);
+      while (stack.isNotEmpty) {
+        final c = stack.removeLast();
+        double len2(int a, int b) {
+          final dx = c[a * 5] - c[b * 5];
+          final dy = c[a * 5 + 1] - c[b * 5 + 1];
+          final dz = c[a * 5 + 2] - c[b * 5 + 2];
+          return dx * dx + dy * dy + dz * dz;
+        }
+
+        final e0 = len2(0, 1), e1 = len2(1, 2), e2 = len2(2, 0);
+        final longest = e0 >= e1 && e0 >= e2 ? 0 : (e1 >= e2 ? 1 : 2);
+        if (math.max(e0, math.max(e1, e2)) <= max2) {
+          for (var k = 0; k < 3; k++) {
+            pos.addAll([c[k * 5], c[k * 5 + 1], c[k * 5 + 2]]);
+            uv.addAll([c[k * 5 + 3], c[k * 5 + 4]]);
+          }
+          from.add(t);
+          continue;
+        }
+        // Corners a, b across the longest edge, o opposite; m between a, b.
+        final a = longest, b = (longest + 1) % 3, o = (longest + 2) % 3;
+        List<double> corner(int i) => c.sublist(i * 5, i * 5 + 5);
+        final m = [
+          for (var k = 0; k < 5; k++) (c[a * 5 + k] + c[b * 5 + k]) / 2,
+        ];
+        // Both halves keep the winding of the whole.
+        stack
+          ..add([...corner(a), ...m, ...corner(o)])
+          ..add([...m, ...corner(b), ...corner(o)]);
+      }
+    }
+    final n = from.length;
+    final out = Mesh._(
+      Float32List.fromList(pos),
+      Float32List.fromList(uv),
+      Float32List(n * 3),
+      Int32List(n),
+      Int16List(n),
+      Uint8List(n),
+      Uint8List(n),
+    );
+    for (final (i, t) in from.indexed) {
+      out.normals.setRange(i * 3, i * 3 + 3, normals, t * 3);
+      out.colors[i] = colors[t];
+      out.parts[i] = parts[t];
+      out.layers[i] = layers[t];
+      out.flags[i] = flags[t];
+    }
+    return out;
+  }
+
   /// The least and greatest corner of a box about every triangle, or null
   /// for an empty mesh.
   (V3, V3)? get bounds {

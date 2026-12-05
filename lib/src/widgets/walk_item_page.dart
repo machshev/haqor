@@ -37,9 +37,22 @@ class WalkItemScene {
           for (final id in model.itemParts(part))
             if (model.parts.any((p) => p.id == id)) model.partIndex(id),
         };
-        return WalkItemScene._(model, part, parts, model.mesh.subset(parts));
+        final mesh = model.mesh.subset(parts);
+        final b = mesh.bounds;
+        // Cut fine for its size, so turned near the eye each piece sorts
+        // against what is by it.
+        final size = b == null ? 1.0 : (b.$2 - b.$1).length;
+        return WalkItemScene._(
+          model,
+          part,
+          parts,
+          mesh.refined(math.max(size / itemPieces, .02)),
+        );
       }();
   static final _scenes = <String, WalkItemScene>{};
+
+  /// How many of its longest pieces would reach across it.
+  static const itemPieces = 24;
 
   final WalkModel model;
   final String part;
