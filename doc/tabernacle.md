@@ -179,12 +179,15 @@ gives no place on a map, so the identification is labelled as not stated.
   by `tool/build-sinai-land.sh` into `sinai_land_data.dart`: a raster every
   100 cubits (52.5 m) over about 15 km each way, each point the mean of the
   ground about it. The tiles are cached with the journey trails'.
-- The camp stands at 28.5887 N, 35.3877 E, about 1,503 m: the flattest open
-  ground of the plain east of Maqla (some 13 m of relief over 460 m), about
-  a kilometre north-west of the rock with cattle carved on it that
-  proponents take for the altar of the calf (Exodus 32:5). Maqla's summit is
-  about 5.2 km west (2,392 m); al-Lawz, the range's highest (2,533 m), about
-  11 km north-west. From the plain the nearer foothills hide all but Maqla's
+- The camp stands about the rock with cattle carved on it that proponents
+  take for the altar of the calf (Exodus 32:5; 28.58147 N, 35.39611 E). The
+  ground right at the rock varies some 28 m over 215 m, so the camp's middle
+  is the flattest ground within half a kilometre of it (13 m of relief), at
+  28.58038 N, 35.39392 E, about 1,522 m, some 250 m south-west: the rock
+  lies at the camp's north-east edge, drawn as a heap of boulders (part
+  `calfRock`, station "The rock by the camp"; form not measured, carvings
+  not drawn). Maqla's summit is about 6 km west (2,392 m); al-Lawz, the
+  range's highest (2,533 m), about 12 km north-west. From the plain the nearer foothills hide all but Maqla's
   dark top, as the ground has it.
 - The ground is held level over the sand square (400 cubits each way about
   the court) and eased into the land over the next 600 cubits.
@@ -192,6 +195,10 @@ gives no place on a map, so the identification is labelled as not stated.
   distance from the camp allow, kept within twice their neighbours' size and
   fanned to their corners, so no seams open. `floorAt` walks the same
   triangles (checked in `test/walk_models_test.dart`). About 40k triangles.
+- Near the camp the land's triangles are cut in their own plane into
+  smaller ones, so the sand's grain matches the sand square's and no edge
+  shows; the land's texture coordinates are inset from the tile's edge, as
+  the atlas neighbours bled in as red specks at glancing angles.
 - Maqla's cap is drawn dark (hornfels over granite), the slopes reddish
   granite, the plain sand. Large far squares are drawn untextured in the
   texture's colour, as the texture's grains would show there as specks.

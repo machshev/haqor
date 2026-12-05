@@ -21,10 +21,11 @@ import 'dart:typed_data';
 
 import 'build_trails.dart' show Heights, pixelX, pixelY;
 
-/// The camp's middle: the flattest open ground of the plain east of Jabal
-/// Maqla, about a kilometre north-west of the rock some call Aaron's altar
-/// (Exodus 32:5).
-const campLat = 28.5887, campLon = 35.3877;
+/// The camp's middle: beside the rock some call Aaron's altar (Exodus 32:5),
+/// on the plain east of Jabal Maqla; the flattest ground within half a
+/// kilometre of it, some 250 m south-west of it, the rock at the camp's
+/// north-east edge.
+const campLat = 28.58038, campLon = 35.39392;
 
 /// A royal cubit in metres, as the walkthroughs draw.
 const cubit = .525;

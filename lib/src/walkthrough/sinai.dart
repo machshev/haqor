@@ -60,6 +60,7 @@ class SinaiLand {
   /// metres above the sea.
   static final maqla = sinaiPlaces['maqla']!;
   static final lawz = sinaiPlaces['lawz']!;
+  static final altar = sinaiPlaces['altar']!;
 
   static double _x(int i) => sinaiOrigin + i * sinaiStep;
 
@@ -324,6 +325,25 @@ class SinaiLand {
   /// The metres above the sea of [y] cubits above the camp.
   static double metres(double y) => sinaiLevel + y * cubitMetres;
 
+  /// The rock some call the altar of the calf: a heap of granite boulders
+  /// at its place, in no measured form.
+  void rock(MeshBuilder b) {
+    final rnd = math.Random(5);
+    final (ax, az, _) = altar;
+    b
+      ..tex = Tex.rock
+      ..color = 0xFFC08E6C;
+    for (var k = 0; k < 14; k++) {
+      final a = rnd.nextDouble() * math.pi * 2;
+      final d = k < 4 ? rnd.nextDouble() * 3 : 3 + rnd.nextDouble() * 7;
+      final x = ax + math.cos(a) * d, z = az + math.sin(a) * d;
+      final r = k < 4 ? 4 + rnd.nextDouble() * 2 : 2 + rnd.nextDouble() * 2.5;
+      // The first few heaped on top of the rest.
+      final y = surface(x, z) + (k < 4 ? r * 1.1 : r * .45);
+      b.sphere(V3(x, y, z), r, segments: 7, squash: .7);
+    }
+  }
+
   /// Triangles the land is drawn with, the sand apart.
   int get triangleCount {
     var n = 0;
@@ -393,7 +413,9 @@ class SinaiLand {
           shade > 1 ? 0xFFFFFFFF : 0xFF000000,
           (shade - 1).abs(),
         );
-        final flat = steep < .02 && c.y < 200;
+        // Sand on the level, and wherever the camp's ground is eased into the
+        // land, so the sand square has no edge.
+        final flat = (steep < .02 && c.y < 200) || hold(c.x, c.z) > .2;
         b
           ..color = size > 2 ? _times(color, 0xFFCDB894) : color
           // Large squares lie far off, where a texture's grains would show
@@ -408,7 +430,17 @@ class SinaiLand {
               : (c.y > 250 || steep > .12)
               ? range
               : plain;
-        b.tri(p, q, r, normal: nrm, ua: (0, 0), ub: (1, 0), uc: (1, 1));
+        // Inset from the tile's edge, so its neighbours in the atlas do not
+        // bleed in at a glancing angle.
+        b.tri(
+          p,
+          q,
+          r,
+          normal: nrm,
+          ua: (.04, .04),
+          ub: (.96, .04),
+          uc: (.96, .96),
+        );
       }
 
       for (var q = 0; q < _squares.length ~/ 3; q++) {
@@ -420,14 +452,33 @@ class SinaiLand {
           continue;
         }
         final t = _triangles(q);
+        final s = _squares[q * 3 + 2];
+        // About the camp, each triangle cut in its own plane into smaller
+        // ones, so the sand's grain is the size the sand square's is and
+        // shows no edge between them; the ground is the same.
+        final x = _x(_squares[q * 3]), z = _x(_squares[q * 3 + 1]);
+        final cut = s <= 2 && math.max(x.abs(), z.abs()) < sand + blend
+            ? 4 * s
+            : 1;
         for (var k = 0; k < t.length; k += 3) {
-          face(
-            _v(t[k].$1, t[k].$2),
-            _v(t[k + 1].$1, t[k + 1].$2),
-            _v(t[k + 2].$1, t[k + 2].$2),
-            q * 8 + k,
-            _squares[q * 3 + 2],
-          );
+          final a = _v(t[k].$1, t[k].$2);
+          final ab = _v(t[k + 1].$1, t[k + 1].$2) - a;
+          final ac = _v(t[k + 2].$1, t[k + 2].$2) - a;
+          V3 at(int u, int v) => a + ab * (u / cut) + ac * (v / cut);
+          for (var u = 0; u < cut; u++) {
+            for (var v = 0; u + v < cut; v++) {
+              face(at(u, v), at(u + 1, v), at(u, v + 1), q * 8 + k, s);
+              if (u + v + 1 < cut) {
+                face(
+                  at(u + 1, v),
+                  at(u + 1, v + 1),
+                  at(u, v + 1),
+                  q * 8 + k,
+                  s,
+                );
+              }
+            }
+          }
         }
       }
     });
@@ -472,8 +523,8 @@ const sinaiParts = <WalkPart>[
         'north-west Arabia (old Midian, Exodus 2:15; 3:1), for the mount. '
         'Its cap is dark hornfels over lighter granite; whether that is '
         'the mark of the fire is not stated. The ground is drawn from '
-        'satellite heights, smoothed: the summit about 2,390 m, some 5 km '
-        'west of the camp and 890 m above it.',
+        'satellite heights, smoothed: the summit about 2,390 m, some 6 km '
+        'west of the camp and 870 m above it.',
     sources: [
       'SRTM heights, through the Terrain Tiles (public domain)',
       'Jabal Maqla’s geology: the cap dark hornfels from volcanic rock, '
@@ -502,7 +553,7 @@ const sinaiParts = <WalkPart>[
     notStated:
         'Whether Horeb names the whole range and Sinai one peak of it, or '
         'both the one mount, is not stated. Here the range is Horeb. Jabal '
-        'al-Lawz, its highest summit, about 2,530 m, stands some 11 km '
+        'al-Lawz, its highest summit, about 2,530 m, stands some 12 km '
         'north-west of the camp. Drawn from satellite heights, smoothed.',
     sources: ['SRTM heights, through the Terrain Tiles (public domain)'],
   ),
@@ -529,14 +580,39 @@ const sinaiParts = <WalkPart>[
     ],
     seeAlso: [ScripturePassage(_ex, 32, 5), ScripturePassage(_num, 9, 1)],
     notStated:
-        'Where on the plain the camp stood is not stated. It is set on the '
-        'flattest open ground east of Maqla, about 1,500 m above the sea, '
-        'about a kilometre north-west of a rock with cattle carved on it '
-        'that proponents take for the altar of the calf (Exodus 32:5). The '
+        'Where on the plain the camp stood is not stated. It is set about '
+        'the rock that proponents take for the altar of the calf, on the '
+        'flattest ground within half a kilometre of it, about 1,520 m above '
+        'the sea, the rock at the camp’s north-east edge. The '
         'ground is held level under the camp and eased into the land '
         'beyond. The camp is drawn at the tabernacle model’s scale, a tent '
         'for every 500 men, not the ground the whole host would cover.',
     sources: ['SRTM heights, through the Terrain Tiles (public domain)'],
+  ),
+  WalkPart(
+    id: 'calfRock',
+    name: 'The rock some call the altar of the calf',
+    hebrew: 'מִזְבֵּחַ',
+    transliteration: 'mizbeaḥ',
+    text:
+        'While Moses was in the mount, Aaron made a molten calf, "and when '
+        'Aaron saw it, he built an altar before it" (Exodus 32:4–5); the '
+        'people offered burnt offerings, sat down to eat and to drink, and '
+        'rose up to play (32:6). Moses came down, cast the tables out of his '
+        'hands "and brake them beneath the mount", burnt the calf, ground it '
+        'to powder and strawed it upon the water (32:19–20).',
+    passages: [
+      ScripturePassage(_ex, 32, 4, 6),
+      ScripturePassage(_ex, 32, 19, 20),
+    ],
+    seeAlso: [ScripturePassage(_deut, 9, 21)],
+    notStated:
+        'Whether this rock is that altar is not stated. It is a heap of '
+        'boulders on the plain, about 1,530 m above the sea, with cattle '
+        'carved on it, which proponents of Jabal al-Lawz take for Aaron’s '
+        'altar. It is drawn as a heap of boulders at its place; its size '
+        'and form are not measured here, and the carvings are not drawn.',
+    sources: ['Its place, 28.58147 N 35.39611 E, as proponents give it'],
   ),
 ];
 
@@ -584,6 +660,16 @@ final sinaiStations = <WalkStation>[
         '"Yahweh our God made a covenant with us in Horeb" (Deuteronomy '
         '5:2). Jabal al-Lawz, the range’s highest summit, to the north-west.',
   ),
+  WalkStation(
+    title: 'The rock by the camp',
+    parts: ['calfRock'],
+    eye: _over(SinaiLand.altar.$1 + 60, SinaiLand.altar.$2 - 70, 30),
+    target: V3(0, 0, 0),
+    intro:
+        '"And when Aaron saw it, he built an altar before it" (Exodus '
+        '32:5). The rock some take for that altar, at the camp’s north-east '
+        'edge.',
+  ),
   ...tabernacleStations,
 ];
 
@@ -620,13 +706,21 @@ class SinaiTabernacleModel extends WalkModel {
 
   @override
   Mesh buildMesh() => buildTabernacleMesh(
-    ground: (b) => SinaiLand.instance.build(
-      b,
-      layer: TabernacleLayer.ground.index,
-      mount: partIndex('sinai'),
-      range: partIndex('horeb'),
-      plain: partIndex('wilderness'),
-    ),
+    ground: (b) {
+      SinaiLand.instance.build(
+        b,
+        layer: TabernacleLayer.ground.index,
+        mount: partIndex('sinai'),
+        range: partIndex('horeb'),
+        plain: partIndex('wilderness'),
+      );
+      b.scoped(() {
+        b
+          ..part = partIndex('calfRock')
+          ..layer = TabernacleLayer.ground.index;
+        SinaiLand.instance.rock(b);
+      });
+    },
   );
 
   @override
@@ -655,6 +749,6 @@ class SinaiTabernacleModel extends WalkModel {
       'blackened peak Jabal Maqla for the mount. The ground is drawn from '
       'SRTM satellite heights (public domain), averaged to a point every '
       '52 m and meshed more coarsely where the ground is level or far. The '
-      'camp is set on the '
-      'flattest open ground of the plain east of Maqla and held level.';
+      'camp is set beside the rock proponents take for the altar of the calf, '
+      'on the flattest ground near it, and held level.';
 }
