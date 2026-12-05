@@ -365,7 +365,7 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'From the roof',
     parts: ['davidsHouse', 'cityOfDavid'],
-    eye: _on(13, 345, 26),
+    eye: V3(_houseX - 6, _houseRoof + eyeHeight, _houseZ + 14),
     target: _on(-20, 560, -10),
     intro:
         '"David arose from off his bed, and walked upon the roof of the '
@@ -443,7 +443,10 @@ class DavidCityModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) => davidSite.height(x, z);
+  double floorAt(double x, double z) =>
+      (x - _houseX).abs() <= _houseHX && (z - _houseZ).abs() <= _houseHZ
+      ? _houseRoof
+      : davidSite.height(x, z);
   @override
   Mesh buildMesh() => _build(this);
 
@@ -606,11 +609,14 @@ double get _houseFloor {
   return hi + 1;
 }
 
+/// The flat roof of David's house, walked on (2 Samuel 11:2).
+double get _houseRoof => _houseFloor + 22;
+
 void _house(MeshBuilder b) {
   const x0 = _houseX - _houseHX, x1 = _houseX + _houseHX;
   const z0 = _houseZ - _houseHZ, z1 = _houseZ + _houseHZ;
   final (lo, _) = _span(x0, z0, x1, z1);
-  final floor = _houseFloor, top = floor + 22;
+  final floor = _houseFloor, top = _houseRoof;
   List<(V3, V3)> windows(double z) => [
     for (var i = 0; i < 6; i++)
       (
