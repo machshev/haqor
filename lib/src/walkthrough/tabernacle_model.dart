@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'camp.dart';
 import 'cherub.dart';
 import 'scene.dart';
+import 'temple_common.dart';
 import 'walk_model.dart';
 
 export 'camp.dart';
@@ -1173,39 +1174,14 @@ void _laver(MeshBuilder b) {
   b.color = 0xFFC99252;
   // The base (כֵּן, 30:18), drawn as a low, broad dish to stand at, catching
   // what runs off hands and feet: outside, rim, inside, floor and water.
-  const dishTop = .3, dishR = 1.9, dishFoot = 1.75, dishWall = .06;
-  b.cylinder(
-    c,
-    c + const V3(0, dishTop, 0),
-    dishFoot,
-    r2: dishR,
-    segments: 24,
-    caps: false,
-  );
-  b.annulus(c, 0, dishFoot, segments: 24, down: true);
-  b.annulus(c + const V3(0, dishTop, 0), dishR - dishWall, dishR, segments: 24);
-  b.cylinder(
-    c + const V3(0, dishWall, 0),
-    c + const V3(0, dishTop, 0),
-    dishFoot - dishWall,
-    r2: dishR - dishWall,
-    segments: 24,
-    caps: false,
-    inward: true,
-  );
-  b.annulus(c + const V3(0, dishWall, 0), 0, dishFoot - dishWall, segments: 24);
-  b.scoped(() {
-    b.color = _C.water;
-    b.annulus(
-      c + const V3(0, .11, 0),
-      0,
-      dishFoot - dishWall + .02,
-      segments: 24,
-    );
-  });
+  const dishWall = .06;
+  washDish(b, c, wall: dishWall);
   // A ewer to pour from (the washing is "from it", 30:19), standing on
   // the ground beside the dish.
-  _ewer(b, c + const V3(1.9, 0, 1.45));
+  b.scoped(() {
+    b.color = _C.bronze;
+    ewer(b, c + const V3(1.9, 0, 1.45));
+  });
   // The stem, rising from the dish to the bowl.
   b.cylinder(
     c + const V3(0, dishWall, 0),
@@ -1254,32 +1230,6 @@ void _laver(MeshBuilder b) {
   b.scoped(() {
     b.color = _C.water;
     b.annulus(c + const V3(0, level, 0), 0, atLevel - .01, segments: 20);
-  });
-}
-
-/// A bronze ewer standing at [at]: a round body, a neck flaring to the lip,
-/// a spout and a handle. About two thirds of a cubit high.
-void _ewer(MeshBuilder b, V3 at) {
-  b.scoped(() {
-    b.color = _C.bronze;
-    b.cylinder(at, at + const V3(0, .08, 0), .12, r2: .16, segments: 12);
-    b.sphere(at + const V3(0, .26, 0), .2, segments: 12, squash: 1.05);
-    b.cylinder(
-      at + const V3(0, .42, 0),
-      at + const V3(0, .6, 0),
-      .08,
-      r2: .11,
-      segments: 10,
-      caps: false,
-    );
-    b.annulus(at + const V3(0, .6, 0), .085, .11, segments: 10);
-    b.tube([at + const V3(.16, .34, 0), at + const V3(.3, .48, 0)], .025);
-    b.tube([
-      at + const V3(-.07, .56, 0),
-      at + const V3(-.22, .54, 0),
-      at + const V3(-.24, .38, 0),
-      at + const V3(-.17, .26, 0),
-    ], .022);
   });
 }
 

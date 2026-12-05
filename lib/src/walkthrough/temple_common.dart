@@ -200,3 +200,51 @@ void block(
     b.rect(V3.up, V3(min.x, max.y, min.z), V3(max.x, max.y, max.z), cell: cell);
   }
 }
+
+/// A ewer standing at [at], to pour water from: a round body, a neck
+/// flaring to the lip, a spout toward [spout] (level, unit) and a handle
+/// opposite. About two thirds of a cubit high. Drawn in the current colour.
+void ewer(MeshBuilder b, V3 at, {V3 spout = const V3(1, 0, 0)}) {
+  final s = spout.unit;
+  V3 p(double along, double up) => at + s * along + V3(0, up, 0);
+  b.cylinder(at, p(0, .08), .12, r2: .16, segments: 12);
+  b.sphere(p(0, .26), .2, segments: 12, squash: 1.05);
+  b.cylinder(p(0, .42), p(0, .6), .08, r2: .11, segments: 10, caps: false);
+  b.annulus(p(0, .6), .085, .11, segments: 10);
+  b.tube([p(.16, .34), p(.3, .48)], .025);
+  b.tube([p(-.07, .56), p(-.22, .54), p(-.24, .38), p(-.17, .26)], .022);
+}
+
+/// A low, broad dish on the ground at [c], to stand at and catch what runs
+/// off when water is poured over hands and feet: [radius] at the rim,
+/// [foot] at the floor, [height] high, with a little water in it.
+void washDish(
+  MeshBuilder b,
+  V3 c, {
+  double radius = 1.9,
+  double foot = 1.75,
+  double height = .3,
+  double wall = .06,
+  double water = .11,
+  int segments = 24,
+}) {
+  final up = V3(0, height, 0), floor = V3(0, wall, 0);
+  b.cylinder(c, c + up, foot, r2: radius, segments: segments, caps: false);
+  b.annulus(c, 0, foot, segments: segments, down: true);
+  b.annulus(c + up, radius - wall, radius, segments: segments);
+  b.cylinder(
+    c + floor,
+    c + up,
+    foot - wall,
+    r2: radius - wall,
+    segments: segments,
+    caps: false,
+    inward: true,
+  );
+  // No inner floor: the water covers it, and a floor under it sorts badly.
+  b.scoped(() {
+    b.color = TempleColor.water;
+    final r = foot - wall + (radius - foot) * (water - wall) / (height - wall);
+    b.annulus(c + V3(0, water, 0), 0, r, segments: segments);
+  });
+}

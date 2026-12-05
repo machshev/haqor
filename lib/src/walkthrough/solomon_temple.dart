@@ -178,7 +178,11 @@ const solomonParts = <WalkPart>[
     notStated:
         'Its profile, and the oxen’s size. The thirty cubits are taken '
         'round the body below the flared brim. The knops are drawn as two '
-        'bands, not one by one.',
+        'bands, not one by one. How the priests washed: on the '
+        'oxen its brim stands some seven cubits up, so its water is drawn '
+        'out, as the tabernacle’s laver is washed "from" (Exodus 30:19). '
+        'Drawn here with a stair to a landing below the brim, a ewer, and '
+        'a low dish at the stair’s foot to wash at.',
     seeAlso: [ScripturePassage(ScripturePassage.kings2, 25, 13)],
   ),
   WalkPart(
@@ -202,7 +206,9 @@ const solomonParts = <WalkPart>[
     ],
     notStated:
         'Where along the sides they stood, and the laver’s shape: drawn '
-        'as a basin four cubits across.',
+        'as a basin four cubits across. How they were used: drawn '
+        'with a low dish beside each to rinse in and a ewer to draw from '
+        'the laver, whose brim is six cubits up.',
   ),
   WalkPart(
     id: 'jachin',
@@ -918,7 +924,10 @@ class SolomonTempleModel extends WalkModel {
       'mishkan, and raised three cubits ("the higher court", Jeremiah '
       '36:10).\n'
       '• The pillars stand free before the porch, Jachin on the south.\n'
-      '• The lampstands and tables follow the tabernacle’s pattern.\n\n'
+      '• The lampstands and tables follow the tabernacle’s pattern.\n'
+      '• The sea and the lavers are drawn from, not washed in directly: '
+      'a stair and a ewer at the sea, a ewer and a low dish by each '
+      'stand.\n\n'
       'Tap a part to see what the text says and what it leaves open.';
 }
 
@@ -1420,6 +1429,60 @@ void _sea(MeshBuilder b) {
     b.color = TempleColor.water;
     b.annulus(base + const V3(0, 4.6, 0), 0, 4.75, segments: 28);
   });
+  _seaWashing(b);
+}
+
+/// Where the priests drew from the sea: a stair on its south-east side to a
+/// landing below the brim, a ewer there, and at the stair's foot a low dish
+/// to wash at with a second ewer. None of it is stated; the brim is seven
+/// cubits above the court, so the water must be drawn up and out.
+const seaLandingTop = 5.0;
+
+void _seaWashing(MeshBuilder b) {
+  const out = V3(math.sqrt1_2, 0, math.sqrt1_2);
+  const inward = V3(-math.sqrt1_2, 0, -math.sqrt1_2);
+  final across = out.cross(V3.up).unit * .75;
+  // The landing, a cubit and a half deep, its inner edge just outside the
+  // brim.
+  final inner = seaAt + out * 5.15, outer = seaAt + out * 6.65;
+  const top = V3(0, seaLandingTop, 0);
+  b.scoped(() {
+    b.color = TempleColor.stone;
+    b.quad(
+      inner - across + top,
+      inner + across + top,
+      outer + across + top,
+      outer - across + top,
+      normal: V3.up,
+    );
+    b.quad(
+      inner + across,
+      inner - across,
+      inner - across + top,
+      inner + across + top,
+      normal: inward,
+    );
+    for (final s in [-1.0, 1.0]) {
+      final e = across * s;
+      b.quad(
+        inner + e,
+        outer + e,
+        outer + e + top,
+        inner + e + top,
+        normal: e.unit,
+      );
+    }
+    // Ten steps of half a cubit up to it, coming in from the court.
+    const steps = 10, run = .6;
+    stairs(b, outer + out * (steps * run), inward, 1.5, steps, run: run);
+  });
+  b.scoped(() {
+    b.color = TempleColor.bronze;
+    ewer(b, inner + out * .45 + across * .6 + top, spout: inward);
+    final dish = seaAt + out * 13.4 + across * 4;
+    washDish(b, dish, radius: 1.5, foot: 1.35);
+    ewer(b, dish + out * 1.9, spout: inward);
+  });
 }
 
 /// The stands, five on each side of the house (7:39).
@@ -1477,6 +1540,13 @@ void _stands(MeshBuilder b) {
       b.color = TempleColor.water;
       b.annulus(c + const V3(0, 5.9, 0), 0, 1.75, segments: 18);
     });
+    // Beside it, toward the house, a low dish to rinse the burnt offering
+    // in, and a ewer to draw from the laver: the laver's brim is six
+    // cubits up. Neither is stated.
+    final toHouse = V3(0, 0, -c.z.sign);
+    final dish = c + toHouse * 4.3;
+    washDish(b, dish, radius: 1.4, foot: 1.25);
+    ewer(b, dish + const V3(1.9, 0, 0), spout: -toHouse);
   }
 }
 
