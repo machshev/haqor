@@ -958,3 +958,7 @@ void _altar(MeshBuilder b) {
     );
   });
 }
+
+/// The threshing floor's middle, in the cubits Solomon's temple is drawn
+/// in (the two models are placed alike).
+const threshingFloorAt = V3(_floorX, 0, _floorZ);

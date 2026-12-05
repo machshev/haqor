@@ -851,3 +851,14 @@ void _tent(MeshBuilder b, double x, double z, bool along, double shade) {
     );
   }
 }
+
+/// The length of the tunnel as drawn, in metres.
+double tunnelMetres() {
+  var total = 0.0;
+  for (var i = 0; i + 1 < _tunnel.length; i++) {
+    final dx = _tunnel[i + 1].$1 - _tunnel[i].$1;
+    final dz = _tunnel[i + 1].$2 - _tunnel[i].$2;
+    total += math.sqrt(dx * dx + dz * dz);
+  }
+  return total;
+}

@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
+import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
+import 'package:haqor/src/walkthrough/hezekiah_city.dart';
+import 'package:haqor/src/walkthrough/nehemiah_city.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
@@ -195,6 +198,65 @@ void main() {
       // Maqla's summit some 890 m above the camp, smoothed a little.
       expect(sinaiModel.floorAt(mx, mz), closeTo(top, 120));
       expect(top, greaterThan(1600));
+    });
+  });
+
+  group('Jerusalem in David\'s day', () {
+    test('the threshing floor is where the oracle would stand', () {
+      // "In mount Moriah... in the threshingfloor of Ornan" (2 Chronicles
+      // 3:1): the two models are placed alike, so the floor's middle falls
+      // within Solomon's oracle, x −60…−40.
+      expect(threshingFloorAt.x, inInclusiveRange(-60, -40));
+      expect(threshingFloorAt.z.abs(), lessThan(10));
+      expect(
+        insideOracle(V3(threshingFloorAt.x, floor + 1, threshingFloorAt.z)),
+        isTrue,
+      );
+    });
+  });
+
+  group('Jerusalem in Hezekiah\'s day', () {
+    test(
+      'the tunnel runs about 533 metres, the inscription\'s 1,200 cubits',
+      () {
+        expect(tunnelMetres(), inInclusiveRange(510, 560));
+      },
+    );
+  });
+
+  group('Jerusalem in Nehemiah\'s day', () {
+    test('the gates go round in the order Nehemiah 3 names them', () {
+      expect(wallParts(), [
+        'sheepGate',
+        'meah',
+        'hananeel',
+        'fishGate',
+        'oldGate',
+        'furnaces',
+        'valleyGate',
+        'dungGate',
+        'fountainGate',
+        'waterGate',
+        'horseGate',
+        'eastGate',
+        'miphkadGate',
+      ]);
+    });
+
+    test(
+      'a thousand cubits on the wall from the valley gate to the dung gate',
+      () {
+        // Nehemiah 3:13.
+        expect(
+          wallCubits('valleyGate', 'dungGate'),
+          inInclusiveRange(950, 1050),
+        );
+      },
+    );
+
+    test('the house sixty broad and sixty high', () {
+      expect(houseBreadth, 60);
+      expect(houseHeight, 60);
     });
   });
 }
