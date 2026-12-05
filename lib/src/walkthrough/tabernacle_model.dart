@@ -157,9 +157,20 @@ const _sanctuaryParts = <WalkPart>[
         'door of the tent of meeting (38:8). Set between the tent and the '
         'altar, with water, for Aaron and his sons to wash their hands and '
         'feet when they go in or come near to the altar (30:17–21; '
-        '40:30–32).',
-    passages: [ScripturePassage(1, 30, 17, 21), ScripturePassage(1, 38, 8)],
-    notStated: 'No size or shape is given.',
+        '40:30–32). They wash "from it" (מִמֶּנּוּ, 30:19; 40:31), not in '
+        'it: the water is drawn out over hands and feet. The base (כֵּן) is '
+        'a thing of its own, anointed and sanctified with the laver (30:28; '
+        '40:11).',
+    passages: [
+      ScripturePassage(1, 30, 17, 21),
+      ScripturePassage(1, 30, 28),
+      ScripturePassage(1, 38, 8),
+      ScripturePassage(1, 40, 30, 32),
+    ],
+    notStated:
+        'No size or shape is given, nor how the water was drawn out. A '
+        'bronze ewer to pour from is set beside it, and the base is drawn as '
+        'a low, broad dish to stand at, catching what runs off hands and feet.',
   ),
   WalkPart(
     id: 'door',
@@ -791,6 +802,8 @@ class TabernacleModel extends WalkModel {
       'making the most holy place a ten-cubit cube.\n'
       '• The rams’ and tachash skins have no measures and are drawn '
       'over the roof.\n'
+      '• The priests wash "from" the laver (30:19), so water is poured '
+      'from a ewer, and its base is a low dish to stand at.\n'
       '• Where the tent, altar and laver stand in the court, the height '
       'of the lampstand, and the cherubim’s form are not given.\n\n'
       'Tap a part to see what the text says and what it leaves open.';
@@ -1158,7 +1171,49 @@ void _altarVessels(MeshBuilder b) {
 void _laver(MeshBuilder b) {
   final c = _laverAt;
   b.color = 0xFFC99252;
-  b.cylinder(c, c + const V3(0, .35, 0), .85, r2: .45, segments: 14);
+  // The base (כֵּן, 30:18), drawn as a low, broad dish to stand at, catching
+  // what runs off hands and feet: outside, rim, inside, floor and water.
+  const dishTop = .3, dishR = 1.9, dishFoot = 1.75, dishWall = .06;
+  b.cylinder(
+    c,
+    c + const V3(0, dishTop, 0),
+    dishFoot,
+    r2: dishR,
+    segments: 24,
+    caps: false,
+  );
+  b.annulus(c, 0, dishFoot, segments: 24, down: true);
+  b.annulus(c + const V3(0, dishTop, 0), dishR - dishWall, dishR, segments: 24);
+  b.cylinder(
+    c + const V3(0, dishWall, 0),
+    c + const V3(0, dishTop, 0),
+    dishFoot - dishWall,
+    r2: dishR - dishWall,
+    segments: 24,
+    caps: false,
+    inward: true,
+  );
+  b.annulus(c + const V3(0, dishWall, 0), 0, dishFoot - dishWall, segments: 24);
+  b.scoped(() {
+    b.color = _C.water;
+    b.annulus(
+      c + const V3(0, .11, 0),
+      0,
+      dishFoot - dishWall + .02,
+      segments: 24,
+    );
+  });
+  // A ewer to pour from (the washing is "from it", 30:19), standing on
+  // the ground beside the dish.
+  _ewer(b, c + const V3(1.9, 0, 1.45));
+  // The stem, rising from the dish to the bowl.
+  b.cylinder(
+    c + const V3(0, dishWall, 0),
+    c + const V3(0, .35, 0),
+    .4,
+    r2: .3,
+    segments: 14,
+  );
   b.cylinder(
     c + const V3(0, .35, 0),
     c + const V3(0, 1.6, 0),
@@ -1199,6 +1254,32 @@ void _laver(MeshBuilder b) {
   b.scoped(() {
     b.color = _C.water;
     b.annulus(c + const V3(0, level, 0), 0, atLevel - .01, segments: 20);
+  });
+}
+
+/// A bronze ewer standing at [at]: a round body, a neck flaring to the lip,
+/// a spout and a handle. About two thirds of a cubit high.
+void _ewer(MeshBuilder b, V3 at) {
+  b.scoped(() {
+    b.color = _C.bronze;
+    b.cylinder(at, at + const V3(0, .08, 0), .12, r2: .16, segments: 12);
+    b.sphere(at + const V3(0, .26, 0), .2, segments: 12, squash: 1.05);
+    b.cylinder(
+      at + const V3(0, .42, 0),
+      at + const V3(0, .6, 0),
+      .08,
+      r2: .11,
+      segments: 10,
+      caps: false,
+    );
+    b.annulus(at + const V3(0, .6, 0), .085, .11, segments: 10);
+    b.tube([at + const V3(.16, .34, 0), at + const V3(.3, .48, 0)], .025);
+    b.tube([
+      at + const V3(-.07, .56, 0),
+      at + const V3(-.22, .54, 0),
+      at + const V3(-.24, .38, 0),
+      at + const V3(-.17, .26, 0),
+    ], .022);
   });
 }
 
