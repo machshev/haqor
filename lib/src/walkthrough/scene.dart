@@ -1025,7 +1025,7 @@ class SceneRenderer {
       for (var t = 0; t < n; t++) {
         if (_visible[t] == 0) continue;
         final flags = m.flags[t];
-        final kind = flags & TriFlag.terrain != 0 || _visible[t] == 2
+        final kind = flags & TriFlag.terrain != 0
             ? TriFlag.terrain
             : flags & TriFlag.ground;
         if (kind != pass) continue;
@@ -1063,11 +1063,10 @@ class SceneRenderer {
         }
         if (count < 3) continue;
         final depth = (_cam[o + 2] + _cam[o + 5] + _cam[o + 8]) / 3;
-        // The land near the eye is cut finer as it is drawn: the texture
-        // is laid flat on the screen, not in depth, and on a cell reaching
-        // from near the feet to far off it would swim as the eye moves.
-        final land =
-            flags & TriFlag.terrain != 0 && flags & TriFlag.overlay == 0;
+        // What lies near the eye is cut finer as it is drawn: the texture
+        // is laid flat on the screen, not in depth, and across a triangle
+        // reaching from near the eye to far off it would swim as it moves.
+        final partial = _visible[t] == 2;
         void put(
           double x0,
           double y0,
@@ -1089,7 +1088,28 @@ class SceneRenderer {
           if (out >= _maxOut) return;
           final zMin = math.min(z0, math.min(z1, z2));
           final zMax = math.max(z0, math.max(z1, z2));
-          if (land && level < 3 && zMin < 200 && zMax > zMin * 1.5) {
+          var split = level < 3 && zMin < 200 && zMax > zMin * 1.5;
+          if (partial) {
+            // Partly behind the land: cut finer, leaving out the pieces
+            // it wholly hides, till what is left is a few pixels.
+            final hidden =
+                _hiddenAt(x0, y0, z0) +
+                _hiddenAt(x1, y1, z1) +
+                _hiddenAt(x2, y2, z2);
+            if (hidden == 3 && level > 0) return;
+            // Far off, a sliver left over is small: cut less deep there.
+            if (hidden > 0 && level < (zMin < 300 ? 6 : 2)) {
+              final reach = math.max(
+                (x0 / z0 - x1 / z1).abs() + (y0 / z0 - y1 / z1).abs(),
+                math.max(
+                  (x1 / z1 - x2 / z2).abs() + (y1 / z1 - y2 / z2).abs(),
+                  (x2 / z2 - x0 / z0).abs() + (y2 / z2 - y0 / z0).abs(),
+                ),
+              );
+              if (reach * focal > 6) split = true;
+            }
+          }
+          if (split) {
             final ax = (x0 + x1) / 2, ay = (y0 + y1) / 2, az = (z0 + z1) / 2;
             final au = (u0 + u1) / 2, av = (v0 + v1) / 2;
             final bx = (x1 + x2) / 2, by = (y1 + y2) / 2, bz = (z1 + z2) / 2;
@@ -1219,7 +1239,7 @@ class SceneRenderer {
   Float32List _landDepth = Float32List(0);
   int _landW = 0, _landH = 0;
   double _landFocal = 0, _landHalfW = 0, _landHalfH = 0;
-  static const _landCell = 4.0;
+  static const _landCell = 2.0;
 
   /// Lays the land's triangles into [_landDepth], nearest kept.
   void _drawLandDepth(
@@ -1334,19 +1354,29 @@ class SceneRenderer {
     }
   }
 
+  /// 1 when the land hides the point at camera ([x], [y], [z]), else 0:
+  /// it lies farther than the land drawn where it falls, with a little
+  /// leeway for what stands on the land or follows it, or is set a little
+  /// into it.
+  int _hiddenAt(double x, double y, double z) {
+    if (z < near) return 0;
+    final i = (_landHalfW + x * _landFocal / z).floor();
+    final j = (_landHalfH - y * _landFocal / z).floor();
+    if (i < 0 || j < 0 || i >= _landW || j >= _landH) return 0;
+    final land = _landDepth[j * _landW + i];
+    return land > 0 && z > 1.02 / land + 1.5 ? 1 : 0;
+  }
+
   /// How many corners of the triangle at [o] in [_cam] the land hides:
   /// those lying farther than the land drawn where they fall.
   int _cornersBehindLand(int o) {
     var hidden = 0;
-    final fo = _landFocal;
     for (var k = 0; k < 3; k++) {
-      final z = _cam[o + k * 3 + 2];
-      if (z < near) continue;
-      final i = (_landHalfW + _cam[o + k * 3] * fo / z).floor();
-      final j = (_landHalfH - _cam[o + k * 3 + 1] * fo / z).floor();
-      if (i < 0 || j < 0 || i >= _landW || j >= _landH) continue;
-      // A little leeway, for what stands on the land or follows it.
-      if (1 / z <= _landDepth[j * _landW + i] * .98) hidden++;
+      hidden += _hiddenAt(
+        _cam[o + k * 3],
+        _cam[o + k * 3 + 1],
+        _cam[o + k * 3 + 2],
+      );
     }
     return hidden;
   }

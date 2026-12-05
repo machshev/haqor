@@ -579,7 +579,7 @@ bool _nearFeature(double x, double z) {
 void _houses(MeshBuilder b) {
   b.tex = Tex.ashlar;
   for (final h in davidSite.houses(_wall, seed: 5, skip: _nearFeature)) {
-    JerusalemSite.house(b, h, cell: 8);
+    davidSite.groundedHouse(b, h);
   }
 }
 

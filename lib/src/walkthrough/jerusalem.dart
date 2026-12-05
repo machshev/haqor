@@ -491,8 +491,50 @@ class JerusalemSite {
     return out;
   }
 
+  /// Builds [house], flat-roofed, its walls rising from the ground as it is
+  /// drawn rather than from below it: nothing set into the slope, which a
+  /// renderer hiding what the land hides ([RenderOptions.landHides]) would
+  /// otherwise take as half hidden.
+  void groundedHouse(MeshBuilder b, House house) {
+    b.color = house.color;
+    final f = house.foot, hx = house.halfX, hz = house.halfZ;
+    final top = f.y + house.height;
+    for (final (a, c, out) in [
+      (V3(f.x + hx, 0, f.z - hz), V3(f.x + hx, 0, f.z + hz), const V3(1, 0, 0)),
+      (
+        V3(f.x - hx, 0, f.z + hz),
+        V3(f.x - hx, 0, f.z - hz),
+        const V3(-1, 0, 0),
+      ),
+      (V3(f.x + hx, 0, f.z + hz), V3(f.x - hx, 0, f.z + hz), const V3(0, 0, 1)),
+      (
+        V3(f.x - hx, 0, f.z - hz),
+        V3(f.x + hx, 0, f.z - hz),
+        const V3(0, 0, -1),
+      ),
+    ]) {
+      final steps = math.max(1, ((c - a).length / 6).ceil());
+      V3 foot(int i) {
+        final p = a + (c - a) * (i / steps);
+        return V3(p.x, surface(p.x, p.z), p.z);
+      }
+
+      for (var i = 0; i < steps; i++) {
+        final p = foot(i), q = foot(i + 1);
+        b.quad(p, q, V3(q.x, top, q.z), V3(p.x, top, p.z), normal: out);
+      }
+    }
+    b.quad(
+      V3(f.x - hx, top, f.z + hz),
+      V3(f.x + hx, top, f.z + hz),
+      V3(f.x + hx, top, f.z - hz),
+      V3(f.x - hx, top, f.z - hz),
+      normal: V3.up,
+    );
+  }
+
   /// Builds [house], flat-roofed.
-  static void house(MeshBuilder b, House house, {double cell = 200}) {
+  static void house(MeshBuilder b, House house) {
     b.color = house.color;
     final half = house.height / 2;
     b.frameBox(
@@ -500,7 +542,7 @@ class JerusalemSite {
       V3(house.halfX, 0, 0),
       V3(0, half, 0),
       V3(0, 0, house.halfZ),
-      cell: cell,
+      cell: 200,
       open: const {'bottom'},
     );
   }
