@@ -141,6 +141,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         _to!,
         Curves.easeInOutCubic.transform(t),
       );
+      // A straight flight between stations may cut through a hill.
+      final at = _camera.position;
+      _camera.position = V3(at.x, math.max(at.y, _lowest(at.x, at.z)), at.z);
       if (t >= 1) {
         _from = _to = null;
         _flightStart = null;
@@ -212,10 +215,13 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final p = _camera.position + by;
     final x = p.x.clamp(-_m.extent, _m.extent);
     final z = p.z.clamp(-_m.extent, _m.extent);
-    // Over the ground, which rises and falls about the temples.
-    final floor = math.min(_m.floorAt(x, z) + .6, _m.ceiling);
-    _camera.position = V3(x, p.y.clamp(floor, _m.ceiling), z);
+    _camera.position = V3(x, p.y.clamp(_lowest(x, z), _m.ceiling), z);
   }
+
+  /// The lowest the eye may go at ([x], [z]): just over the ground, which
+  /// rises and falls about the temples, and never beneath the floor.
+  double _lowest(double x, double z) =>
+      math.min(_m.floorAt(x, z) + .6, _m.ceiling);
 
   void _goTo(int station) {
     final s = _m.stations[station];
@@ -486,7 +492,11 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                     _cancelFlight();
                     final p = _camera.position;
                     _camera
-                      ..position = V3(p.x, eyeHeight, p.z)
+                      ..position = V3(
+                        p.x,
+                        math.min(_m.floorAt(p.x, p.z) + eyeHeight, _m.ceiling),
+                        p.z,
+                      )
                       ..pitch = 0;
                     _redraw();
                   },
