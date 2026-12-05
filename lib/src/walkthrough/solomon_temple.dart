@@ -3261,20 +3261,8 @@ void _heavenFire(MeshBuilder b) {
   );
   final rnd = math.Random(17);
   const colours = [0xF2FFB02E, 0xF2FF7A1C, 0xF2FFD45A];
-  // Burning on the altar.
-  for (var i = 0; i < 60; i++) {
-    final a = rnd.nextDouble() * 2 * math.pi, r = rnd.nextDouble() * 8.5;
-    final at = c + V3(math.cos(a) * r, 0, math.sin(a) * r);
-    b.color = colours[i % colours.length];
-    b.cylinder(
-      at,
-      at + V3(0, 2 + rnd.nextDouble() * 5, 0),
-      .5 + rnd.nextDouble() * .6,
-      r2: 0,
-      segments: 5,
-      piece: 10,
-    );
-  }
+  // Consuming the burnt offering, higher than the altar's own fire.
+  hearthFire(b, c, halfX: 9, halfZ: 9, size: 4.5, count: 22, seed: 21);
   // Tongues falling along the column.
   for (var i = 0; i < 60; i++) {
     final a = rnd.nextDouble() * 2 * math.pi;
