@@ -1,0 +1,573 @@
+// The lie of the land about the temple: the mount of Olives, the Kidron,
+// the Tyropoeon and Hinnom valleys and the hills between, drawn from the
+// ground as it is today, smoothed; and on it the city's houses and walls.
+// The temples of Solomon and of Herod both stand on it, each placing itself
+// with a [JerusalemSite].
+//
+// The land is laid out in metres east (X) and south (Z) of the middle of
+// Herod's mount, in metres above the sea. Each hill is a ridge line falling
+// away on either side, each valley a bed rising on either side; the land is
+// the highest ridge, cut down by the lowest valley.
+
+import 'dart:math' as math;
+
+import 'scene.dart';
+import 'walk_model.dart' show cubitMetres;
+
+/// The named parts of the land.
+enum Land {
+  olives,
+  kidron,
+  hinnom,
+  tyropoeon,
+  westernHill,
+
+  /// The ridge south of the mount, down to Siloam.
+  cityOfDavid,
+
+  /// The ridge north of the mount, and all beyond.
+  north,
+}
+
+class _Line {
+  const _Line(this.land, this.points, {required this.slope, this.round = 60});
+  final Land land;
+
+  /// (X, Z, height), in metres.
+  final List<(double, double, double)> points;
+
+  /// How steeply the ground falls from a ridge, or rises from a bed.
+  final double slope;
+
+  /// How broad the ridge's top or the bed's floor is, in metres.
+  final double round;
+
+  double _shape(double d) => slope * d * d / (d + round);
+
+  /// The height this line makes at ([x], [z]): above or below it as
+  /// [ridge] says.
+  double at(double x, double z, {required bool ridge}) {
+    var best = ridge ? -1e9 : 1e9;
+    for (var i = 0; i + 1 < points.length; i++) {
+      final (ax, az, ah) = points[i];
+      final (bx, bz, bh) = points[i + 1];
+      final dx = bx - ax, dz = bz - az;
+      final l2 = dx * dx + dz * dz;
+      final t = (((x - ax) * dx + (z - az) * dz) / l2).clamp(0.0, 1.0);
+      final px = ax + dx * t - x, pz = az + dz * t - z;
+      final d = math.sqrt(px * px + pz * pz);
+      final h = ah + (bh - ah) * t;
+      best = ridge
+          ? math.max(best, h - _shape(d))
+          : math.min(best, h + _shape(d));
+    }
+    return best;
+  }
+}
+
+const _ridges = [
+  // Moriah: from the north, over the rock, down the city of David to
+  // Siloam.
+  _Line(
+    Land.north,
+    [(-100, -1600, 790), (-80, -900, 770), (-60, -60, 744)],
+    slope: .28,
+    round: 80,
+  ),
+  _Line(
+    Land.cityOfDavid,
+    [
+      (-60, -60, 744),
+      (40, 280, 718),
+      (60, 550, 695),
+      (20, 800, 672),
+      (-40, 960, 640),
+    ],
+    slope: .3,
+    round: 70,
+  ),
+  // The mount of Olives, from Scopus south to the mount of corruption.
+  _Line(
+    Land.olives,
+    [
+      (900, -2600, 835),
+      (1000, -1400, 812),
+      (1050, -500, 818),
+      (1000, 100, 808),
+      (900, 700, 770),
+      (750, 1200, 730),
+      (600, 1800, 700),
+    ],
+    slope: .22,
+    round: 200,
+  ),
+  // The western hill, higher than the mount.
+  _Line(
+    Land.westernHill,
+    [(-650, -900, 790), (-750, -100, 778), (-650, 400, 770), (-500, 800, 740)],
+    slope: .25,
+    round: 150,
+  ),
+  _Line(
+    Land.north,
+    [(-650, -900, 790), (-400, -1700, 805)],
+    slope: .25,
+    round: 150,
+  ),
+];
+
+const _valleys = [
+  _Line(
+    Land.kidron,
+    [
+      (350, -1500, 725),
+      (280, -700, 705),
+      (255, -200, 685),
+      (240, 250, 660),
+      (200, 550, 640),
+      (120, 1050, 612),
+      (250, 1600, 585),
+      (500, 2200, 555),
+    ],
+    slope: .32,
+    round: 50,
+  ),
+  _Line(
+    Land.tyropoeon,
+    [
+      (-420, -1100, 765),
+      (-330, -500, 738),
+      (-230, -150, 715),
+      (-190, 200, 698),
+      (-130, 550, 675),
+      (-60, 950, 628),
+      (120, 1050, 612),
+    ],
+    slope: .3,
+    round: 40,
+  ),
+  _Line(
+    Land.hinnom,
+    [
+      (-1150, -600, 770),
+      (-1080, 0, 745),
+      (-950, 550, 715),
+      (-700, 950, 680),
+      (-350, 1080, 650),
+      (-50, 1100, 625),
+      (120, 1050, 612),
+    ],
+    slope: .3,
+    round: 50,
+  ),
+  // The little valley north of the mount, down to the Kidron.
+  _Line(
+    Land.north,
+    [(-250, -620, 745), (50, -500, 725), (280, -540, 703)],
+    slope: .3,
+    round: 40,
+  ),
+];
+
+/// The ground's height in metres above the sea at ([x], [z]), metres east
+/// and south of the middle of Herod's mount, and the part of the land it is.
+(double, Land) landAt(double x, double z) {
+  var top = 520.0;
+  var land = Land.north;
+  for (final r in _ridges) {
+    final h = r.at(x, z, ridge: true);
+    if (h > top) {
+      top = h;
+      land = r.land;
+    }
+  }
+  var bed = 1e9;
+  var valley = Land.north;
+  for (final v in _valleys) {
+    final h = v.at(x, z, ridge: false);
+    if (h < bed) {
+      bed = h;
+      valley = v.land;
+    }
+  }
+  return bed < top ? (bed, valley) : (top, land);
+}
+
+/// Ground a model keeps level, from [x0], [z0] to [x1], [z1] in its cubits,
+/// at its height [y] (or, when null, the land's at the middle): kept for
+/// [margin] cubits round, then eased into the land over [blend].
+class Flat {
+  const Flat(
+    this.x0,
+    this.z0,
+    this.x1,
+    this.z1, {
+    this.y,
+    this.margin = 90,
+    this.blend = 260,
+  });
+  final double x0, z0, x1, z1;
+  final double? y;
+  final double margin, blend;
+
+  double distance(double x, double z) {
+    final dx = math.max(0.0, math.max(x0 - x, x - x1));
+    final dz = math.max(0.0, math.max(z0 - z, z - z1));
+    return math.sqrt(dx * dx + dz * dz);
+  }
+}
+
+/// A house: its middle at the foot, its half-sizes, and its colour.
+class House {
+  const House(this.foot, this.halfX, this.halfZ, this.height, this.color);
+  final V3 foot;
+  final double halfX, halfZ, height;
+  final int color;
+}
+
+/// Where a model stands in the land.
+class JerusalemSite {
+  JerusalemSite({
+    required this.dx,
+    required this.dz,
+    required this.level,
+    required List<Flat> flats,
+  }) {
+    this.flats = [
+      for (final f in flats)
+        f.y != null
+            ? f
+            : Flat(
+                f.x0,
+                f.z0,
+                f.x1,
+                f.z1,
+                y: natural((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2),
+                margin: f.margin,
+                blend: f.blend,
+              ),
+    ];
+  }
+
+  /// Added to a model's x and z to give cubits east and south of the
+  /// middle of Herod's mount.
+  final double dx, dz;
+
+  /// Metres above the sea at the model's y = 0.
+  final double level;
+  late final List<Flat> flats;
+
+  /// Metres east and south of the middle of Herod's mount, from the
+  /// model's x and z.
+  (double, double) metres(double x, double z) =>
+      ((x + dx) * cubitMetres, (z + dz) * cubitMetres);
+
+  /// The model's x and z at [mx], [mz] metres.
+  (double, double) model(double mx, double mz) =>
+      (mx / cubitMetres - dx, mz / cubitMetres - dz);
+
+  /// The land's own height, as the model's y.
+  double natural(double x, double z) {
+    final (mx, mz) = metres(x, z);
+    return (landAt(mx, mz).$1 - level) / cubitMetres;
+  }
+
+  /// Which part of the land ([x], [z]) is.
+  Land landOf(double x, double z) {
+    final (mx, mz) = metres(x, z);
+    return landAt(mx, mz).$2;
+  }
+
+  /// How far the nearest [Flat] holds the ground at ([x], [z]), 0 to 1,
+  /// and its height.
+  (double, double) _held(double x, double z) {
+    var hold = 0.0, y = 0.0;
+    for (final f in flats) {
+      final t = ((f.distance(x, z) - f.margin) / f.blend).clamp(0.0, 1.0);
+      final w = 1 - t * t * (3 - 2 * t);
+      if (w > hold) {
+        hold = w;
+        y = f.y!;
+      }
+    }
+    return (hold, y);
+  }
+
+  /// The ground's height at ([x], [z]), as the model's y.
+  double height(double x, double z) {
+    final (hold, y) = _held(x, z);
+    if (hold >= 1) return y;
+    final n = natural(x, z);
+    return n + (y - n) * hold;
+  }
+
+  /// Whether ([x], [z]) is on ground a model keeps level.
+  bool held(double x, double z) => _held(x, z).$1 > .9;
+
+  static double _hash(int i, int j, int seed) {
+    var h = i * 374761393 + j * 668265263 + seed * 2246822519;
+    h = (h ^ (h >> 13)) * 1274126177;
+    h ^= h >> 16;
+    return (h & 0xFFFFFF) / 0x1000000;
+  }
+
+  static int _mix(int c, int to, double t) {
+    int ch(int s) {
+      final a = (c >> s) & 0xFF, b = (to >> s) & 0xFF;
+      return (a + (b - a) * t).round().clamp(0, 255);
+    }
+
+    return 0xFF000000 | ch(16) << 16 | ch(8) << 8 | ch(0);
+  }
+
+  /// Lays the land within [reach] cubits of the model's middle in cells of
+  /// [cell], each triangle named as [partOf] its part of the land says.
+  /// [b]'s layer and part are used for what [partOf] leaves unnamed.
+  void land(
+    MeshBuilder b,
+    int? Function(Land) partOf, {
+    double reach = 3400,
+    double cell = 90,
+  }) {
+    final n = (reach * 2 / cell).ceil();
+    final heights = [
+      for (var i = 0; i <= n; i++)
+        [
+          for (var j = 0; j <= n; j++)
+            height(-reach + i * cell, -reach + j * cell),
+        ],
+    ];
+    V3 at(int i, int j) =>
+        V3(-reach + i * cell, heights[i][j], -reach + j * cell);
+    b.scoped(() {
+      final fallback = b.part;
+      b
+        ..terrain = true
+        ..tex = Tex.rock;
+      void face(V3 p, V3 q, V3 r, int i, int j) {
+        var nrm = (q - p).cross(r - p).unit;
+        if (nrm.y < 0) nrm = -nrm;
+        final c = (p + q + r) * (1 / 3);
+        final land = landOf(c.x, c.z);
+        var color = 0xFFC9B68C;
+        if (land == Land.olives) color = _mix(color, 0xFF8E9362, .55);
+        if (land == Land.kidron || land == Land.hinnom) {
+          color = _mix(color, 0xFFA29C6A, .4);
+        }
+        // Steep ground shows its rock.
+        color = _mix(color, 0xFFB09A76, ((.95 - nrm.y) * 4).clamp(0.0, .6));
+        // Level ground about the courts is paler, worn bare.
+        color = _mix(color, 0xFFE8DCC4, _held(c.x, c.z).$1 * .8);
+        final shade = .97 + _hash(i, j, 7) * .06;
+        color = _mix(
+          color,
+          shade > 1 ? 0xFFFFFFFF : 0xFF000000,
+          (shade - 1).abs(),
+        );
+        b
+          ..color = color
+          ..part = partOf(land) ?? fallback;
+        b.tri(p, q, r, normal: nrm, ua: (0, 0), ub: (1, 0), uc: (1, 1));
+      }
+
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          final a = at(i, j), bb = at(i + 1, j);
+          final c = at(i + 1, j + 1), d = at(i, j + 1);
+          // Split along the shorter diagonal in height, to follow ridges.
+          if ((a.y - c.y).abs() <= (bb.y - d.y).abs()) {
+            face(a, c, bb, i, j);
+            face(a, d, c, i, j);
+          } else {
+            face(a, d, bb, i, j);
+            face(bb, d, c, i, j);
+          }
+        }
+      }
+    });
+  }
+
+  /// Whether ([x], [z]), in the model's cubits, is inside [outline], given
+  /// in metres.
+  bool inside(double x, double z, List<(double, double)> outline) {
+    final (px, pz) = metres(x, z);
+    var odd = false;
+    for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      final (xi, zi) = outline[i];
+      final (xj, zj) = outline[j];
+      if ((zi > pz) != (zj > pz) &&
+          px < (xj - xi) * (pz - zi) / (zj - zi) + xi) {
+        odd = !odd;
+      }
+    }
+    return odd;
+  }
+
+  /// Houses scattered inside [outline] (metres), about [spacing] cubits
+  /// apart, off level-held ground and wherever [skip] says.
+  List<House> houses(
+    List<(double, double)> outline, {
+    double spacing = 34,
+    int seed = 1,
+    bool Function(double x, double z)? skip,
+  }) {
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (final (mx, mz) in outline) {
+      final (x, z) = model(mx, mz);
+      minX = math.min(minX, x);
+      maxX = math.max(maxX, x);
+      minZ = math.min(minZ, z);
+      maxZ = math.max(maxZ, z);
+    }
+    const colors = [0xFFE9DFC9, 0xFFE2D5BA, 0xFFD9CBAE, 0xFFEDE6D6];
+    final out = <House>[];
+    final ni = ((maxX - minX) / spacing).ceil();
+    final nj = ((maxZ - minZ) / spacing).ceil();
+    for (var i = 0; i <= ni; i++) {
+      for (var j = 0; j <= nj; j++) {
+        if (_hash(i, j, seed) < .22) continue;
+        final x = minX + (i + _hash(i, j, seed + 1) * .5) * spacing;
+        final z = minZ + (j + _hash(i, j, seed + 2) * .5) * spacing;
+        if (!inside(x, z, outline) || held(x, z)) continue;
+        if (skip != null && skip(x, z)) continue;
+        final hx = spacing * (.22 + _hash(i, j, seed + 3) * .16);
+        final hz = spacing * (.22 + _hash(i, j, seed + 4) * .16);
+        // Not on a cliff.
+        final ys = [
+          height(x - hx, z - hz),
+          height(x + hx, z - hz),
+          height(x - hx, z + hz),
+          height(x + hx, z + hz),
+        ];
+        final lo = ys.reduce(math.min), hi = ys.reduce(math.max);
+        if (hi - lo > 9) continue;
+        out.add(
+          House(
+            V3(x, lo - 1, z),
+            hx,
+            hz,
+            (hi - lo) + 1 + 6 + _hash(i, j, seed + 5) * 6,
+            colors[(_hash(i, j, seed + 6) * colors.length).floor()],
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  /// Builds [house], flat-roofed.
+  static void house(MeshBuilder b, House house) {
+    b.color = house.color;
+    final half = house.height / 2;
+    b.frameBox(
+      house.foot + V3(0, half, 0),
+      V3(house.halfX, 0, 0),
+      V3(0, half, 0),
+      V3(0, 0, house.halfZ),
+      cell: 200,
+      open: const {'bottom'},
+    );
+  }
+
+  /// A city wall along [line] (metres), [height] cubits above the ground
+  /// and [thickness] thick, with a tower at each bend.
+  void wall(
+    MeshBuilder b,
+    List<(double, double)> line, {
+    double height = 22,
+    double thickness = 8,
+    bool towers = true,
+  }) {
+    final points = [
+      for (final (mx, mz) in line)
+        () {
+          final (x, z) = model(mx, mz);
+          return V3(x, 0, z);
+        }(),
+    ];
+    for (var i = 0; i + 1 < points.length; i++) {
+      final a = points[i], c = points[i + 1];
+      final along = c - a;
+      final pieces = math.max(1, (along.length / 40).ceil());
+      final step = along * (1 / pieces);
+      final across = along.cross(V3.up).unit * (thickness / 2);
+      for (var k = 0; k < pieces; k++) {
+        final p0 = a + step * k.toDouble(), p1 = p0 + step;
+        final y0 = this.height(p0.x, p0.z), y1 = this.height(p1.x, p1.z);
+        final lo = math.min(y0, y1) - 3, hi = math.max(y0, y1) + height;
+        final mid = (p0 + p1) * .5;
+        b.frameBox(
+          V3(mid.x, (lo + hi) / 2, mid.z),
+          step * .5,
+          V3(0, (hi - lo) / 2, 0),
+          across,
+          cell: 200,
+          open: const {'bottom'},
+        );
+      }
+    }
+    if (!towers) return;
+    for (final p in points) {
+      final y = this.height(p.x, p.z);
+      b.box(
+        V3(p.x - 11, y - 3, p.z - 11),
+        V3(p.x + 11, y + height + 10, p.z + 11),
+        cell: 200,
+        open: const {'bottom'},
+      );
+    }
+  }
+
+  /// An olive tree at ([x], [z]), [size] cubits high.
+  void olive(MeshBuilder b, double x, double z, {double size = 11}) {
+    final y = height(x, z);
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF6E5A44;
+    // Few faces: seen mostly from afar, and many of them.
+    b.cylinder(
+      V3(x, y - .5, z),
+      V3(x, y + size * .45, z),
+      size * .08,
+      segments: 3,
+      caps: false,
+    );
+    b.color = 0xFF7D8A5E;
+    final c = V3(x, y + size * .62, z);
+    final r = size * .4,
+        top = c + V3(0, r * .7, 0),
+        foot = c - V3(0, r * .5, 0);
+    const sides = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
+    for (var i = 0; i < 4; i++) {
+      final a = c + sides[i] * r, d = c + sides[(i + 1) % 4] * r;
+      final out = sides[i] + sides[(i + 1) % 4];
+      b.tri(top, d, a, normal: (out + V3.up).unit);
+      b.tri(foot, a, d, normal: (out - V3.up * .6).unit);
+    }
+  }
+
+  /// Olive trees scattered over the part [where] of the land within
+  /// [within] (metres X0, Z0, X1, Z1), about [spacing] metres apart.
+  void olives(
+    MeshBuilder b,
+    (double, double, double, double) within, {
+    double spacing = 60,
+    double keep = .45,
+    int seed = 11,
+    bool Function(Land)? where,
+  }) {
+    final (x0, z0, x1, z1) = within;
+    final ni = ((x1 - x0) / spacing).ceil(), nj = ((z1 - z0) / spacing).ceil();
+    for (var i = 0; i <= ni; i++) {
+      for (var j = 0; j <= nj; j++) {
+        if (_hash(i, j, seed) > keep) continue;
+        final mx = x0 + (i + _hash(i, j, seed + 1) - .5) * spacing;
+        final mz = z0 + (j + _hash(i, j, seed + 2) - .5) * spacing;
+        final (x, z) = model(mx, mz);
+        if (held(x, z)) continue;
+        if (where != null && !where(landOf(x, z))) continue;
+        olive(b, x, z, size: 9 + _hash(i, j, seed + 3) * 5);
+      }
+    }
+  }
+}

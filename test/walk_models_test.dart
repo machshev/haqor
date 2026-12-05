@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/verse_counts.dart';
+import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
@@ -134,6 +135,37 @@ void main() {
       expect(insideHouse(front + const V3(-90, houseFloor + 59, 9)), isTrue);
       expect(insideHouse(front + const V3(-20, houseFloor + 2, 0)), isFalse);
       expect(onMount(front + const V3(0, 1, 0)), isTrue);
+    });
+  });
+
+  group('the land about the temples', () {
+    double rise(JerusalemSite site, (double, double) metres) {
+      final (x, z) = site.model(metres.$1, metres.$2);
+      return site.height(x, z) * cubitMetres;
+    }
+
+    test('Olives stands over the court, the Kidron below it', () {
+      for (final site in [solomonSite, herodSite]) {
+        // The ridge, a kilometre east, and the valley's bed between.
+        expect(rise(site, (1050, -500)), inInclusiveRange(60, 100));
+        expect(rise(site, (255, -350)), lessThan(-25));
+        // The western hill higher than the mount; Siloam far below.
+        expect(rise(site, (-700, 0)), greaterThan(25));
+        expect(rise(site, (-60, 950)), lessThan(-80));
+      }
+    });
+
+    test('the courts and the mount\'s foot stay level', () {
+      expect(solomonSite.height(0, 0), 0);
+      expect(solomonSite.height(215, -105), 0);
+      expect(herodSite.height(280, 460), -45);
+      expect(herodSite.height(-280, -540), -45);
+    });
+
+    test('the eye walks over the ground', () {
+      expect(herodModel.floorAt(0, 0), 0);
+      expect(herodModel.floorAt(1238, -343), greaterThan(30));
+      expect(solomonModel.floorAt(1313, -243), greaterThan(25));
     });
   });
 }

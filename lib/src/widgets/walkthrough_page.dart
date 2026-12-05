@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -196,7 +197,8 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// crossed from above, and up to three times as fast after two seconds'
   /// holding.
   double _walkSpeed() {
-    final height = _camera.position.y;
+    final p = _camera.position;
+    final height = math.max(0.0, p.y - _m.floorAt(p.x, p.z));
     final gather = 1 + 2 * (_heldFor / 2).clamp(0.0, 1.0);
     return 8 * (1 + height / 8) * gather;
   }
@@ -208,11 +210,11 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   void _move(V3 by) {
     final p = _camera.position + by;
-    _camera.position = V3(
-      p.x.clamp(-_m.extent, _m.extent),
-      p.y.clamp(.6, _m.ceiling),
-      p.z.clamp(-_m.extent, _m.extent),
-    );
+    final x = p.x.clamp(-_m.extent, _m.extent);
+    final z = p.z.clamp(-_m.extent, _m.extent);
+    // Over the ground, which rises and falls about the temples.
+    final floor = math.min(_m.floorAt(x, z) + .6, _m.ceiling);
+    _camera.position = V3(x, p.y.clamp(floor, _m.ceiling), z);
   }
 
   void _goTo(int station) {

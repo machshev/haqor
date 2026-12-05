@@ -152,3 +152,27 @@ Readings chosen:
 south steps, the corner stair, Antonia's rock) whenever the eye is on the
 mount. Ground is drawn before everything else, so that geometry would
 otherwise show through the paving.
+
+## The land about them
+
+Both temples stand on one model of Jerusalem's land (`jerusalem.dart`):
+the mount of Olives, the Kidron, the Tyropoeon and Hinnom valleys, the
+western hill and the ridge of the city of David. It is drawn from the ground
+as it is today, smoothed: each hill a ridge line falling away on either
+side, each valley a bed rising on either side, in metres from the middle of
+Herod's mount. The valleys lay deeper before the city's ruins filled them;
+that is not modelled.
+
+- Solomon's oracle stands over the rock, the great court kept level on the
+  hill's top at 740 m. The city of David is walled with the house's hill
+  inside it; the line is not given. Solomon's palace buildings (1 Kings
+  7:1–12) are not drawn.
+- Herod's court is at 737 m, the ground kept level at the walls' foot. The
+  city's first and second walls follow Josephus (War 5.4.2) as the ground
+  allows; the third, begun by Agrippa after the crucifixion, and Herod's
+  palace are not drawn. Siloam is at the Tyropoeon's mouth; Gethsemane is an
+  olive grove across the Kidron from the mount.
+- The houses are a scatter, not a plan.
+
+The land is drawn first, sorted far to near among itself ([TriFlag.terrain]),
+then the ground, then everything else: what is built always stands on it.

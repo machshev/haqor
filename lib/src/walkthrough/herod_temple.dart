@@ -13,6 +13,7 @@
 
 import 'dart:math' as math;
 
+import 'jerusalem.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
 import 'temple_common.dart';
@@ -51,7 +52,8 @@ enum HerodLayer implements WalkLayer {
 
   /// What stands below the mount's top outside it: hidden from on the
   /// mount, where it would show through the paving.
-  below('Below the mount', menu: false);
+  below('Below the mount', menu: false),
+  city('The city');
 
   const HerodLayer(this.label, {this.menu = true});
   @override
@@ -556,6 +558,158 @@ const herodParts = <WalkPart>[
         'Its plan and size: drawn 170 by 100 cubits, the stairs down from '
         'the north cloister’s roof.',
   ),
+  WalkPart(
+    id: 'city',
+    name: 'Jerusalem',
+    hebrew: 'יְרוּשָׁלַיִם',
+    transliteration: 'yerushalayim',
+    text:
+        '"When he was come near, he beheld the city, and wept over it" (Luke '
+        '19:41). Josephus describes it built on two hills facing one '
+        'another: the upper city on the higher, western hill, the lower city '
+        'on the other, and between them the valley of the cheesemongers (the '
+        'Tyropoeon), running down to Siloam. The oldest wall ran from the '
+        'tower Hippicus to the temple’s west cloister, and round by Siloam to '
+        'its east cloister; the second, from the gate Gennath, enclosed only '
+        'the northern quarter, as far as Antonia (War 5.4.1–2).',
+    passages: [
+      ScripturePassage(_lk, 19, 41, 44),
+      ScripturePassage(_mt, 23, 37, 38),
+      ScripturePassage(_mt, 21, 10),
+    ],
+    sources: ['$_war 5.4.1', '$_war 5.4.2'],
+    notStated:
+        'The houses are a scatter, not a plan, and the walls follow '
+        'Josephus’s line as the ground allows. The third wall, which Agrippa '
+        'began after the crucifixion (War 5.4.2), is not drawn, nor Herod’s '
+        'palace. The land is drawn from the ground as it is today, smoothed.',
+  ),
+  WalkPart(
+    id: 'siloam',
+    name: 'The pool of Siloam',
+    hebrew: 'הַשִּׁלֹחַ',
+    transliteration: 'hashshiloaḥ',
+    text:
+        '"Go, wash in the pool of Siloam (which is by interpretation, Sent)" '
+        '(John 9:7). Its waters came from Gihon by the conduit Hezekiah made '
+        '(2 Kings 20:20; 2 Chronicles 32:30); Isaiah calls them "the waters '
+        'of Shiloah that go softly" (Isaiah 8:6), and Nehemiah names "the '
+        'wall of the pool of Siloah by the king’s garden" (Nehemiah 3:15). '
+        'The tower in Siloam fell on eighteen (Luke 13:4).',
+    passages: [
+      ScripturePassage(_jn, 9, 6, 11),
+      ScripturePassage(ScripturePassage.isaiah, 8, 6),
+      ScripturePassage(ScripturePassage.nehemiah, 3, 15),
+      ScripturePassage(_lk, 13, 4),
+    ],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.kings2, 20, 20),
+      ScripturePassage(ScripturePassage.chronicles2, 32, 30),
+    ],
+    sources: ['$_war 5.4.1'],
+    notStated:
+        'Its size: drawn sixty cubits by thirty at the Tyropoeon’s mouth, '
+        'at the foot of the lower city, where Josephus puts the fountain of '
+        'Siloam.',
+  ),
+  WalkPart(
+    id: 'olives',
+    name: 'The mount of Olives',
+    hebrew: 'הַר הַזֵּיתִים',
+    transliteration: 'har hazzeitim',
+    text:
+        'Jesus came down "the descent of the mount of Olives" and wept over '
+        'the city (Luke 19:37–41), and "as he sat upon the mount of Olives '
+        'over against the temple" foretold its fall (Mark 13:1–3). By day he '
+        'taught in the temple and at night lodged on the mount (Luke 21:37); '
+        'from it, "a sabbath day’s journey" from Jerusalem, he was taken up '
+        '(Acts 1:9–12). Zechariah saw Yahweh’s feet stand upon it "in that '
+        'day" (Zechariah 14:4). Josephus puts it over against the city on '
+        'the east, parted from it by the deep valley of the Kidron.',
+    passages: [
+      ScripturePassage(_lk, 19, 37, 41),
+      ScripturePassage(_mk, 13, 1, 3),
+      ScripturePassage(_lk, 21, 37),
+      ScripturePassage(_ac, 1, 9, 12),
+      ScripturePassage(ScripturePassage.zechariah, 14, 4),
+    ],
+    seeAlso: [
+      ScripturePassage(_mt, 24, 3),
+      ScripturePassage(_mt, 21, 1),
+      ScripturePassage(ScripturePassage.samuel2, 15, 30),
+    ],
+    sources: ['$_war 5.2.3'],
+    notStated:
+        'Drawn from the ground as it is today, smoothed: its ridge some 80 '
+        'metres above the court of the Gentiles and a kilometre east.',
+  ),
+  WalkPart(
+    id: 'gethsemane',
+    name: 'Gethsemane',
+    hebrew: 'גַּת שְׁמָנִים',
+    transliteration: 'gat shemanim',
+    text:
+        'Jesus "went forth with his disciples over the brook Cedron, where '
+        'was a garden" (John 18:1), "a place which was named Gethsemane" '
+        '(Mark 14:32), on the mount of Olives, "as he was wont" (Luke 22:39). '
+        'The name is taken to mean an oil press.',
+    passages: [
+      ScripturePassage(_jn, 18, 1, 2),
+      ScripturePassage(_mk, 14, 32),
+      ScripturePassage(_mt, 26, 36),
+      ScripturePassage(_lk, 22, 39),
+    ],
+    notStated:
+        'Where on the slope it lay: drawn as an olive grove across the '
+        'Kidron from the mount. The Hebrew is the name’s likely source, not '
+        'given in the text.',
+  ),
+  WalkPart(
+    id: 'kidron',
+    name: 'The brook Kidron',
+    hebrew: 'נַחַל קִדְרוֹן',
+    transliteration: 'naḥal qidron',
+    text:
+        'The valley between the mount of the house and the mount of Olives, '
+        '"a deep valley" Josephus calls it, below the east cloister. Jesus '
+        'went over "the brook Cedron" to the garden the night he was '
+        'betrayed (John 18:1), as David had crossed it weeping, fleeing '
+        'Absalom (2 Samuel 15:23).',
+    passages: [
+      ScripturePassage(_jn, 18, 1),
+      ScripturePassage(ScripturePassage.samuel2, 15, 23),
+    ],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.kings1, 15, 13),
+      ScripturePassage(ScripturePassage.kings2, 23, 4, 6),
+    ],
+    sources: ['$_war 5.2.3'],
+    notStated:
+        'Drawn from the ground as it is today, smoothed; it then lay deeper, '
+        'before the city’s ruins filled it, and fell further below the '
+        'mount’s walls than drawn.',
+  ),
+  WalkPart(
+    id: 'hinnom',
+    name: 'The valley of the son of Hinnom',
+    hebrew: 'גֵּי בֶן־הִנֹּם',
+    transliteration: 'gei ven-hinnom',
+    text:
+        'The valley west and south of the city, Judah’s border "unto the '
+        'south side of the Jebusite; the same is Jerusalem" (Joshua 15:8), '
+        'where Tophet stood (2 Kings 23:10; Jeremiah 7:31–32). Gehenna, '
+        'which the gospels use and the English renders "hell" (Matthew '
+        '5:22; 10:28; Mark 9:43–47), is the valley’s name.',
+    passages: [
+      ScripturePassage(ScripturePassage.joshua, 15, 8),
+      ScripturePassage(ScripturePassage.kings2, 23, 10),
+      ScripturePassage(ScripturePassage.jeremiah, 7, 31, 32),
+      ScripturePassage(_mt, 5, 22),
+      ScripturePassage(_mt, 10, 28),
+      ScripturePassage(_mk, 9, 43, 47),
+    ],
+    notStated: 'Drawn from the ground as it is today, smoothed.',
+  ),
 ];
 
 const herodStations = <WalkStation>[
@@ -666,6 +820,25 @@ const herodStations = <WalkStation>[
     eye: V3(-110, 46, -290),
     target: V3(-195, 26, -440),
   ),
+  WalkStation(
+    title: 'The city',
+    parts: ['city', 'siloam', 'hinnom'],
+    eye: V3(-1714, 200, 2095),
+    target: V3(-250, -40, 300),
+    intro:
+        'From over the valley of Hinnom: the upper city on the western hill, '
+        'the lower city across the Tyropoeon, Siloam at its foot, and the '
+        'mount of the house above them.',
+  ),
+  WalkStation(
+    title: 'The mount of Olives',
+    parts: ['olives', 'gethsemane', 'kidron'],
+    eye: V3(1238, 62, -343),
+    target: V3(-75, 10, -100),
+    intro:
+        '"As he sat upon the mount of Olives over against the temple" (Mark '
+        '13:3): the Kidron below, the garden across it.',
+  ),
 ];
 
 /// Whether [p] is on the mount or above it.
@@ -706,9 +879,14 @@ class HerodTempleModel extends WalkModel {
   @override
   List<WalkLayer> get layers => HerodLayer.values;
   @override
-  double get extent => 750;
+  double get extent => 2800;
   @override
-  double get ceiling => 500;
+  double get ceiling => 900;
+  @override
+  double floorAt(double x, double z) =>
+      x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
+      ? 0
+      : herodSite.height(x, z);
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 
@@ -789,7 +967,20 @@ Mesh buildHerodMesh(WalkModel model) {
         build();
       });
 
-  _terrain(b);
+  _land(b, model);
+  part('olives', HerodLayer.ground, () {
+    herodSite.olives(b, const (
+      420,
+      -1500,
+      1150,
+      900,
+    ), where: (l) => l == Land.olives);
+  });
+  part('gethsemane', HerodLayer.ground, () {
+    herodSite.olives(b, const (285, -190, 385, -60), spacing: 16, keep: .6);
+  });
+  part('city', HerodLayer.city, () => _city(b));
+  part('siloam', HerodLayer.city, () => _siloam(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
   inner('terrace', HerodLayer.courts, () => _terrace(b));
   inner('courtWomen', HerodLayer.courts, () => _womenCourt(b));
@@ -831,29 +1022,107 @@ Mesh buildHerodMesh(WalkModel model) {
 
 const _white = 0xFFF7F3EA;
 
-void _terrain(MeshBuilder b) {
+/// The pool of Siloam, in the model's cubits.
+const _poolX0 = -144.0, _poolX1 = -84.0, _poolZ0 = 1795.0, _poolZ1 = 1825.0;
+
+/// The mount in Jerusalem: its court 737 metres above the sea, the ground
+/// kept level at its foot about the walls and Antonia's rock.
+final herodSite = JerusalemSite(
+  dx: 0,
+  dz: 0,
+  level: 737,
+  flats: const [
+    Flat(-_px, -545, _px, _pzS, y: _ground),
+    Flat(_poolX0, _poolZ0, _poolX1, _poolZ1, margin: 10, blend: 50),
+  ],
+);
+
+// The walls of the city, in metres east and south of the mount's middle
+// (War 5.4.2): the first from the temple's west cloister by Hippicus round
+// by Siloam to the east cloister; the second from Gennath to Antonia.
+const _firstWall = [
+  (-150.0, -60.0),
+  (-560.0, -115.0),
+  (-760.0, -120.0),
+  (-830.0, 150.0),
+  (-780.0, 600.0),
+  (-620.0, 900.0),
+  (-320.0, 1010.0),
+  (-70.0, 1010.0),
+  (110.0, 860.0),
+  (140.0, 560.0),
+  (150.0, 244.0),
+];
+const _secondWall = [
+  (-560.0, -115.0),
+  (-560.0, -480.0),
+  (-300.0, -560.0),
+  (-150.0, -286.0),
+];
+const _cityOutline = [
+  ..._secondWall,
+  (150.0, -286.0),
+  (150.0, 244.0),
+  (140.0, 560.0),
+  (110.0, 860.0),
+  (-70.0, 1010.0),
+  (-320.0, 1010.0),
+  (-620.0, 900.0),
+  (-780.0, 600.0),
+  (-830.0, 150.0),
+  (-760.0, -120.0),
+];
+
+void _land(MeshBuilder b, WalkModel model) {
   b.scoped(() {
-    b
-      ..ground = true
-      ..layer = HerodLayer.ground.index
-      ..tex = Tex.rock
-      ..color = 0xFFE8DCC4;
-    for (var i = 0; i < 8; i++) {
-      for (var j = 0; j < 8; j++) {
-        final x0 = -800.0 + i * 200, z0 = -800.0 + j * 200;
-        final near = (i >= 2 && i <= 5) && (j >= 2 && j <= 5);
-        final n = near ? 6 : 2;
-        b.grid(
-          V3(x0, _ground, z0),
-          const V3(0, 0, 200),
-          const V3(200, 0, 0),
-          n,
-          n,
-          normal: V3.up,
-        );
-      }
-    }
+    b.layer = HerodLayer.ground.index;
+    herodSite.land(
+      b,
+      (land) => switch (land) {
+        Land.olives => model.partIndex('olives'),
+        Land.kidron => model.partIndex('kidron'),
+        Land.hinnom => model.partIndex('hinnom'),
+        Land.cityOfDavid ||
+        Land.tyropoeon ||
+        Land.westernHill => model.partIndex('city'),
+        _ => null,
+      },
+    );
   });
+}
+
+void _city(MeshBuilder b) {
+  b.tex = Tex.herodian;
+  for (final h in herodSite.houses(_cityOutline, spacing: 44, seed: 3)) {
+    JerusalemSite.house(b, h);
+  }
+  b.color = 0xFFE6DCC6;
+  herodSite.wall(b, _firstWall, height: 26);
+  herodSite.wall(b, _secondWall, height: 24);
+}
+
+void _siloam(MeshBuilder b) {
+  final y = herodSite.height((_poolX0 + _poolX1) / 2, _poolZ0);
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  // A paved rim, and the basin's sides down to the water.
+  const rim = 6.0, x0 = _poolX0 + rim, x1 = _poolX1 - rim;
+  const z0 = _poolZ0 + rim, z1 = _poolZ1 - rim;
+  final w = y - 3;
+  b
+    ..rect(V3.up, V3(_poolX0, y, _poolZ0), V3(_poolX1, y, z0), cell: 20)
+    ..rect(V3.up, V3(_poolX0, y, z1), V3(_poolX1, y, _poolZ1), cell: 20)
+    ..rect(V3.up, V3(_poolX0, y, z0), V3(x0, y, z1), cell: 20)
+    ..rect(V3.up, V3(x1, y, z0), V3(_poolX1, y, z1), cell: 20)
+    ..rect(const V3(0, 0, 1), V3(x0, w, z0), V3(x1, y, z0), cell: 20)
+    ..rect(const V3(0, 0, -1), V3(x0, w, z1), V3(x1, y, z1), cell: 20)
+    ..rect(const V3(1, 0, 0), V3(x0, w, z0), V3(x0, y, z1), cell: 20)
+    ..rect(const V3(-1, 0, 0), V3(x1, w, z0), V3(x1, y, z1), cell: 20);
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.water;
+  b.rect(V3.up, V3(x0, w + .8, z0), V3(x1, w + .8, z1), cell: 40);
 }
 
 void _paving(MeshBuilder b) {

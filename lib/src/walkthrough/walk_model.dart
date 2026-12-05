@@ -139,6 +139,10 @@ abstract class WalkModel {
   /// How high the reader may rise.
   double get ceiling => 400;
 
+  /// The lowest the eye may go at ([x], [z]), less its least height: the
+  /// ground there.
+  double floorAt(double x, double z) => 0;
+
   /// Builds the mesh; [mesh] keeps it.
   Mesh buildMesh();
   late final Mesh mesh = buildMesh();

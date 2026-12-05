@@ -11,6 +11,7 @@
 
 import 'dart:math' as math;
 
+import 'jerusalem.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
 import 'temple_common.dart';
@@ -33,7 +34,8 @@ enum SolomonLayer implements WalkLayer {
   oracle('The oracle', menu: false),
   holyVessels('Lampstands, tables, golden altar'),
   veil('Veil, doors and chains'),
-  ark('Cherubim and ark');
+  ark('Cherubim and ark'),
+  city('The city');
 
   const SolomonLayer(this.label, {this.menu = true});
   @override
@@ -489,6 +491,112 @@ const solomonParts = <WalkPart>[
         'seen from the holy place.',
     seeAlso: [ScripturePassage(ScripturePassage.exodus, 25, 10, 22)],
   ),
+  WalkPart(
+    id: 'cityOfDavid',
+    name: 'The city of David',
+    hebrew: 'עִיר דָּוִד',
+    transliteration: 'ʿir david',
+    text:
+        '"David took the strong hold of Zion: the same is the city of David" '
+        '(2 Samuel 5:7), and built round about from Millo inward (5:9). The '
+        'ark was brought up out of it to the house (1 Kings 8:1), which stood '
+        'above it on the north, on mount Moriah at the threshing floor of '
+        'Ornan the Jebusite (2 Chronicles 3:1). Solomon finished "the wall '
+        'of Jerusalem round about" (1 Kings 3:1; 9:15).',
+    passages: [
+      ScripturePassage(ScripturePassage.samuel2, 5, 6, 9),
+      ScripturePassage(_k, 8, 1),
+      ScripturePassage(_ch, 3, 1),
+      ScripturePassage(_k, 3, 1),
+      ScripturePassage(_k, 9, 15),
+    ],
+    notStated:
+        'The wall’s line and the houses are not given: the wall is drawn '
+        'round the ridge with the house’s hill inside it, the houses as a '
+        'scatter. Solomon’s own house and the house of the forest of Lebanon '
+        '(1 Kings 7:1–12), between the city and the temple, are not drawn. '
+        'The land is drawn from the ground as it is today, smoothed.',
+    seeAlso: [ScripturePassage(_k, 7, 1, 12)],
+  ),
+  WalkPart(
+    id: 'olives',
+    name: 'The mount of Olives',
+    hebrew: 'הַר הַזֵּיתִים',
+    transliteration: 'har hazzeitim',
+    text:
+        'The mount "which is before Jerusalem on the east" (Zechariah 14:4). '
+        'David went up "by the ascent of mount Olivet" weeping as he fled '
+        'from Absalom, and worshipped at its top (2 Samuel 15:30, 32). On '
+        '"the hill that is before Jerusalem" Solomon built high places for '
+        'Chemosh and Molech (1 Kings 11:7), which Josiah defiled, on the '
+        'right hand of "the mount of corruption" (2 Kings 23:13). The glory '
+        'of Yahweh went up from the city and "stood upon the mountain which '
+        'is on the east side of the city" (Ezekiel 11:23).',
+    passages: [
+      ScripturePassage(ScripturePassage.zechariah, 14, 4),
+      ScripturePassage(ScripturePassage.samuel2, 15, 30, 32),
+      ScripturePassage(_k, 11, 7),
+      ScripturePassage(ScripturePassage.kings2, 23, 13),
+      ScripturePassage(ScripturePassage.ezekiel, 11, 23),
+    ],
+    notStated:
+        'Drawn from the ground as it is today, smoothed: its ridge some 75 '
+        'metres above the temple’s court and a kilometre east of it.',
+  ),
+  WalkPart(
+    id: 'kidron',
+    name: 'The brook Kidron',
+    hebrew: 'נַחַל קִדְרוֹן',
+    transliteration: 'naḥal qidron',
+    text:
+        'The valley between the city and the mount of Olives. David "passed '
+        'over the brook Kidron" fleeing Absalom (2 Samuel 15:23), and Solomon '
+        'bounded Shimei by it (1 Kings 2:37). There Asa burnt his mother’s '
+        'idol (1 Kings 15:13), and Hezekiah’s Levites carried out into it the '
+        'uncleanness the priests found in the house of Yahweh (2 Chronicles '
+        '29:16). Gihon, where Solomon was anointed (1 Kings 1:33, 38), '
+        'springs at its side below the city of David.',
+    passages: [
+      ScripturePassage(ScripturePassage.samuel2, 15, 23),
+      ScripturePassage(_k, 2, 37),
+      ScripturePassage(_k, 15, 13),
+      ScripturePassage(_ch, 29, 16),
+      ScripturePassage(_k, 1, 33, 38),
+    ],
+    notStated:
+        'Drawn from the ground as it is today, smoothed; the valleys then lay '
+        'deeper, before the city’s ruins filled them.',
+    seeAlso: [
+      ScripturePassage(ScripturePassage.kings2, 23, 4, 6),
+      ScripturePassage(_jer, 31, 40),
+      ScripturePassage(_ch, 32, 30),
+    ],
+  ),
+  WalkPart(
+    id: 'hinnom',
+    name: 'The valley of the son of Hinnom',
+    hebrew: 'גֵּי בֶן־הִנֹּם',
+    transliteration: 'gei ven-hinnom',
+    text:
+        'Judah’s border "went up by the valley of the son of Hinnom unto the '
+        'south side of the Jebusite; the same is Jerusalem" (Joshua 15:8). '
+        'There Ahaz and Manasseh burnt their children in the fire (2 '
+        'Chronicles 28:3; 33:6), at Tophet, which Josiah defiled (2 Kings '
+        '23:10); Jeremiah called it "the valley of slaughter" (Jeremiah '
+        '7:31–32).',
+    passages: [
+      ScripturePassage(ScripturePassage.joshua, 15, 8),
+      ScripturePassage(_ch, 28, 3),
+      ScripturePassage(_ch, 33, 6),
+      ScripturePassage(ScripturePassage.kings2, 23, 10),
+      ScripturePassage(_jer, 7, 31, 32),
+    ],
+    notStated: 'Drawn from the ground as it is today, smoothed.',
+    seeAlso: [
+      ScripturePassage(ScripturePassage.joshua, 18, 16),
+      ScripturePassage(_jer, 19, 2, 6),
+    ],
+  ),
 ];
 
 const _overviewEye = V3(190, 120, 170);
@@ -589,6 +697,24 @@ const solomonStations = <WalkStation>[
         'The walls and roof lifted away: the porch, the holy place and the '
         'oracle, with the side chambers’ three storeys round about.',
   ),
+  WalkStation(
+    title: 'The city of David',
+    parts: ['cityOfDavid', 'hinnom'],
+    eye: V3(75, 120, 2400),
+    target: V3(20, -40, 500),
+    intro:
+        'From the south, over the meeting of the Hinnom and the Kidron: the '
+        'city of David on its ridge, and the house above it on the north.',
+  ),
+  WalkStation(
+    title: 'The mount of Olives',
+    parts: ['olives', 'kidron'],
+    eye: V3(1313, 58, -243),
+    target: V3(-30, 10, 0),
+    intro:
+        'The mount "which is before Jerusalem on the east" (Zechariah '
+        '14:4), across the Kidron from the house.',
+  ),
 ];
 
 /// Whether [p] is inside the holy place.
@@ -625,7 +751,11 @@ class SolomonTempleModel extends WalkModel {
   @override
   List<WalkLayer> get layers => SolomonLayer.values;
   @override
-  double get extent => 500;
+  double get extent => 2800;
+  @override
+  double get ceiling => 900;
+  @override
+  double floorAt(double x, double z) => solomonSite.height(x, z);
   @override
   Mesh buildMesh() => buildSolomonMesh(this);
 
@@ -697,7 +827,16 @@ Mesh buildSolomonMesh(WalkModel model) {
     });
   }
 
-  _ground(b);
+  _ground(b, model);
+  part('olives', SolomonLayer.ground, () {
+    solomonSite.olives(b, const (
+      380,
+      -1500,
+      1150,
+      900,
+    ), where: (l) => l == Land.olives);
+  });
+  part('cityOfDavid', SolomonLayer.city, () => _city(b));
   part('greatCourt', SolomonLayer.courts, () => _greatCourt(b));
   part('innerCourt', SolomonLayer.courts, () => _innerCourt(b));
   part('altar', SolomonLayer.vessels, () => _altar(b));
@@ -755,34 +894,67 @@ List<V3> tablePositions() => [
     for (var i = 0; i < 5; i++) V3(-31.0 + i * 6, _f, z),
 ];
 
-void _ground(MeshBuilder b) {
+/// Where the house stands in Jerusalem: its oracle over the rock, the great
+/// court kept level on the hill's top, 740 metres above the sea.
+final solomonSite = JerusalemSite(
+  dx: -75,
+  dz: -100,
+  level: 740,
+  flats: const [Flat(-150, -110, 220, 110, y: 0)],
+);
+
+/// The wall round the city of David and the hill of the house, in metres
+/// east and south of the middle of Herod's later mount.
+const _cityWall = [
+  (-200.0, -190.0),
+  (140.0, -190.0),
+  (160.0, 60.0),
+  (150.0, 300.0),
+  (130.0, 560.0),
+  (90.0, 860.0),
+  (-60.0, 990.0),
+  (-150.0, 900.0),
+  (-130.0, 600.0),
+  (-160.0, 300.0),
+  (-200.0, 40.0),
+  (-200.0, -190.0),
+];
+
+void _ground(MeshBuilder b, WalkModel model) {
   b.scoped(() {
-    b
-      ..ground = true
-      ..layer = SolomonLayer.ground.index
-      ..tex = Tex.rock
-      ..color = 0xFFF0E6D2;
-    for (var i = 0; i < 6; i++) {
-      for (var j = 0; j < 6; j++) {
-        final x0 = -600.0 + i * 200, z0 = -600.0 + j * 200;
-        final n = (i == 2 || i == 3) && (j == 2 || j == 3) ? 8 : 3;
-        b.grid(
-          V3(x0, 0, z0),
-          const V3(0, 0, 200),
-          const V3(200, 0, 0),
-          n,
-          n,
-          normal: V3.up,
-        );
-      }
-    }
+    b.layer = SolomonLayer.ground.index;
+    solomonSite.land(
+      b,
+      (land) => switch (land) {
+        Land.olives => model.partIndex('olives'),
+        Land.kidron => model.partIndex('kidron'),
+        Land.hinnom => model.partIndex('hinnom'),
+        Land.cityOfDavid => model.partIndex('cityOfDavid'),
+        _ => null,
+      },
+    );
     // The great court's paving, then the inner court's, higher.
     b
+      ..ground = true
       ..tex = Tex.paving
       ..color = 0xFFF4EEE2;
     b.rect(V3.up, const V3(-150, .02, -110), const V3(220, .02, 110), cell: 14);
     b.rect(V3.up, const V3(-100, _f, -50), const V3(100, _f, 50), cell: 8);
   });
+}
+
+/// The city of David below the house: its houses, south of the hill where
+/// Solomon's own house stood, and its wall.
+void _city(MeshBuilder b) {
+  b.tex = Tex.ashlar;
+  for (final h in solomonSite.houses(
+    _cityWall,
+    skip: (x, z) => solomonSite.metres(x, z).$2 < 170,
+  )) {
+    JerusalemSite.house(b, h);
+  }
+  b.color = 0xFFE4D8BE;
+  solomonSite.wall(b, _cityWall, height: 16);
 }
 
 // --- The courts -------------------------------------------------------------

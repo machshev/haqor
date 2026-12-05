@@ -113,6 +113,10 @@ abstract final class TriFlag {
 
   /// Unshaded: flames.
   static const emissive = 8;
+
+  /// The lie of the land: drawn before even the ground, sorted far to near
+  /// among itself, for everything built stands on it.
+  static const terrain = 16;
 }
 
 /// The triangles of a scene, flat in typed arrays.
@@ -166,6 +170,7 @@ class MeshBuilder {
   bool indoor = false;
   bool ground = false;
   bool emissive = false;
+  bool terrain = false;
 
   /// Added to every point: builds a shape somewhere else.
   V3 origin = V3.zero;
@@ -194,6 +199,7 @@ class MeshBuilder {
       origin,
       maxSegments,
       turns,
+      terrain,
     );
     build();
     part = saved.$1;
@@ -207,6 +213,7 @@ class MeshBuilder {
     origin = saved.$9;
     maxSegments = saved.$10;
     turns = saved.$11;
+    terrain = saved.$12;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -260,7 +267,8 @@ class MeshBuilder {
       (doubleSided ? TriFlag.doubleSided : 0) |
           (indoor ? TriFlag.indoor : 0) |
           (ground ? TriFlag.ground : 0) |
-          (emissive ? TriFlag.emissive : 0),
+          (emissive ? TriFlag.emissive : 0) |
+          (terrain ? TriFlag.terrain : 0),
     );
   }
 
@@ -890,18 +898,22 @@ class SceneRenderer {
       _shade[t] = c;
     }
 
-    // Clip at the near plane, project, and key for sorting. The ground goes
-    // first, unsorted, being under everything.
+    // Clip at the near plane, project, and key for sorting. The land goes
+    // first, sorted far to near among itself; then the ground, unsorted,
+    // being under everything built; then the rest, sorted.
     var out = 0;
     final cxs = List<double>.filled(4, 0), cys = List<double>.filled(4, 0);
     final czs = List<double>.filled(4, 0);
     final us = List<double>.filled(4, 0), vs = List<double>.filled(4, 0);
-    var groundCount = 0;
-    for (final groundPass in [true, false]) {
+    var terrainEnd = 0, groundEnd = 0;
+    for (final pass in const [TriFlag.terrain, TriFlag.ground, 0]) {
       for (var t = 0; t < n; t++) {
         if (_visible[t] == 0) continue;
-        final isGround = m.flags[t] & TriFlag.ground != 0;
-        if (isGround != groundPass) continue;
+        final flags = m.flags[t];
+        final kind = flags & TriFlag.terrain != 0
+            ? TriFlag.terrain
+            : flags & TriFlag.ground;
+        if (kind != pass) continue;
         final o = t * 9, uo = t * 6;
         // Sutherland–Hodgman against z = near.
         var count = 0;
@@ -947,9 +959,12 @@ class SceneRenderer {
             _outColor[out * 3 + k] = _shade[t];
           }
           _outPart[out] = m.parts[t];
-          if (groundPass) {
+          if (pass == TriFlag.ground) {
             _keys[out] = out.toDouble();
-            groundCount++;
+          } else if (pass == TriFlag.terrain) {
+            // Far first, with depth kept as far as the hills go.
+            final q = (1e6 - math.min(depth, 1e5) * 8).floorToDouble();
+            _keys[out] = q * 1048576 + out;
           } else {
             // Far first: a larger key sorts later, so key on nearness.
             // A backdrop keys below everything else.
@@ -957,21 +972,25 @@ class SceneRenderer {
             final biased = options.biasLayers & (1 << m.layers[t]) != 0
                 ? math.max(0.0, depth - RenderOptions.bias)
                 : depth;
-            final near = math.min(biased, 1500.0) * 64;
-            final q = ((backdrop ? 9e5 : 1e6) - near).floorToDouble();
+            // Fine within the courts, coarser out over the city.
+            final near = biased < 1500
+                ? biased * 64
+                : 96000 + math.min(biased - 1500, 10000.0) * 4;
+            final q = ((backdrop ? 7e5 : 1e6) - near).floorToDouble();
             _keys[out] = q * 1048576 + out;
           }
           out++;
         }
       }
+      if (pass == TriFlag.terrain) terrainEnd = out;
+      if (pass == TriFlag.ground) groundEnd = out;
     }
 
-    // Sort the rest far to near.
-    final rest = Float64List.sublistView(_keys, groundCount, out)..sort();
+    // Sort the land and the rest far to near; the ground keeps its order.
+    Float64List.sublistView(_keys, 0, terrainEnd).sort();
+    Float64List.sublistView(_keys, groundEnd, out).sort();
     for (var i = 0; i < out; i++) {
-      final src = i < groundCount
-          ? i
-          : (rest[i - groundCount] % 1048576).toInt();
+      final src = (_keys[i] % 1048576).toInt();
       for (var k = 0; k < 6; k++) {
         _sortedPos[i * 6 + k] = _outPos[src * 6 + k];
         _sortedUv[i * 6 + k] = _outUv[src * 6 + k];
