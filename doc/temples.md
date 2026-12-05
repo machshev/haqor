@@ -214,3 +214,81 @@ Features set on the land:
   corner (the branch to the south gates is not attested); Herod's palace and its three towers
   (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
   across the middle (John 5:2).
+
+## Jerusalem at other times
+
+Three more models stand on the same land, placed as Solomon's temple is
+(x east and z south in cubits from the middle of its great court), so a
+place is at the same spot in each. Scripture names their works but seldom
+places or measures them; where it is silent each part says what was
+found in the ground or which source is followed.
+
+### In David's day
+
+`david_city.dart`, from 2 Samuel 5–6 and 24 and 1 Chronicles 11–21.
+
+- **The stronghold of Zion** is walled round the narrow ridge south of the
+  later temple hill, down its slopes.
+- **Millo** (2 Samuel 5:9) is drawn as the stepped stone mantle on the
+  eastern slope; some take that mantle for part of the stronghold.
+- **David's house of cedar** (5:11) stands on the ridge's top above it,
+  where a large stone building was found (its being David's is disputed),
+  with a cedar course and a battlement round the roof (Deuteronomy 22:8).
+- **The tent for the ark** (6:17) is near the house; its size is not
+  given.
+- **The watercourse** (5:8) is drawn as the mouth of the rock-cut way down
+  to Gihon, which a stone tower guards.
+- **The threshing floor of Araunah** (24:18–25) is on the hill's top to
+  the north, where the oracle would stand (2 Chronicles 3:1; a test checks
+  this): a round floor, the oxen and sledge, wheat, and David's altar of
+  unhewn stones (Exodus 20:25–26). The angel is not drawn.
+- **En-rogel** is the well below the meeting of the valleys, the stone of
+  Zoheleth beside it.
+
+### In Hezekiah's day
+
+`hezekiah_city.dart` reuses Solomon's model (`buildSolomonTemple`, the
+palace and Gihon), the house drawn as one part. Ahaz's changes to the
+house (2 Kings 16:10–17) are not drawn.
+
+- **The wall** takes in the western hill (the mishneh, 2 Kings 22:14)
+  where Josephus's first wall later ran; the city of David keeps its old
+  west wall inside it.
+- **The broad wall** (Nehemiah 3:8) is drawn thirteen cubits thick where
+  Avigad found it.
+- **The conduit** (2 Kings 20:20) is the tunnel from Gihon, traced over
+  its course as a line on the ground (layer `SolomonLayer.tunnel`, hidden
+  except at its station); a test keeps it near 533 m, the inscription's
+  1,200 cubits. The pool is at its outlet, the lower pool "between the two
+  walls" (Isaiah 22:11) below it.
+- **The conduit of the upper pool** (Isaiah 36:2) and **the camp of the
+  Assyrians** (layer `SolomonLayer.assyrians`) are placed on the
+  north-west, the ground Josephus calls the camp of the Assyrians (War
+  5.7.3). The text does not place them. The camp is a token scatter of
+  tents with no siege works (2 Kings 19:32), seen by night.
+
+The two layers are appended to `SolomonLayer` so no bit moves; Solomon's
+own model lists only those before them.
+
+### In Nehemiah's day
+
+`nehemiah_city.dart`, from Ezra 3–6 and Nehemiah 2–13.
+
+- **The house of God** is sixty broad and sixty high (Ezra 6:3), on the
+  first house's foundations and of its length, with a course of timber
+  over every three of stone (6:4). Within, one lampstand, the table, the
+  golden altar and a plain veil; the most holy place is empty. Hecataeus
+  (quoted by Josephus, Against Apion 1.22) and 1 Maccabees are given as
+  sources outside scripture.
+- **The altar** has Hecataeus's measures, twenty square and ten high,
+  unhewn, with a slope up on the south.
+- **The wall** goes round the temple hill and the city of David only, its
+  east side on the crest as Kenyon found it; the western hill is left
+  outside. The gates and towers go round in Nehemiah 3's order from the
+  sheep gate (a test checks the order) and the valley gate is a thousand
+  cubits by the wall from the dung gate (3:13; tested). Each gate is two
+  towers with the wall carried over the way through and its doors open.
+- **The street before the water gate** has the pulpit of wood (8:4) and
+  booths of branches (8:16), as do the courts.
+- **The old walls** lie in broken stubs and heaps over the western hill
+  and low on the eastern slope, and the houses within are few (7:4).
