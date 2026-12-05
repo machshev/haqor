@@ -866,66 +866,116 @@ class EdenModel extends WalkModel {
 const cherubApart = 18.0;
 
 /// A cherub as Ezekiel saw the living creatures, facing +x, ten cubits
-/// high: straight legs, a body like burnished brass, four wings (two
-/// stretched up, two covering the body), hands under the wings, and a head
-/// of four faces, each carved in the round (Ezekiel 1:5–11).
+/// high: the likeness of a man (Ezekiel 1:5), standing on straight legs
+/// with soles like a calf's foot, sparkling like burnished brass (1:7);
+/// the hands of a man under the wings (1:8); four feathered wings, two
+/// stretched upward and two covering the body (1:11, 23); and a head of
+/// four faces, each carved in the round (1:10).
 void cherub(MeshBuilder b) {
   b.scoped(() {
     b
       ..tex = Tex.solid
-      ..color = 0xFFC99B4E
       ..maxSegments = 12;
-    // Straight feet, the soles like a calf's (1:7).
-    for (final s in [-.55, .55]) {
+    const brass = 0xFFC99B4E, bright = 0xFFDDB466, deep = 0xFF9A7236;
+    // Straight legs, a calf's cloven hoof beneath each (1:7).
+    for (final z in [-.48, .48]) {
+      b.color = brass;
+      loft(b, [
+        (V3(.02, .55, z), .16, .16),
+        (V3(0, 1.0, z), .2, .19),
+        (V3(-.04, 1.9, z * 1.02), .3, .27),
+        (V3(0, 2.55, z * 1.03), .27, .26),
+        (V3(.02, 3.4, z * 1.03), .38, .36),
+        (V3(.02, 4.2, z), .46, .44),
+        (V3(0, 4.75, z * .95), .5, .48),
+      ], segments: 10);
+      // The pastern and the two halves of the hoof.
       b
-        ..cylinder(V3(0, 0, s), V3(0, 3.6, s), .32, segments: 6)
-        ..sphere(V3(.15, .15, s), .42, segments: 6, squash: .5);
+        ..cylinder(V3(.02, .62, z), V3(.12, .28, z), .17, r2: .2, segments: 8)
+        ..color = deep;
+      for (final k in [-1.0, 1.0]) {
+        b.sphere(V3(.2, .16, z + k * .1), .19, segments: 8, squash: .85);
+      }
     }
-    // The body.
-    b.frameBox(
-      const V3(0, 5.6, 0),
-      const V3(.75, 0, 0),
-      const V3(0, 2.1, 0),
-      const V3(0, 0, 1.15),
-      cell: 4,
-    );
-    // The neck.
-    b.cylinder(const V3(0, 7.6, 0), const V3(0, 8.1, 0), .55, segments: 10);
-    // Hands of a man under their wings (1:8).
+    // The body, broad in the shoulder and chest, narrow at the waist.
+    b.color = brass;
+    loft(b, [
+      (const V3(0, 4.2, 0), .5, .85),
+      (const V3(0, 4.8, 0), .6, 1.0),
+      (const V3(0, 5.5, 0), .52, .86),
+      (const V3(.04, 6.2, 0), .6, .98),
+      (const V3(.06, 6.8, 0), .64, 1.12),
+      (const V3(0, 7.3, 0), .55, 1.18),
+      (const V3(-.02, 7.62, 0), .4, .8),
+      (const V3(0, 7.85, 0), .3, .36),
+      (const V3(0, 8.4, 0), .3, .33),
+    ]);
+    // A girdle at the waist.
+    b.color = deep;
+    loft(b, [(const V3(0, 5.4, 0), .55, .89), (const V3(0, 5.64, 0), .56, .9)]);
+    // Arms of a man, the hands under the wings on their sides (1:8).
     for (final s in [-1.0, 1.0]) {
+      final shoulder = V3(0, 7.2, s * 1.12);
+      final elbow = V3(-.05, 5.95, s * 1.36);
+      final wrist = V3(.7, 5.45, s * .98);
       b
-        ..cylinder(V3(.2, 7.2, s * 1.2), V3(.9, 5.2, s * 1.35), .2, segments: 5)
-        ..sphere(V3(.95, 5.05, s * 1.36), .26, segments: 6);
+        ..color = brass
+        ..sphere(shoulder, .36, segments: 10)
+        ..cylinder(shoulder, elbow, .29, r2: .2, segments: 8, caps: false)
+        ..sphere(elbow, .2, segments: 8)
+        ..cylinder(elbow, wrist, .2, r2: .14, segments: 8, caps: false)
+        ..color = bright
+        ..sphere(wrist + V3(.14, -.04, 0), .16, segments: 8, squash: .7);
+      // Fingers, and a thumb inward.
+      for (var f = 0; f < 4; f++) {
+        final z = s * (.98 + (f - 1.5) * .07);
+        b.cylinder(
+          V3(.86, 5.4, z),
+          V3(1.1, 5.22 - f * .01, z),
+          .045,
+          r2: .035,
+          segments: 4,
+        );
+      }
+      b.cylinder(
+        V3(.8, 5.44, s * .86),
+        V3(.96, 5.36, s * .78),
+        .045,
+        segments: 4,
+      );
     }
     // The head: a face each way (1:10), the man before, the lion on the
     // right side, the ox on the left, the eagle behind.
     cherubHead(b, head);
-    // Four wings: two stretched upward, joined one to another over the
-    // head (1:11), two covering the body (1:23).
-    b
-      ..doubleSided = true
-      ..color = 0xFFE3C27A;
+    const plumage = (
+      bone: 0xFFC99D58,
+      coverts: 0xFFCFA660,
+      flight: 0xFFD9B266,
+      tips: 0xFFF3E4BE,
+    );
     for (final s in [-1.0, 1.0]) {
-      final root = V3(-.6, 7.2, s * 1.0);
-      // Each wing in feathered strips, lighter toward the tips.
-      for (var k = 0; k < 4; k++) {
-        final t0 = k / 4, t1 = (k + 1) / 4;
-        V3 lead(double t) =>
-            lerp3(root, V3(-.7, 12.6, s * 2.4), t) + V3(0, 0, s * t * .4);
-        V3 trail(double t) =>
-            lerp3(root + V3(0, -.5, s * .2), V3(-1.0, 11.4, s * 4.4), t);
-        b
-          ..color = AragatsLand.mix(0xFFD9B266, 0xFFF1DFAE, t0)
-          ..quad(lead(t0), trail(t0), trail(t1), lead(t1));
-      }
-      b
-        ..color = 0xFFD6AE62
-        ..quad(
-          V3(-.8, 7.4, s * 1.1),
-          V3(-.8, 3.4, s * 1.3),
-          V3(-.2, 3.8, s * 1.6),
-          V3(-.2, 7.2, s * 1.4),
-        );
+      // Two wings stretched upward, reaching one to another over the
+      // head (1:11).
+      featheredWing(
+        b,
+        root: V3(-.5, 7.45, s * .75),
+        span: V3(-.3, .9, s * .4),
+        trail: V3(-.35, -.25, s),
+        length: 5.6,
+        cup: .06 * s,
+        colors: plumage,
+      );
+      // Two covering the body, folded down its sides and round toward
+      // the front (1:11, 23).
+      featheredWing(
+        b,
+        root: V3(-.45, 7.15, s * 1.55),
+        span: V3(.12, -1, s * .08),
+        trail: V3(1, 0, -s * .3),
+        length: 4.7,
+        wrap: -.6 * s,
+        colors: plumage,
+      );
     }
   });
 }
@@ -933,75 +983,77 @@ void cherub(MeshBuilder b) {
 /// The middle of a cherub's head.
 const head = V3(0, 8.8, 0);
 
-/// The fire turning about a cherub: tongues of flame climbing round it,
-/// [turn] 1 or −1 the way they wind, so the two turn every way between
-/// them (Genesis 3:24; Ezekiel 1:13).
+/// The fire turning about a cherub: a ring of flame about its feet, each
+/// tongue licking the way the ring turns, [turn] 1 or −1, so the two turn
+/// every way between them (Genesis 3:24; Ezekiel 1:13).
 void cherubFlame(MeshBuilder b, int turn) {
   b.scoped(() {
-    b
-      ..emissive = true
-      ..tex = Tex.solid
-      ..maxSegments = 5;
-    for (var k = 0; k < 40; k++) {
-      final a = turn * k * .55, y = .2 + k * .3;
-      final r = 2.3 + math.sin(k * 1.7) * .35;
-      final base = V3(math.cos(a) * r, y, math.sin(a) * r);
-      // Each tongue leans along the way the fire turns, and up: orange
-      // without, a bright core within.
+    b.maxSegments = 8;
+    const count = 13;
+    for (var k = 0; k < count; k++) {
+      final a = turn * (k / count * math.pi * 2 + .2);
+      final r = 2.4 + math.sin(k * 1.7) * .3;
+      final base = V3(math.cos(a) * r, -.3, math.sin(a) * r);
       final along = V3(-math.sin(a), 0, math.cos(a)) * turn.toDouble();
-      final rise = 1.1 + (k % 4) * .25;
-      final tip = base + along * .7 + V3(0, rise, 0);
-      final core = base + along * .4 + V3(0, rise * .6, 0);
-      b
-        ..color = k.isEven ? 0xFFFF6A1A : 0xFFFF8E2A
-        ..cylinder(base, tip, .24, r2: 0, caps: false)
-        ..color = 0xFFFFE9A0
-        ..cylinder(base + along * .05, core, .13, r2: 0, caps: false);
+      flameTongue(
+        b,
+        base,
+        height: 2.2 + (math.sin(k * 2.3) + 1) * .8,
+        width: .6 + math.sin(k * 1.1) * .1,
+        lean: along * .35,
+        sway: .14,
+        phase: k * 1.3,
+      );
     }
   });
 }
 
-/// The fire going up and down between the two cherubim, bright, with
-/// lightning going forth out of it (Ezekiel 1:13–14).
+/// The fire going up and down between the two cherubim, bright, like
+/// burning coals and like lamps, with lightning going forth out of it
+/// (Ezekiel 1:13–14).
 void flameBetween(MeshBuilder b) {
   b.scoped(() {
     b
-      ..emissive = true
       ..tex = Tex.solid
-      ..maxSegments = 6;
+      ..maxSegments = 8;
     final rnd = math.Random(3);
-    for (var k = 0; k < 18; k++) {
-      final x = rnd.nextDouble() * 3 - 1.5, z = rnd.nextDouble() * 5 - 2.5;
-      final h = 3 + rnd.nextDouble() * 7;
+    // A bed of coals, glowing.
+    b.emissive = true;
+    for (var k = 0; k < 16; k++) {
+      final a = k * 2.399963, r = 2.2 * math.sqrt((k + .5) / 16);
       b
-        ..color = k.isEven ? 0xFFFF6A1A : 0xFFFF8E2A
-        ..cylinder(
-          V3(x, 0, z),
-          V3(x * .6, h, z * .6),
-          .35 + h * .04,
-          r2: 0,
-          caps: false,
-        )
-        ..color = 0xFFFFE9A0
-        ..cylinder(
-          V3(x, 0, z),
-          V3(x * .7, h * .6, z * .7),
-          .18 + h * .02,
-          r2: 0,
-          caps: false,
+        ..color = k % 3 == 0 ? 0xFFFFB040 : 0xFFE0481A
+        ..sphere(
+          V3(math.cos(a) * r, .2, math.sin(a) * r * 1.3),
+          .35 + rnd.nextDouble() * .25,
+          segments: 6,
+          squash: .55,
         );
     }
-    // Coals of fire at its root.
-    b.color = 0xFFFF5A1A;
+    // Tongues of flame out of them, the tallest in the middle.
+    flameTongue(
+      b,
+      const V3(0, .1, 0),
+      height: 6.8,
+      width: 1.5,
+      lean: const V3(.1, 0, .15),
+      sway: .16,
+    );
     for (var k = 0; k < 9; k++) {
-      final a = k / 9 * math.pi * 2;
-      b.sphere(
-        V3(math.cos(a) * 1.4, .25, math.sin(a) * 1.8),
-        .45,
-        segments: 5,
-        squash: .6,
+      final a = k / 9 * math.pi * 2 + rnd.nextDouble() * .4;
+      final r = 1.0 + rnd.nextDouble() * .9;
+      final out = V3(math.cos(a), 0, math.sin(a) * 1.3);
+      flameTongue(
+        b,
+        out * r + const V3(0, .1, 0),
+        height: 3 + rnd.nextDouble() * 3.2,
+        width: .6 + rnd.nextDouble() * .35,
+        lean: out * .25,
+        sway: .18,
+        phase: k * 1.9,
       );
     }
+    b.emissive = true;
     // Lightning, out of the fire, toward each cherub and up.
     b.color = 0xFFEAF2FF;
     for (final (to, salt) in [
