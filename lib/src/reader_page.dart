@@ -53,6 +53,8 @@ import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
 import 'reference_page.dart';
 import 'widgets/archaeology_page.dart';
+import 'walkthrough/walk_refs.dart';
+import 'widgets/walk_item_page.dart';
 import 'widgets/walkthrough_page.dart';
 import 'widgets/idioms_page.dart';
 import 'widgets/outlines_page.dart';
@@ -5562,6 +5564,42 @@ class _ReaderSessionState extends State<_ReaderSession>
           initialElementId: element.id,
           onNavigateToPassage: verse,
         );
+      case ElementKind.walkthrough:
+        final view = walkViewOf(element);
+        if (view == null) {
+          WalkthroughIndexPage.open(
+            context,
+            useEnglishBookNames: _englishBookNames,
+            onNavigateToPassage: verse,
+          );
+        } else {
+          WalkthroughPage.open(
+            context,
+            view.model,
+            useEnglishBookNames: _englishBookNames,
+            onNavigateToPassage: verse,
+            initialStation: view.station,
+            initialCamera: view.camera,
+            initialHidden: view.hidden,
+            initialNight: view.night,
+          );
+        }
+      case ElementKind.walkItem:
+        final item = walkItemOf(element);
+        if (item == null) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text('${element.label} cannot be opened here')),
+          );
+        } else {
+          WalkItemPage.open(
+            context,
+            item.model,
+            item.part,
+            orbit: item.orbit,
+            useEnglishBookNames: _englishBookNames,
+            onNavigateToPassage: verse,
+          );
+        }
       case ElementKind.journey:
         PlacesPage.open(
           context,
@@ -7663,6 +7701,7 @@ class _ReaderSessionState extends State<_ReaderSession>
               entry.verse,
             );
             final translation = _translationFor(b, c, entry.verse);
+            final walkItems = walkItemsAt(b, c, entry.verse);
             final parallels = _gospelParallels.startingAt(
               b + 1,
               c,
@@ -7754,6 +7793,19 @@ class _ReaderSessionState extends State<_ReaderSession>
                 '$c:${entry.verse}',
                 b,
                 parallels,
+              ),
+              walkItems: walkItems.isEmpty
+                  ? null
+                  : walkItems.map((i) => i.part.name).toSet().join('\n'),
+              onWalkItems: () => openWalkItemsAt(
+                context,
+                walkItems,
+                title:
+                    '${bookDisplayName(b, useEnglish: _englishBookNames)} '
+                    '$c:${entry.verse}',
+                useEnglishBookNames: _englishBookNames,
+                onNavigateToPassage: (book, chapter, verse) =>
+                    _navigateTo(book, chapter, verse: verse),
               ),
               apologetics: apologetics.isEmpty
                   ? null

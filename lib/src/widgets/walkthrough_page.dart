@@ -10,7 +10,10 @@ import '../bible_data.dart';
 import '../walkthrough/scene.dart';
 import '../walkthrough/models.dart';
 import '../walkthrough/textures.dart';
+import '../walkthrough/walk_refs.dart';
 import 'apologetics_page.dart' show NavigateToPassage;
+import 'element_actions.dart';
+import 'walk_item_page.dart';
 
 /// A walk through one of the 3D models ([walkModels]): a guided way from
 /// station to station, free walking (drag to look; keys, the stick or the
@@ -22,9 +25,21 @@ class WalkthroughPage extends StatefulWidget {
     this.useEnglishBookNames = false,
     this.onNavigateToPassage,
     this.textured = true,
+    this.initialStation,
+    this.initialCamera,
+    this.initialHidden,
+    this.initialNight,
   });
 
   final WalkModel model;
+
+  /// Where the walk begins: at [initialStation], or at [initialCamera] (with
+  /// the layers [initialHidden] lifted away and the time of day
+  /// [initialNight]), or at the first station.
+  final int? initialStation;
+  final Camera? initialCamera;
+  final int? initialHidden;
+  final bool? initialNight;
   final bool useEnglishBookNames;
   final NavigateToPassage? onNavigateToPassage;
 
@@ -36,10 +51,18 @@ class WalkthroughPage extends StatefulWidget {
     WalkModel model, {
     bool useEnglishBookNames = false,
     NavigateToPassage? onNavigateToPassage,
+    int? initialStation,
+    Camera? initialCamera,
+    int? initialHidden,
+    bool? initialNight,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WalkthroughPage(
         model: model,
+        initialStation: initialStation,
+        initialCamera: initialCamera,
+        initialHidden: initialHidden,
+        initialNight: initialNight,
         useEnglishBookNames: useEnglishBookNames,
         onNavigateToPassage: onNavigateToPassage,
       ),
@@ -63,17 +86,28 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   ui.Image? _atlas;
 
   final _frame = ValueNotifier<int>(0);
-  late Camera _camera = _m.stations.first.camera;
-  int _station = 0;
+  late int _station = (widget.initialStation ?? 0).clamp(
+    0,
+    _m.stations.length - 1,
+  );
+  late Camera _camera =
+      widget.initialCamera?.copy() ?? _m.stations[_station].camera;
   int? _selected;
-  late int _hidden = _m.hiddenMask(_m.stations.first);
+  late int _hidden =
+      widget.initialHidden ?? _m.hiddenMask(_m.stations[_station]);
 
   /// The time of day the reader has chosen, kept from station to station.
-  bool _chosenNight = false;
+  late bool _chosenNight = widget.initialNight ?? false;
 
   /// The time of day shown: the chosen one, except at a station that is
   /// by day or by night of itself (the cloud, the fire).
-  bool _night = false;
+  late bool _night = widget.initialCamera != null
+      ? _chosenNight
+      : _m.stations[_station].night ?? _chosenNight;
+
+  /// Whether the eye is where the station put it: a reference to the view
+  /// is then to the station.
+  late bool _atStation = widget.initialCamera == null;
 
   // A flight to a station.
   Camera? _from, _to;
@@ -207,6 +241,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   }
 
   void _cancelFlight() {
+    _atStation = false;
     _from = _to = null;
     _flightStart = null;
   }
@@ -230,6 +265,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _selected = null;
       _hidden = _m.hiddenMask(s);
       _night = s.night ?? _chosenNight;
+      _atStation = true;
       _from = _camera.copy();
       _to = s.camera;
       _flightStart = null;
@@ -238,7 +274,10 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   }
 
   void _toggleLayer(WalkLayer layer) {
-    setState(() => _hidden ^= layer.bit);
+    setState(() {
+      _hidden ^= layer.bit;
+      _atStation = false;
+    });
     _redraw();
   }
 
@@ -283,6 +322,52 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           ? null
           : _m.partIndex(_m.stations[_station].parts.first));
 
+  /// Offers the view to keep, write on or share: the station while the eye
+  /// is where it put it, else the eye as it stands, with the station and
+  /// the walkthrough besides.
+  void _reference() {
+    final station = walkStationElement(_m, _station);
+    final model = walkthroughElement(_m);
+    if (_atStation && _to == null) {
+      showWalkReferenceSheet(context, view: station, others: [model]);
+      return;
+    }
+    showWalkReferenceSheet(
+      context,
+      view: walkViewElement(
+        _m,
+        _camera,
+        hidden: _hidden,
+        night: _night,
+        label: 'Near ${_lowerFirst(_m.stations[_station].title)}',
+      ),
+      others: [station, model],
+    );
+  }
+
+  static String _lowerFirst(String s) =>
+      s.startsWith('The ') ? 'the ${s.substring(4)}' : s;
+
+  void _seeOnItsOwn(WalkPart part) {
+    final go = widget.onNavigateToPassage;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WalkItemPage(
+          model: _m,
+          part: part.id,
+          useEnglishBookNames: widget.useEnglishBookNames,
+          textured: widget.textured,
+          onNavigateToPassage: go == null
+              ? null
+              : (book, chapter, verse) {
+                  Navigator.of(context).pop();
+                  go(book, chapter, verse);
+                },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -312,9 +397,18 @@ class _WalkthroughPageState extends State<WalkthroughPage>
               _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             ),
             onPressed: () {
-              setState(() => _night = _chosenNight = !_night);
+              setState(() {
+                _night = _chosenNight = !_night;
+                _atStation = false;
+              });
               _redraw();
             },
+          ),
+          IconButton(
+            key: const Key('walk-reference'),
+            tooltip: 'Reference this view',
+            icon: const Icon(Icons.bookmark_add_outlined),
+            onPressed: _reference,
           ),
           IconButton(
             tooltip: 'About this model',
@@ -367,7 +461,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
               onTapUp: (d) => _tap(d.localPosition),
               child: ClipRect(
                 child: CustomPaint(
-                  painter: _ScenePainter(
+                  painter: WalkScenePainter(
                     renderer: _renderer,
                     camera: () => _camera,
                     options: () => _m.view(
@@ -540,7 +634,33 @@ class _WalkthroughPageState extends State<WalkthroughPage>
               },
             ),
           ),
-        for (final part in parts) _partCard(theme, part),
+        for (final part in parts)
+          WalkPartCard(
+            part: part,
+            useEnglishBookNames: widget.useEnglishBookNames,
+            onOpenPassage: widget.onNavigateToPassage == null
+                ? null
+                : _openPassage,
+            footer: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  key: ValueKey('walk-on-its-own-${part.id}'),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.threed_rotation, size: 18),
+                  label: const Text('See it on its own'),
+                  onPressed: () => _seeOnItsOwn(part),
+                ),
+                ElementActions(
+                  element: walkItemElement(_m, part.id),
+                  compact: true,
+                  notes: false,
+                ),
+              ],
+            ),
+          ),
         if (_selected == null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -555,8 +675,44 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     );
   }
 
-  Widget _partCard(ThemeData theme, WalkPart part) {
-    final english = widget.useEnglishBookNames;
+  void _showAbout(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('About this model'),
+      content: SingleChildScrollView(child: Text(_m.about)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A part as its sources give it: its Hebrew name, what scripture says of
+/// it with the passages, what the text leaves open, other sources, and
+/// [footer] (what can be done with it) below.
+class WalkPartCard extends StatelessWidget {
+  const WalkPartCard({
+    super.key,
+    required this.part,
+    this.useEnglishBookNames = false,
+    this.onOpenPassage,
+    this.footer,
+  });
+
+  final WalkPart part;
+  final bool useEnglishBookNames;
+
+  /// Opens a passage in the reader; the passages are not buttons without it.
+  final void Function(ScripturePassage passage)? onOpenPassage;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final open = onOpenPassage;
     Widget chips(List<ScripturePassage> passages) => Wrap(
       spacing: 6,
       runSpacing: 4,
@@ -564,10 +720,10 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         for (final p in passages)
           ActionChip(
             visualDensity: VisualDensity.compact,
-            label: Text(scripturePassageLabel(p, useEnglish: english)),
-            onPressed: widget.onNavigateToPassage == null
-                ? null
-                : () => _openPassage(p),
+            label: Text(
+              scripturePassageLabel(p, useEnglish: useEnglishBookNames),
+            ),
+            onPressed: open == null ? null : () => open(p),
           ),
       ],
     );
@@ -622,28 +778,15 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             const SizedBox(height: 2),
             chips(part.seeAlso),
           ],
+          if (footer != null) ...[const SizedBox(height: 4), footer!],
         ],
       ),
     );
   }
-
-  void _showAbout(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('About this model'),
-      content: SingleChildScrollView(child: Text(_m.about)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
-      ],
-    ),
-  );
 }
 
-class _ScenePainter extends CustomPainter {
-  _ScenePainter({
+class WalkScenePainter extends CustomPainter {
+  WalkScenePainter({
     required this.renderer,
     required this.camera,
     required this.options,
@@ -663,7 +806,7 @@ class _ScenePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ScenePainter old) => true;
+  bool shouldRepaint(WalkScenePainter old) => true;
 }
 
 /// A thumb stick: reports where it is pushed, each axis −1…1, down and
@@ -914,7 +1057,7 @@ class _ThumbnailState extends State<_Thumbnail> {
     // off the words beside or below.
     return ClipRect(
       child: CustomPaint(
-        painter: _ScenePainter(
+        painter: WalkScenePainter(
           renderer: renderer,
           camera: () => first.camera,
           options: () => m.view(first.eye, m.hiddenMask(first)),

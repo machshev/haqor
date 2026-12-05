@@ -694,6 +694,8 @@ class SinaiTabernacleModel extends WalkModel {
   @override
   List<WalkStation> get stations => sinaiStations;
   @override
+  List<String> itemParts(String part) => tabernacleItemParts(part);
+  @override
   List<WalkLayer> get layers => TabernacleLayer.values;
   @override
   int get defaultHidden => TabernacleLayer.presence.bit;

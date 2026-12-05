@@ -163,6 +163,11 @@ abstract class WalkModel {
     return i;
   }
 
+  /// The parts seen together when [part] is viewed on its own: those
+  /// made of one piece with it or set upon it, as the kapporet and its
+  /// cherubim on the ark.
+  List<String> itemParts(String part) => [part];
+
   /// The layers lifted away on arriving at [s].
   int hiddenMask(WalkStation s) {
     var mask = defaultHidden;

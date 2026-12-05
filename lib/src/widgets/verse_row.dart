@@ -178,6 +178,8 @@ class VerseRow extends StatefulWidget {
     this.onApologetics,
     this.parallels,
     this.onParallels,
+    this.walkItems,
+    this.onWalkItems,
     this.markIdioms = false,
     this.onIdioms,
     this.studyWordHighlightColors = const {},
@@ -265,6 +267,11 @@ class VerseRow extends StatefulWidget {
   /// shows their accounts.
   final String? parallels;
   final VoidCallback? onParallels;
+
+  /// The names of the walkthrough items spoken of from this verse, as a
+  /// marker's tooltip; null for none. [onWalkItems] shows them in 3D.
+  final String? walkItems;
+  final VoidCallback? onWalkItems;
 
   /// Whether the verse's idioms ([VerseEntry.idioms]) are marked: their
   /// words, Hebrew and English, underlined with a wave, and a marker that
@@ -903,6 +910,25 @@ class _VerseRowState extends State<VerseRow> {
                     customBorder: const CircleBorder(),
                     child: Icon(
                       Icons.view_column_outlined,
+                      size: 14,
+                      color: theme.colorScheme.secondary,
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.walkItems != null)
+              Padding(
+                padding: stacked
+                    ? const EdgeInsets.only(bottom: 4)
+                    : const EdgeInsets.only(right: 2),
+                child: Tooltip(
+                  message: 'See in 3D: ${widget.walkItems!}',
+                  child: InkWell(
+                    key: ValueKey('verse-walk-items-${widget.entry.verse}'),
+                    onTap: widget.onWalkItems,
+                    customBorder: const CircleBorder(),
+                    child: Icon(
+                      Icons.threed_rotation,
                       size: 14,
                       color: theme.colorScheme.secondary,
                     ),

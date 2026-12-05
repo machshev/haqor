@@ -161,6 +161,56 @@ class Mesh {
   final Uint8List flags;
 
   int get length => colors.length;
+
+  /// Only the triangles of [parts]: one thing of a model, to be seen on its
+  /// own.
+  Mesh subset(Set<int> parts) {
+    final keep = [
+      for (var t = 0; t < length; t++)
+        if (parts.contains(this.parts[t])) t,
+    ];
+    final n = keep.length;
+    final out = Mesh._(
+      Float32List(n * 9),
+      Float32List(n * 6),
+      Float32List(n * 3),
+      Int32List(n),
+      Int16List(n),
+      Uint8List(n),
+      Uint8List(n),
+    );
+    for (final (i, t) in keep.indexed) {
+      out.positions.setRange(i * 9, i * 9 + 9, positions, t * 9);
+      out.uvs.setRange(i * 6, i * 6 + 6, uvs, t * 6);
+      out.normals.setRange(i * 3, i * 3 + 3, normals, t * 3);
+      out.colors[i] = colors[t];
+      out.parts[i] = this.parts[t];
+      out.layers[i] = layers[t];
+      // Seen on its own, nothing stands on it and it lies on nothing: what
+      // was land or ground is sorted with the rest.
+      out.flags[i] =
+          flags[t] & ~(TriFlag.terrain | TriFlag.ground | TriFlag.overlay);
+    }
+    return out;
+  }
+
+  /// The least and greatest corner of a box about every triangle, or null
+  /// for an empty mesh.
+  (V3, V3)? get bounds {
+    if (length == 0) return null;
+    var lx = double.infinity, ly = double.infinity, lz = double.infinity;
+    var hx = -double.infinity, hy = -double.infinity, hz = -double.infinity;
+    for (var i = 0; i < positions.length; i += 3) {
+      final x = positions[i], y = positions[i + 1], z = positions[i + 2];
+      if (x < lx) lx = x;
+      if (y < ly) ly = y;
+      if (z < lz) lz = z;
+      if (x > hx) hx = x;
+      if (y > hy) hy = y;
+      if (z > hz) hz = z;
+    }
+    return (V3(lx, ly, lz), V3(hx, hy, hz));
+  }
 }
 
 /// Builds a [Mesh]: set the current [part], [layer], [color], [tex] and

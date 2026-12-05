@@ -47,6 +47,13 @@ enum ElementKind {
   /// An Old Testament idiom: a literal expression the translation explains.
   idiom('Idioms'),
 
+  /// A 3D walkthrough, a station on its way, or a view of the reader's own
+  /// (lib/src/walkthrough/walk_refs.dart).
+  walkthrough('Walkthroughs'),
+
+  /// One thing of a walkthrough's model seen on its own, or a view of it.
+  walkItem('Walkthrough items'),
+
   /// A pericope of the gospel parallels.
   parallel('Gospel parallels'),
 

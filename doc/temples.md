@@ -417,3 +417,21 @@ Layers: `EzekielLayer`. Inside the temple or the most holy place,
 everything outside is lifted; from the porch the temple shows through its
 door. Over the land the haze reaches the seas. Budget about 110k
 triangles, half of them the land and the trees.
+
+## Items and references
+
+Any part can be seen on its own (`widgets/walk_item_page.dart`): the
+model's mesh cut to that part's triangles (`Mesh.subset`), with what
+`WalkModel.itemParts` says goes with it (the ark with its kapporet and
+cherubim, the table with its bread, the altar with its vessels), the eye
+held on its middle; drag turns it, pinch or the wheel brings it near. It
+opens from "See it on its own" on a part card, from the 3D marker on a
+verse where one of the part's passages or "see also" passages begins
+(`walkItemsAt`), and from any reference to it.
+
+Walkthroughs, stations, views of the reader's own and items are elements
+(`walkthrough/walk_refs.dart`, kinds `walkthrough` and `walkItem`), so
+studies and commentary hold them and links share them. "Reference this
+view" names the station while the eye is where it put it, else the eye as
+it stands, with its layers and the time of day. Station ids are their
+titles as slugs: renaming a station breaks links to it.

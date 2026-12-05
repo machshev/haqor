@@ -132,6 +132,8 @@ const _sanctuaryParts = <WalkPart>[
         'at each corner for the poles (27:4–7). Set before the door of the '
         'tent (40:6, 29).',
     passages: [ScripturePassage(1, 27, 1, 8), ScripturePassage(1, 38, 1, 7)],
+    // Covered for the march.
+    seeAlso: [ScripturePassage(ScripturePassage.numbers, 4, 13, 14)],
     notStated:
         'Its distance from the door and the size of the horns. The grating '
         'is drawn on the outside, since the poles go through its rings '
@@ -321,6 +323,7 @@ const _sanctuaryParts = <WalkPart>[
       ScripturePassage(1, 25, 23, 29),
       ScripturePassage(1, 37, 10, 16),
     ],
+    seeAlso: [ScripturePassage(ScripturePassage.numbers, 4, 7, 8)],
     notStated:
         'Where the border sits on the legs (drawn between them), and how far '
         'from the veil the table stands.',
@@ -364,6 +367,7 @@ const _sanctuaryParts = <WalkPart>[
     seeAlso: [
       ScripturePassage(ScripturePassage.leviticus, 24, 1, 4),
       ScripturePassage(ScripturePassage.numbers, 8, 1, 4),
+      ScripturePassage(ScripturePassage.numbers, 4, 9, 10),
     ],
   ),
   WalkPart(
@@ -378,6 +382,7 @@ const _sanctuaryParts = <WalkPart>[
         'sides for the poles (30:1–5). Before the veil that is by the ark, '
         'before the kapporet (30:6; 40:26).',
     passages: [ScripturePassage(1, 30, 1, 10), ScripturePassage(1, 37, 25, 28)],
+    seeAlso: [ScripturePassage(ScripturePassage.numbers, 4, 11)],
   ),
   WalkPart(
     id: 'veil',
@@ -413,7 +418,10 @@ const _sanctuaryParts = <WalkPart>[
     notStated:
         'The poles’ direction: drawn east to west, their ends seen from '
         'the holy place (1 Kings 8:8).',
-    seeAlso: [ScripturePassage(ScripturePassage.kings1, 8, 8)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.numbers, 4, 5, 6),
+      ScripturePassage(ScripturePassage.kings1, 8, 8),
+    ],
   ),
   WalkPart(
     id: 'kapporet',
@@ -754,6 +762,17 @@ RenderOptions tabernacleView(
   );
 }
 
+/// What is seen with each part when it is viewed on its own: the kapporet
+/// and the cherubim beaten out of one piece with it (25:18–19) on the ark,
+/// the bread on the table, the vessels at the altar.
+List<String> tabernacleItemParts(String part) => switch (part) {
+  'ark' => const ['ark', 'kapporet', 'cherubim'],
+  'kapporet' || 'cherubim' => const ['kapporet', 'cherubim'],
+  'table' => const ['table', 'showbread'],
+  'altar' => const ['altar', 'altarVessels'],
+  _ => [part],
+};
+
 /// The mishkan, its court and the camp round it, as a walkthrough.
 final tabernacleModel = TabernacleModel._();
 
@@ -774,6 +793,8 @@ class TabernacleModel extends WalkModel {
   List<WalkPart> get parts => tabernacleParts;
   @override
   List<WalkStation> get stations => tabernacleStations;
+  @override
+  List<String> itemParts(String part) => tabernacleItemParts(part);
   @override
   List<WalkLayer> get layers => TabernacleLayer.values;
   @override

@@ -572,8 +572,18 @@ class _ElementLinkDialogState extends State<ElementLinkDialog> {
   }
 
   /// The passage the whole of what is typed names, if it names one.
+  /// The element of a link pasted whole as the reference: an element's share
+  /// link, or the href of one in a note.
+  ElementRef? get _pasted {
+    final text = _reference.text.trim();
+    final uri = Uri.tryParse(text);
+    return uri == null ? null : elementFromLink(uri) ?? elementFromHref(text);
+  }
+
   ElementRef? get _typed {
     final text = _reference.text.trim();
+    final linked = _pasted;
+    if (linked != null) return linked;
     final found = textReferences(text, contextBook: widget.contextBook);
     if (found.length != 1) return null;
     final ref = found.single;
@@ -589,7 +599,7 @@ class _ElementLinkDialogState extends State<ElementLinkDialog> {
     if (element == null) return null;
     return elementLinkMarkdown(
       element,
-      reference: typed != null
+      reference: typed != null && _pasted == null
           ? _reference.text.trim()
           : element.labelFor(useEnglishBookNames: true),
       text: _text.text,

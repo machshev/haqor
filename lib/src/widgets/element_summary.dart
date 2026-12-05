@@ -19,6 +19,7 @@ import 'prophecy_card.dart' show prophecyElement;
 import 'name_details.dart'
     show mentionsLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
 import 'timeline_chart.dart' show timelineEntryTime;
+import 'walk_item_page.dart' show walkSummary;
 
 /// What a preview says of an element that is not a passage: what kind of
 /// thing it is ([kind]), what it is in a line ([lead]), a paragraph or two
@@ -34,6 +35,7 @@ class ElementSummary {
     this.passages = const [],
     this.hebrew = '',
     this.icon,
+    this.picture,
   });
 
   final String kind;
@@ -50,13 +52,17 @@ class ElementSummary {
   /// than the link (a person or a place).
   final IconData? icon;
 
+  /// A picture of it shown above the rest: a still of a walkthrough.
+  final Widget? picture;
+
   bool get isEmpty =>
       kind.isEmpty &&
       lead.isEmpty &&
       body.isEmpty &&
       facts.isEmpty &&
       passages.isEmpty &&
-      hebrew.isEmpty;
+      hebrew.isEmpty &&
+      picture == null;
 }
 
 /// How a preview fetches an element's summary: by default from the core
@@ -94,6 +100,14 @@ class ElementSummaryView extends StatelessWidget {
       key: const ValueKey('element-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (summary.picture != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(height: 180, child: summary.picture),
+            ),
+          ),
         if (summary.kind.isNotEmpty) Text(summary.kind, style: muted),
         if (summary.hebrew.isNotEmpty)
           Padding(
@@ -337,6 +351,8 @@ Future<ElementSummary?> fetchElementSummary(ElementRef element) async {
           .map((s) => s.title)
           .firstOrNull;
       return apologeticsSummary(a, subject: subject);
+    case ElementKind.walkthrough || ElementKind.walkItem:
+      return walkSummary(element);
     case ElementKind.idiom:
       final all = await _allIdioms();
       final idiom = all.entries
