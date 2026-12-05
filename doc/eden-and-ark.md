@@ -43,7 +43,7 @@ its last 8.8 km above the parting at the east foot, reaching 600 cubits
 either side of the river (the model's choice); fruit trees through it, the
 tree of life on the north bank in its midst and the tree of knowledge
 across from it. The four heads part at the garden's lower edge. The
-cherubim (Ezekiel 1's form, ten cubits high) and the flaming sword stand
+cherubim (Ezekiel 1's form, ten cubits high, each face carved in the round) stand
 at the way in at the garden's east edge, hidden until their station.
 
 ## The ark
