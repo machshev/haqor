@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'camp.dart';
+import 'cherub.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 
@@ -429,8 +430,15 @@ const _sanctuaryParts = <WalkPart>[
         'two ends, their wings spread out on high covering it, their faces '
         'one to another, toward the kapporet (25:18–20).',
     passages: [ScripturePassage(1, 25, 18, 20), ScripturePassage(1, 37, 7, 9)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.ezekiel, 1, 10),
+      ScripturePassage(ScripturePassage.ezekiel, 10, 20),
+    ],
     notStated:
-        'Exodus gives no form or height: drawn as kneeling winged figures.',
+        'Exodus gives no form or height: drawn as kneeling winged figures, '
+        'each with a head of four faces as Ezekiel saw the cherubim, of a '
+        'man, a lion on the right, an ox on the left and an eagle (Ezekiel '
+        '1:10; 10:20), the man’s face toward the other and the kapporet.',
   ),
   WalkPart(
     id: 'cloud',
@@ -1800,7 +1808,15 @@ void _cherubim(MeshBuilder b) {
     final shoulders = at + const V3(0, .62, 0) + inward * .06;
     b.cylinder(hips, shoulders, .12, r2: .1, segments: 10);
     b.cylinder(shoulders, shoulders + const V3(0, .06, 0), .05, segments: 6);
-    b.sphere(shoulders + V3(0, .16, 0) + inward * .07, .09, segments: 8);
+    // A head of four faces (Ezekiel 1:10; 10:20), the man's toward the
+    // other and the kapporet (25:20).
+    cherubHead(
+      b,
+      shoulders + V3(0, .16, 0) + inward * .07,
+      facing: math.atan2(inward.z, inward.x),
+      scale: .11,
+      colors: CherubColors.gold(0xFFF0C653, 0xFF8E6418),
+    );
     // Arms forward, toward the kapporet.
     for (final z in [-1.0, 1.0]) {
       final s = shoulders + V3(0, -.04, z * .11);

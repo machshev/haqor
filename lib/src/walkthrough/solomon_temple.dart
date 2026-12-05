@@ -11,6 +11,7 @@
 
 import 'dart:math' as math;
 
+import 'cherub.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
@@ -477,7 +478,15 @@ const solomonParts = <WalkPart>[
       ScripturePassage(_ch, 3, 10, 13),
       ScripturePassage(_k, 8, 6, 7),
     ],
-    notStated: 'Their form beyond this: drawn as standing winged figures.',
+    seeAlso: [
+      ScripturePassage(ScripturePassage.ezekiel, 1, 10),
+      ScripturePassage(ScripturePassage.ezekiel, 10, 20),
+    ],
+    notStated:
+        'Their form beyond this: drawn as standing winged figures, each '
+        'with a head of four faces as Ezekiel saw the cherubim, of a man, a '
+        'lion on the right, an ox on the left and an eagle (Ezekiel 1:10; '
+        '10:20), the man’s face toward the house.',
   ),
   WalkPart(
     id: 'ark',
@@ -1992,9 +2001,13 @@ void _cherubim(MeshBuilder b) {
       .4,
       segments: 8,
     );
-    b.sphere(foot + const V3(.1, 9.15, 0), .82, segments: 12);
-    // The face toward the house.
-    b.box(foot + const V3(.75, 8.9, -.22), foot + const V3(.95, 9.25, .22));
+    // A head of four faces (Ezekiel 1:10; 10:20), the man's toward the
+    // house (2 Chronicles 3:13).
+    cherubHead(
+      b,
+      foot + const V3(.1, 9.15, 0),
+      colors: CherubColors.gold(0xFFF0C653, 0xFF8E6418),
+    );
     // Two wings of five cubits, spread from the shoulders to the wall and
     // to the other's wing.
     b.scoped(() {

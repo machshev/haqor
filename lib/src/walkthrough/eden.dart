@@ -13,6 +13,7 @@
 import 'dart:math' as math;
 
 import 'aragats.dart';
+import 'cherub.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 
@@ -897,22 +898,8 @@ void cherub(MeshBuilder b) {
         ..sphere(V3(.95, 5.05, s * 1.36), .26, segments: 6);
     }
     // The head: a face each way (1:10), the man before, the lion on the
-    // right side, the ox on the left, the eagle behind. Facing +x, the right
-    // is +z; each face is built looking +x and turned into place.
-    b
-      ..color = 0xFFB98A48
-      ..sphere(head, .82, segments: 12, squash: 1.1);
-    for (final (turn, face) in [
-      (0, _manFace),
-      (1, _lionFace),
-      (3, _oxFace),
-      (2, _eagleFace),
-    ]) {
-      b.scoped(() {
-        b.turns = turn;
-        face(b);
-      });
-    }
+    // right side, the ox on the left, the eagle behind.
+    cherubHead(b, head);
     // Four wings: two stretched upward, joined one to another over the
     // head (1:11), two covering the body (1:23).
     b
@@ -945,146 +932,6 @@ void cherub(MeshBuilder b) {
 
 /// The middle of a cherub's head.
 const head = V3(0, 8.8, 0);
-
-/// [p] about the head's middle.
-V3 _h(double x, double y, double z) => head + V3(x, y, z);
-
-void _eyes(MeshBuilder b, double x, double y, double apart, double r) {
-  b.color = 0xFF1E1610;
-  for (final s in [-1.0, 1.0]) {
-    b.sphere(_h(x, y, s * apart), r, segments: 6);
-  }
-}
-
-/// A pyramid from the square about [base] ([halfY] by [halfZ] across x) to
-/// [tip].
-void _point(MeshBuilder b, V3 base, double halfY, double halfZ, V3 tip) {
-  final c = [
-    base + V3(0, halfY, -halfZ),
-    base + V3(0, halfY, halfZ),
-    base + V3(0, -halfY, halfZ),
-    base + V3(0, -halfY, -halfZ),
-  ];
-  for (var i = 0; i < 4; i++) {
-    final a = c[i], d = c[(i + 1) % 4];
-    b.tri(tip, a, d, normal: (a - tip).cross(d - tip).unit * -1);
-  }
-}
-
-/// The face of a man (1:10): brow, eyes, nose, cheeks, lips and chin.
-void _manFace(MeshBuilder b) {
-  b.color = 0xFFD8A878;
-  b
-    ..sphere(_h(.5, -.05, 0), .55, segments: 10, squash: 1.2)
-    ..sphere(_h(.62, -.2, .3), .28, segments: 8)
-    ..sphere(_h(.62, -.2, -.3), .28, segments: 8)
-    ..sphere(_h(.66, -.58, 0), .24, segments: 8, squash: .8)
-    ..cylinder(_h(.88, .26, -.34), _h(.88, .26, .34), .08, segments: 6);
-  _point(b, _h(.95, -.08, 0), .2, .1, _h(1.2, -.22, 0));
-  _eyes(b, .9, .12, .2, .07);
-  b
-    ..color = 0xFFA05A44
-    ..cylinder(_h(.98, -.4, -.15), _h(.98, -.4, .15), .05, segments: 5);
-  // The hair, over the crown and down the back of this face.
-  b
-    ..color = 0xFF5A3E26
-    ..sphere(_h(.35, .5, 0), .5, segments: 10, squash: .55);
-}
-
-/// The face of a lion (1:10): muzzle, nose, eyes, ears and a mane.
-void _lionFace(MeshBuilder b) {
-  b.color = 0xFF9A5A22;
-  // The mane, spread about the face, broad above and below, narrow at the
-  // sides so it keeps clear of the faces either side.
-  for (var k = 0; k < 14; k++) {
-    final a = k / 14 * math.pi * 2;
-    final y = math.sin(a), z = math.cos(a);
-    b.cylinder(
-      _h(.5, y * .55, z * .35),
-      _h(.12, y * 1.25, z * .62),
-      .3,
-      r2: 0,
-      segments: 5,
-    );
-  }
-  b
-    ..color = 0xFFD8A040
-    ..sphere(_h(.62, .05, 0), .5, segments: 10)
-    ..sphere(_h(1.0, -.22, 0), .36, segments: 10, squash: .8)
-    ..sphere(_h(.95, -.46, 0), .2, segments: 6, squash: .7);
-  b
-    ..color = 0xFF2A1A12
-    ..sphere(_h(1.3, -.1, 0), .11, segments: 6);
-  _eyes(b, 1.0, .18, .2, .07);
-  b.color = 0xFFC08A36;
-  for (final s in [-1.0, 1.0]) {
-    b.cylinder(
-      _h(.5, .5, s * .28),
-      _h(.45, .82, s * .34),
-      .14,
-      r2: 0,
-      segments: 5,
-    );
-  }
-}
-
-/// The face of an ox (1:10): broad muzzle, nostrils, eyes, ears and horns.
-void _oxFace(MeshBuilder b) {
-  b.color = 0xFF7A5034;
-  b
-    ..frameBox(
-      _h(.72, .18, 0),
-      const V3(.2, 0, 0),
-      const V3(0, .34, 0),
-      const V3(0, 0, .36),
-      cell: 2,
-    )
-    ..frameBox(
-      _h(1.0, -.32, 0),
-      const V3(.24, 0, 0),
-      const V3(0, .26, 0),
-      const V3(0, 0, .3),
-      cell: 2,
-    );
-  b
-    ..color = 0xFF3A2418
-    ..sphere(_h(1.24, -.3, .13), .07, segments: 5)
-    ..sphere(_h(1.24, -.3, -.13), .07, segments: 5);
-  _eyes(b, .93, .22, .3, .07);
-  for (final s in [-1.0, 1.0]) {
-    b
-      ..color = 0xFF6A4630
-      ..cylinder(
-        _h(.55, .32, s * .38),
-        _h(.5, .42, s * .62),
-        .12,
-        r2: .03,
-        segments: 5,
-      )
-      ..color = 0xFFE6D8B8
-      ..tube(
-        [_h(.6, .5, s * .3), _h(.6, .7, s * .55), _h(.68, 1.05, s * .62)],
-        .07,
-        segments: 5,
-      );
-  }
-}
-
-/// The face of an eagle (1:10): feathered head, hooked beak and eyes.
-void _eagleFace(MeshBuilder b) {
-  b.color = 0xFF8A6238;
-  b.sphere(_h(.55, .05, 0), .52, segments: 10, squash: 1.05);
-  b.color = 0xFFEDE6D6;
-  b.sphere(_h(.62, .18, 0), .42, segments: 10);
-  b
-    ..color = 0xFFE8B030
-    ..cylinder(_h(.92, .02, 0), _h(1.42, -.12, 0), .2, r2: .03, segments: 8)
-    ..cylinder(_h(1.42, -.12, 0), _h(1.34, -.34, 0), .05, r2: .01, segments: 5);
-  _eyes(b, .9, .24, .22, .07);
-  b
-    ..color = 0xFF6A4628
-    ..cylinder(_h(.88, .34, -.32), _h(.88, .34, .32), .06, segments: 5);
-}
 
 /// The fire turning about a cherub: tongues of flame climbing round it,
 /// [turn] 1 or −1 the way they wind, so the two turn every way between

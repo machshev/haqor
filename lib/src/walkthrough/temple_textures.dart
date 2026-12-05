@@ -259,29 +259,185 @@ void _palm(
   }
 }
 
-/// A cherub in relief, wings raised, facing [left] or right.
+/// A cherub in relief, facing right, or [left], toward the palm, in the
+/// form Ezekiel saw the cherubim (Kings gives none): a wing raised far and
+/// a wing raised near, a wing covering the body (Ezekiel 1:11), straight
+/// legs with calves' soles (1:7), a hand under the wing (1:8), and four
+/// faces (1:10). Seen from the side, the man's face is before, the eagle's
+/// behind, and on the side toward the wall's face the lion's (facing
+/// right, its right side) or the ox's (facing left, its left).
 void _reliefCherub(ui.Canvas c, ui.Offset at, double s, {bool left = false}) {
   c.save();
   c.translate(at.dx, at.dy);
   if (left) c.scale(-1, 1);
   c.scale(s / 100);
-  final wing = ui.Path()
-    ..moveTo(-6, -10)
-    ..quadraticBezierTo(-30, -66, -6, -92)
-    ..quadraticBezierTo(4, -50, 14, -10)
+  final edge = _line(_goldLo, 1.8)
+    ..strokeJoin = ui.StrokeJoin.round
+    ..strokeCap = ui.StrokeCap.round;
+  const near = ui.Color(0xFFEFCB6A), far = ui.Color(0xFFC8973A);
+  void shape(ui.Path p, ui.Color fill) => c
+    ..drawPath(p, _fill(fill))
+    ..drawPath(p, edge);
+
+  // The far wing, raised toward the palm.
+  shape(
+    ui.Path()
+      ..moveTo(2, -14)
+      ..quadraticBezierTo(18, -60, 44, -88)
+      ..quadraticBezierTo(30, -52, 14, -22)
+      ..close(),
+    far,
+  );
+  // Straight legs, the soles like a calf's foot.
+  for (final x in [-6.0, 4.0]) {
+    shape(
+      ui.Path()..addRect(ui.Rect.fromLTRB(x, 22, x + 6, 48)),
+      x < 0 ? far : near,
+    );
+    for (final h in [0.0, 3.2]) {
+      shape(
+        ui.Path()..addRRect(
+          ui.RRect.fromRectAndRadius(
+            ui.Rect.fromLTWH(x + h - .4, 47, 3.2, 5),
+            const ui.Radius.circular(1.4),
+          ),
+        ),
+        _goldLo,
+      );
+    }
+  }
+  // The body.
+  shape(
+    ui.Path()
+      ..moveTo(-10, -14)
+      ..quadraticBezierTo(2, -18, 11, -12)
+      ..lineTo(12, 24)
+      ..lineTo(-9, 24)
+      ..close(),
+    near,
+  );
+  // The near wing, raised.
+  final raised = ui.Path()
+    ..moveTo(-4, -16)
+    ..quadraticBezierTo(4, -66, 30, -96)
+    ..quadraticBezierTo(18, -60, 4, -34)
+    ..quadraticBezierTo(-6, -26, -4, -16)
     ..close();
-  c.drawPath(wing, _fill(_goldHi));
-  c.drawPath(wing, _line(_goldLo, 2));
-  final body = ui.Path()
-    ..moveTo(-8, -8)
-    ..lineTo(12, -8)
-    ..lineTo(18, 50)
-    ..lineTo(-12, 50)
-    ..close();
-  c.drawPath(body, _fill(const ui.Color(0xFFE8C15C)));
-  c.drawPath(body, _line(_goldLo, 2));
-  c.drawCircle(const ui.Offset(4, -22), 11, _fill(const ui.Color(0xFFE8C15C)));
-  c.drawCircle(const ui.Offset(4, -22), 11, _line(_goldLo, 2));
+  shape(raised, _goldHi);
+  for (var i = 1; i <= 4; i++) {
+    final t = i / 5;
+    c.drawLine(
+      ui.Offset(-2 + 30 * t * t, -18 - 76 * t),
+      ui.Offset(2 + 16 * t, -30 - 32 * t),
+      _line(_goldLo, 1),
+    );
+  }
+  // The wing covering the body, and the hand under it.
+  shape(
+    ui.Path()
+      ..moveTo(-8, -12)
+      ..quadraticBezierTo(-14, 10, -10, 34)
+      ..lineTo(8, 26)
+      ..quadraticBezierTo(6, 4, 2, -12)
+      ..close(),
+    _goldHi,
+  );
+  for (var i = 1; i <= 3; i++) {
+    c.drawLine(
+      ui.Offset(-9, -6 + i * 9),
+      ui.Offset(5, -4 + i * 9.5),
+      _line(_goldLo, 1),
+    );
+  }
+  shape(
+    ui.Path()..addOval(
+      ui.Rect.fromCenter(center: const ui.Offset(13, 4), width: 6, height: 4),
+    ),
+    near,
+  );
+  // The neck and head.
+  shape(ui.Path()..addRect(const ui.Rect.fromLTRB(-2, -21, 5, -13)), near);
+  // The eagle behind: its hooked beak, its eye.
+  shape(
+    ui.Path()
+      ..moveTo(-6, -32)
+      ..lineTo(-17, -28)
+      ..quadraticBezierTo(-18, -24, -15, -22)
+      ..lineTo(-14, -25)
+      ..lineTo(-6, -24)
+      ..close(),
+    _goldHi,
+  );
+  shape(
+    ui.Path()..addOval(
+      ui.Rect.fromCircle(center: const ui.Offset(2, -28), radius: 10),
+    ),
+    near,
+  );
+  c.drawCircle(const ui.Offset(-5, -30), 1.2, _fill(_goldLo));
+  // The man before, in profile: brow, nose, lips, chin.
+  shape(
+    ui.Path()
+      ..moveTo(9, -37)
+      ..quadraticBezierTo(14, -35, 13, -31)
+      ..lineTo(16.5, -26.5)
+      ..lineTo(13, -25.5)
+      ..lineTo(14.2, -23)
+      ..lineTo(12.6, -22)
+      ..quadraticBezierTo(13.4, -18.5, 9, -18)
+      ..lineTo(8, -28)
+      ..close(),
+    near,
+  );
+  c.drawCircle(const ui.Offset(10.5, -29.5), 1.2, _fill(_goldLo));
+  // The side face toward the wall's face, seen from before.
+  if (!left) {
+    // The lion: mane, muzzle, nose, eyes.
+    final mane = ui.Path();
+    for (var i = 0; i <= 16; i++) {
+      final a = i / 16 * math.pi * 2;
+      final r = i.isEven ? 7.6 : 5.6;
+      final p = ui.Offset(1 + math.cos(a) * r, -28 + math.sin(a) * r);
+      i == 0 ? mane.moveTo(p.dx, p.dy) : mane.lineTo(p.dx, p.dy);
+    }
+    shape(mane..close(), far);
+    shape(
+      ui.Path()..addOval(
+        ui.Rect.fromCircle(center: const ui.Offset(1, -28), radius: 4.6),
+      ),
+      _goldHi,
+    );
+    c
+      ..drawCircle(const ui.Offset(1, -26), 1.1, _fill(_goldLo))
+      ..drawCircle(const ui.Offset(-.8, -29.4), .8, _fill(_goldLo))
+      ..drawCircle(const ui.Offset(2.8, -29.4), .8, _fill(_goldLo));
+  } else {
+    // The ox: horns, broad muzzle, nostrils, eyes.
+    for (final k in [-1.0, 1.0]) {
+      shape(
+        ui.Path()
+          ..moveTo(1 + k * 3, -32)
+          ..quadraticBezierTo(1 + k * 9, -34, 1 + k * 9, -40)
+          ..quadraticBezierTo(1 + k * 6, -34, 1 + k * 1.5, -31)
+          ..close(),
+        _goldHi,
+      );
+    }
+    shape(
+      ui.Path()..addRRect(
+        ui.RRect.fromRectAndRadius(
+          const ui.Rect.fromLTRB(-4, -32, 6, -21),
+          const ui.Radius.circular(3.4),
+        ),
+      ),
+      _goldHi,
+    );
+    c
+      ..drawCircle(const ui.Offset(-1, -23.5), .9, _fill(_goldLo))
+      ..drawCircle(const ui.Offset(3, -23.5), .9, _fill(_goldLo))
+      ..drawCircle(const ui.Offset(-1.6, -29), .8, _fill(_goldLo))
+      ..drawCircle(const ui.Offset(3.6, -29), .8, _fill(_goldLo));
+  }
   c.restore();
 }
 

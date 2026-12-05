@@ -14,7 +14,6 @@ const _blue = ui.Color(0xFF2F4FA2);
 const _purple = ui.Color(0xFF6B2D7B);
 const _scarlet = ui.Color(0xFFB3202A);
 const _linen = ui.Color(0xFFF4EFE2);
-const _gold = ui.Color(0xFFD6A93A);
 
 ui.Image? _atlas;
 
@@ -57,59 +56,174 @@ void _weave(ui.Canvas canvas, ui.Color base, ui.Color thread, double pitch) {
   }
 }
 
-/// A cherub as a woven figure: the text gives no form in Exodus, so a
-/// winged figure, wings spread up, in the threads' colours.
+/// A cherub as a woven figure, seen from before, in the form Ezekiel saw
+/// the cherubim (Exodus gives none): two wings stretched upward and two
+/// covering the body (Ezekiel 1:11), straight legs with soles like a
+/// calf's (1:7), hands under the wings (1:8), and four faces (1:10): the
+/// man's before, the lion's on the right side (the viewer's left), the
+/// ox's on the left, the eagle's behind and unseen.
 void _cherub(
   ui.Canvas canvas,
   ui.Offset at,
   double s, {
   required ui.Color body,
   required ui.Color wing,
-  bool facingLeft = false,
+  required ui.Color lower,
+  required ui.Color face,
+  required ui.Color detail,
 }) {
   canvas.save();
   canvas.translate(at.dx, at.dy);
-  if (facingLeft) canvas.scale(-1, 1);
   canvas.scale(s / 100);
-  final wings = ui.Path()
-    ..moveTo(-4, -8)
-    ..quadraticBezierTo(-40, -60, -62, -78)
-    ..quadraticBezierTo(-36, -38, -30, 6)
-    ..quadraticBezierTo(-16, -2, -4, 6)
-    ..close()
-    ..moveTo(4, -8)
-    ..quadraticBezierTo(40, -64, 66, -76)
-    ..quadraticBezierTo(42, -34, 34, 8)
-    ..quadraticBezierTo(18, -2, 4, 6)
-    ..close();
-  canvas.drawPath(wings, _fill(wing));
-  final feathers = ui.Paint()
-    ..color = const ui.Color(0x66FFFFFF)
+  final line = ui.Paint()
+    ..color = detail
     ..style = ui.PaintingStyle.stroke
-    ..strokeWidth = 2;
-  for (var i = 0; i < 4; i++) {
-    canvas.drawLine(
-      ui.Offset(-12 - i * 10, -10 - i * 12),
-      ui.Offset(-26 - i * 8, 2 - i * 9),
-      feathers,
-    );
-    canvas.drawLine(
-      ui.Offset(12 + i * 10, -10 - i * 12),
-      ui.Offset(28 + i * 8, 2 - i * 9),
-      feathers,
-    );
+    ..strokeWidth = 1.8
+    ..strokeCap = ui.StrokeCap.round
+    ..strokeJoin = ui.StrokeJoin.round;
+  final feather = ui.Paint()
+    ..color = const ui.Color(0x55FFFFFF)
+    ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = 1.6;
+
+  // Two wings stretched upward.
+  for (final k in [-1.0, 1.0]) {
+    final p = ui.Path()
+      ..moveTo(k * 8, -14)
+      ..quadraticBezierTo(k * 26, -52, k * 52, -86)
+      ..quadraticBezierTo(k * 48, -50, k * 36, -16)
+      ..quadraticBezierTo(k * 22, -8, k * 10, -2)
+      ..close();
+    canvas
+      ..drawPath(p, _fill(wing))
+      ..drawPath(p, line);
+    for (var i = 1; i <= 5; i++) {
+      final t = i / 6;
+      canvas.drawLine(
+        ui.Offset(k * (8 + 40 * t), -14 - 68 * t),
+        ui.Offset(k * (12 + 26 * t), -4 - 14 * t - 30 * t * t),
+        feather,
+      );
+    }
   }
-  final figure = ui.Path()
-    ..moveTo(-10, -6)
-    ..lineTo(10, -6)
-    ..lineTo(14, 52)
-    ..lineTo(4, 52)
-    ..lineTo(0, 20)
-    ..lineTo(-4, 52)
-    ..lineTo(-14, 52)
+
+  // Straight legs, the soles like a calf's foot.
+  for (final k in [-1.0, 1.0]) {
+    final leg = ui.Rect.fromLTRB(k < 0 ? -9 : 2, 26, k < 0 ? -2 : 9, 50);
+    canvas
+      ..drawRect(leg, _fill(body))
+      ..drawRect(leg, line);
+    for (final h in [-1.0, 1.0]) {
+      final x = k * 5.5 + h * 1.9;
+      final hoof = ui.RRect.fromRectAndRadius(
+        ui.Rect.fromCenter(center: ui.Offset(x, 53), width: 3.4, height: 6),
+        const ui.Radius.circular(1.6),
+      );
+      canvas.drawRRect(hoof, _fill(detail));
+    }
+  }
+
+  // The body.
+  final trunk = ui.RRect.fromRectAndRadius(
+    const ui.Rect.fromLTRB(-12, -16, 12, 30),
+    const ui.Radius.circular(5),
+  );
+  canvas
+    ..drawRRect(trunk, _fill(body))
+    ..drawRRect(trunk, line);
+
+  // Two wings covering the body, and the hands of a man under them.
+  for (final k in [-1.0, 1.0]) {
+    final p = ui.Path()
+      ..moveTo(k * 9, -14)
+      ..quadraticBezierTo(k * 27, 0, k * 19, 36)
+      ..lineTo(k * 3, 28)
+      ..quadraticBezierTo(k * 5, 4, k * 9, -14)
+      ..close();
+    canvas
+      ..drawPath(p, _fill(lower))
+      ..drawPath(p, line);
+    for (var i = 1; i <= 3; i++) {
+      final y = -6.0 + i * 9;
+      canvas.drawLine(
+        ui.Offset(k * 7, y),
+        ui.Offset(k * (19 + i), y + 6),
+        feather,
+      );
+    }
+    canvas
+      ..drawCircle(ui.Offset(k * 22, 39), 3.6, _fill(face))
+      ..drawCircle(ui.Offset(k * 22, 39), 3.6, line);
+  }
+
+  // The neck, and the faces at the sides behind the man's.
+  canvas.drawRect(const ui.Rect.fromLTRB(-4, -21, 4, -14), _fill(face));
+  // The lion, on the right side: mane, muzzle, nose, eye, ear.
+  final mane = ui.Path();
+  for (var i = 0; i <= 12; i++) {
+    final a = math.pi * .5 + i / 12 * math.pi;
+    final r = i.isEven ? 10.5 : 7.5;
+    final p = ui.Offset(-11 + math.cos(a) * r, -28 + math.sin(a) * r);
+    i == 0 ? mane.moveTo(p.dx, p.dy) : mane.lineTo(p.dx, p.dy);
+  }
+  mane.close();
+  canvas
+    ..drawPath(mane, _fill(detail))
+    ..drawOval(
+      ui.Rect.fromCenter(
+        center: const ui.Offset(-17, -26),
+        width: 12,
+        height: 9,
+      ),
+      _fill(face),
+    )
+    ..drawOval(
+      ui.Rect.fromCenter(
+        center: const ui.Offset(-17, -26),
+        width: 12,
+        height: 9,
+      ),
+      line,
+    )
+    ..drawCircle(const ui.Offset(-22.5, -27), 1.6, _fill(detail))
+    ..drawCircle(const ui.Offset(-15, -29), 1.1, _fill(detail));
+  // The ox, on the left side: horn, broad muzzle, nostril, eye.
+  final horn = ui.Path()
+    ..moveTo(11, -33)
+    ..quadraticBezierTo(17, -38, 16, -46)
+    ..quadraticBezierTo(21, -38, 14, -31)
     ..close();
-  canvas.drawPath(figure, _fill(body));
-  canvas.drawCircle(const ui.Offset(0, -18), 10, _fill(body));
+  final muzzle = ui.RRect.fromRectAndRadius(
+    const ui.Rect.fromLTRB(10, -32, 24, -21),
+    const ui.Radius.circular(4),
+  );
+  canvas
+    ..drawPath(horn, _fill(_linen))
+    ..drawPath(horn, line)
+    ..drawRRect(muzzle, _fill(face))
+    ..drawRRect(muzzle, line)
+    ..drawCircle(const ui.Offset(21.5, -24), 1.3, _fill(detail))
+    ..drawCircle(const ui.Offset(15, -29), 1.1, _fill(detail));
+  // The man, before: hair, face, eyes, nose and mouth.
+  canvas
+    ..drawCircle(const ui.Offset(0, -28), 9, _fill(face))
+    ..drawCircle(const ui.Offset(0, -28), 9, line);
+  final hair = ui.Path()
+    ..addArc(
+      ui.Rect.fromCircle(center: const ui.Offset(0, -28), radius: 9),
+      math.pi * 1.08,
+      math.pi * .84,
+    );
+  canvas
+    ..drawPath(hair, line..strokeWidth = 3.2)
+    ..drawCircle(const ui.Offset(-3.2, -29.5), 1.3, _fill(detail))
+    ..drawCircle(const ui.Offset(3.2, -29.5), 1.3, _fill(detail))
+    ..drawLine(
+      const ui.Offset(0, -28.5),
+      const ui.Offset(0, -25),
+      line..strokeWidth = 1.4,
+    )
+    ..drawLine(const ui.Offset(-2.6, -22.5), const ui.Offset(2.6, -22.5), line);
   canvas.restore();
 }
 
@@ -142,8 +256,10 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         110,
         body: _scarlet,
         wing: _blue,
+        lower: _purple,
+        face: _scarlet,
+        detail: const ui.Color(0xFF2A1630),
       );
-      canvas.drawCircle(const ui.Offset(128, 100), 7, _fill(_purple));
     case Tex.veil:
       // The veil: blue, purple, scarlet and linen, cherubim of skilled
       // work (Exodus 26:31).
@@ -155,7 +271,10 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         const ui.Offset(128, 140),
         120,
         body: _linen,
-        wing: _gold.withValues(alpha: .85),
+        wing: _scarlet,
+        lower: _purple,
+        face: _linen,
+        detail: const ui.Color(0xFF1C1A3A),
       );
     case Tex.screen:
       // Embroiderer's work in blue, purple, scarlet and linen, without
