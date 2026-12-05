@@ -320,15 +320,36 @@ class JerusalemSite {
     return 0xFF000000 | ch(16) << 16 | ch(8) << 8 | ch(0);
   }
 
-  /// Lays the land within [reach] cubits of the model's middle in cells of
-  /// [cell], each triangle named as [partOf] its part of the land says.
+  /// How far from the model's middle the land is laid, in cubits, and the
+  /// size of its cells.
+  static const landReach = 3400.0, landCell = 90.0;
+
+  /// The ground's height at ([x], [z]) as it is drawn, between the corners
+  /// of the land's cells: what anything set on the ground stands on.
+  double surface(double x, double z) {
+    const reach = landReach, cell = landCell;
+    final fx = (x + reach) / cell, fz = (z + reach) / cell;
+    final i = fx.floor(), j = fz.floor();
+    final u = fx - i, v = fz - j;
+    double at(int di, int dj) =>
+        height(-reach + (i + di) * cell, -reach + (j + dj) * cell);
+    final a = at(0, 0), bb = at(1, 0), c = at(1, 1), d = at(0, 1);
+    // The same diagonal as [land] cuts.
+    if ((a - c).abs() <= (bb - d).abs()) {
+      return u >= v
+          ? a + (bb - a) * u + (c - bb) * v
+          : a + (c - d) * u + (d - a) * v;
+    }
+    return u + v <= 1
+        ? a + (bb - a) * u + (d - a) * v
+        : c + (d - c) * (1 - u) + (bb - c) * (1 - v);
+  }
+
+  /// Lays the land within [landReach] cubits of the model's middle in cells
+  /// of [landCell], each triangle named as [partOf] its part of the land says.
   /// [b]'s layer and part are used for what [partOf] leaves unnamed.
-  void land(
-    MeshBuilder b,
-    int? Function(Land) partOf, {
-    double reach = 3400,
-    double cell = 90,
-  }) {
+  void land(MeshBuilder b, int? Function(Land) partOf) {
+    const reach = landReach, cell = landCell;
     final n = (reach * 2 / cell).ceil();
     final heights = [
       for (var i = 0; i <= n; i++)
@@ -434,10 +455,10 @@ class JerusalemSite {
         final hz = spacing * (.22 + _hash(i, j, seed + 4) * .16);
         // Not on a cliff.
         final ys = [
-          height(x - hx, z - hz),
-          height(x + hx, z - hz),
-          height(x - hx, z + hz),
-          height(x + hx, z + hz),
+          surface(x - hx, z - hz),
+          surface(x + hx, z - hz),
+          surface(x - hx, z + hz),
+          surface(x + hx, z + hz),
         ];
         final lo = ys.reduce(math.min), hi = ys.reduce(math.max);
         if (hi - lo > 9) continue;
@@ -477,6 +498,7 @@ class JerusalemSite {
     double height = 22,
     double thickness = 8,
     bool towers = true,
+    Set<int> noTower = const {},
   }) {
     final points = [
       for (final (mx, mz) in line)
@@ -493,7 +515,7 @@ class JerusalemSite {
       final across = along.cross(V3.up).unit * (thickness / 2);
       for (var k = 0; k < pieces; k++) {
         final p0 = a + step * k.toDouble(), p1 = p0 + step;
-        final y0 = this.height(p0.x, p0.z), y1 = this.height(p1.x, p1.z);
+        final y0 = surface(p0.x, p0.z), y1 = surface(p1.x, p1.z);
         final lo = math.min(y0, y1) - 3, hi = math.max(y0, y1) + height;
         final mid = (p0 + p1) * .5;
         b.frameBox(
@@ -507,8 +529,9 @@ class JerusalemSite {
       }
     }
     if (!towers) return;
-    for (final p in points) {
-      final y = this.height(p.x, p.z);
+    for (final (i, p) in points.indexed) {
+      if (noTower.contains(i)) continue;
+      final y = surface(p.x, p.z);
       b.box(
         V3(p.x - 11, y - 3, p.z - 11),
         V3(p.x + 11, y + height + 10, p.z + 11),
@@ -520,7 +543,7 @@ class JerusalemSite {
 
   /// An olive tree at ([x], [z]), [size] cubits high.
   void olive(MeshBuilder b, double x, double z, {double size = 11}) {
-    final y = height(x, z);
+    final y = surface(x, z);
     b
       ..tex = Tex.solid
       ..color = 0xFF6E5A44;
@@ -569,5 +592,135 @@ class JerusalemSite {
         olive(b, x, z, size: 9 + _hash(i, j, seed + 3) * 5);
       }
     }
+  }
+
+  /// Whether ([x], [z]) is within [within] cubits of [line], given in
+  /// metres.
+  bool near(double x, double z, List<(double, double)> line, double within) {
+    for (var i = 0; i + 1 < line.length; i++) {
+      final (ax, az) = model(line[i].$1, line[i].$2);
+      final (bx, bz) = model(line[i + 1].$1, line[i + 1].$2);
+      final dx = bx - ax, dz = bz - az;
+      final t = (((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)).clamp(
+        0.0,
+        1.0,
+      );
+      final px = ax + dx * t - x, pz = az + dz * t - z;
+      if (px * px + pz * pz < within * within) return true;
+    }
+    return false;
+  }
+
+  /// A paved street [width] cubits broad along [line] (metres), laid on the
+  /// ground in treads of [tread] cubits, stepping wherever it climbs.
+  void road(
+    MeshBuilder b,
+    List<(double, double)> line, {
+    double width = 15,
+    double tread = 4,
+    double rise = .5,
+  }) {
+    for (var i = 0; i + 1 < line.length; i++) {
+      final (ax, az) = model(line[i].$1, line[i].$2);
+      final (cx, cz) = model(line[i + 1].$1, line[i + 1].$2);
+      final a = V3(ax, 0, az), along = V3(cx - ax, 0, cz - az);
+      final count = math.max(1, (along.length / tread).round());
+      final step = along * (1 / count), dir = along.unit;
+      final half = dir.cross(V3.up).unit * (width / 2);
+      double level(V3 p) =>
+          ((surface(p.x, p.z) + .3) / rise).roundToDouble() * rise;
+      var y = level(a + step * .5);
+      for (var k = 0; k < count; k++) {
+        final p0 = a + step * k.toDouble(), p1 = p0 + step;
+        // Overlap the next segment's first tread at a bend.
+        final end = k == count - 1 ? p1 + dir * (width / 2) : p1;
+        b.quad(
+          p0 - half + V3(0, y, 0),
+          p0 + half + V3(0, y, 0),
+          end + half + V3(0, y, 0),
+          end - half + V3(0, y, 0),
+          normal: V3.up,
+        );
+        if (k == count - 1) break;
+        final next = level(p1 + step * .5);
+        if (next != y) {
+          final lo = math.min(y, next), hi = math.max(y, next);
+          b.quad(
+            p1 - half + V3(0, lo, 0),
+            p1 + half + V3(0, lo, 0),
+            p1 + half + V3(0, hi, 0),
+            p1 - half + V3(0, hi, 0),
+            normal: next > y ? -dir : dir,
+          );
+        }
+        y = next;
+      }
+    }
+  }
+
+  /// A pool from [x0], [z0] to [x1], [z1] (the model's cubits) whose rim
+  /// is at [y], with [steps] steps of [run] by [rise] down every side to
+  /// the water.
+  static void steppedPool(
+    MeshBuilder b,
+    double x0,
+    double z0,
+    double x1,
+    double z1,
+    double y, {
+    int steps = 6,
+    double run = 3,
+    double rise = .8,
+    int water = 0xFF7FA9D4,
+  }) {
+    for (var k = 0; k < steps; k++) {
+      final o = k * run, i = (k + 1) * run, h = y - k * rise;
+      // The tread round, as four strips.
+      b
+        ..rect(V3.up, V3(x0 + o, h, z0 + o), V3(x1 - o, h, z0 + i), cell: 40)
+        ..rect(V3.up, V3(x0 + o, h, z1 - i), V3(x1 - o, h, z1 - o), cell: 40)
+        ..rect(V3.up, V3(x0 + o, h, z0 + i), V3(x0 + i, h, z1 - i), cell: 40)
+        ..rect(V3.up, V3(x1 - i, h, z0 + i), V3(x1 - o, h, z1 - i), cell: 40);
+      // And the riser down from its inner edge, facing in.
+      final lo = h - rise;
+      b
+        ..rect(
+          const V3(0, 0, 1),
+          V3(x0 + i, lo, z0 + i),
+          V3(x1 - i, h, z0 + i),
+          cell: 40,
+        )
+        ..rect(
+          const V3(0, 0, -1),
+          V3(x0 + i, lo, z1 - i),
+          V3(x1 - i, h, z1 - i),
+          cell: 40,
+        )
+        ..rect(
+          const V3(1, 0, 0),
+          V3(x0 + i, lo, z0 + i),
+          V3(x0 + i, h, z1 - i),
+          cell: 40,
+        )
+        ..rect(
+          const V3(-1, 0, 0),
+          V3(x1 - i, lo, z0 + i),
+          V3(x1 - i, h, z1 - i),
+          cell: 40,
+        );
+    }
+    // The water fills the floor within the lowest step.
+    final inset = steps * run, level = y - steps * rise;
+    b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = water;
+      b.rect(
+        V3.up,
+        V3(x0 + inset, level, z0 + inset),
+        V3(x1 - inset, level, z1 - inset),
+        cell: 60,
+      );
+    });
   }
 }

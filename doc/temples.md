@@ -176,3 +176,18 @@ that is not modelled.
 
 The land is drawn first, sorted far to near among itself ([TriFlag.terrain]),
 then the ground, then everything else: what is built always stands on it.
+
+Features set on the land:
+
+- Solomon: the king's house on a terrace below the great court's south side
+  (1 Kings 7:1–12), its buildings in the order the text names them from the
+  south, with the house of the forest of Lebanon at its measures and the
+  ascent (10:5) as a stair to the south gate; Gihon as a pool before a cave
+  at the foot of the city of David. The city's layer is hidden from within
+  the great court, where it would show through the paving (the court has no
+  retaining wall to hide it, as Herod's mount does).
+- Herod: Siloam as a stepped pool 130 by 70 cubits; the stepped street up
+  the Tyropoeon to the mount's south-west corner, with a branch to the
+  south gates, known from its remains; Herod's palace and its three towers
+  (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
+  across the middle (John 5:2).

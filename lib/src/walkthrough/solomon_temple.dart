@@ -513,9 +513,7 @@ const solomonParts = <WalkPart>[
     notStated:
         'The wall’s line and the houses are not given: the wall is drawn '
         'round the ridge with the house’s hill inside it, the houses as a '
-        'scatter. Solomon’s own house and the house of the forest of Lebanon '
-        '(1 Kings 7:1–12), between the city and the temple, are not drawn. '
-        'The land is drawn from the ground as it is today, smoothed.',
+        'scatter. The land is drawn from the ground as it is today, smoothed.',
     seeAlso: [ScripturePassage(_k, 7, 1, 12)],
   ),
   WalkPart(
@@ -596,6 +594,83 @@ const solomonParts = <WalkPart>[
       ScripturePassage(ScripturePassage.joshua, 18, 16),
       ScripturePassage(_jer, 19, 2, 6),
     ],
+  ),
+  WalkPart(
+    id: 'kingsHouse',
+    name: 'The king’s house',
+    hebrew: 'בֵּית הַמֶּלֶךְ',
+    transliteration: 'beit hammelekh',
+    text:
+        'Solomon was thirteen years building his own house (1 Kings 7:1). '
+        'Beside the house of the forest of Lebanon stood the porch of '
+        'pillars, fifty cubits long and thirty broad, with a porch before '
+        'them (7:6); the porch of the throne where he judged, the porch of '
+        'judgment, covered with cedar from floor to floor (7:7); his own '
+        'house in another court, of like work; and a house like it for '
+        'Pharaoh’s daughter (7:8), whom he brought up out of the city of '
+        'David (9:24). All was of costly hewn stone, and the great court '
+        'round about had three rows of hewn stone and a row of cedar beams '
+        '(7:9–12). The queen of Sheba saw "his ascent by which he went up '
+        'unto the house of Yahweh" (10:5).',
+    passages: [
+      ScripturePassage(_k, 7, 1),
+      ScripturePassage(_k, 7, 6, 12),
+      ScripturePassage(_k, 9, 24),
+      ScripturePassage(_k, 10, 5),
+    ],
+    seeAlso: [ScripturePassage(_ch, 8, 11), ScripturePassage(_ch, 9, 4)],
+    notStated:
+        'Where it stood and how its buildings lay: drawn on the ridge between '
+        'the city of David and the house, below the great court, in the order '
+        'the text names them from the south. The sizes of the throne porch '
+        'and of the two houses are not given. The ascent is drawn as a stair '
+        'up to the great court’s south gate.',
+  ),
+  WalkPart(
+    id: 'forestHouse',
+    name: 'The house of the forest of Lebanon',
+    hebrew: 'בֵּית יַעַר הַלְּבָנוֹן',
+    transliteration: 'beit yaʿar hallevanon',
+    text:
+        'A hundred cubits long, fifty broad and thirty high, upon four rows '
+        'of cedar pillars with cedar beams upon them, covered with cedar '
+        'above the beams that lay on forty-five pillars, fifteen in a row; '
+        'with windows in three rows, light against light in three ranks (1 '
+        'Kings 7:2–5). In it Solomon put two hundred targets and three '
+        'hundred shields of beaten gold (10:16–17), and all its vessels were '
+        'of pure gold (10:21).',
+    passages: [
+      ScripturePassage(_k, 7, 2, 5),
+      ScripturePassage(_k, 10, 16, 17),
+      ScripturePassage(_k, 10, 21),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.isaiah, 22, 8)],
+    notStated:
+        'Which way it lay and how its pillars stood within: drawn east to '
+        'west, the pillars hidden by its walls, the windows on its long '
+        'sides.',
+  ),
+  WalkPart(
+    id: 'gihon',
+    name: 'Gihon',
+    hebrew: 'גִּיחוֹן',
+    transliteration: 'giḥon',
+    text:
+        'David had Solomon ride on his own mule down to Gihon, and there '
+        'Zadok the priest and Nathan the prophet anointed him king; the '
+        'people piped and rejoiced "so that the earth rent with the sound of '
+        'them" (1 Kings 1:33–40, 45). Hezekiah later stopped its upper '
+        'watercourse and brought it straight down to the west side of the '
+        'city of David (2 Chronicles 32:30).',
+    passages: [
+      ScripturePassage(_k, 1, 33, 40),
+      ScripturePassage(_k, 1, 45),
+      ScripturePassage(_ch, 32, 30),
+    ],
+    seeAlso: [ScripturePassage(_ch, 33, 14)],
+    notStated:
+        'Drawn at the spring at the foot of the city of David’s eastern '
+        'slope, above the Kidron: a pool before the mouth of a cave.',
   ),
 ];
 
@@ -698,8 +773,18 @@ const solomonStations = <WalkStation>[
         'oracle, with the side chambers’ three storeys round about.',
   ),
   WalkStation(
+    title: 'The king’s house',
+    parts: ['kingsHouse', 'forestHouse'],
+    eye: V3(210, 15, 640),
+    target: V3(40, -30, 420),
+    intro:
+        'Below the great court on the south: the house of the forest of '
+        'Lebanon, the porches of pillars and of judgment, the king’s house '
+        'and the ascent up to the house of Yahweh.',
+  ),
+  WalkStation(
     title: 'The city of David',
-    parts: ['cityOfDavid', 'hinnom'],
+    parts: ['cityOfDavid', 'gihon', 'hinnom'],
     eye: V3(75, 120, 2400),
     target: V3(20, -40, 500),
     intro:
@@ -716,6 +801,10 @@ const solomonStations = <WalkStation>[
         '14:4), across the Kidron from the house.',
   ),
 ];
+
+/// Whether [p] is within the great court, below the height its walls stop
+/// hiding what lies below.
+bool inCourts(V3 p) => p.x > -150 && p.x < 220 && p.z.abs() < 110 && p.y < 40;
 
 /// Whether [p] is inside the holy place.
 bool insideHekhal(V3 p) =>
@@ -769,6 +858,9 @@ class SolomonTempleModel extends WalkModel {
     var mask = hidden;
     bool shown(SolomonLayer l) => mask & l.bit == 0;
     final inHekhal = insideHekhal(eye), inOracle = insideOracle(eye);
+    // From the courts what lies below them beyond their walls would show
+    // through their paving; the walls hide it there anyway.
+    if (inCourts(eye)) mask |= SolomonLayer.city.bit;
     var backdrop = 0;
     var hideIndoor = false;
     if (inHekhal || inOracle) {
@@ -828,7 +920,7 @@ Mesh buildSolomonMesh(WalkModel model) {
   }
 
   _ground(b, model);
-  part('olives', SolomonLayer.ground, () {
+  part('olives', SolomonLayer.city, () {
     solomonSite.olives(b, const (
       380,
       -1500,
@@ -837,6 +929,9 @@ Mesh buildSolomonMesh(WalkModel model) {
     ), where: (l) => l == Land.olives);
   });
   part('cityOfDavid', SolomonLayer.city, () => _city(b));
+  part('kingsHouse', SolomonLayer.city, () => _kingsHouse(b));
+  part('forestHouse', SolomonLayer.city, () => _forestHouse(b));
+  part('gihon', SolomonLayer.city, () => _gihon(b));
   part('greatCourt', SolomonLayer.courts, () => _greatCourt(b));
   part('innerCourt', SolomonLayer.courts, () => _innerCourt(b));
   part('altar', SolomonLayer.vessels, () => _altar(b));
@@ -900,7 +995,10 @@ final solomonSite = JerusalemSite(
   dx: -75,
   dz: -100,
   level: 740,
-  flats: const [Flat(-150, -110, 220, 110, y: 0)],
+  flats: const [
+    Flat(-150, -110, 220, 110, y: 0),
+    Flat(_palaceX0, _palaceZ0, _palaceX1, _palaceZ1, y: _palaceY, margin: 30),
+  ],
 );
 
 /// The wall round the city of David and the hill of the house, in metres
@@ -949,7 +1047,7 @@ void _city(MeshBuilder b) {
   b.tex = Tex.ashlar;
   for (final h in solomonSite.houses(
     _cityWall,
-    skip: (x, z) => solomonSite.metres(x, z).$2 < 170,
+    skip: (x, z) => solomonSite.metres(x, z).$2 < 240,
   )) {
     JerusalemSite.house(b, h);
   }
@@ -1895,4 +1993,200 @@ void _cherubim(MeshBuilder b) {
       }
     });
   }
+}
+
+// --- The king's house (1 Kings 7:1–12) -------------------------------------
+
+/// The king's court, on a terrace below the great court's south side.
+const _palaceX0 = -50.0, _palaceX1 = 150.0, _palaceZ0 = 300.0;
+const _palaceZ1 = 540.0, _palaceY = -30.0;
+
+void _kingsHouse(MeshBuilder b) {
+  const y = _palaceY, t = 2.0, gateX = 35.0, gate = 6.0;
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFF0E8D8
+    ..ground = true;
+  b.rect(
+    V3.up,
+    const V3(_palaceX0, y + .02, _palaceZ0),
+    const V3(_palaceX1, y + .02, _palaceZ1),
+    cell: 14,
+  );
+  b.ground = false;
+  // The great court round about: hewn stone and cedar (7:12), on a
+  // terrace walled down to the ground, with a gate north to the ascent.
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  block(
+    b,
+    const V3(_palaceX0, y - 12, _palaceZ0),
+    const V3(_palaceX1, y, _palaceZ1),
+    open: const {'top'},
+    cell: 12,
+  );
+  for (final (x0, x1) in [
+    (_palaceX0, gateX - gate),
+    (gateX + gate, _palaceX1),
+  ]) {
+    _stoneAndCedar(b, V3(x0, 0, _palaceZ0), V3(x1, 0, _palaceZ0 + t), y);
+  }
+  _stoneAndCedar(
+    b,
+    const V3(_palaceX0, 0, _palaceZ1 - t),
+    const V3(_palaceX1, 0, _palaceZ1),
+    y,
+  );
+  for (final x in [_palaceX0, _palaceX1 - t]) {
+    _stoneAndCedar(
+      b,
+      V3(x, 0, _palaceZ0 + t),
+      V3(x + t, 0, _palaceZ1 - t),
+      y,
+      open: {'-z', '+z'},
+    );
+  }
+  // His ascent to the house of Yahweh (10:5): up to the great court's
+  // south gate.
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  stairs(b, const V3(gateX, y, _palaceZ0), const V3(0, 0, -1), gate * 2, 60);
+  block(
+    b,
+    const V3(gateX - gate - 1, y - 12, _palaceZ0 - 60),
+    const V3(gateX + gate + 1, y, _palaceZ0),
+    open: const {'top'},
+    cell: 12,
+  );
+
+  // His own house, and Pharaoh's daughter's, in their courts (7:8).
+  void house(double x0, double z0, double x1, double z1, double h) {
+    block(
+      b,
+      V3(x0, y, z0),
+      V3(x1, y + h, z1),
+      holes: {
+        '+z': [
+          (V3((x0 + x1) / 2 - 3, y, z1), V3((x0 + x1) / 2 + 3, y + 8, z1)),
+        ],
+      },
+      back: (a, du, dv) => b.scoped(() {
+        b
+          ..tex = Tex.solid
+          ..color = 0xFF2A241C;
+        b.quad(a, a + du, a + du + dv, a + dv, normal: const V3(0, 0, 1));
+      }),
+      cell: 10,
+    );
+  }
+
+  house(-45, 312, 25, 370, 25);
+  house(50, 312, 125, 370, 20);
+  // The porch of the throne, of judgment, open toward the south (7:7).
+  block(
+    b,
+    const V3(20, y, 385),
+    const V3(80, y + 25, 425),
+    holes: {
+      '+z': [(const V3(30, y, 425), const V3(70, y + 18, 425))],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.wood
+        ..color = TempleColor.cedar;
+      b.quad(a, a + du, a + du + dv, a + dv, normal: const V3(0, 0, 1));
+    }),
+    cell: 10,
+  );
+  // The porch of pillars, fifty by thirty, with a porch before them (7:6).
+  b
+    ..tex = Tex.wood
+    ..color = TempleColor.cedar;
+  b.box(const V3(25, y + 18, 440), const V3(75, y + 20, 470), cell: 12);
+  for (var i = 0; i <= 5; i++) {
+    for (final z in [441.0, 455.0, 469.0, 476.0]) {
+      final x = 26 + i * 9.6;
+      b.cylinder(V3(x, y, z), V3(x, y + 18, z), .7, segments: 6, caps: false);
+    }
+  }
+  b.box(const V3(25, y + 18, 470), const V3(75, y + 19.4, 478), cell: 12);
+}
+
+void _forestHouse(MeshBuilder b) {
+  const y = _palaceY, x0 = 0.0, x1 = 100.0, z0 = 480.0, z1 = 530.0;
+  const h = 30.0;
+  // Windows in three rows, light against light (7:4).
+  List<(V3, V3)> windows(double z) => [
+    for (var row = 0; row < 3; row++)
+      for (var i = 0; i < 12; i++)
+        (
+          V3(x0 + 6 + i * 8, y + 8 + row * 7, z),
+          V3(x0 + 9 + i * 8, y + 12 + row * 7, z),
+        ),
+  ];
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  block(
+    b,
+    const V3(x0, y, z0),
+    const V3(x1, y + h, z1),
+    holes: {'+z': windows(z1), '-z': windows(z0)},
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF2A241C;
+      // Facing out of whichever long side it is cut in.
+      final out = V3(0, 0, a.z > (z0 + z1) / 2 ? 1 : -1);
+      b.quad(a, a + du, a + du + dv, a + dv, normal: out);
+    }),
+    cell: 10,
+  );
+  // Its cedar roof.
+  b
+    ..tex = Tex.wood
+    ..color = TempleColor.cedar;
+  b.box(
+    const V3(x0 - 1, y + h, z0 - 1),
+    const V3(x1 + 1, y + h + 1.5, z1 + 1),
+    cell: 20,
+    open: const {'bottom'},
+  );
+}
+
+void _gihon(MeshBuilder b) {
+  // At the foot of the city of David's eastern slope.
+  final (x, z) = solomonSite.model(150, 480);
+  final y = solomonSite.surface(x, z);
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  JerusalemSite.steppedPool(
+    b,
+    x - 10,
+    z - 7,
+    x + 10,
+    z + 7,
+    y,
+    steps: 3,
+    run: 1.5,
+    rise: .6,
+    water: TempleColor.water,
+  );
+  // The cave's mouth in the slope above, westward.
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFB9A27C;
+  b.box(V3(x - 22, y - 2, z - 9), V3(x - 10, y + 9, z + 9), cell: 10);
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF2A241C;
+  b.rect(
+    const V3(1, 0, 0),
+    V3(x - 9.9, y, z - 3),
+    V3(x - 9.9, y + 5, z + 3),
+    cell: 10,
+  );
 }

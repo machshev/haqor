@@ -608,9 +608,9 @@ const herodParts = <WalkPart>[
     ],
     sources: ['$_war 5.4.1'],
     notStated:
-        'Its size: drawn sixty cubits by thirty at the Tyropoeon’s mouth, '
-        'at the foot of the lower city, where Josephus puts the fountain of '
-        'Siloam.',
+        'Its size: drawn 130 cubits by 70, stepped down on every side, at '
+        'the Tyropoeon’s mouth below the lower city, where Josephus puts the '
+        'fountain of Siloam.',
   ),
   WalkPart(
     id: 'olives',
@@ -709,6 +709,78 @@ const herodParts = <WalkPart>[
       ScripturePassage(_mk, 9, 43, 47),
     ],
     notStated: 'Drawn from the ground as it is today, smoothed.',
+  ),
+  WalkPart(
+    id: 'street',
+    name: 'The way up from Siloam',
+    hebrew: 'שִׁיר הַמַּעֲלוֹת',
+    transliteration: 'shir hammaʿalot',
+    text:
+        'The feasts brought Israel up to the house: "Our feet shall stand '
+        'within thy gates, O Jerusalem… whither the tribes go up, the tribes '
+        'of Yah" (Psalm 122:2–4), the songs of the ascents (Psalms 120–134). '
+        'Jesus’ parents "went to Jerusalem every year at the feast of the '
+        'passover" (Luke 2:41–42), and he went up himself at the feast of '
+        'tabernacles and taught in the temple (John 7:10, 14).',
+    passages: [
+      ScripturePassage(ScripturePassage.psalms, 122, 1, 4),
+      ScripturePassage(_lk, 2, 41, 42),
+      ScripturePassage(_jn, 7, 10, 14),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.isaiah, 2, 3)],
+    notStated:
+        'Neither scripture nor Josephus describes this street: it is known '
+        'from its remains, a stepped way from Siloam up the Tyropoeon to the '
+        'mount’s south-west corner. Drawn fifteen cubits broad, stepping '
+        'where the ground climbs, with a branch to the south gates. The '
+        'Hebrew is the psalms’ title, "a song of the ascents".',
+  ),
+  WalkPart(
+    id: 'herodsPalace',
+    name: 'Herod’s palace and towers',
+    hebrew: 'ἡ τοῦ βασιλέως αὐλή',
+    transliteration: 'hē tou basileōs aulē',
+    text:
+        'On the old wall’s north-west Herod built three towers and named '
+        'them for his friend Hippicus, his brother Phasael and his wife '
+        'Mariamne: Hippicus twenty-five cubits square and eighty high, '
+        'Phasael forty square and ninety high, Mariamne twenty square. South '
+        'of them lay his palace, walled round thirty cubits high with towers '
+        'at equal distances, its two great houses among groves, walks and '
+        'canals (War 5.4.3–4).',
+    passages: [],
+    sources: ['$_war 5.4.3', '$_war 5.4.4'],
+    seeAlso: [
+      ScripturePassage(_mk, 15, 16),
+      ScripturePassage(_jn, 18, 28),
+      ScripturePassage(_lk, 23, 7, 11),
+    ],
+    notStated:
+        'Whether Pilate judged here or at Antonia: the gospels name the '
+        'praetorium but not where it stood. The palace’s plan is drawn as '
+        'its wall, two houses and a garden; Mariamne is drawn fifty high.',
+  ),
+  WalkPart(
+    id: 'bethesda',
+    name: 'The pool of Bethesda',
+    hebrew: 'בֵּית חַסְדָּא',
+    transliteration: 'beit ḥasda',
+    text:
+        '"Now there is at Jerusalem by the sheep market a pool, which is '
+        'called in the Hebrew tongue Bethesda, having five porches. In these '
+        'lay a great multitude of impotent folk" (John 5:2–3). There Jesus '
+        'bade a man infirm thirty and eight years take up his bed and walk, '
+        'on the sabbath (5:5–9).',
+    passages: [ScripturePassage(_jn, 5, 1, 15)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.nehemiah, 3, 1),
+      ScripturePassage(ScripturePassage.nehemiah, 12, 39),
+    ],
+    notStated:
+        'Where it lay and its form: drawn as two pools north of the mount, '
+        'porched round and across the middle, which makes five. The '
+        'manuscripts spell the name differently (Bethesda, Bethzatha); the '
+        'Hebrew given reads it "house of mercy".',
   ),
 ];
 
@@ -829,6 +901,28 @@ const herodStations = <WalkStation>[
         'From over the valley of Hinnom: the upper city on the western hill, '
         'the lower city across the Tyropoeon, Siloam at its foot, and the '
         'mount of the house above them.',
+  ),
+  WalkStation(
+    title: 'The pool of Siloam',
+    parts: ['siloam', 'street'],
+    eye: V3(-114, -186, 1872),
+    target: V3(-260, -90, 700),
+    intro:
+        'At the Tyropoeon’s mouth, and the stepped street up the valley to '
+        'the mount.',
+  ),
+  WalkStation(
+    title: 'Herod’s palace',
+    parts: ['herodsPalace'],
+    eye: V3(-1000, 140, 250),
+    target: V3(-1340, 80, -50),
+  ),
+  WalkStation(
+    title: 'The pool of Bethesda',
+    parts: ['bethesda'],
+    eye: V3(260, 20, -560),
+    target: V3(125, -25, -686),
+    intro: 'North of the mount, by the sheep market (John 5:2).',
   ),
   WalkStation(
     title: 'The mount of Olives',
@@ -981,6 +1075,9 @@ Mesh buildHerodMesh(WalkModel model) {
   });
   part('city', HerodLayer.city, () => _city(b));
   part('siloam', HerodLayer.city, () => _siloam(b));
+  part('street', HerodLayer.city, () => _streetUp(b));
+  part('herodsPalace', HerodLayer.city, () => _palace(b));
+  part('bethesda', HerodLayer.city, () => _bethesda(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
   inner('terrace', HerodLayer.courts, () => _terrace(b));
   inner('courtWomen', HerodLayer.courts, () => _womenCourt(b));
@@ -1022,20 +1119,42 @@ Mesh buildHerodMesh(WalkModel model) {
 
 const _white = 0xFFF7F3EA;
 
-/// The pool of Siloam, in the model's cubits.
-const _poolX0 = -144.0, _poolX1 = -84.0, _poolZ0 = 1795.0, _poolZ1 = 1825.0;
+/// The pool of Siloam, in the model's cubits: at the Tyropoeon's mouth.
+const _poolX0 = -179.0, _poolX1 = -49.0, _poolZ0 = 1775.0, _poolZ1 = 1845.0;
+
+/// Herod's palace, on the upper city's north-west, south of its towers.
+const _palaceX0 = -1425.0, _palaceX1 = -1205.0;
+const _palaceZ0 = -170.0, _palaceZ1 = 380.0;
+
+/// The pools of Bethesda, north of the mount: two, with a porch between.
+const _bethX0 = 40.0, _bethX1 = 210.0, _bethZ0 = -762.0, _bethZ1 = -610.0;
 
 /// The mount in Jerusalem: its court 737 metres above the sea, the ground
-/// kept level at its foot about the walls and Antonia's rock.
+/// kept level at its foot about the walls and Antonia's rock, and about the
+/// pools and the palace.
 final herodSite = JerusalemSite(
   dx: 0,
   dz: 0,
   level: 737,
   flats: const [
     Flat(-_px, -545, _px, _pzS, y: _ground),
-    Flat(_poolX0, _poolZ0, _poolX1, _poolZ1, margin: 10, blend: 50),
+    Flat(_poolX0, _poolZ0, _poolX1, _poolZ1, margin: 40, blend: 80),
+    Flat(_palaceX0, _palaceZ0, _palaceX1, _palaceZ1, margin: 40, blend: 120),
+    Flat(_bethX0, _bethZ0, _bethX1, _bethZ1, margin: 40, blend: 100),
   ],
 );
+
+/// The stepped street up from Siloam to the mount's south-west corner, in
+/// metres, and its branch to the south gates.
+const _street = [
+  (-60.0, 925.0),
+  (-110.0, 780.0),
+  (-150.0, 600.0),
+  (-172.0, 430.0),
+  (-170.0, 320.0),
+  (-166.0, 283.0),
+];
+const _streetBranch = [(-170.0, 320.0), (-120.0, 275.0), (-52.0, 255.0)];
 
 // The walls of the city, in metres east and south of the mount's middle
 // (War 5.4.2): the first from the temple's west cloister by Hippicus round
@@ -1093,36 +1212,221 @@ void _land(MeshBuilder b, WalkModel model) {
 
 void _city(MeshBuilder b) {
   b.tex = Tex.herodian;
-  for (final h in herodSite.houses(_cityOutline, spacing: 44, seed: 3)) {
+  for (final h in herodSite.houses(
+    _cityOutline,
+    spacing: 44,
+    seed: 3,
+    skip: (x, z) =>
+        herodSite.near(x, z, _street, 22) ||
+        herodSite.near(x, z, _streetBranch, 22),
+  )) {
     JerusalemSite.house(b, h);
   }
   b.color = 0xFFE6DCC6;
-  herodSite.wall(b, _firstWall, height: 26);
+  // Hippicus stands at the first wall's bend; it is built with the palace.
+  herodSite.wall(b, _firstWall, height: 26, noTower: {2});
   herodSite.wall(b, _secondWall, height: 24);
 }
 
 void _siloam(MeshBuilder b) {
-  final y = herodSite.height((_poolX0 + _poolX1) / 2, _poolZ0);
+  final y = herodSite.surface((_poolX0 + _poolX1) / 2, (_poolZ0 + _poolZ1) / 2);
   b
     ..tex = Tex.paving
     ..color = _white;
-  // A paved rim, and the basin's sides down to the water.
-  const rim = 6.0, x0 = _poolX0 + rim, x1 = _poolX1 - rim;
-  const z0 = _poolZ0 + rim, z1 = _poolZ1 - rim;
-  final w = y - 3;
+  JerusalemSite.steppedPool(
+    b,
+    _poolX0,
+    _poolZ0,
+    _poolX1,
+    _poolZ1,
+    y,
+    steps: 9,
+    rise: .6,
+    water: TempleColor.water,
+  );
+}
+
+void _streetUp(MeshBuilder b) {
   b
-    ..rect(V3.up, V3(_poolX0, y, _poolZ0), V3(_poolX1, y, z0), cell: 20)
-    ..rect(V3.up, V3(_poolX0, y, z1), V3(_poolX1, y, _poolZ1), cell: 20)
-    ..rect(V3.up, V3(_poolX0, y, z0), V3(x0, y, z1), cell: 20)
-    ..rect(V3.up, V3(x1, y, z0), V3(_poolX1, y, z1), cell: 20)
-    ..rect(const V3(0, 0, 1), V3(x0, w, z0), V3(x1, y, z0), cell: 20)
-    ..rect(const V3(0, 0, -1), V3(x0, w, z1), V3(x1, y, z1), cell: 20)
-    ..rect(const V3(1, 0, 0), V3(x0, w, z0), V3(x0, y, z1), cell: 20)
-    ..rect(const V3(-1, 0, 0), V3(x1, w, z0), V3(x1, y, z1), cell: 20);
+    ..tex = Tex.paving
+    ..color = 0xFFEDE4D0;
+  herodSite.road(b, _street);
+  herodSite.road(b, _streetBranch, width: 12);
+}
+
+/// Herod's three towers (War 5.4.3), in metres along the old wall, with
+/// their side and height in cubits.
+const _towers = [
+  (-760.0, -120.0, 25.0, 80.0),
+  (-705.0, -119.0, 40.0, 90.0),
+  (-655.0, -117.0, 20.0, 50.0),
+];
+
+void _palace(MeshBuilder b) {
+  final y = herodSite.surface(
+    (_palaceX0 + _palaceX1) / 2,
+    (_palaceZ0 + _palaceZ1) / 2,
+  );
+  b
+    ..tex = Tex.herodian
+    ..color = _white;
+  for (final (mx, mz, side, height) in _towers) {
+    final (x, z) = herodSite.model(mx, mz);
+    final foot = herodSite.surface(x, z) - 3;
+    b.box(
+      V3(x - side / 2, foot, z - side / 2),
+      V3(x + side / 2, foot + 3 + height, z + side / 2),
+      cell: 30,
+      open: const {'bottom'},
+    );
+  }
+  // The wall round, thirty cubits high, with towers at equal distances
+  // (War 5.4.4).
+  const t = 4.0, h = 30.0;
+  b
+    ..box(
+      V3(_palaceX0, y - 3, _palaceZ0),
+      V3(_palaceX1, y + h, _palaceZ0 + t),
+      cell: 60,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(_palaceX0, y - 3, _palaceZ1 - t),
+      V3(_palaceX1, y + h, _palaceZ1),
+      cell: 60,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(_palaceX0, y - 3, _palaceZ0 + t),
+      V3(_palaceX0 + t, y + h, _palaceZ1 - t),
+      cell: 60,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(_palaceX1 - t, y - 3, _palaceZ0 + t),
+      V3(_palaceX1, y + h, _palaceZ1 - t),
+      cell: 60,
+      open: const {'bottom'},
+    );
+  for (final x in [_palaceX0, _palaceX1]) {
+    for (var z = _palaceZ0; z <= _palaceZ1 + 1; z += 110) {
+      b.box(
+        V3(x - 8, y - 3, z - 8),
+        V3(x + 8, y + h + 8, z + 8),
+        cell: 40,
+        open: const {'bottom'},
+      );
+    }
+  }
+  // Two great houses, north and south, and between them the groves.
+  const mid = (_palaceX0 + _palaceX1) / 2;
+  for (final z in [_palaceZ0 + 25, _palaceZ1 - 105]) {
+    b.box(
+      V3(mid - 80, y, z),
+      V3(mid + 80, y + 40, z + 80),
+      cell: 40,
+      open: const {'bottom'},
+    );
+  }
   b
     ..tex = Tex.solid
-    ..color = TempleColor.water;
-  b.rect(V3.up, V3(x0, w + .8, z0), V3(x1, w + .8, z1), cell: 40);
+    ..color = 0xFF9BA56E;
+  b.rect(
+    V3.up,
+    V3(_palaceX0 + t, y + .2, _palaceZ0 + 110),
+    V3(_palaceX1 - t, y + .2, _palaceZ1 - 110),
+    cell: 80,
+  );
+  for (var i = 0; i < 4; i++) {
+    for (var j = 0; j < 3; j++) {
+      herodSite.olive(
+        b,
+        _palaceX0 + 40 + i * 47,
+        _palaceZ0 + 150 + j * 60,
+        size: 12,
+      );
+    }
+  }
+}
+
+void _bethesda(MeshBuilder b) {
+  final y = herodSite.surface((_bethX0 + _bethX1) / 2, (_bethZ0 + _bethZ1) / 2);
+  const dam = 12.0, midZ = (_bethZ0 + _bethZ1) / 2;
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  // Two deep pools, north and south of the dam.
+  for (final (z0, z1) in [
+    (_bethZ0, midZ - dam / 2),
+    (midZ + dam / 2, _bethZ1),
+  ]) {
+    JerusalemSite.steppedPool(
+      b,
+      _bethX0,
+      z0,
+      _bethX1,
+      z1,
+      y,
+      steps: 6,
+      run: 2,
+      rise: 1.6,
+      water: 0xFF6E98C2,
+    );
+  }
+  b.rect(
+    V3.up,
+    V3(_bethX0, y, midZ - dam / 2),
+    V3(_bethX1, y, midZ + dam / 2),
+    cell: 40,
+  );
+  // Five porches: round the four sides, and across on the dam.
+  const roof = 13.0, deep = 9.0;
+  void porch(V3 a, V3 c, V3 outward) {
+    final along = c - a, n = math.max(1, (along.length / 9).round());
+    for (var i = 0; i <= n; i++) {
+      final p = a + along * (i / n);
+      b.box(
+        V3(p.x - .8, y, p.z - .8),
+        V3(p.x + .8, y + roof, p.z + .8),
+        cell: 20,
+        open: const {'bottom'},
+      );
+    }
+    final o = outward * deep;
+    final lo = V3(math.min(a.x, c.x + o.x), y + roof, math.min(a.z, c.z + o.z));
+    final hi = V3(
+      math.max(a.x + o.x, c.x) + 1,
+      y + roof + 1.5,
+      math.max(a.z + o.z, c.z) + 1,
+    );
+    b.box(lo, hi, cell: 40, open: const {'bottom'});
+  }
+
+  porch(
+    const V3(_bethX0, 0, _bethZ0),
+    const V3(_bethX1, 0, _bethZ0),
+    const V3(0, 0, -1),
+  );
+  porch(
+    const V3(_bethX0, 0, _bethZ1),
+    const V3(_bethX1, 0, _bethZ1),
+    const V3(0, 0, 1),
+  );
+  porch(
+    const V3(_bethX0, 0, _bethZ0),
+    const V3(_bethX0, 0, _bethZ1),
+    const V3(-1, 0, 0),
+  );
+  porch(
+    const V3(_bethX1, 0, _bethZ0),
+    const V3(_bethX1, 0, _bethZ1),
+    const V3(1, 0, 0),
+  );
+  porch(
+    const V3(_bethX0, 0, midZ - deep / 2),
+    const V3(_bethX1, 0, midZ - deep / 2),
+    const V3(0, 0, 1),
+  );
 }
 
 void _paving(MeshBuilder b) {
