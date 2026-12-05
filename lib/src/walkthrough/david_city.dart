@@ -446,7 +446,7 @@ class DavidCityModel extends WalkModel {
   double floorAt(double x, double z) =>
       (x - _houseX).abs() <= _houseHX && (z - _houseZ).abs() <= _houseHZ
       ? _houseRoof
-      : davidSite.height(x, z);
+      : davidSite.surface(x, z);
   @override
   Mesh buildMesh() => _build(this);
 
@@ -460,6 +460,7 @@ class DavidCityModel extends WalkModel {
     hiddenLayers: hidden,
     highlightPart: highlightPart,
     dark: night,
+    landHides: hidden & DavidLayer.ground.bit == 0,
   );
 
   @override
@@ -578,7 +579,7 @@ bool _nearFeature(double x, double z) {
 void _houses(MeshBuilder b) {
   b.tex = Tex.ashlar;
   for (final h in davidSite.houses(_wall, seed: 5, skip: _nearFeature)) {
-    JerusalemSite.house(b, h);
+    JerusalemSite.house(b, h, cell: 8);
   }
 }
 
@@ -615,7 +616,6 @@ double get _houseRoof => _houseFloor + 22;
 void _house(MeshBuilder b) {
   const x0 = _houseX - _houseHX, x1 = _houseX + _houseHX;
   const z0 = _houseZ - _houseHZ, z1 = _houseZ + _houseHZ;
-  final (lo, _) = _span(x0, z0, x1, z1);
   final floor = _houseFloor, top = _houseRoof;
   List<(V3, V3)> windows(double z) => [
     for (var i = 0; i < 6; i++)
@@ -634,10 +634,37 @@ void _house(MeshBuilder b) {
   b
     ..tex = Tex.ashlar
     ..color = TempleColor.stone;
+  // Each wall rises from the highest ground along it, and below that a
+  // skirt follows the ground down the slope: nothing is laid under the
+  // land, which is drawn first and would not hide it.
+  final from = <String, double>{};
+  for (final (name, a, c, out) in [
+    ('+x', const V3(x1, 0, z0), const V3(x1, 0, z1), const V3(1, 0, 0)),
+    ('-x', const V3(x0, 0, z1), const V3(x0, 0, z0), const V3(-1, 0, 0)),
+    ('+z', const V3(x1, 0, z1), const V3(x0, 0, z1), const V3(0, 0, 1)),
+    ('-z', const V3(x0, 0, z0), const V3(x1, 0, z0), const V3(0, 0, -1)),
+  ]) {
+    const steps = 24;
+    final ground = [
+      for (var i = 0; i <= steps; i++)
+        () {
+          final p = a + (c - a) * (i / steps);
+          return V3(p.x, davidSite.surface(p.x, p.z), p.z);
+        }(),
+    ];
+    final y0 = math.min(ground.map((p) => p.y).reduce(math.max), floor);
+    from[name] = y0;
+    for (var i = 0; i < steps; i++) {
+      final p = ground[i], q = ground[i + 1];
+      if (p.y >= y0 && q.y >= y0) continue;
+      b.quad(p, q, V3(q.x, y0, q.z), V3(p.x, y0, p.z), normal: out);
+    }
+  }
   block(
     b,
-    V3(x0, lo - 2, z0),
+    V3(x0, floor, z0),
     V3(x1, top, z1),
+    from: from,
     holes: {
       '+z': [
         (V3(_houseX - 3, floor, z1), V3(_houseX + 3, floor + 8, z1)),

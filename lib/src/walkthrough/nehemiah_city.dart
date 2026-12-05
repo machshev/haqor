@@ -682,7 +682,7 @@ class NehemiahCityModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) => nehemiahSite.height(x, z);
+  double floorAt(double x, double z) => nehemiahSite.surface(x, z);
   @override
   Mesh buildMesh() => _build(this);
 

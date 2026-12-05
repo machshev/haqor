@@ -1093,7 +1093,7 @@ class HerodTempleModel extends WalkModel {
   double floorAt(double x, double z) =>
       x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
       ? 0
-      : herodSite.height(x, z);
+      : herodSite.surface(x, z);
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 

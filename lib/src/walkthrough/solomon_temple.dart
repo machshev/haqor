@@ -865,7 +865,7 @@ class SolomonTempleModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) => solomonSite.height(x, z);
+  double floorAt(double x, double z) => solomonSite.surface(x, z);
   @override
   Mesh buildMesh() => buildSolomonMesh(this);
 

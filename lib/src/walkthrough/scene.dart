@@ -703,7 +703,14 @@ class RenderOptions {
     this.fogStart = 150,
     this.fogRange = 1100,
     this.fogMost = .65,
+    this.landHides = false,
   });
+
+  /// Whether the land ([TriFlag.terrain]) hides what lies behind it. The
+  /// land is drawn before everything built, which would otherwise show
+  /// through a ridge or a slope before it; with this, a triangle whose
+  /// every corner the land hides, or buries, is left out.
+  final bool landHides;
 
   /// A bit for each layer index left out.
   final int hiddenLayers;
@@ -850,6 +857,8 @@ class SceneRenderer {
     final m = mesh, n = m.length;
     final pos = m.positions, nor = m.normals;
     final lamp = options.lamp;
+    final landHides = options.landHides;
+    if (landHides) _drawLandDepth(w, h, eye, f, r, u, focal, options);
 
     // Camera space and shading, per triangle.
     for (var t = 0; t < n; t++) {
@@ -901,6 +910,9 @@ class SceneRenderer {
           if (sy < -h / 2) bottom++;
         }
         if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
+      }
+      if (landHides && flags & TriFlag.terrain == 0 && _behindLand(o)) {
+        continue;
       }
       _visible[t] = 1;
 
@@ -1070,6 +1082,142 @@ class SceneRenderer {
     }
     canvas.drawVertices(vertices, ui.BlendMode.modulate, paint);
     vertices.dispose();
+  }
+
+  /// The land's nearness (1 / depth) over the frame, in cells of
+  /// [_landCell] pixels; 0 where no land is.
+  Float32List _landDepth = Float32List(0);
+  int _landW = 0, _landH = 0;
+  double _landFocal = 0, _landHalfW = 0, _landHalfH = 0;
+  static const _landCell = 4.0;
+
+  /// Lays the land's triangles into [_landDepth], nearest kept.
+  void _drawLandDepth(
+    double w,
+    double h,
+    V3 eye,
+    V3 f,
+    V3 r,
+    V3 u,
+    double focal,
+    RenderOptions options,
+  ) {
+    final bw = (w / _landCell).ceil(), bh = (h / _landCell).ceil();
+    if (_landDepth.length != bw * bh) _landDepth = Float32List(bw * bh);
+    _landDepth.fillRange(0, _landDepth.length, 0);
+    _landW = bw;
+    _landH = bh;
+    _landFocal = focal / _landCell;
+    _landHalfW = w / 2 / _landCell;
+    _landHalfH = h / 2 / _landCell;
+    final m = mesh, pos = m.positions;
+    final xs = Float64List(3), ys = Float64List(3), zs = Float64List(3);
+    final px = Float64List(4), py = Float64List(4), pz = Float64List(4);
+    for (var t = 0; t < m.length; t++) {
+      if (m.flags[t] & TriFlag.terrain == 0) continue;
+      if (m.flags[t] & TriFlag.overlay != 0) continue;
+      if (options.hiddenLayers & (1 << m.layers[t]) != 0) continue;
+      final o = t * 9;
+      var behind = 0;
+      for (var k = 0; k < 3; k++) {
+        final dx = pos[o + k * 3] - eye.x;
+        final dy = pos[o + k * 3 + 1] - eye.y;
+        final dz = pos[o + k * 3 + 2] - eye.z;
+        xs[k] = dx * r.x + dy * r.y + dz * r.z;
+        ys[k] = dx * u.x + dy * u.y + dz * u.z;
+        zs[k] = dx * f.x + dy * f.y + dz * f.z;
+        if (zs[k] < near) behind++;
+      }
+      if (behind == 3) continue;
+      // Clip at the near plane: a triangle, or a quad of two.
+      var count = 0;
+      for (var k = 0; k < 3; k++) {
+        final j = (k + 1) % 3;
+        final aIn = zs[k] >= near, bIn = zs[j] >= near;
+        if (aIn) {
+          px[count] = xs[k];
+          py[count] = ys[k];
+          pz[count] = zs[k];
+          count++;
+        }
+        if (aIn != bIn) {
+          final s = (near - zs[k]) / (zs[j] - zs[k]);
+          px[count] = xs[k] + (xs[j] - xs[k]) * s;
+          py[count] = ys[k] + (ys[j] - ys[k]) * s;
+          pz[count] = near;
+          count++;
+        }
+      }
+      for (var fan = 1; fan + 1 < count; fan++) {
+        _rasterLand(
+          px[0],
+          py[0],
+          pz[0], //
+          px[fan],
+          py[fan],
+          pz[fan],
+          px[fan + 1],
+          py[fan + 1],
+          pz[fan + 1],
+        );
+      }
+    }
+  }
+
+  void _rasterLand(
+    double x0,
+    double y0,
+    double z0,
+    double x1,
+    double y1,
+    double z1,
+    double x2,
+    double y2,
+    double z2,
+  ) {
+    final fo = _landFocal;
+    final ax = _landHalfW + x0 * fo / z0, ay = _landHalfH - y0 * fo / z0;
+    final bx = _landHalfW + x1 * fo / z1, by = _landHalfH - y1 * fo / z1;
+    final cx = _landHalfW + x2 * fo / z2, cy = _landHalfH - y2 * fo / z2;
+    final area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (area.abs() < 1e-9) return;
+    final ia = 1 / z0, ib = 1 / z1, ic = 1 / z2;
+    final i0 = math.max(0, math.min(ax, math.min(bx, cx)).floor());
+    final i1 = math.min(_landW - 1, math.max(ax, math.max(bx, cx)).ceil());
+    final j0 = math.max(0, math.min(ay, math.min(by, cy)).floor());
+    final j1 = math.min(_landH - 1, math.max(ay, math.max(by, cy)).ceil());
+    if (i0 > i1 || j0 > j1) return;
+    final inv = 1 / area;
+    final d = _landDepth;
+    for (var j = j0; j <= j1; j++) {
+      final sy = j + .5;
+      for (var i = i0; i <= i1; i++) {
+        final sx = i + .5;
+        final wa = ((bx - sx) * (cy - sy) - (by - sy) * (cx - sx)) * inv;
+        final wb = ((cx - sx) * (ay - sy) - (cy - sy) * (ax - sx)) * inv;
+        final wc = 1 - wa - wb;
+        if (wa < 0 || wb < 0 || wc < 0) continue;
+        final near = wa * ia + wb * ib + wc * ic;
+        final k = j * _landW + i;
+        if (near > d[k]) d[k] = near;
+      }
+    }
+  }
+
+  /// Whether the land hides every corner of the triangle at [o] in [_cam]:
+  /// each lies farther than the land drawn where it falls.
+  bool _behindLand(int o) {
+    final fo = _landFocal;
+    for (var k = 0; k < 3; k++) {
+      final z = _cam[o + k * 3 + 2];
+      if (z < near) return false;
+      final i = (_landHalfW + _cam[o + k * 3] * fo / z).floor();
+      final j = (_landHalfH - _cam[o + k * 3 + 1] * fo / z).floor();
+      if (i < 0 || j < 0 || i >= _landW || j >= _landH) return false;
+      // A little leeway, for what stands on the land or follows it.
+      if (1 / z > _landDepth[j * _landW + i] * .98) return false;
+    }
+    return true;
   }
 
   static final List<V3> _starDirections = () {

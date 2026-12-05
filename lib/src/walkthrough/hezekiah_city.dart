@@ -452,7 +452,7 @@ class HezekiahCityModel extends SolomonTempleModel {
   @override
   int get defaultHidden => SolomonLayer.tunnel.bit;
   @override
-  double floorAt(double x, double z) => hezekiahSite.height(x, z);
+  double floorAt(double x, double z) => hezekiahSite.surface(x, z);
   @override
   Mesh buildMesh() => _build(this);
 

@@ -324,6 +324,15 @@ class JerusalemSite {
   /// size of its cells.
   static const landReach = 3400.0, landCell = 90.0;
 
+  static final _cornersN = (landReach * 2 / landCell).ceil();
+
+  /// The ground's [height] at the corners of the land's cells.
+  late final List<double> _corners = [
+    for (var i = 0; i <= _cornersN; i++)
+      for (var j = 0; j <= _cornersN; j++)
+        height(-landReach + i * landCell, -landReach + j * landCell),
+  ];
+
   /// The ground's height at ([x], [z]) as it is drawn, between the corners
   /// of the land's cells: what anything set on the ground stands on.
   double surface(double x, double z) {
@@ -331,8 +340,14 @@ class JerusalemSite {
     final fx = (x + reach) / cell, fz = (z + reach) / cell;
     final i = fx.floor(), j = fz.floor();
     final u = fx - i, v = fz - j;
-    double at(int di, int dj) =>
-        height(-reach + (i + di) * cell, -reach + (j + dj) * cell);
+    double at(int di, int dj) {
+      final ci = i + di, cj = j + dj;
+      if (ci < 0 || cj < 0 || ci > _cornersN || cj > _cornersN) {
+        return height(-reach + ci * cell, -reach + cj * cell);
+      }
+      return _corners[ci * (_cornersN + 1) + cj];
+    }
+
     final a = at(0, 0), bb = at(1, 0), c = at(1, 1), d = at(0, 1);
     // The same diagonal as [land] cuts.
     if ((a - c).abs() <= (bb - d).abs()) {
@@ -477,7 +492,7 @@ class JerusalemSite {
   }
 
   /// Builds [house], flat-roofed.
-  static void house(MeshBuilder b, House house) {
+  static void house(MeshBuilder b, House house, {double cell = 200}) {
     b.color = house.color;
     final half = house.height / 2;
     b.frameBox(
@@ -485,7 +500,7 @@ class JerusalemSite {
       V3(house.halfX, 0, 0),
       V3(0, half, 0),
       V3(0, 0, house.halfZ),
-      cell: 200,
+      cell: cell,
       open: const {'bottom'},
     );
   }
