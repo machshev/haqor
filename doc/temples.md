@@ -147,6 +147,17 @@ Readings chosen:
 - **Antonia** sits at the north-west on its rock, with four towers (the
   south-east one 70), and stairs down from the north cloister's roof
   (War 5.5.8; Acts 21:35).
+- **The causeway of the heifer** (unconfirmed; its own layer, hidden unless
+  shown, and shown at its station). The Mishnah alone gives it: "arches upon
+  arches" from the mount to the mount of Olives, each arch over against a
+  pier below, so no grave in the deep could defile the priest leading out
+  the red heifer (Parah 3:6; Shekalim 4:2). Josephus does not mention it
+  and no remains are known. It is drawn on the house's axis, where Middot
+  2:4 has the burning priest look through the east gates into the house:
+  ten cubits broad, its deck level with the court from a gate tower on the
+  east wall to where the slope of Olives rises to it, in two tiers of
+  20-cubit bays, the lower staggered half a bay where the Kidron falls below
+  the walls' foot.
 
 `onMount` leaves out what stands below the mount's top outside it (the
 south steps, the corner stair, Antonia's rock) whenever the eye is on the

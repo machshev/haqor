@@ -53,7 +53,11 @@ enum HerodLayer implements WalkLayer {
   /// What stands below the mount's top outside it: hidden from on the
   /// mount, where it would show through the paving.
   below('Below the mount', menu: false),
-  city('The city');
+  city('The city'),
+
+  /// The Mishnah's causeway over the Kidron (Parah 3:6), which Josephus and
+  /// the remains do not give: hidden unless shown.
+  causeway('The heifer causeway (unconfirmed)');
 
   const HerodLayer(this.label, {this.menu = true});
   @override
@@ -737,6 +741,40 @@ const herodParts = <WalkPart>[
         'mount’s walls than drawn.',
   ),
   WalkPart(
+    id: 'heiferCauseway',
+    name: 'The causeway of the heifer',
+    hebrew: 'כֶּבֶשׁ הַפָּרָה',
+    transliteration: 'kevesh happarah',
+    text:
+        'The red heifer was burnt "without the camp" (Numbers 19:3), and '
+        'Jesus "suffered without the gate" (Hebrews 13:12). The Mishnah says '
+        'a causeway was built from the mount of the house to the mount of '
+        'Olives, "arches upon arches", each arch over against a pier '
+        'beneath, so that no grave below could make the priest unclean as '
+        'he led the heifer out (Parah 3:6). It names a "causeway of the '
+        'heifer" kept from the temple’s funds (Shekalim 4:2), and says the '
+        'priest burning her stood on the mount of Olives and looked through '
+        'the east gates into the doorway of the house (Middot 2:4).',
+    passages: [
+      ScripturePassage(ScripturePassage.numbers, 19, 2, 10),
+      ScripturePassage(ScripturePassage.hebrews, 13, 11, 13),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.hebrews, 9, 13, 14)],
+    sources: [
+      'Mishnah, Parah 3:6',
+      'Mishnah, Shekalim 4:2',
+      'Mishnah, Middot 2:4',
+    ],
+    notStated:
+        'An unconfirmed reading, hidden unless shown. Scripture and '
+        'Josephus do not mention it, though Josephus describes the bridge on '
+        'the west (War 6.6.2), and no remains of it are known. Its line is '
+        'drawn on the house’s axis from a gate in the east wall, as Middot '
+        '2:4 implies, level with the court until it meets the slope of the '
+        'mount of Olives. Its breadth, the size of its arches and its gate '
+        'are not given.',
+  ),
+  WalkPart(
     id: 'hinnom',
     name: 'The valley of the son of Hinnom',
     hebrew: 'גֵּי בֶן־הִנֹּם',
@@ -985,6 +1023,16 @@ const herodStations = <WalkStation>[
         '"As he sat upon the mount of Olives over against the temple" (Mark '
         '13:3): the Kidron below, the garden across it.',
   ),
+  WalkStation(
+    title: 'The causeway of the heifer',
+    parts: ['heiferCauseway', 'kidron'],
+    shown: {HerodLayer.causeway},
+    eye: V3(640, -60, 90),
+    target: V3(540, -55, -100),
+    intro:
+        'An unconfirmed reading, from the Mishnah alone: arches upon arches '
+        'over the Kidron (Parah 3:6).',
+  ),
 ];
 
 /// Whether [p] is on the mount or above it.
@@ -1033,6 +1081,8 @@ class HerodTempleModel extends WalkModel {
       x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
       ? 0
       : herodSite.height(x, z);
+  @override
+  int get defaultHidden => HerodLayer.causeway.bit;
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 
@@ -1090,7 +1140,10 @@ class HerodTempleModel extends WalkModel {
       '• The holy house is a hundred cubits long, high and broad at the '
       'front, sixty broad behind; its rooms sixty high within.\n'
       '• The Corinthian gate may be the gate called Beautiful (Acts 3:2); '
-      'Luke does not say.\n\n'
+      'Luke does not say.\n'
+      '• Unconfirmed, hidden unless shown: the Mishnah’s causeway of the '
+      'heifer over the Kidron (Parah 3:6), which Josephus does not mention '
+      'and of which no remains are known.\n\n'
       'Tap a part to see its verses, its sources and what they leave open.';
 }
 
@@ -1139,6 +1192,7 @@ Mesh buildHerodMesh(WalkModel model) {
   part('mount', HerodLayer.mount, () => _mountWalls(b));
   part('southGates', HerodLayer.below, () => _southGates(b));
   part('robinsonsArch', HerodLayer.below, () => _robinsonsArch(b));
+  part('heiferCauseway', HerodLayer.causeway, () => _heiferCauseway(b));
   part('cloisters', HerodLayer.cloisters, () => _cloisters(b));
   part('solomonsPorch', HerodLayer.cloisters, () => _eastCloister(b));
   part('royalStoa', HerodLayer.cloisters, () => _royalStoa(b));
@@ -1928,6 +1982,207 @@ void _robinsonsArch(MeshBuilder b) {
   block(b, const V3(-322, _ground, 418), const V3(-310, 0, 442));
   // And the flight down to the street, southward.
   stairs(b, const V3(-316, _ground, 532), const V3(0, 0, -1), 12, 90);
+}
+
+/// The causeway of the heifer (Mishnah, Parah 3:6), an unconfirmed
+/// reading: on the house's axis from a gate in the east wall, its deck
+/// level with the court, out over the Kidron to where the slope of the
+/// mount of Olives comes up to it. Two tiers of arches, the lower where the
+/// valley falls below the foot of the mount's walls.
+void _heiferCauseway(MeshBuilder b) {
+  const z0 = _oz - 5, z1 = _oz + 5; // ten cubits broad
+  const deck = 0.0, deckUnder = -3.0, tier = _ground;
+  const pier = 4.0, bay = 20.0, r = (bay - pier) / 2;
+  const cell = 5.0;
+  double ground(double x) => herodSite.height(x, _oz);
+  var end = _px + bay;
+  while (ground(end) < deck) {
+    end += bay;
+  }
+
+  // A face at z = [z] (facing [n]) from [x0] to [x1], its bottom running
+  // straight from [y0] to [y1], up to [top]: cut into cells of [cell]
+  // cubits so the stones keep their size.
+  void face(
+    double z,
+    double n,
+    double x0,
+    double x1,
+    double y0,
+    double y1,
+    double top,
+  ) {
+    if (x1 - x0 < 1e-6) return;
+    final xs = <double>[x0];
+    for (var c = (x0 / cell).floor() + 1.0; c * cell < x1; c++) {
+      xs.add(c * cell);
+    }
+    xs.add(x1);
+    double bottom(double x) => y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    for (var i = 0; i + 1 < xs.length; i++) {
+      final a = xs[i], c = xs[i + 1];
+      final cx = ((a + c) / 2 / cell).floor() * cell;
+      final lo = math.min(bottom(a), bottom(c));
+      for (var band = (lo / cell).floor() * cell; band < top; band += cell) {
+        final hi = math.min(band + cell, top);
+        // The strip a..c above its bottom, clipped to the band.
+        var poly = <(double, double)>[
+          (a, bottom(a)),
+          (c, bottom(c)),
+          (c, top),
+          (a, top),
+        ];
+        poly = _clipY(_clipY(poly, band, true), hi, false);
+        if (poly.length < 3) continue;
+        (double, double) uv((double, double) p) =>
+            ((p.$1 - cx) / cell, (band + cell - p.$2) / cell);
+        V3 at((double, double) p) => V3(p.$1, p.$2, z);
+        final order = n > 0 ? poly : poly.reversed.toList();
+        for (var k = 1; k + 1 < order.length; k++) {
+          b.tri(
+            at(order[0]),
+            at(order[k]),
+            at(order[k + 1]),
+            normal: V3(0, 0, n),
+            ua: uv(order[0]),
+            ub: uv(order[k]),
+            uc: uv(order[k + 1]),
+          );
+        }
+      }
+    }
+  }
+
+  void bothFaces(double x0, double x1, double y0, double y1, double top) {
+    face(z1, 1, x0, x1, y0, y1, top);
+    face(z0, -1, x0, x1, y0, y1, top);
+  }
+
+  // One tier from its [floor] to [top], arched where the floor lies below
+  // the springing.
+  void arcade(
+    double Function(double) floor,
+    double top,
+    double crown, {
+    double shift = 0,
+  }) {
+    final spring = crown - r;
+    for (var p = _px - shift; p < end; p += bay) {
+      // The pier: its faces from the floor to the top.
+      final pa = math.max(p, _px), pc = math.min(p + pier, end);
+      if (pc <= pa) continue;
+      if (floor(pa) < top || floor(pc) < top) {
+        bothFaces(pa, pc, floor(pa), floor(pc), top);
+      }
+      final oa = pc, oc = math.min(p + bay, end);
+      if (oc <= oa) continue;
+      var highest = -1e9;
+      for (var x = oa; x <= oc; x += 1) {
+        highest = math.max(highest, floor(x));
+      }
+      if (highest >= top) continue;
+      if (highest > spring - 1 || oc - oa < bay - pier) {
+        // Too little room beneath: walled up to the ground.
+        for (var x = oa; x < oc; x += 2) {
+          final c = math.min(x + 2, oc);
+          bothFaces(x, c, floor(x), floor(c), top);
+        }
+        continue;
+      }
+      // The arch: spandrels above its curve, the soffit beneath, and the
+      // piers' inner faces down to the floor.
+      const segs = 10;
+      final mid = (oa + oc) / 2;
+      final arc = [
+        for (var k = 0; k <= segs; k++)
+          (
+            mid - r * math.cos(math.pi * k / segs),
+            spring + r * math.sin(math.pi * k / segs),
+          ),
+      ];
+      for (var k = 0; k < segs; k++) {
+        bothFaces(arc[k].$1, arc[k + 1].$1, arc[k].$2, arc[k + 1].$2, top);
+        final a = arc[k], c = arc[k + 1];
+        b.quad(
+          V3(a.$1, a.$2, z0),
+          V3(a.$1, a.$2, z1),
+          V3(c.$1, c.$2, z1),
+          V3(c.$1, c.$2, z0),
+          normal: V3(mid - (a.$1 + c.$1) / 2, spring - (a.$2 + c.$2) / 2, 0),
+        );
+      }
+      for (final (x, n) in [(oa, 1.0), (oc, -1.0)]) {
+        final f = floor(x);
+        if (f < spring) {
+          b.rect(V3(n, 0, 0), V3(x, f, z0), V3(x, spring, z1), cell: cell);
+        }
+      }
+    }
+  }
+
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFF1E9DA;
+  // The upper tier from the walls' foot (or the ground) to the deck.
+  arcade((x) => math.max(ground(x), tier), deck, deckUnder - 2);
+  // The lower tier, where the valley falls below the walls' foot, its
+  // piers under the upper arches' crowns, each upper arch "over against a
+  // pier" below (Parah 3:6).
+  arcade(ground, tier, tier - 3, shift: bay / 2);
+  // The string course between them.
+  var x0 = end, x1 = _px;
+  for (var x = _px; x < end; x += 1) {
+    if (ground(x) < tier) {
+      x0 = math.min(x0, x);
+      x1 = math.max(x1, x + 1);
+    }
+  }
+  if (x1 > x0) {
+    block(b, V3(x0, tier - 1, z0 - .6), V3(x1, tier, z1 + .6), cell: cell);
+  }
+  // The deck: paved, with a low parapet each side.
+  b.rect(V3.up, const V3(_px, deck, z0), V3(end, deck, z1), cell: cell);
+  for (final (a, c) in [(z0, z0 + 1), (z1 - 1, z1)]) {
+    block(b, V3(_px, deck, a), V3(end, deck + 1.5, c), cell: cell);
+  }
+  // The gate in the east wall it goes out from.
+  block(
+    b,
+    const V3(_px, deck, z0),
+    const V3(_px + 5, deck + 16, z1),
+    open: {'-x'},
+    holes: {
+      '+x': [
+        (const V3(_px + 5, deck, _oz - 3), const V3(_px + 5, 10, _oz + 3)),
+      ],
+    },
+    cell: cell,
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF2A241C;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(1, 0, 0));
+    }),
+  );
+}
+
+/// [poly] clipped to y ≥ [y] ([above]) or y ≤ [y].
+List<(double, double)> _clipY(
+  List<(double, double)> poly,
+  double y,
+  bool above,
+) {
+  bool inside((double, double) p) => above ? p.$2 >= y : p.$2 <= y;
+  final out = <(double, double)>[];
+  for (var i = 0; i < poly.length; i++) {
+    final p = poly[i], q = poly[(i + 1) % poly.length];
+    if (inside(p)) out.add(p);
+    if (inside(p) != inside(q)) {
+      final t = (y - p.$2) / (q.$2 - p.$2);
+      out.add((p.$1 + (q.$1 - p.$1) * t, y));
+    }
+  }
+  return out;
 }
 
 // --- The cloisters -------------------------------------------------------------
