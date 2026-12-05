@@ -6,6 +6,7 @@ import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
+import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
 
 void main() {
@@ -166,6 +167,34 @@ void main() {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));
       expect(solomonModel.floorAt(1313, -243), greaterThan(25));
+    });
+  });
+
+  group('the tabernacle at Sinai', () {
+    test('the eye walks on the land as it is drawn', () {
+      final m = sinaiModel.mesh;
+      var checked = 0;
+      for (var t = 0; t < m.length; t++) {
+        if (m.flags[t] & TriFlag.terrain == 0) continue;
+        final p = m.positions;
+        final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
+        final y = (p[t * 9 + 1] + p[t * 9 + 4] + p[t * 9 + 7]) / 3;
+        final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
+        expect(sinaiModel.floorAt(x, z), closeTo(y, .05), reason: '$x $z');
+        checked++;
+      }
+      expect(checked, greaterThan(20000));
+    });
+
+    test('the camp is level and the mount rises over it', () {
+      for (final (x, z) in [(0.0, 0.0), (300.0, -350.0), (-399.0, 399.0)]) {
+        expect(sinaiModel.floorAt(x, z), 0);
+      }
+      final (mx, mz, metres) = SinaiLand.maqla;
+      final top = (metres - SinaiLand.metres(0)) / cubitMetres;
+      // Maqla's summit some 890 m above the camp, smoothed a little.
+      expect(sinaiModel.floorAt(mx, mz), closeTo(top, 120));
+      expect(top, greaterThan(1600));
     });
   });
 }

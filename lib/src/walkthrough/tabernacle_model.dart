@@ -677,6 +677,9 @@ RenderOptions tabernacleView(
   int hidden, {
   int? highlightPart,
   bool night = false,
+  double fogStart = 150,
+  double fogRange = 1100,
+  double fogMost = .65,
 }) {
   var mask = hidden;
   bool shown(TabernacleLayer l) => mask & l.bit == 0;
@@ -725,6 +728,9 @@ RenderOptions tabernacleView(
               TabernacleLayer.goatHairTop.bit |
               TabernacleLayer.ramSkins.bit |
               TabernacleLayer.tachash.bit,
+    fogStart: fogStart,
+    fogRange: fogRange,
+    fogMost: fogMost,
   );
 }
 
@@ -793,8 +799,8 @@ abstract final class _C {
   static const bread = 0xFFD8B278;
 }
 
-/// The whole scene's mesh.
-Mesh buildTabernacleMesh() {
+/// The whole scene's mesh, on the plain sand or on what [ground] lays.
+Mesh buildTabernacleMesh({void Function(MeshBuilder b)? ground}) {
   final b = MeshBuilder();
   void part(String id, TabernacleLayer layer, void Function() build) {
     b.scoped(() {
@@ -804,7 +810,7 @@ Mesh buildTabernacleMesh() {
     });
   }
 
-  _ground(b);
+  (ground ?? _ground)(b);
   part('court', TabernacleLayer.court, () => _hangings(b));
   part('gate', TabernacleLayer.court, () => _gate(b));
   part('courtPillars', TabernacleLayer.court, () => _courtPillars(b));

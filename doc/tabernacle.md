@@ -166,6 +166,38 @@ What the text leaves open, and the model's choices:
   the other way, upright to one looking out from the tent, so the faces of
   Yahweh and the "faces" of the tribes meet.
 
+## At Sinai
+
+"The tabernacle at Sinai" (`lib/src/walkthrough/sinai.dart`) is the same
+mishkan and camp pitched "before the mount" (Exodus 19:2) on real ground:
+the land about Jabal al-Lawz in the north-west of Arabia, old Midian
+(Exodus 3:1), which some take for Horeb, with its blackened peak Jabal Maqla
+as the mount. Paul sets "mount Sinai in Arabia" (Galatians 4:25); Scripture
+gives no place on a map, so the identification is labelled as not stated.
+
+- The heights are SRTM's, through the Terrain Tiles (public domain), baked
+  by `tool/build-sinai-land.sh` into `sinai_land_data.dart`: a raster every
+  100 cubits (52.5 m) over about 15 km each way, each point the mean of the
+  ground about it. The tiles are cached with the journey trails'.
+- The camp stands at 28.5887 N, 35.3877 E, about 1,503 m: the flattest open
+  ground of the plain east of Maqla (some 13 m of relief over 460 m), about
+  a kilometre north-west of the rock with cattle carved on it that
+  proponents take for the altar of the calf (Exodus 32:5). Maqla's summit is
+  about 5.2 km west (2,392 m); al-Lawz, the range's highest (2,533 m), about
+  11 km north-west. From the plain the nearer foothills hide all but Maqla's
+  dark top, as the ground has it.
+- The ground is held level over the sand square (400 cubits each way about
+  the court) and eased into the land over the next 600 cubits.
+- The raster is meshed as a quadtree: squares as large as roughness and
+  distance from the camp allow, kept within twice their neighbours' size and
+  fanned to their corners, so no seams open. `floorAt` walks the same
+  triangles (checked in `test/walk_models_test.dart`). About 40k triangles.
+- Maqla's cap is drawn dark (hornfels over granite), the slopes reddish
+  granite, the plain sand. Large far squares are drawn untextured in the
+  texture's colour, as the texture's grains would show there as specks.
+- `RenderOptions` gained `fogStart`, `fogRange` and `fogMost` so the haze
+  can reach across kilometres here and stay short in the other models.
+
 ## Checks
 
 The counts of the text are checked in `test/tabernacle_test.dart`:

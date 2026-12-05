@@ -26,7 +26,8 @@ class ScripturePassage {
   static const daniel = 34, ezra = 35, nehemiah = 36;
   static const chronicles1 = 37, chronicles2 = 38;
   static const matthew = 39, mark = 40, luke = 41, john = 42, acts = 43;
-  static const romans = 44, ephesians = 48, hebrews = 57, revelation = 65;
+  static const romans = 44, galatians = 47, ephesians = 48, hebrews = 57;
+  static const revelation = 65;
 }
 
 /// What a reader can show and hide: a bit each in

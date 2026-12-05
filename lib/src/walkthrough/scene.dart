@@ -667,6 +667,9 @@ class RenderOptions {
     this.backdropLayers = 0,
     this.glow,
     this.biasLayers = 0,
+    this.fogStart = 150,
+    this.fogRange = 1100,
+    this.fogMost = .65,
   });
 
   /// A bit for each layer index left out.
@@ -694,6 +697,10 @@ class RenderOptions {
   /// close before what they cover.
   final int biasLayers;
   static const bias = .6;
+
+  /// Haze: none within [fogStart], deepening over [fogRange] beyond it,
+  /// to at most [fogMost].
+  final double fogStart, fogRange, fogMost;
 }
 
 /// Draws a [Mesh] and remembers what it drew where, for picking.
@@ -893,7 +900,10 @@ class SceneRenderer {
         c = _mix(c, _highlight, .38);
       }
       final dist = math.sqrt(tx * tx + ty * ty + tz * tz);
-      final fog = ((dist - 150) / 1100).clamp(0.0, .65);
+      final fog = ((dist - options.fogStart) / options.fogRange).clamp(
+        0.0,
+        options.fogMost,
+      );
       if (fog > 0) c = _mix(c, haze, fog);
       _shade[t] = c;
     }
