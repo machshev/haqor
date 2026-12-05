@@ -1611,7 +1611,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     ),
     _ReaderMenuAction.walkthroughs => (
       Icons.view_in_ar_outlined,
-      'Tabernacle and temples',
+      'Bible walkthroughs',
     ),
     _ReaderMenuAction.outlines => (Icons.toc, 'Book outlines'),
     _ReaderMenuAction.idioms => (Icons.format_quote_outlined, 'Bible idioms'),

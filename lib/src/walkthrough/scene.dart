@@ -117,6 +117,13 @@ abstract final class TriFlag {
   /// The lie of the land: drawn before even the ground, sorted far to near
   /// among itself, for everything built stands on it.
   static const terrain = 16;
+
+  /// Laid on the land and sorted with it, as if [overlayLead] cubits nearer
+  /// than it is: rivers, trees and whatever else stands on the land far off,
+  /// so it shows over the ground beneath it but not through a ridge before
+  /// it.
+  static const overlay = 32;
+  static const overlayLead = 220.0;
 }
 
 /// The triangles of a scene, flat in typed arrays.
@@ -171,6 +178,7 @@ class MeshBuilder {
   bool ground = false;
   bool emissive = false;
   bool terrain = false;
+  bool overlay = false;
 
   /// Added to every point: builds a shape somewhere else.
   V3 origin = V3.zero;
@@ -182,6 +190,10 @@ class MeshBuilder {
   /// Quarter turns about the vertical, east toward south, applied before
   /// [origin]: builds a shape turned to face another way.
   int turns = 0;
+
+  /// A turn of so many radians about the vertical, east toward south,
+  /// applied after [turns] and before [origin].
+  double yaw = 0;
 
   int get length => _color.length;
 
@@ -200,6 +212,8 @@ class MeshBuilder {
       maxSegments,
       turns,
       terrain,
+      overlay,
+      yaw,
     );
     build();
     part = saved.$1;
@@ -214,6 +228,8 @@ class MeshBuilder {
     maxSegments = saved.$10;
     turns = saved.$11;
     terrain = saved.$12;
+    overlay = saved.$13;
+    yaw = saved.$14;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -240,6 +256,12 @@ class MeshBuilder {
       b = _turn(b);
       c = _turn(c);
       n = _turn(n);
+    }
+    if (yaw != 0) {
+      a = _yaw(a);
+      b = _yaw(b);
+      c = _yaw(c);
+      n = _yaw(n);
     }
     final o = origin;
     _pos.addAll([
@@ -268,8 +290,14 @@ class MeshBuilder {
           (indoor ? TriFlag.indoor : 0) |
           (ground ? TriFlag.ground : 0) |
           (emissive ? TriFlag.emissive : 0) |
-          (terrain ? TriFlag.terrain : 0),
+          (terrain ? TriFlag.terrain : 0) |
+          (overlay ? TriFlag.terrain | TriFlag.overlay : 0),
     );
+  }
+
+  V3 _yaw(V3 p) {
+    final c = math.cos(yaw), s = math.sin(yaw);
+    return V3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
   }
 
   V3 _turn(V3 p) => switch (turns % 4) {
@@ -972,8 +1000,12 @@ class SceneRenderer {
           if (pass == TriFlag.ground) {
             _keys[out] = out.toDouble();
           } else if (pass == TriFlag.terrain) {
-            // Far first, with depth kept as far as the hills go.
-            final q = (1e6 - math.min(depth, 1e5) * 8).floorToDouble();
+            // Far first, with depth kept as far as the mountains go; what
+            // lies on the land a little nearer than it is.
+            final d = flags & TriFlag.overlay != 0
+                ? math.max(0.0, depth - TriFlag.overlayLead)
+                : depth;
+            final q = (1e6 - math.min(d, 1.2e5) * 8).floorToDouble();
             _keys[out] = q * 1048576 + out;
           } else {
             // Far first: a larger key sorts later, so key on nearness.

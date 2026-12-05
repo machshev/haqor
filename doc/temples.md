@@ -1,6 +1,6 @@
 # The temples
 
-**Tabernacle and temples** in the reader's menu lists the 3D models
+**Bible walkthroughs** in the reader's menu lists the 3D models
 (`lib/src/walkthrough/models.dart`); each opens in the same walkthrough page
 as the tabernacle (`doc/tabernacle.md` describes the controls and the
 renderer). Every model is a `WalkModel` (`walk_model.dart`): its parts,

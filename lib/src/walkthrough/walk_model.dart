@@ -22,6 +22,7 @@ class ScripturePassage {
   // The reader's books are in the Tanakh's order (kEnglishBookNames).
   static const deuteronomy = 4, joshua = 5, samuel2 = 8, kings1 = 9;
   static const kings2 = 10, isaiah = 11, jeremiah = 12, ezekiel = 13;
+  static const joel = 15;
   static const haggai = 23, zechariah = 24, psalms = 26;
   static const daniel = 34, ezra = 35, nehemiah = 36;
   static const chronicles1 = 37, chronicles2 = 38;

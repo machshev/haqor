@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,9 +6,12 @@ import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
+import 'package:haqor/src/walkthrough/aragats.dart';
+import 'package:haqor/src/walkthrough/eden.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/hezekiah_city.dart';
 import 'package:haqor/src/walkthrough/nehemiah_city.dart';
+import 'package:haqor/src/walkthrough/noah_ark.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
@@ -257,6 +261,132 @@ void main() {
     test('the house sixty broad and sixty high', () {
       expect(houseBreadth, 60);
       expect(houseHeight, 60);
+    });
+  });
+
+  group('the land of Aragats', () {
+    void walksOnLand(WalkModel model, {bool Function(double, double)? skip}) {
+      final m = model.mesh;
+      var checked = 0;
+      for (var t = 0; t < m.length; t++) {
+        final f = m.flags[t];
+        if (f & TriFlag.terrain == 0 || f & TriFlag.overlay != 0) continue;
+        // Not the walls that join the far land to the fine.
+        if (f & TriFlag.doubleSided != 0) continue;
+        final p = m.positions;
+        final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
+        final y = (p[t * 9 + 1] + p[t * 9 + 4] + p[t * 9 + 7]) / 3;
+        final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
+        if (skip?.call(x, z) ?? false) continue;
+        expect(model.floorAt(x, z), closeTo(y, .05), reason: '$x $z');
+        checked++;
+      }
+      expect(checked, greaterThan(20000));
+    }
+
+    test('the eye walks on the land as it is drawn', () {
+      walksOnLand(edenModel);
+      walksOnLand(
+        arkModel,
+        skip: (x, z) {
+          final l = arkLocal(V3(x, 0, z));
+          return l.x.abs() < arkLength / 2 && l.z.abs() < arkBreadth / 2;
+        },
+      );
+    });
+
+    test('the summit stands over the garden, Masis over the plain', () {
+      final land = edenModel.land;
+      // Some 2,000 m above the garden, smoothed.
+      expect(land.metres(land.place('summit').y), inInclusiveRange(3850, 4100));
+      expect(land.metres(0), closeTo(1919, 1));
+      // Lowered some 450 m for the curve of the earth at 80 km.
+      expect(land.metres(land.place('masis').y), inInclusiveRange(4450, 4800));
+    });
+  });
+
+  group('the garden of Eden', () {
+    test('one river into the garden, four heads out of it', () {
+      final r = edenModel.land.rivers;
+      const heads = ['pishon', 'gihon', 'hiddekel', 'euphrates'];
+      expect(r.keys, ['river', ...heads]);
+      final parting = r['river']!.last;
+      for (final head in heads) {
+        final first = r[head]!.first;
+        expect(
+          (first.$1 - parting.$1).abs() + (first.$2 - parting.$2).abs(),
+          lessThan(1),
+          reason: head,
+        );
+      }
+      // The river rises at the summit.
+      final summit = edenModel.land.place('summit');
+      final source = r['river']!.first;
+      expect(
+        (source.$1 - summit.x).abs() + (source.$2 - summit.z).abs(),
+        lessThan(500),
+      );
+    });
+
+    test('the garden runs 8.8 km down the river to the parting', () {
+      final r = edenModel.land.rivers['river']!;
+      final total = AragatsLand.along(r, r.length - 1);
+      final garden = total - AragatsLand.along(r, edenModel.gardenStart);
+      expect(garden * cubitMetres, closeTo(8800, 100));
+      // Both trees in the midst, by the river.
+      for (final t in [edenModel.treeOfLife, edenModel.treeOfKnowledge]) {
+        expect(edenModel.fromGarden(t.x, t.z), closeTo(70, 5));
+      }
+    });
+  });
+
+  group('the ark', () {
+    test('three hundred cubits long, fifty broad and thirty high', () {
+      final m = arkModel.mesh;
+      final ark = arkModel.partIndex('ark');
+      var lo = const V3(1e9, 1e9, 1e9), hi = const V3(-1e9, -1e9, -1e9);
+      for (var t = 0; t < m.length; t++) {
+        if (m.parts[t] != ark) continue;
+        for (var k = 0; k < 3; k++) {
+          final o = t * 9 + k * 3;
+          final p = arkLocal(
+            V3(m.positions[o], m.positions[o + 1], m.positions[o + 2]),
+          );
+          lo = V3(
+            math.min(lo.x, p.x),
+            math.min(lo.y, p.y),
+            math.min(lo.z, p.z),
+          );
+          hi = V3(
+            math.max(hi.x, p.x),
+            math.max(hi.y, p.y),
+            math.max(hi.z, p.z),
+          );
+        }
+      }
+      expect(hi.x - lo.x, closeTo(300, .01));
+      expect(hi.z - lo.z, closeTo(50, .01));
+      // The walls to 29, the light's posts to 30.
+      expect(hi.y - lo.y, closeTo(29, .01));
+    });
+
+    test('three storeys, and the eye knows which it is in', () {
+      expect(storeyAt(arkPoint(0, 3, 0)), 1);
+      expect(storeyAt(arkPoint(100, 14, 10)), 2);
+      expect(storeyAt(arkPoint(-100, 24, -10)), 3);
+      expect(storeyAt(arkPoint(0, 3, 30)), 0);
+      expect(storeyAt(arkPoint(0, 35, 0)), 0);
+    });
+
+    test('it rests on level ground, the altar beside it', () {
+      for (final (a, c) in [(-150.0, -25.0), (150.0, 25.0), (0.0, 0.0)]) {
+        final p = arkPoint(a, 0, c);
+        expect(arkModel.land.surface(p.x, p.z), closeTo(0, .01));
+      }
+      final altar = arkModel.land.place('altar');
+      final l = arkLocal(altar);
+      expect(l.x.abs() > arkLength / 2 || l.z.abs() > arkBreadth / 2, isTrue);
+      expect(math.sqrt(altar.x * altar.x + altar.z * altar.z), lessThan(300));
     });
   });
 }

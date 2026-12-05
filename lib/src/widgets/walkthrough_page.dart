@@ -810,7 +810,7 @@ class WalkthroughIndexPage extends StatelessWidget {
     final theme = Theme.of(context);
     final list = models ?? walkModels;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tabernacle and temples')),
+      appBar: AppBar(title: const Text('Bible walkthroughs')),
       body: ListView(
         key: const Key('walk-index'),
         padding: const EdgeInsets.all(12),
