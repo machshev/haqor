@@ -898,13 +898,17 @@ class _ThumbnailState extends State<_Thumbnail> {
     }
     final m = widget.model;
     final first = m.stations.first;
-    return CustomPaint(
-      painter: _ScenePainter(
-        renderer: renderer,
-        camera: () => first.camera,
-        options: () => m.view(first.eye, m.hiddenMask(first)),
-        atlas: widget.textured ? walkAtlas() : null,
-        repaint: const AlwaysStoppedAnimation(0),
+    // The scene paints past its box (sky, ground, near faces); keep it
+    // off the words beside or below.
+    return ClipRect(
+      child: CustomPaint(
+        painter: _ScenePainter(
+          renderer: renderer,
+          camera: () => first.camera,
+          options: () => m.view(first.eye, m.hiddenMask(first)),
+          atlas: widget.textured ? walkAtlas() : null,
+          repaint: const AlwaysStoppedAnimation(0),
+        ),
       ),
     );
   }
