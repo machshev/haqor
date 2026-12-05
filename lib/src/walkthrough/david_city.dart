@@ -402,8 +402,8 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'En-rogel',
     parts: ['enRogel', 'hinnom'],
-    eye: _on(250, 1330, 14),
-    target: _on(150, 1210, 0),
+    eye: _on(160, 1265, 5),
+    target: _on(170, 1246, 0),
   ),
   WalkStation(
     title: 'Over the Kidron',
@@ -866,12 +866,30 @@ void _enRogel(MeshBuilder b) {
   b
     ..tex = Tex.ashlar
     ..color = 0xFFD9CCB0;
-  b.cylinder(V3(x, y - 1, z), V3(x, y + 1.6, z), 3, segments: 12);
+  // A well-head of stone, open over the water: the rim a ring round it,
+  // the water lower within, so neither lies over the other.
+  const rim = 1.6, water = .9, outer = 3.0, inner = 2.2;
+  b.cylinder(
+    V3(x, y - 1, z),
+    V3(x, y + rim, z),
+    outer,
+    segments: 12,
+    caps: false,
+  );
+  b.annulus(V3(x, y + rim, z), inner, outer, segments: 12);
+  b.cylinder(
+    V3(x, y + water, z),
+    V3(x, y + rim, z),
+    inner,
+    segments: 12,
+    caps: false,
+    inward: true,
+  );
   b.scoped(() {
     b
       ..tex = Tex.solid
       ..color = 0xFF2D3A44;
-    b.cylinder(V3(x, y + 1.62, z), V3(x, y + 1.64, z), 2.2, segments: 12);
+    b.annulus(V3(x, y + water, z), 0, inner, segments: 12);
   });
   // The stone of Zoheleth.
   b
