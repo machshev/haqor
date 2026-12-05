@@ -606,11 +606,58 @@ const herodParts = <WalkPart>[
       ScripturePassage(ScripturePassage.kings2, 20, 20),
       ScripturePassage(ScripturePassage.chronicles2, 32, 30),
     ],
-    sources: ['$_war 5.4.1'],
+    sources: [
+      '$_war 5.4.1',
+      '$_war 5.4.2',
+      'Reich and Shukron, excavations of 2004–2005',
+      'Szanton, “The Siloam Pool and Solomon’s Pool: Location and Function” '
+          '(2023)',
+    ],
     notStated:
-        'Its size: drawn 130 cubits by 70, stepped down on every side, at '
-        'the Tyropoeon’s mouth below the lower city, where Josephus puts the '
-        'fountain of Siloam.',
+        'Which pool John means is disputed. Reich and Shukron, who uncovered '
+        'this great stepped pool in 2004, identify it as Siloam. Szanton '
+        '(2023), following Elitzur, argues it is the pool Josephus calls '
+        'Solomon’s, beside Siloam (War 5.4.2), a public bathing pool, and '
+        'that Siloam is the smaller covered pool at the tunnel’s outlet, '
+        'also drawn. Drawn from its remains: a soft trapezoid about 70 metres '
+        'along its north side, its corners a little over square, stepped on '
+        'the north, east and west in three flights of five steps with '
+        'landings between, a paved plaza to its north. Its full size and the '
+        'size of its steps are not given: drawn about 55 metres north to '
+        'south, the steps half a cubit high, the south a plain wall.',
+  ),
+  WalkPart(
+    id: 'tunnelPool',
+    name: 'The pool at the tunnel’s outlet',
+    hebrew: 'בְּרֵכַת הַשֶּׁלַח',
+    transliteration: 'berekhat hashshelaḥ',
+    text:
+        'Hezekiah "stopped the upper watercourse of Gihon, and brought it '
+        'straight down to the west side of the city of David" (2 Chronicles '
+        '32:30); "he made a pool, and a conduit, and brought water into the '
+        'city" (2 Kings 20:20). Where the conduit comes out, Bliss and Dickie '
+        'uncovered an almost square pool, 22.8 by 21.6 metres, surrounded by '
+        'a colonnade of arches that carried covering stones, with a stepped '
+        'street on its west and another on its east. Szanton (2023) dates it '
+        'to the late Second Temple period and identifies it as the pool of '
+        'Siloam: a covered pool of living water from Gihon, for purifying '
+        'before going up to the temple. Nehemiah names "the wall of the pool '
+        'of Siloah by the king’s garden" (Nehemiah 3:15).',
+    passages: [
+      ScripturePassage(ScripturePassage.chronicles2, 32, 30),
+      ScripturePassage(ScripturePassage.kings2, 20, 20),
+      ScripturePassage(ScripturePassage.nehemiah, 3, 15),
+      ScripturePassage(_jn, 9, 7),
+    ],
+    sources: [
+      'Bliss and Dickie, Excavations at Jerusalem 1894–1897 (1898)',
+      'Szanton, “The Siloam Pool and Solomon’s Pool: Location and Function” '
+          '(2023)',
+    ],
+    notStated:
+        'Its depth and the height of its colonnade are not given: drawn three '
+        'cubits to the water, the colonnade twelve high. Its Hebrew is '
+        'Nehemiah’s name for the pool.',
   ),
   WalkPart(
     id: 'olives',
@@ -731,9 +778,13 @@ const herodParts = <WalkPart>[
     notStated:
         'Neither scripture nor Josephus describes this street: it is known '
         'from its remains, a stepped way from Siloam up the Tyropoeon to the '
-        'mount’s south-west corner. Drawn fifteen cubits broad, stepping '
-        'where the ground climbs, with a branch to the south gates. The '
-        'Hebrew is the psalms’ title, "a song of the ascents".',
+        'mount’s south-west corner, about 600 metres long and 8 broad, paved '
+        'in two steps and then a long landing, over and over. Coins beneath '
+        'its paving run to AD 30–31, so it was laid then or after. Drawn '
+        'fifteen cubits broad, its landings as long as the ground’s climb '
+        'needs, with a narrower street on the tunnel pool’s west and a '
+        'branch to the south gates (the branch is not attested). The Hebrew '
+        'is the psalms’ title, "a song of the ascents".',
   ),
   WalkPart(
     id: 'herodsPalace',
@@ -904,12 +955,13 @@ const herodStations = <WalkStation>[
   ),
   WalkStation(
     title: 'The pool of Siloam',
-    parts: ['siloam', 'street'],
-    eye: V3(-114, -186, 1872),
-    target: V3(-260, -90, 700),
+    parts: ['siloam', 'tunnelPool', 'street'],
+    eye: V3(-40, -186, 1885),
+    target: V3(-175, -190, 1620),
     intro:
-        'At the Tyropoeon’s mouth, and the stepped street up the valley to '
-        'the mount.',
+        'At the Tyropoeon’s mouth: the great stepped pool and its plaza, the '
+        'covered pool at the tunnel’s outlet beyond, and the stepped street '
+        'up the valley to the mount.',
   ),
   WalkStation(
     title: 'Herod’s palace',
@@ -1075,6 +1127,7 @@ Mesh buildHerodMesh(WalkModel model) {
   });
   part('city', HerodLayer.city, () => _city(b));
   part('siloam', HerodLayer.city, () => _siloam(b));
+  part('tunnelPool', HerodLayer.city, () => _tunnelPool(b));
   part('street', HerodLayer.city, () => _streetUp(b));
   part('herodsPalace', HerodLayer.city, () => _palace(b));
   part('bethesda', HerodLayer.city, () => _bethesda(b));
@@ -1119,8 +1172,21 @@ Mesh buildHerodMesh(WalkModel model) {
 
 const _white = 0xFFF7F3EA;
 
-/// The pool of Siloam, in the model's cubits: at the Tyropoeon's mouth.
-const _poolX0 = -179.0, _poolX1 = -49.0, _poolZ0 = 1775.0, _poolZ1 = 1845.0;
+/// The great stepped pool at the Tyropoeon's mouth (Birkat el-Ḥamra), in
+/// the model's cubits: a soft trapezoid, its north side 70 metres, its
+/// corners a little over square; and the paved plaza north of it.
+const _bigPool = [
+  V3(-152.4, 0, 1761.9),
+  V3(-19.0, 0, 1761.9),
+  V3(-12.4, 0, 1866.7),
+  V3(-159.0, 0, 1866.7),
+];
+const _plazaZ0 = 1723.8;
+
+/// The pool at the outlet of Hezekiah's tunnel: 22.8 by 21.6 metres (Bliss
+/// and Dickie).
+const _tunnelX0 = -202.7, _tunnelX1 = -159.2;
+const _tunnelZ0 = 1655.6, _tunnelZ1 = 1696.8;
 
 /// Herod's palace, on the upper city's north-west, south of its towers.
 const _palaceX0 = -1425.0, _palaceX1 = -1205.0;
@@ -1138,7 +1204,15 @@ final herodSite = JerusalemSite(
   level: 737,
   flats: const [
     Flat(-_px, -545, _px, _pzS, y: _ground),
-    Flat(_poolX0, _poolZ0, _poolX1, _poolZ1, margin: 40, blend: 80),
+    Flat(-159, _plazaZ0, -12.4, 1866.7, margin: 40, blend: 80),
+    Flat(
+      _tunnelX0 - 8,
+      _tunnelZ0 - 8,
+      _tunnelX1 + 8,
+      _tunnelZ1 + 8,
+      margin: 20,
+      blend: 60,
+    ),
     Flat(_palaceX0, _palaceZ0, _palaceX1, _palaceZ1, margin: 40, blend: 120),
     Flat(_bethX0, _bethZ0, _bethX1, _bethZ1, margin: 40, blend: 100),
   ],
@@ -1147,7 +1221,9 @@ final herodSite = JerusalemSite(
 /// The stepped street up from Siloam to the mount's south-west corner, in
 /// metres, and its branch to the south gates.
 const _street = [
-  (-60.0, 925.0),
+  (-45.0, 905.0),
+  (-75.0, 880.0),
+  (-80.0, 850.0),
   (-110.0, 780.0),
   (-150.0, 600.0),
   (-172.0, 430.0),
@@ -1155,6 +1231,14 @@ const _street = [
   (-166.0, 283.0),
 ];
 const _streetBranch = [(-170.0, 320.0), (-120.0, 275.0), (-52.0, 255.0)];
+
+/// The street on the tunnel pool's west, its wall for a banister.
+const _westStreet = [
+  (-75.0, 905.0),
+  (-112.0, 898.0),
+  (-112.0, 860.0),
+  (-108.0, 800.0),
+];
 
 // The walls of the city, in metres east and south of the mount's middle
 // (War 5.4.2): the first from the temple's west cloister by Hippicus round
@@ -1168,6 +1252,7 @@ const _firstWall = [
   (-620.0, 900.0),
   (-320.0, 1010.0),
   (-70.0, 1010.0),
+  (10.0, 1000.0),
   (110.0, 860.0),
   (140.0, 560.0),
   (150.0, 244.0),
@@ -1184,6 +1269,7 @@ const _cityOutline = [
   (150.0, 244.0),
   (140.0, 560.0),
   (110.0, 860.0),
+  (10.0, 1000.0),
   (-70.0, 1010.0),
   (-320.0, 1010.0),
   (-620.0, 900.0),
@@ -1218,7 +1304,8 @@ void _city(MeshBuilder b) {
     seed: 3,
     skip: (x, z) =>
         herodSite.near(x, z, _street, 22) ||
-        herodSite.near(x, z, _streetBranch, 22),
+        herodSite.near(x, z, _streetBranch, 22) ||
+        herodSite.near(x, z, _westStreet, 18),
   )) {
     JerusalemSite.house(b, h);
   }
@@ -1229,21 +1316,115 @@ void _city(MeshBuilder b) {
 }
 
 void _siloam(MeshBuilder b) {
-  final y = herodSite.surface((_poolX0 + _poolX1) / 2, (_poolZ0 + _poolZ1) / 2);
+  final y = herodSite.surface(-85, 1814);
   b
     ..tex = Tex.paving
     ..color = _white;
-  JerusalemSite.steppedPool(
-    b,
-    _poolX0,
-    _poolZ0,
-    _poolX1,
-    _poolZ1,
-    y,
-    steps: 9,
-    rise: .6,
-    water: TempleColor.water,
-  );
+  // The plaza on its north.
+  b.rect(V3.up, V3(-152.4, y, _plazaZ0), V3(-19.0, y, 1761.9), cell: 20);
+  // Three flights of five steps, landings between, on the north, east and
+  // west; the south a wall.
+  JerusalemSite.flightPool(b, _bigPool, y, water: TempleColor.water);
+}
+
+void _tunnelPool(MeshBuilder b) {
+  const x0 = _tunnelX0, x1 = _tunnelX1, z0 = _tunnelZ0, z1 = _tunnelZ1;
+  final y = herodSite.surface((x0 + x1) / 2, (z0 + z1) / 2);
+  const walk = 7.0, wall = 2.5, roof = 12.0;
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  // The walk round under the colonnade.
+  b
+    ..rect(V3.up, V3(x0 - walk, y, z0 - walk), V3(x1 + walk, y, z0), cell: 20)
+    ..rect(V3.up, V3(x0 - walk, y, z1), V3(x1 + walk, y, z1 + walk), cell: 20)
+    ..rect(V3.up, V3(x0 - walk, y, z0), V3(x0, y, z1), cell: 20)
+    ..rect(V3.up, V3(x1, y, z0), V3(x1 + walk, y, z1), cell: 20);
+  // The pool's walls inside, down to the water.
+  final w = y - 3;
+  b
+    ..rect(const V3(0, 0, 1), V3(x0, w, z0), V3(x1, y, z0), cell: 20)
+    ..rect(const V3(0, 0, -1), V3(x0, w, z1), V3(x1, y, z1), cell: 20)
+    ..rect(const V3(1, 0, 0), V3(x0, w, z0), V3(x0, y, z1), cell: 20)
+    ..rect(const V3(-1, 0, 0), V3(x1, w, z0), V3(x1, y, z1), cell: 20);
+  // Columns at the pool's edge, with a low rounded banister between, and
+  // the covering stones over the walk.
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  final edge = [
+    for (var x = x0; x <= x1 + .1; x += (x1 - x0) / 6) ...[
+      V3(x, y, z0),
+      V3(x, y, z1),
+    ],
+    for (var z = z0 + (z1 - z0) / 6; z < z1 - .1; z += (z1 - z0) / 6) ...[
+      V3(x0, y, z),
+      V3(x1, y, z),
+    ],
+  ];
+  for (final p in edge) {
+    b.box(
+      V3(p.x - .8, y, p.z - .8),
+      V3(p.x + .8, y + roof, p.z + .8),
+      cell: 20,
+      open: const {'bottom'},
+    );
+  }
+  for (final (a, c) in [
+    (V3(x0, y, z0), V3(x1, y, z0)),
+    (V3(x0, y, z1), V3(x1, y, z1)),
+    (V3(x0, y, z0), V3(x0, y, z1)),
+    (V3(x1, y, z0), V3(x1, y, z1)),
+  ]) {
+    final lo = V3(math.min(a.x, c.x) - .3, y, math.min(a.z, c.z) - .3);
+    final hi = V3(math.max(a.x, c.x) + .3, y + 1.4, math.max(a.z, c.z) + .3);
+    b.box(lo, hi, cell: 20, open: const {'bottom'});
+  }
+  b
+    ..box(
+      V3(x0 - walk, y + roof, z0 - walk),
+      V3(x1 + walk, y + roof + 1.5, z0 + 1),
+      cell: 30,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(x0 - walk, y + roof, z1 - 1),
+      V3(x1 + walk, y + roof + 1.5, z1 + walk),
+      cell: 30,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(x0 - walk, y + roof, z0 + 1),
+      V3(x0 + 1, y + roof + 1.5, z1 - 1),
+      cell: 30,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(x1 - 1, y + roof, z0 + 1),
+      V3(x1 + walk, y + roof + 1.5, z1 - 1),
+      cell: 30,
+      open: const {'bottom'},
+    );
+  // The outer wall round, under the roof's outer edge.
+  b
+    ..box(
+      V3(x0 - walk - wall, y - 1, z0 - walk - wall),
+      V3(x1 + walk + wall, y + roof, z0 - walk),
+      cell: 30,
+      open: const {'bottom'},
+    )
+    ..box(
+      V3(x0 - walk - wall, y - 1, z1 + walk),
+      V3(x1 + walk + wall, y + roof, z1 + walk + wall),
+      cell: 30,
+      open: const {'bottom'},
+    );
+  b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..color = TempleColor.water;
+    b.rect(V3.up, V3(x0, w + .6, z0), V3(x1, w + .6, z1), cell: 40);
+  });
 }
 
 void _streetUp(MeshBuilder b) {
@@ -1251,6 +1432,7 @@ void _streetUp(MeshBuilder b) {
     ..tex = Tex.paving
     ..color = 0xFFEDE4D0;
   herodSite.road(b, _street);
+  herodSite.road(b, _westStreet, width: 10);
   herodSite.road(b, _streetBranch, width: 12);
 }
 

@@ -186,8 +186,20 @@ Features set on the land:
   at the foot of the city of David. The city's layer is hidden from within
   the great court, where it would show through the paving (the court has no
   retaining wall to hide it, as Herod's mount does).
-- Herod: Siloam as a stepped pool 130 by 70 cubits; the stepped street up
-  the Tyropoeon to the mount's south-west corner, with a branch to the
-  south gates, known from its remains; Herod's palace and its three towers
+- Herod: two pools at the Tyropoeon's mouth, from their remains. The great
+  stepped pool (Birkat el-Ḥamra; Reich and Shukron 2004): a soft trapezoid,
+  its north side about 70 m, corners a little over square, three flights of
+  five steps with landings on the north, east and west, a paved plaza north
+  of it; its full size and step sizes are not published in what we read, so
+  it is drawn ~55 m north to south with half-cubit steps. The pool at the
+  outlet of Hezekiah's tunnel (Bliss and Dickie 1898): 22.8 × 21.6 m, a
+  colonnade of arches carrying covering stones, stepped streets west and
+  east. Which is John's Siloam is disputed: Reich and Shukron say the great
+  pool; Szanton (2023, after Elitzur) the tunnel pool, the great pool being
+  Josephus's Solomon's pool (War 5.4.2). The part named "The pool of
+  Siloam" is the great pool; its note gives both. The stepped street, about
+  600 m by 8 m, paved as two steps then a long landing, coins under it to
+  AD 30–31, from the plaza up the Tyropoeon to the mount's south-west
+  corner (the branch to the south gates is not attested); Herod's palace and its three towers
   (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
   across the middle (John 5:2).

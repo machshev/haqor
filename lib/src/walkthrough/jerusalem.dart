@@ -611,51 +611,102 @@ class JerusalemSite {
     return false;
   }
 
-  /// A paved street [width] cubits broad along [line] (metres), laid on the
-  /// ground in treads of [tread] cubits, stepping wherever it climbs.
+  /// A paved street [width] cubits broad along [line] (metres), laid as the
+  /// Second Temple streets were: two steps of [tread] by [rise], then a
+  /// landing, whose length follows the climb of the ground (never less than
+  /// [landing]).
   void road(
     MeshBuilder b,
     List<(double, double)> line, {
     double width = 15,
-    double tread = 4,
-    double rise = .5,
+    double tread = .9,
+    double rise = .35,
+    double landing = 2,
   }) {
-    for (var i = 0; i + 1 < line.length; i++) {
-      final (ax, az) = model(line[i].$1, line[i].$2);
-      final (cx, cz) = model(line[i + 1].$1, line[i + 1].$2);
-      final a = V3(ax, 0, az), along = V3(cx - ax, 0, cz - az);
-      final count = math.max(1, (along.length / tread).round());
-      final step = along * (1 / count), dir = along.unit;
-      final half = dir.cross(V3.up).unit * (width / 2);
-      double level(V3 p) =>
-          ((surface(p.x, p.z) + .3) / rise).roundToDouble() * rise;
-      var y = level(a + step * .5);
-      for (var k = 0; k < count; k++) {
-        final p0 = a + step * k.toDouble(), p1 = p0 + step;
-        // Overlap the next segment's first tread at a bend.
-        final end = k == count - 1 ? p1 + dir * (width / 2) : p1;
-        b.quad(
-          p0 - half + V3(0, y, 0),
-          p0 + half + V3(0, y, 0),
-          end + half + V3(0, y, 0),
-          end - half + V3(0, y, 0),
-          normal: V3.up,
-        );
-        if (k == count - 1) break;
-        final next = level(p1 + step * .5);
-        if (next != y) {
-          final lo = math.min(y, next), hi = math.max(y, next);
-          b.quad(
-            p1 - half + V3(0, lo, 0),
-            p1 + half + V3(0, lo, 0),
-            p1 + half + V3(0, hi, 0),
-            p1 - half + V3(0, hi, 0),
-            normal: next > y ? -dir : dir,
-          );
-        }
-        y = next;
+    final pts = [
+      for (final (mx, mz) in line)
+        () {
+          final (x, z) = model(mx, mz);
+          return V3(x, 0, z);
+        }(),
+    ];
+    final ends = <double>[0];
+    for (var i = 0; i + 1 < pts.length; i++) {
+      ends.add(ends.last + (pts[i + 1] - pts[i]).length);
+    }
+    final total = ends.last;
+    int segment(double s) {
+      var i = 0;
+      while (i < pts.length - 2 && s > ends[i + 1]) {
+        i++;
+      }
+      return i;
+    }
+
+    V3 dirOf(int i) => (pts[i + 1] - pts[i]).unit;
+    V3 at(double s) {
+      final i = segment(s);
+      return pts[i] + dirOf(i) * (s - ends[i]);
+    }
+
+    double ground(double s) {
+      final p = at(s.clamp(0.0, total));
+      return surface(p.x, p.z) + .3;
+    }
+
+    // A level stretch from [s0] to [s1], cut at the bends.
+    void flat(double s0, double s1, double y) {
+      var a = s0;
+      while (a < s1 - 1e-6) {
+        final i = segment(a + 1e-6);
+        final c = math.min(s1, ends[i + 1]);
+        final half = dirOf(i).cross(V3.up).unit * (width / 2);
+        final p0 = at(a) + V3(0, y, 0);
+        // Run a little past a bend, so the turn has no gap.
+        final p1 = at(c) + dirOf(i) * (c < s1 ? width / 2 : 0) + V3(0, y, 0);
+        b.quad(p0 - half, p0 + half, p1 + half, p1 - half, normal: V3.up);
+        a = c;
       }
     }
+
+    void riser(double s, double y0, double y1) {
+      final i = segment(s), dir = dirOf(i);
+      final half = dir.cross(V3.up).unit * (width / 2);
+      final p = at(s);
+      final lo = math.min(y0, y1), hi = math.max(y0, y1);
+      b.quad(
+        p - half + V3(0, lo, 0),
+        p + half + V3(0, lo, 0),
+        p + half + V3(0, hi, 0),
+        p - half + V3(0, hi, 0),
+        // Facing whoever comes up the steps.
+        normal: y1 > y0 ? -dir : dir,
+      );
+    }
+
+    var y = ground(0), s = 0.0, from = 0.0, since = landing;
+    const ds = .5;
+    while (s + 2 * tread < total) {
+      final lag = ground(s + tread) - y;
+      // Steeper ground shortens the landings, but never below one cubit.
+      final need = lag.abs() > 6 * rise ? 1.0 : landing;
+      if (since >= need && lag.abs() >= 2 * rise) {
+        flat(from, s, y);
+        final d = lag > 0 ? rise : -rise;
+        for (var k = 0; k < 2; k++) {
+          riser(s, y, y + d);
+          y += d;
+          flat(s, s + tread, y);
+          s += tread;
+        }
+        from = s;
+        since = 0;
+      } else {
+        s += ds;
+        since += ds;
+      }
+    }
+    flat(from, total, y);
   }
 
   /// A pool from [x0], [z0] to [x1], [z1] (the model's cubits) whose rim
@@ -720,6 +771,113 @@ class JerusalemSite {
         V3(x0 + inset, level, z0 + inset),
         V3(x1 - inset, level, z1 - inset),
         cell: 60,
+      );
+    });
+  }
+
+  /// A four-sided pool with its rim at [y]: [corners] going round (north-
+  /// west, north-east, south-east, south-west, in the model's cubits; y is
+  /// ignored). The [stepped] sides (0 north, 1 east, 2 south, 3 west) go
+  /// down in [flights] flights of [perFlight] steps of [tread] by [rise],
+  /// with a [landing] at the head of each flight after the first; the other
+  /// sides stand as walls. Water fills the floor.
+  static void flightPool(
+    MeshBuilder b,
+    List<V3> corners,
+    double y, {
+    Set<int> stepped = const {0, 1, 3},
+    int flights = 3,
+    int perFlight = 5,
+    double tread = 1,
+    double rise = .5,
+    double landing = 4,
+    int water = 0xFF7FA9D4,
+  }) {
+    V3 inward(int i) {
+      final d = corners[(i + 1) % 4] - corners[i];
+      return V3(-d.z, 0, d.x).unit;
+    }
+
+    // Corner [i], between side i−1 and side i, with the stepped sides set
+    // in by [d].
+    V3 corner(int i, double d) {
+      final a = (i + 3) % 4;
+      final da = stepped.contains(a) ? d : 0.0;
+      final di = stepped.contains(i) ? d : 0.0;
+      final p = corners[a] + inward(a) * da, u = corners[i] - corners[a];
+      final q = corners[i] + inward(i) * di;
+      final v = corners[(i + 1) % 4] - corners[i];
+      // p + t·u meets q + s·v.
+      final den = u.x * v.z - u.z * v.x;
+      final t = ((q.x - p.x) * v.z - (q.z - p.z) * v.x) / den;
+      return V3(p.x + u.x * t, 0, p.z + u.z * t);
+    }
+
+    V3 at(V3 p, double h) => V3(p.x, h, p.z);
+    var d = 0.0, h = y;
+    for (var f = 0; f < flights; f++) {
+      for (var k = 0; k < perFlight; k++) {
+        final w = k == 0 && f > 0 ? landing : tread;
+        final d1 = d + w;
+        for (final i in stepped) {
+          final j = (i + 1) % 4;
+          b.quad(
+            at(corner(i, d), h),
+            at(corner(j, d), h),
+            at(corner(j, d1), h),
+            at(corner(i, d1), h),
+            normal: V3.up,
+          );
+          b.quad(
+            at(corner(i, d1), h - rise),
+            at(corner(j, d1), h - rise),
+            at(corner(j, d1), h),
+            at(corner(i, d1), h),
+            normal: inward(i),
+          );
+        }
+        // Where a walled side meets the steps, its face above them.
+        for (var i = 0; i < 4; i++) {
+          if (stepped.contains(i)) continue;
+          final j = (i + 1) % 4;
+          for (final (c, end) in [(i, true), (j, false)]) {
+            final a = corner(c, d), e = corner(c, d1);
+            if ((a - e).length < 1e-6) continue;
+            b.quad(
+              at(end ? a : e, h - rise),
+              at(end ? e : a, h - rise),
+              at(end ? e : a, y),
+              at(end ? a : e, y),
+              normal: inward(i),
+            );
+          }
+        }
+        d = d1;
+        h -= rise;
+      }
+    }
+    // The walled sides' faces from the floor up, and the water.
+    for (var i = 0; i < 4; i++) {
+      if (stepped.contains(i)) continue;
+      final j = (i + 1) % 4;
+      b.quad(
+        at(corner(i, d), h),
+        at(corner(j, d), h),
+        at(corner(j, d), y),
+        at(corner(i, d), y),
+        normal: inward(i),
+      );
+    }
+    b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = water;
+      b.quad(
+        at(corner(0, d), h),
+        at(corner(1, d), h),
+        at(corner(2, d), h),
+        at(corner(3, d), h),
+        normal: V3.up,
       );
     });
   }
