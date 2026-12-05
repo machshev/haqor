@@ -116,6 +116,9 @@ Readings chosen:
   show, standing 45 cubits above the ground about. The south gates (double
   and triple) and the stair at the south-west corner are drawn where their
   remains are.
+  The pinnacle is a turret at the south-west corner, where the "place of
+  trumpeting" stone fell (War 4.9.12) and Hegesippus has the people below;
+  later tradition puts it at the south-east.
 - **The cloisters** are double, 30 broad, with pillars of 25 cubits (War
   5.5.2) drawn 14 apart. Josephus ties the east cloister to the old kings
   (Antiquities 15.11.3), so it is drawn as Solomon's porch; John and Luke
@@ -147,8 +150,8 @@ Readings chosen:
 - **Antonia** sits at the north-west on its rock, with four towers (the
   south-east one 70), and stairs down from the north cloister's roof
   (War 5.5.8; Acts 21:35).
-- **The causeway of the heifer** (unconfirmed; its own layer, hidden unless
-  shown, and shown at its station). The Mishnah alone gives it: "arches upon
+- **The causeway of the heifer** (unconfirmed; on its own layer, which the
+  layers menu can hide). The Mishnah alone gives it: "arches upon
   arches" from the mount to the mount of Olives, each arch over against a
   pier below, so no grave in the deep could defile the priest leading out
   the red heifer (Parah 3:6; Shekalim 4:2). Josephus does not mention it

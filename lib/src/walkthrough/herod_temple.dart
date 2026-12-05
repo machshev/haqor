@@ -56,7 +56,7 @@ enum HerodLayer implements WalkLayer {
   city('The city'),
 
   /// The Mishnah's causeway over the Kidron (Parah 3:6), which Josephus and
-  /// the remains do not give: hidden unless shown.
+  /// the remains do not give.
   causeway('The heifer causeway (unconfirmed)');
 
   const HerodLayer(this.label, {this.menu = true});
@@ -174,12 +174,26 @@ const herodParts = <WalkPart>[
         'The devil set Jesus on the pinnacle of the temple: "cast yourself '
         'down" (Matthew 4:5–6; Luke 4:9). From the top of the royal '
         'cloister, Josephus says, one looking down into the valley would be '
-        'giddy, the sight not reaching the bottom (Antiquities 15.11.5).',
+        'giddy, the sight not reaching the bottom (Antiquities 15.11.5). At '
+        'the south-west corner a priest stood on a tower to blow the trumpet '
+        'that began and ended the sabbath (War 4.9.12), and a stone from its '
+        'top, found fallen at the corner’s foot, is cut "to the place of '
+        'trumpeting". Hegesippus has James set on the pinnacle so that all '
+        'the people gathered below could hear him (in Eusebius, Church '
+        'History 2.23).',
     passages: [ScripturePassage(_mt, 4, 5, 7), ScripturePassage(_lk, 4, 9, 12)],
-    sources: ['$_ant 15.11.5'],
+    sources: [
+      '$_ant 15.11.5',
+      '$_war 4.9.12',
+      'The trumpeting stone at the south-west corner',
+      'Hegesippus, in Eusebius, Church History 2.23',
+    ],
     notStated:
-        'Which corner, and its form: drawn as a turret at the south-east '
-        'corner, over the Kidron.',
+        'Which corner, and its form. Drawn as a turret at the south-west '
+        'corner, the priests’ station the trumpeting stone marks, over the '
+        'street where the people gathered. Later tradition puts it at the '
+        'south-east corner, where the drop into the Kidron is greatest; '
+        'Matthew and Luke do not say.',
   ),
   WalkPart(
     id: 'solomonsPorch',
@@ -766,7 +780,7 @@ const herodParts = <WalkPart>[
       'Mishnah, Middot 2:4',
     ],
     notStated:
-        'An unconfirmed reading, hidden unless shown. Scripture and '
+        'An unconfirmed reading, on its own layer. Scripture and '
         'Josephus do not mention it, though Josephus describes the bridge on '
         'the west (War 6.6.2), and no remains of it are known. Its line is '
         'drawn on the house’s axis from a gate in the east wall, as Middot '
@@ -905,8 +919,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pinnacle',
     parts: ['pinnacle'],
-    eye: V3(298, 80, 482),
-    target: V3(286, -30, 400),
+    eye: V3(-430, 30, 610),
+    target: V3(-285, 20, 455),
   ),
   WalkStation(
     title: 'Solomon’s porch',
@@ -1026,7 +1040,6 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The causeway of the heifer',
     parts: ['heiferCauseway', 'kidron'],
-    shown: {HerodLayer.causeway},
     eye: V3(640, -60, 90),
     target: V3(540, -55, -100),
     intro:
@@ -1081,8 +1094,6 @@ class HerodTempleModel extends WalkModel {
       x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
       ? 0
       : herodSite.height(x, z);
-  @override
-  int get defaultHidden => HerodLayer.causeway.bit;
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 
@@ -1141,7 +1152,7 @@ class HerodTempleModel extends WalkModel {
       'front, sixty broad behind; its rooms sixty high within.\n'
       '• The Corinthian gate may be the gate called Beautiful (Acts 3:2); '
       'Luke does not say.\n'
-      '• Unconfirmed, hidden unless shown: the Mishnah’s causeway of the '
+      '• Unconfirmed, on its own layer: the Mishnah’s causeway of the '
       'heifer over the Kidron (Parah 3:6), which Josephus does not mention '
       'and of which no remains are known.\n\n'
       'Tap a part to see its verses, its sources and what they leave open.';
@@ -1947,8 +1958,8 @@ void _mountWalls(MeshBuilder b) {
     );
     b.rect(
       V3.up,
-      const V3(-_px, 32, _pzS - _pw),
-      const V3(268, 32, _pzS),
+      const V3(-268, 32, _pzS - _pw),
+      const V3(_px, 32, _pzS),
       cell: 10,
     );
   });
@@ -2434,15 +2445,16 @@ void _pinnacle(MeshBuilder b) {
   b
     ..tex = Tex.herodian
     ..color = 0xFFF1E9DA;
-  const lo = V3(268, 32, 448), hi = V3(_px, 72, _pzS);
-  block(b, lo, hi, from: {'-x': 30.5, '-z': 30.5}, cell: 8);
+  // At the south-west corner, over the street and the corner stair.
+  const lo = V3(-_px, 32, 448), hi = V3(-268, 72, _pzS);
+  block(b, lo, hi, from: {'+x': 30.5, '-z': 30.5}, cell: 8);
   // Its battlements.
   for (var i = 0; i < 4; i++) {
-    final x = 268 + i * 4.6;
-    b.box(V3(x, 72, _pzS - 1.5), V3(x + 2.4, 74, _pzS), open: {'bottom'});
+    final x = -268 - i * 4.6;
+    b.box(V3(x - 2.4, 72, _pzS - 1.5), V3(x, 74, _pzS), open: {'bottom'});
     b.box(
-      V3(_px - 1.5, 72, 448 + i * 4.6),
-      V3(_px, 74, 450.4 + i * 4.6),
+      V3(-_px, 72, 448 + i * 4.6),
+      V3(-_px + 1.5, 74, 450.4 + i * 4.6),
       open: {'bottom'},
     );
   }
