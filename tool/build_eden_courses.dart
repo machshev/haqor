@@ -289,6 +289,25 @@ List<(double, double)> simplify(List<(double, double)> line, double tolerance) {
   ];
 }
 
+/// Whether the line from [p] to [q] crosses [line], other than at a shared
+/// end.
+bool crosses(
+  (double, double) p,
+  (double, double) q,
+  List<(double, double)> line,
+) {
+  double side((double, double) a, (double, double) b, (double, double) c) =>
+      (b.$1 - a.$1) * (c.$2 - a.$2) - (b.$2 - a.$2) * (c.$1 - a.$1);
+  for (var j = 0; j + 1 < line.length; j++) {
+    final (r, s) = (line[j], line[j + 1]);
+    if (side(p, q, r) * side(p, q, s) < 0 &&
+        side(r, s, p) * side(r, s, q) < 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Whether two courses cross, other than where they start together.
 bool cross(List<(double, double)> a, List<(double, double)> b) {
   double side((double, double) p, (double, double) q, (double, double) r) =>
@@ -322,13 +341,15 @@ List<(double, double)> course(String shape) => [
 
 /// The way of least cost over [grid] from [start] to the nearest of [to]:
 /// climbing costs [climbCost] a metre, a step on [others] [alongCost] more,
-/// and a step on [heads], beyond [free] metres of the start, [headCost] more.
+/// and a step on [heads], beyond [free] metres of the start, [headCost] more;
+/// a step onto [barrier] is not taken.
 List<int> wayTo(
   Grid grid,
   int start,
   Set<int> to,
   Set<int> others,
   Set<int> heads,
+  Set<int> barrier,
 ) {
   final cost = Float64List(grid.width * grid.height)
     ..fillRange(0, grid.width * grid.height, double.infinity);
@@ -348,6 +369,7 @@ List<int> wayTo(
       return way.reversed.toList();
     }
     for (final (n, d) in grid.around(i)) {
+      if (barrier.contains(n)) continue;
       final step =
           d +
           climbCost * math.max(0, grid.metres[n] - grid.metres[i]) +
@@ -384,12 +406,12 @@ void main(List<String> args) {
     ).readAsLinesSync())
       line.split('\t')[1]: line.split('\t')[7],
   };
-  final eden = first('Eden@Gen.2.8');
+  final eden = first('3eedaen@Gen.2.8');
   final rivers = {
-    'Gihon@Gen.2.13': course(first('Gihon@Gen.2.13')['shape'] as String),
+    'Gihon@Gen.2.13': course(first('ggiy7won@Gen.2.13')['shape'] as String),
     'Tigris@Gen.2.14': course(openbible['Tigris@Gen.2.14']!),
     'Euphrates@Gen.2.14': course(openbible['Euphrates@Gen.2.14']!),
-    'Pishon@Gen.2.11': course(first('Pishon@Gen.2.11')['shape'] as String),
+    'Pishon@Gen.2.11': course(first('ppiyxwon@Gen.2.11')['shape'] as String),
   };
 
   // The one river: from the peak into the caldera, by the least climbing.
@@ -516,10 +538,13 @@ void main(List<String> args) {
   ], 220);
   final keys = rivers.keys.toList();
   final rasters = {for (final k in keys) k: armenia.raster(rivers[k]!)};
+  // Each head's own cells, and the cells about them.
+  final taken = <int>{};
   final heads = <int>{};
   void keepApart(List<(double, double)> way) {
     for (final i in armenia.raster(way)) {
       heads.add(i);
+      taken.add(i);
       for (final (n, _) in armenia.around(i)) {
         heads.add(n);
       }
@@ -527,6 +552,20 @@ void main(List<String> args) {
   }
 
   keepApart(ways['Gihon@Gen.2.13']!);
+  // No head crosses the one river above the parting: its cells and those
+  // about them are barred, but for the ring about the parting itself, where
+  // the heads go out.
+  final start = armenia.cell(parting.$2, parting.$1);
+  final barrier = <int>{};
+  for (final i in armenia.raster(one)) {
+    barrier.add(i);
+    for (final (n, _) in armenia.around(i)) {
+      barrier.add(n);
+    }
+  }
+  barrier
+    ..remove(start)
+    ..removeAll([for (final (n, _) in armenia.around(start)) n]);
   for (final k in keys.skip(1)) {
     final way = wayTo(
       armenia,
@@ -537,10 +576,36 @@ void main(List<String> args) {
           if (o != k) ...rasters[o]!,
       },
       heads,
+      barrier,
     );
+    // Near the parting a head may run on a head drawn before it. So that
+    // the four part at the one place, the stretch it shares goes straight
+    // from the parting to where it leaves the other, if that line touches
+    // neither the one river nor the others.
+    var leaves = 0;
+    for (var j = 1; j < way.length; j++) {
+      if (taken.contains(way[j]) &&
+          Grid.apart(armenia.lonLat(way[j]), parting) <= free) {
+        leaves = j + 1;
+      }
+    }
+    if (leaves > 1 && leaves < way.length) {
+      final to = armenia.lonLat(way[leaves]);
+      final clear =
+          !crosses(parting, to, one) &&
+          ways.values.every((w) => !crosses(parting, to, w));
+      stderr.writeln(
+        '$k shares ${leaves - 1} cells from the parting: '
+        '${clear ? 'straightened' : 'left, the straight way is not clear'}',
+      );
+      if (clear) way.replaceRange(1, leaves, const []);
+    }
     ways[k] = [parting, for (final i in way.skip(1)) armenia.lonLat(i)];
     heights[k] = [for (final i in way) armenia.metres[i]];
     keepApart(ways[k]!);
+  }
+  for (final k in keys) {
+    if (cross(one, ways[k]!)) stderr.writeln('$k crosses the one river');
   }
   for (var a = 0; a < keys.length; a++) {
     for (var b = a + 1; b < keys.length; b++) {

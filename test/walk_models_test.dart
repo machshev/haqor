@@ -329,6 +329,34 @@ void main() {
       );
     });
 
+    test('no river crosses another', () {
+      double side((double, double) a, (double, double) b, (double, double) c) =>
+          (b.$1 - a.$1) * (c.$2 - a.$2) - (b.$2 - a.$2) * (c.$1 - a.$1);
+      final r = edenModel.land.rivers;
+      final names = r.keys.toList();
+      for (var a = 0; a < names.length; a++) {
+        for (var b = a + 1; b < names.length; b++) {
+          final p = r[names[a]]!, q = r[names[b]]!;
+          for (var i = 0; i + 1 < p.length; i++) {
+            for (var j = 0; j + 1 < q.length; j++) {
+              // Where they meet at the parting.
+              if (i < 2 && j < 2) continue;
+              final crossing =
+                  side(p[i], p[i + 1], q[j]) * side(p[i], p[i + 1], q[j + 1]) <
+                      0 &&
+                  side(q[j], q[j + 1], p[i]) * side(q[j], q[j + 1], p[i + 1]) <
+                      0;
+              expect(
+                crossing,
+                isFalse,
+                reason: '${names[a]} ${names[b]} $i $j',
+              );
+            }
+          }
+        }
+      }
+    });
+
     test('the garden runs 8.8 km down the river to the parting', () {
       final r = edenModel.land.rivers['river']!;
       final total = AragatsLand.along(r, r.length - 1);
