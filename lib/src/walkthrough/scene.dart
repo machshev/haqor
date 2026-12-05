@@ -830,6 +830,7 @@ class RenderOptions {
     this.fogRange = 1100,
     this.fogMost = .65,
     this.landHides = false,
+    this.groundHides = false,
   });
 
   /// Whether the land ([TriFlag.terrain]) hides what lies behind it. The
@@ -837,6 +838,12 @@ class RenderOptions {
   /// through a ridge or a slope before it; with this, a triangle whose
   /// every corner the land hides, or buries, is left out.
   final bool landHides;
+
+  /// Whether the ground ([TriFlag.ground]) hides what lies behind it as the
+  /// land does with [landHides]: for a floor built up above the land, as a
+  /// temple mount's paving, which is drawn before everything built and
+  /// would otherwise show what lies below it beyond its walls.
+  final bool groundHides;
 
   /// A bit for each layer index left out.
   final int hiddenLayers;
@@ -984,7 +991,8 @@ class SceneRenderer {
     final m = mesh, n = m.length;
     final pos = m.positions, nor = m.normals;
     final lamp = options.lamp;
-    final landHides = options.landHides;
+    final landHides = options.landHides || options.groundHides;
+    final hides = TriFlag.terrain | (options.groundHides ? TriFlag.ground : 0);
     if (landHides) _drawLandDepth(w, h, eye, f, r, u, focal, options);
 
     // Camera space and shading, per triangle.
@@ -1039,7 +1047,7 @@ class SceneRenderer {
         if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
       }
       // Wholly behind the land, left out; partly, sorted in among it.
-      final hiddenCorners = landHides && flags & TriFlag.terrain == 0
+      final hiddenCorners = landHides && flags & hides == 0
           ? _cornersBehindLand(o)
           : 0;
       if (hiddenCorners == 3) {
@@ -1335,7 +1343,12 @@ class SceneRenderer {
     final xs = Float64List(3), ys = Float64List(3), zs = Float64List(3);
     final px = Float64List(4), py = Float64List(4), pz = Float64List(4);
     for (var t = 0; t < m.length; t++) {
-      if (m.flags[t] & TriFlag.terrain == 0) continue;
+      final kind = m.flags[t] & TriFlag.terrain != 0
+          ? TriFlag.terrain
+          : m.flags[t] & TriFlag.ground;
+      if (kind == 0) continue;
+      if (kind == TriFlag.terrain && !options.landHides) continue;
+      if (kind == TriFlag.ground && !options.groundHides) continue;
       if (m.flags[t] & TriFlag.overlay != 0) continue;
       if (options.hiddenLayers & (1 << m.layers[t]) != 0) continue;
       final o = t * 9;

@@ -1132,6 +1132,9 @@ class HerodTempleModel extends WalkModel {
       dark: night,
       hideIndoor: hideIndoor,
       backdropLayers: backdrop,
+      // From on the mount, the city below it beyond the walls would show
+      // through the paving.
+      groundHides: onMount(eye) && mask & HerodLayer.ground.bit == 0,
     );
   }
 
@@ -1677,18 +1680,23 @@ void _bethesda(MeshBuilder b) {
   );
 }
 
-void _paving(MeshBuilder b) {
+// The open court within the cloisters; each cloister paves its own floor,
+// so it stands on one when it is seen alone.
+const _cloisterIn = 31.5;
+const _courtW = -_px + _pw + _cloisterIn, _courtE = _px - _pw - _cloisterIn;
+const _courtN = _pzN + _pw + _cloisterIn, _courtS = _row1 - 1.5;
+
+void _paving(MeshBuilder b) =>
+    _floor(b, const V3(_courtW, 0, _courtN), const V3(_courtE, 0, _courtS));
+
+/// The mount's paving from [lo] to [hi], at the court's level.
+void _floor(MeshBuilder b, V3 lo, V3 hi) => b.scoped(() {
   b
     ..ground = true
     ..tex = Tex.paving
     ..color = 0xFFF2ECE0;
-  b.rect(
-    V3.up,
-    const V3(-_px + _pw, 0, _pzN + _pw),
-    const V3(_px - _pw, 0, _pzS - _pw),
-    cell: 22,
-  );
-}
+  b.rect(V3.up, lo, hi, cell: 22);
+});
 
 // --- The sanctuary's levels (local to the house's front) ---------------------
 
@@ -2280,6 +2288,14 @@ void _doubleCloister(
 }
 
 void _cloisters(MeshBuilder b) {
+  // Their floors: the north the whole breadth, the west down to the royal
+  // cloister.
+  _floor(
+    b,
+    const V3(-_px + _pw, 0, _pzN + _pw),
+    const V3(_px - _pw, 0, _courtN),
+  );
+  _floor(b, const V3(-_px + _pw, 0, _courtN), const V3(_courtW, 0, _courtS));
   // North, the whole breadth; its edge leaves the corners to the others.
   _doubleCloister(
     b,
@@ -2299,6 +2315,7 @@ void _cloisters(MeshBuilder b) {
 }
 
 void _eastCloister(MeshBuilder b) {
+  _floor(b, const V3(_courtE, 0, _courtN), const V3(_px - _pw, 0, _courtS));
   _doubleCloister(
     b,
     const V3(_px - _pw, 0, _pzN + _pw + 31.5),
@@ -2326,6 +2343,11 @@ List<V3> royalStoaColumns() {
 }
 
 void _royalStoa(MeshBuilder b) {
+  _floor(
+    b,
+    const V3(-_px + _pw, 0, _courtS),
+    const V3(_px - _pw, 0, _pzS - _pw),
+  );
   for (final p in royalStoaColumns()) {
     _column(b, p, _columnTop, 1.55);
   }

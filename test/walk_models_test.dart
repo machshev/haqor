@@ -177,6 +177,35 @@ void main() {
       expect(columns.map((c) => c.z).toSet(), hasLength(4));
     });
 
+    test('each cloister has its own floor; with the court, the mount once', () {
+      final m = herodModel.mesh;
+      // The area of the floor at the court's level, facing up, per part.
+      double floor(String part) {
+        final p = herodModel.partIndex(part);
+        var area = 0.0;
+        for (var t = 0; t < m.length; t++) {
+          if (m.parts[t] != p || m.flags[t] & TriFlag.ground == 0) continue;
+          final o = t * 9, pos = m.positions;
+          if ([1, 4, 7].any((k) => pos[o + k].abs() > 1e-3)) continue;
+          final ax = pos[o + 3] - pos[o], az = pos[o + 5] - pos[o + 2];
+          final bx = pos[o + 6] - pos[o], bz = pos[o + 8] - pos[o + 2];
+          area += (ax * bz - az * bx).abs() / 2;
+        }
+        return area;
+      }
+
+      for (final part in ['cloisters', 'solomonsPorch', 'royalStoa']) {
+        expect(floor(part), greaterThan(0), reason: part);
+      }
+      final total = [
+        'courtGentiles',
+        'cloisters',
+        'solomonsPorch',
+        'royalStoa',
+      ].map(floor).reduce((a, b) => a + b);
+      expect(total, closeTo(560 * 900, 1));
+    });
+
     test('fourteen steps, five more, then fifteen to the Corinthian gate', () {
       expect(terrace, 14 * .5);
       expect(womenCourt - terrace, 5 * .5);
