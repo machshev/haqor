@@ -259,7 +259,9 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         Tex.vine ||
         Tex.heavens ||
         Tex.coffer ||
-        Tex.inscription:
+        Tex.inscription ||
+        Tex.carvedWood ||
+        Tex.palmStone:
       paintTempleCell(canvas, tex);
     default:
       _banner(canvas, campTribes.firstWhere((t) => t.banner == tex));

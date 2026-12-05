@@ -134,6 +134,10 @@ void paintTempleCell(ui.Canvas c, Tex tex) {
       }
     case Tex.inscription:
       _inscription(c);
+    case Tex.carvedWood:
+      _carvedWood(c);
+    case Tex.palmStone:
+      _palmStone(c);
     default:
       throw ArgumentError('$tex is not a temple cell');
   }
@@ -217,23 +221,29 @@ void _flower(ui.Canvas c, ui.Offset o, double r) {
 }
 
 /// A palm tree (תִּמֹרָה) in relief, its foot at [foot].
-void _palm(ui.Canvas c, ui.Offset foot, double h) {
+void _palm(
+  ui.Canvas c,
+  ui.Offset foot,
+  double h, {
+  ui.Color dark = _goldLo,
+  ui.Color light = _goldHi,
+}) {
   final trunk = ui.Path()
     ..moveTo(foot.dx - 7, foot.dy)
     ..lineTo(foot.dx - 4, foot.dy - h * .7)
     ..lineTo(foot.dx + 4, foot.dy - h * .7)
     ..lineTo(foot.dx + 7, foot.dy)
     ..close();
-  c.drawPath(trunk, _fill(_goldLo));
+  c.drawPath(trunk, _fill(dark));
   for (var y = foot.dy - 8; y > foot.dy - h * .7; y -= 9) {
     c.drawLine(
       ui.Offset(foot.dx - 6, y),
       ui.Offset(foot.dx + 6, y - 3),
-      _line(_goldHi, 2),
+      _line(light, 2),
     );
   }
   final crown = ui.Offset(foot.dx, foot.dy - h * .72);
-  final frond = _line(_goldHi, 6)..strokeCap = ui.StrokeCap.round;
+  final frond = _line(light, 6)..strokeCap = ui.StrokeCap.round;
   for (var i = 0; i < 7; i++) {
     final a = math.pi * (1.05 + i / 6 * .9);
     final tip = crown + ui.Offset(math.cos(a), math.sin(a)) * (h * .3);
@@ -402,4 +412,123 @@ void _inscription(ui.Canvas c) {
     ..layout(const ui.ParagraphConstraints(width: 244));
   c.drawParagraph(paragraph, ui.Offset(6, (256 - paragraph.height) / 2));
   paragraph.dispose();
+}
+
+const _woodHi = ui.Color(0xFFE2BC8A);
+const _woodMid = ui.Color(0xFFB98B58);
+const _woodLo = ui.Color(0xFF6E4A28);
+
+/// A cherub with two faces (Ezekiel 41:18–19): a man's toward the palm on
+/// one side and a young lion's toward the palm on the other, carved in
+/// wood.
+void _twoFacedCherub(ui.Canvas c, ui.Offset at, double s) {
+  c.save();
+  c.translate(at.dx, at.dy);
+  c.scale(s / 100);
+  final edge = _line(_woodLo, 2.5);
+  // Wings spread out and up behind, one to each side.
+  for (final side in [-1.0, 1.0]) {
+    final wing = ui.Path()
+      ..moveTo(side * 8, -6)
+      ..quadraticBezierTo(side * 30, -20, side * 58, -66)
+      ..quadraticBezierTo(side * 50, -40, side * 46, -30)
+      ..quadraticBezierTo(side * 30, -10, side * 14, 18)
+      ..close();
+    c.drawPath(wing, _fill(_woodHi));
+    c.drawPath(wing, edge);
+    for (var k = 1; k < 4; k++) {
+      c.drawLine(
+        ui.Offset(side * (12 + k * 6), -2 - k * 4),
+        ui.Offset(side * (20 + k * 9), -24 - k * 9),
+        _line(_woodLo, 1.5),
+      );
+    }
+  }
+  final body = ui.Path()
+    ..moveTo(-12, -8)
+    ..lineTo(12, -8)
+    ..lineTo(15, 56)
+    ..lineTo(-15, 56)
+    ..close();
+  c.drawPath(body, _fill(const ui.Color(0xFFCFA06B)));
+  c.drawPath(body, edge);
+  // Two faces on one neck: the young lion's looking left, maned; the
+  // man's looking right, bearded.
+  const lion = ui.Offset(-13, -22), man = ui.Offset(13, -22);
+  final mane = ui.Path();
+  for (var k = 0; k < 12; k++) {
+    final a = math.pi * 2 * k / 12;
+    final r = k.isEven ? 19.0 : 14.0;
+    final p = lion + ui.Offset(math.cos(a), math.sin(a)) * r;
+    k == 0 ? mane.moveTo(p.dx, p.dy) : mane.lineTo(p.dx, p.dy);
+  }
+  mane.close();
+  c.drawPath(mane, _fill(const ui.Color(0xFF9A6A36)));
+  c.drawPath(mane, edge);
+  c.drawCircle(lion, 11, _fill(const ui.Color(0xFFDDB27C)));
+  // The muzzle to the left.
+  c.drawOval(
+    ui.Rect.fromCenter(
+      center: lion + const ui.Offset(-8, 4),
+      width: 10,
+      height: 8,
+    ),
+    _fill(const ui.Color(0xFFE8C595)),
+  );
+  c.drawCircle(lion + const ui.Offset(-4, -3), 1.8, _fill(_woodLo));
+  c.drawCircle(lion + const ui.Offset(-12, 3), 1.6, _fill(_woodLo));
+  // The man's head, its face to the right.
+  final head = ui.Path()
+    ..moveTo(man.dx - 8, man.dy - 10)
+    ..quadraticBezierTo(man.dx + 4, man.dy - 16, man.dx + 9, man.dy - 6)
+    ..lineTo(man.dx + 12, man.dy + 1)
+    ..lineTo(man.dx + 9, man.dy + 4)
+    ..quadraticBezierTo(man.dx + 8, man.dy + 16, man.dx, man.dy + 14)
+    ..lineTo(man.dx - 8, man.dy + 6)
+    ..close();
+  c.drawPath(head, _fill(const ui.Color(0xFFE2B886)));
+  c.drawPath(head, edge);
+  final beard = ui.Path()
+    ..moveTo(man.dx - 4, man.dy + 6)
+    ..quadraticBezierTo(man.dx + 6, man.dy + 22, man.dx + 9, man.dy + 4)
+    ..lineTo(man.dx + 2, man.dy + 9)
+    ..close();
+  c.drawPath(beard, _fill(_woodLo));
+  final hair = ui.Path()
+    ..moveTo(man.dx - 8, man.dy - 10)
+    ..quadraticBezierTo(man.dx + 2, man.dy - 17, man.dx + 8, man.dy - 8)
+    ..lineTo(man.dx - 9, man.dy + 4)
+    ..close();
+  c.drawPath(hair, _fill(_woodLo));
+  c.drawCircle(man + const ui.Offset(5, -3), 1.6, _fill(_woodLo));
+  c.restore();
+}
+
+/// The temple's walls and doors: "a palm tree was between a cherub and a
+/// cherub" (Ezekiel 41:18). Half a palm at each edge, so cells side by
+/// side make whole palms between the cherubim.
+void _carvedWood(ui.Canvas c) {
+  c.drawRect(_full, _fill(_woodMid));
+  final grain = _line(const ui.Color(0x22331A08), 2);
+  for (var x = 5.0; x < 256; x += 12) {
+    c.drawLine(ui.Offset(x, 0), ui.Offset(x + 4, 256), grain);
+  }
+  final band = _line(_woodLo, 3);
+  c.drawLine(const ui.Offset(0, 14), const ui.Offset(256, 14), band);
+  c.drawLine(const ui.Offset(0, 242), const ui.Offset(256, 242), band);
+  for (final x in [0.0, 256.0]) {
+    _palm(c, ui.Offset(x, 232), 190, dark: _woodLo, light: _woodHi);
+  }
+  _twoFacedCherub(c, const ui.Offset(128, 150), 150);
+}
+
+/// A gate's post of hewn stone with a palm tree cut on it (Ezekiel 40:16).
+void _palmStone(ui.Canvas c) {
+  _ashlar(c);
+  const shade = ui.Color(0xFF6E5A3A), light = ui.Color(0xFFFFFAEE);
+  c.drawRect(
+    const ui.Rect.fromLTWH(52, 8, 152, 240),
+    _fill(const ui.Color(0x55F4ECDC)),
+  );
+  _palm(c, const ui.Offset(128, 244), 230, dark: shade, light: light);
 }

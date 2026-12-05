@@ -295,3 +295,97 @@ own model lists only those before them.
   booths of branches (8:16), as do the courts.
 - **The old walls** lie in broken stubs and heaps over the western hill
   and low on the eastern slope, and the houses within are few (7:4).
+
+## The temple of Ezekiel's vision
+
+`ezekiel_temple.dart`, from Ezekiel 40–48, in cubits "of a cubit and an
+handbreadth" (40:5): the long cubit, drawn as the same 52.5 cm. The altar
+stands at the middle of the inner court; x runs east and z south from it.
+Nothing is borrowed from Solomon's or Herod's house: what Ezekiel does not
+measure is drawn plainly and its part says so.
+
+What is counted or summed is checked in `test/walk_models_test.dart`:
+
+- the measures fill 500 cubits from wall to wall: gate 50, court 100,
+  gate 50 and half the inner court each way from the altar (40:15, 19,
+  23, 27, 47), and on the west the house 100 and the separate place with
+  the building 100 (41:13);
+- a gate is 50 long (threshold 6, three chambers of 6 with 5 between,
+  threshold 6, porch 8, posts 2; 40:6–9) and 25 broad (13 between
+  chambers of 6; 40:11–13);
+- seven steps to the outer court, eight more to the inner (40:22, 26, 31,
+  34, 37), and the house on its "full reed of six great cubits" (41:8);
+- thirty chambers on the pavement (40:17);
+- eight tables and four of hewn stone (40:39–42);
+- the waters widen at each thousand cubits and run downhill (47:3–5).
+
+Readings chosen where the text leaves room:
+
+- **The wall's five hundred** (42:15–20). The Hebrew of 42:16–19 reads
+  reeds, which would make each side 3,000 cubits; the Greek reads cubits.
+  The wall is drawn 500 cubits square because chapter 40's measures fill
+  exactly that and 45:2 gives the holy place 500 by 500 with fifty cubits
+  of open land round it (drawn as a paler band). Henry Sulley's 1887 model
+  takes the reeds as written and builds a far greater house; that is not
+  drawn. The wall is a reed thick and a reed high above the outer court.
+- **The gates.** Six, three outer and three inner, each opposite its
+  fellow a hundred cubits apart; none on the west. The inner gates are the
+  outer turned end for end, their porches toward the outer court (40:31).
+  Heights are not given: each gate is drawn 20 high with its passage open
+  above between the chambers' roofs (40:13), the little chambers ten high
+  behind a cubit's border, narrow windows as slits. **The posts of sixty
+  cubits** (40:14) are drawn as the height of the posts at each porch, a
+  palm tree cut on each face (40:16); some read the sixty as a sum or amend
+  it. The east outer gate is shut (44:1–2); the inner east gate is open, as
+  on a sabbath (46:1).
+- **The pavement** is fifty broad along the wall, as long as the gates
+  (40:18), with the thirty chambers drawn ten to each side with a gate.
+  **The kitchens** fill the four corners, 40 by 30 (46:21–24).
+- **The inner court** is raised four cubits and edged with a parapet;
+  its wall is not described. It takes in the house and the separate place
+  on its north and south. The chambers of 40:44–46 stand by the north gate
+  facing south and by the east gate facing north, as the Hebrew has it.
+  The eight tables, the hewn tables and the washing chamber (40:38–43) are
+  at the north inner gate.
+- **The altar** (43:13–17): a bottom of a cubit eighteen square with its
+  half-cubit border, the lower settle two cubits up and sixteen square,
+  the greater four more and fourteen square, the hearth four more and
+  twelve square, four horns of a cubit, the stairs on the east.
+- **The house.** The porch's front wall is 5 and its length the Hebrew's
+  11 (the Greek's 12 would make 41:13's hundred; as drawn the house is 99),
+  up the Greek's ten steps over the six-cubit foundation; two pillars by
+  the posts (40:49); thick planks on its face (41:25). The temple 40 × 20
+  and the most holy place 20 × 20, both drawn 30 high (not given), the
+  partition 2 with a door of 6 (41:3). The walls within are wood carved
+  from the floor to above the door with cherubim of two faces, a man's
+  toward the palm on one side and a young lion's toward the palm on the
+  other (41:18–20), with covered windows above. The table before Yahweh,
+  an altar of wood three high and two long (41:22), stands before the most
+  holy place; nothing else is drawn within, and no ark. Each door is two
+  leaves folded back (41:24).
+- **The side chambers** are four broad within a wall of six, under an
+  outer wall of five, three storeys of six, the house wall stepping in a
+  cubit at each storey (41:5–9); doors north and south onto the place
+  left (41:11). The winding stair (41:7) is not drawn.
+- **The holy chambers** (42:1–14) are drawn on each side as a row of a
+  hundred by the separate place and a row of fifty beyond the ten-cubit
+  walk, with the wall of fifty beside it, the upper storeys stepped back
+  for the galleries. **The priests' boiling places** (46:19–20) are walled
+  yards at their west end. **The building** on the west (41:12) is 70 by
+  90 within walls of five, drawn shut, its back on the outer wall.
+- **The land** is a level top falling away on every side, "a very high
+  mountain" (40:2); the city, the oblation and the tribes' portions (45;
+  48) are not drawn.
+- **The waters** (47:1–12) trickle from under the threshold on the south
+  side, pass south of the altar, under the inner court's parapet and down,
+  across the outer court, and out under the wall south of the shut gate.
+  Outside they run down a valley east, widening (as a stand-in for the
+  depths) at each thousand cubits from the gate, where stones mark the
+  measure: ankles, knees, loins, waters to swim in. Fruit trees line both
+  banks (47:7, 12).
+- **The glory** (43:1–5) is its own layer, hidden except at its station:
+  light over the house and along the way from the east.
+
+Layers: `EzekielLayer`. Inside the temple or the most holy place,
+everything outside is lifted; from the porch the temple shows through its
+door. Budget about 55k triangles, most of them the land and the trees.

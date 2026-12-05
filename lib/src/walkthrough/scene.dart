@@ -95,6 +95,11 @@ enum Tex {
   heavens,
   coffer,
   inscription,
+
+  // Ezekiel's house: carved wood of two-faced cherubim and palms, and
+  // the palm trees on the gates' posts.
+  carvedWood,
+  palmStone,
 }
 
 const atlasCell = 256;

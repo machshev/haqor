@@ -8,6 +8,7 @@ import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/aragats.dart';
 import 'package:haqor/src/walkthrough/eden.dart';
+import 'package:haqor/src/walkthrough/ezekiel_temple.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/hezekiah_city.dart';
 import 'package:haqor/src/walkthrough/nehemiah_city.dart';
@@ -387,6 +388,67 @@ void main() {
       final l = arkLocal(altar);
       expect(l.x.abs() > arkLength / 2 || l.z.abs() > arkBreadth / 2, isTrue);
       expect(math.sqrt(altar.x * altar.x + altar.z * altar.z), lessThan(300));
+    });
+  });
+  group("the temple of Ezekiel's vision", () {
+    test('five hundred cubits from wall to wall, by the measures', () {
+      // Gate 50, court 100, gate 50, then half the inner court (40:15,
+      // 19, 23, 27, 47), each way from the altar.
+      expect(Ezk.gateLength + 100 + Ezk.gateLength + 50, 250);
+      // West: half the court, the house 100 and the separate place with
+      // the building 100 (41:13), the Hebrew's house a cubit short.
+      final house = Ezk.houseLengths.fold(0.0, (a, b) => a + b);
+      expect(house, 99);
+      expect(50 + house + 1 + 100, 250);
+    });
+
+    test('a gate: fifty long, twenty-five broad', () {
+      // Threshold 6, three chambers of 6 with 5 between, threshold 6,
+      // porch 8, posts 2 (40:6–9); 13 between chambers of 6 (40:11–13).
+      expect(6 + 3 * 6 + 2 * 5 + 6 + 8 + 2, Ezk.gateLength);
+      expect(13 + 2 * 6, Ezk.gateBreadth);
+    });
+
+    test('seven steps to the outer court, eight to the inner', () {
+      expect(Ezk.outer, 7 * .5);
+      expect(Ezk.inner - Ezk.outer, 8 * .5);
+      expect(Ezk.house - Ezk.inner, 6, reason: 'a full reed, 41:8');
+    });
+
+    test('thirty chambers on the pavement', () {
+      final rooms = pavementChambers();
+      expect(rooms, hasLength(30));
+      for (final (a, c) in rooms) {
+        // On the pavement: within fifty of the wall's inside.
+        final out = [a.x.abs(), a.z.abs(), c.x.abs(), c.z.abs()];
+        expect(out.reduce(math.max), inInclusiveRange(194, 244));
+      }
+    });
+
+    test('eight tables and four of hewn stone', () {
+      final tables = offeringTables();
+      expect(tables.where((t) => !t.$2), hasLength(8));
+      expect(tables.where((t) => t.$2), hasLength(4));
+    });
+
+    test('the waters deepen at each thousand cubits', () {
+      final widths = [
+        for (var k = 1; k <= 4; k++) riverWidth(250.0 + 1000 * k),
+      ];
+      for (var k = 0; k + 1 < widths.length; k++) {
+        expect(widths[k + 1], greaterThan(widths[k]));
+      }
+      // And run downhill, east.
+      expect(riverLevel(4250), lessThan(riverLevel(1250)));
+      expect(riverLevel(1250), lessThan(0));
+    });
+
+    test('the eye walks the courts at their levels', () {
+      expect(ezekielModel.floorAt(150, 150), Ezk.outer);
+      expect(ezekielModel.floorAt(20, -20), Ezk.inner);
+      expect(ezekielModel.floorAt(-100, 0), Ezk.house);
+      expect(ezekielModel.floorAt(0, -75), Ezk.inner);
+      expect(ezekielModel.floorAt(600, 600), lessThan(0));
     });
   });
 }
