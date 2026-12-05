@@ -18,6 +18,7 @@
 import 'dart:math' as math;
 
 import 'ezekiel_land.dart';
+import 'fire.dart';
 import 'ezekiel_land_data.dart';
 import 'scene.dart';
 import 'temple_common.dart';
@@ -2066,27 +2067,15 @@ void _altar(MeshBuilder b) {
   // The stairs, looking toward the east (43:17): up to the greater settle.
   stairs(b, const V3(21, _i, 0), const V3(-1, 0, 0), 5, 14, piece: 6);
   // Fire on the hearth.
-  b.scoped(() {
-    b
-      ..emissive = true
-      ..tex = Tex.solid;
-    final rnd = math.Random(43);
-    for (var k = 0; k < 14; k++) {
-      final at = V3(
-        (rnd.nextDouble() - .5) * 8,
-        _i + 11,
-        (rnd.nextDouble() - .5) * 8,
-      );
-      b.color = k.isEven ? 0xEEFF9A2E : 0xEEFFD45A;
-      b.cylinder(
-        at,
-        at + V3(0, 1.5 + rnd.nextDouble() * 2, 0),
-        .6 + rnd.nextDouble() * .5,
-        r2: 0,
-        segments: 5,
-      );
-    }
-  });
+  hearthFire(
+    b,
+    const V3(0, _i + 11, 0),
+    halfX: 4.8,
+    halfZ: 4.8,
+    size: 2,
+    count: 12,
+    seed: 43,
+  );
 }
 
 void _tables(MeshBuilder b) {

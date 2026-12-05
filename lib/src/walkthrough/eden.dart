@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'aragats.dart';
 import 'cherub.dart';
+import 'fire.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 

@@ -12,6 +12,7 @@
 import 'dart:math' as math;
 
 import 'cherub.dart';
+import 'fire.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
@@ -1329,23 +1330,15 @@ void _altar(MeshBuilder b) {
     }
   }
   // The fire on it.
-  b.scoped(() {
-    b
-      ..emissive = true
-      ..color = TempleColor.ember;
-    final rnd = math.Random(5);
-    for (var i = 0; i < 14; i++) {
-      final at =
-          c + V3(rnd.nextDouble() * 12 - 6, 10, rnd.nextDouble() * 12 - 6);
-      b.cylinder(
-        at,
-        at + V3(0, .9 + rnd.nextDouble(), 0),
-        .7,
-        r2: 0,
-        segments: 5,
-      );
-    }
-  });
+  hearthFire(
+    b,
+    c + const V3(0, 10, 0),
+    halfX: 8.5,
+    halfZ: 8.5,
+    size: 2.4,
+    count: 16,
+    seed: 5,
+  );
   // Steps up on the east (Ezekiel 43:17).
   stairs(
     b,

@@ -14,6 +14,7 @@
 import 'dart:math' as math;
 
 import 'jerusalem.dart';
+import 'fire.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
 import 'temple_common.dart';
@@ -2943,27 +2944,15 @@ void _altar(MeshBuilder b) {
     normal: const V3(1, 0, 0),
   );
   // The fire.
-  b.scoped(() {
-    b
-      ..emissive = true
-      ..tex = Tex.solid
-      ..color = TempleColor.ember;
-    final rnd = math.Random(9);
-    for (var i = 0; i < 18; i++) {
-      final at = V3(
-        47 + rnd.nextDouble() * 24 - 12,
-        top,
-        rnd.nextDouble() * 24 - 12,
-      );
-      b.cylinder(
-        at,
-        at + V3(0, 1 + rnd.nextDouble() * 1.4, 0),
-        .9,
-        r2: 0,
-        segments: 5,
-      );
-    }
-  });
+  hearthFire(
+    b,
+    const V3(47, top, 0),
+    halfX: 12,
+    halfZ: 12,
+    size: 3,
+    count: 18,
+    seed: 9,
+  );
   // The low wall before it, a cubit high (War 5.5.6).
   b.color = _white;
   for (final (z0, z1) in const [(-_half, -4.0), (4.0, _half)]) {

@@ -1,15 +1,16 @@
 // The mishkan (tabernacle) and its court, built from the measures of Exodus
-// 25–27 and 35–40, in cubits, with each part's Hebrew name, the verses that
+// 25â27 and 35â40, in cubits, with each part's Hebrew name, the verses that
 // give it and what the text leaves open. See doc/tabernacle.md for the
 // readings chosen.
 //
-// Layout, x east, z south: the court runs x −50…50, z −25…25, its gate on
-// the east. The tent's inside runs x −30…0 and z −5…5; the veil stands at
-// x = −20, so the most holy place is the cube x −30…−20.
+// Layout, x east, z south: the court runs x â50â¦50, z â25â¦25, its gate on
+// the east. The tent's inside runs x â30â¦0 and z â5â¦5; the veil stands at
+// x = â20, so the most holy place is the cube x â30â¦â20.
 
 import 'dart:math' as math;
 
 import 'camp.dart';
+import 'fire.dart';
 import 'cherub.dart';
 import 'scene.dart';
 import 'temple_common.dart';
@@ -23,13 +24,13 @@ enum TabernacleLayer implements WalkLayer {
   ground('Ground'),
   court('Court hangings'),
   tachash('Tachash skins'),
-  ramSkins('Rams’ skins'),
-  goatHair('Goats’ hair tent'),
+  ramSkins('Ramsâ skins'),
+  goatHair('Goatsâ hair tent'),
   linen('Linen curtains'),
   structure('Frames, pillars, screens'),
   furniture('Furniture'),
 
-  /// The tribes and the Levites round about (Numbers 2–3).
+  /// The tribes and the Levites round about (Numbers 2â3).
   camp('The camp of Israel'),
 
   /// The goats' hair over the roof, apart from its sides, so the skins can
@@ -60,12 +61,12 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'court',
     name: 'The court',
-    hebrew: 'חֲצַר הַמִּשְׁכָּן',
+    hebrew: '×Ö²×¦Ö·×¨ ×Ö·×Ö´Ö¼×©Ö°××Ö¸Ö¼×',
     transliteration: 'chatsar hammishkan',
     text:
         'A hundred cubits long on the south and on the north, fifty broad on '
         'the west and on the east, its hangings of fine twined linen, five '
-        'cubits high (Exodus 27:9–18). The whole is made "according to the '
+        'cubits high (Exodus 27:9â18). The whole is made "according to the '
         'pattern" shown to Moses in the mount (25:9, 40).',
     passages: [ScripturePassage(1, 27, 9, 19), ScripturePassage(1, 38, 9, 20)],
     notStated:
@@ -76,27 +77,27 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'courtPillars',
     name: 'Pillars of the court',
-    hebrew: 'עַמֻּדֵי הֶחָצֵר',
+    hebrew: '×¢Ö·×Ö»Ö¼×Öµ× ×Ö¶×Ö¸×¦Öµ×¨',
     transliteration: 'ammudei hechatser',
     text:
         'Twenty pillars on the south, twenty on the north, ten on the west, '
-        'and on the east three, four and three: sixty in all (27:10–16). '
+        'and on the east three, four and three: sixty in all (27:10â16). '
         'Their sockets bronze, their hooks and fillets silver, their capitals '
         'overlaid with silver (38:17).',
     passages: [ScripturePassage(1, 27, 10, 17), ScripturePassage(1, 38, 17)],
     notStated:
         'Their thickness; and whether "bronze" in 27:10 covers the pillars or '
-        'only their sockets (drawn as wood). The fillets (חֲשֻׁקִים) are drawn '
-        'as rods joining the pillars’ tops.',
+        'only their sockets (drawn as wood). The fillets (×Ö²×©Ö»××§Ö´××) are drawn '
+        'as rods joining the pillarsâ tops.',
   ),
   WalkPart(
     id: 'gate',
     name: 'The gate of the court',
-    hebrew: 'מָסַךְ שַׁעַר הֶחָצֵר',
-    transliteration: 'masakh shaʿar hechatser',
+    hebrew: '×Ö¸×¡Ö·×Ö° ×©Ö·××¢Ö·×¨ ×Ö¶×Ö¸×¦Öµ×¨',
+    transliteration: 'masakh shaÊ¿ar hechatser',
     text:
         'A screen of twenty cubits, blue, purple, scarlet and fine twined '
-        'linen, the embroiderer’s work, on four pillars (27:16), five '
+        'linen, the embroidererâs work, on four pillars (27:16), five '
         'cubits high, answering to the hangings (38:18). The way in is from '
         'the east (27:13).',
     passages: [
@@ -107,7 +108,7 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'pins',
     name: 'Pins and cords',
-    hebrew: 'יְתֵדֹת וּמֵיתָרִים',
+    hebrew: '×Ö°×ªÖµ×Ö¹×ª ×Ö¼×Öµ××ªÖ¸×¨Ö´××',
     transliteration: 'yetedot umeitarim',
     text:
         'All the pins of the mishkan and of the court are bronze (27:19; '
@@ -122,14 +123,14 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'altar',
     name: 'The altar of burnt offering',
-    hebrew: 'מִזְבַּח הָעֹלָה',
-    transliteration: 'mizbach haʿolah',
+    hebrew: '×Ö´×Ö°×Ö·Ö¼× ×Ö¸×¢Ö¹×Ö¸×',
+    transliteration: 'mizbach haÊ¿olah',
     text:
         'Five cubits long, five broad, foursquare, three high; acacia '
         'overlaid with bronze, a horn on each corner of one piece with it '
-        '(27:1–2). Hollow, of boards (27:8). Its grating, a network of '
+        '(27:1â2). Hollow, of boards (27:8). Its grating, a network of '
         'bronze, under the ledge, reaching halfway up the altar, with a ring '
-        'at each corner for the poles (27:4–7). Set before the door of the '
+        'at each corner for the poles (27:4â7). Set before the door of the '
         'tent (40:6, 29).',
     passages: [ScripturePassage(1, 27, 1, 8), ScripturePassage(1, 38, 1, 7)],
     // Covered for the march.
@@ -137,12 +138,12 @@ const _sanctuaryParts = <WalkPart>[
     notStated:
         'Its distance from the door and the size of the horns. The grating '
         'is drawn on the outside, since the poles go through its rings '
-        '(27:7; 38:5–7).',
+        '(27:7; 38:5â7).',
   ),
   WalkPart(
     id: 'altarVessels',
     name: 'Vessels of the altar',
-    hebrew: 'כְּלֵי הַמִּזְבֵּחַ',
+    hebrew: '×Ö°Ö¼×Öµ× ×Ö·×Ö´Ö¼×Ö°×ÖµÖ¼×Ö·',
     transliteration: 'kelei hammizbeach',
     text:
         'Its pots to take away the ashes, its shovels, basins, forks and '
@@ -153,15 +154,15 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'laver',
     name: 'The laver and its base',
-    hebrew: 'כִּיּוֹר וְכַנּוֹ',
+    hebrew: '×Ö´Ö¼×Ö¼×Ö¹×¨ ×Ö°×Ö·× Ö¼×Ö¹',
     transliteration: 'kiyyor vekhanno',
     text:
         'Of bronze, made from the mirrors of the women who served at the '
         'door of the tent of meeting (38:8). Set between the tent and the '
         'altar, with water, for Aaron and his sons to wash their hands and '
-        'feet when they go in or come near to the altar (30:17–21; '
-        '40:30–32). They wash "from it" (מִמֶּנּוּ, 30:19; 40:31), not in '
-        'it: the water is drawn out over hands and feet. The base (כֵּן) is '
+        'feet when they go in or come near to the altar (30:17â21; '
+        '40:30â32). They wash "from it" (×Ö´×Ö¶Ö¼× Ö¼×Ö¼, 30:19; 40:31), not in '
+        'it: the water is drawn out over hands and feet. The base (×ÖµÖ¼×) is '
         'a thing of its own, anointed and sanctified with the laver (30:28; '
         '40:11).',
     passages: [
@@ -178,12 +179,12 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'door',
     name: 'The screen of the door',
-    hebrew: 'מָסָךְ לְפֶתַח הָאֹהֶל',
-    transliteration: 'masakh lefetach haʾohel',
+    hebrew: '×Ö¸×¡Ö¸×Ö° ×Ö°×¤Ö¶×ªÖ·× ×Ö¸×Ö¹×Ö¶×',
+    transliteration: 'masakh lefetach haÊ¾ohel',
     text:
-        'Blue, purple, scarlet and fine twined linen, the embroiderer’s '
+        'Blue, purple, scarlet and fine twined linen, the embroidererâs '
         'work, on five pillars of acacia overlaid with gold, gold hooks, five '
-        'sockets of bronze (26:36–37); their capitals and fillets gold '
+        'sockets of bronze (26:36â37); their capitals and fillets gold '
         '(36:38).',
     passages: [
       ScripturePassage(1, 26, 36, 37),
@@ -193,36 +194,36 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'frames',
     name: 'The frames',
-    hebrew: 'קְרָשִׁים',
+    hebrew: '×§Ö°×¨Ö¸×©Ö´×××',
     transliteration: 'qerashim',
     text:
         'Of acacia, standing up, each ten cubits long and a cubit and a half '
-        'broad, with two hands (יָדוֹת) joined one to another (26:15–17). '
+        'broad, with two hands (×Ö¸××Ö¹×ª) joined one to another (26:15â17). '
         'Twenty on the south, twenty on the north, six on the west and two '
-        'for the corners behind (26:18–25), overlaid with gold (26:29).',
+        'for the corners behind (26:18â25), overlaid with gold (26:29).',
     passages: [
       ScripturePassage(1, 26, 15, 30),
       ScripturePassage(1, 36, 20, 34),
     ],
     notStated:
         'Their thickness is not given. Drawn as open frames, two uprights '
-        'joined like the rungs of a ladder (מְשֻׁלָּבֹת, 26:17), so the linen’s '
+        'joined like the rungs of a ladder (×Ö°×©Ö»××Ö¸Ö¼×Ö¹×ª, 26:17), so the linenâs '
         'cherubim show through from within, and so the 28-cubit linen falls '
         'to a cubit from the ground (26:13). Solid boards even a quarter '
-        'cubit thick would be some 20 tonnes for the 48, besides 3½ tonnes '
-        'of silver sockets, for Merari’s four wagons (Numbers 7:8). The '
-        'number of rungs, and the corner frames’ form (26:24), are not '
+        'cubit thick would be some 20 tonnes for the 48, besides 3Â½ tonnes '
+        'of silver sockets, for Merariâs four wagons (Numbers 7:8). The '
+        'number of rungs, and the corner framesâ form (26:24), are not '
         'clear.',
     seeAlso: [ScripturePassage(ScripturePassage.numbers, 7, 8)],
   ),
   WalkPart(
     id: 'sockets',
     name: 'The sockets',
-    hebrew: 'אֲדָנִים',
-    transliteration: 'ʾadanim',
+    hebrew: '×Ö²×Ö¸× Ö´××',
+    transliteration: 'Ê¾adanim',
     text:
         'Two sockets of silver under each frame, one for each of its hands '
-        '(26:19–25). With the four under the veil’s pillars they are a '
+        '(26:19â25). With the four under the veilâs pillars they are a '
         'hundred, a talent to a socket (38:27).',
     passages: [
       ScripturePassage(1, 26, 19, 25),
@@ -230,55 +231,55 @@ const _sanctuaryParts = <WalkPart>[
     ],
     notStated:
         'Their shape. Each is drawn as a block the size of a talent of silver '
-        '(3,000 shekels, 38:25–26), taking a shekel at about 11.4 g, which '
+        '(3,000 shekels, 38:25â26), taking a shekel at about 11.4 g, which '
         'the text does not give.',
   ),
   WalkPart(
     id: 'bars',
     name: 'The bars',
-    hebrew: 'בְּרִיחִם',
+    hebrew: '×Ö°Ö¼×¨Ö´××Ö´×',
     transliteration: 'berichim',
     text:
         'Five bars of acacia for the frames of each side and of the west, '
         'overlaid with gold, in gold rings; the middle bar passes through the '
-        'midst of the frames from end to end (26:26–29).',
+        'midst of the frames from end to end (26:26â29).',
     passages: [
       ScripturePassage(1, 26, 26, 29),
       ScripturePassage(1, 36, 31, 34),
     ],
     notStated:
-        'The other bars’ lengths and heights: drawn two above and two '
+        'The other barsâ lengths and heights: drawn two above and two '
         'below, each half the wall.',
   ),
   WalkPart(
     id: 'linen',
     name: 'The curtains of the mishkan',
-    hebrew: 'יְרִיעֹת הַמִּשְׁכָּן',
-    transliteration: 'yeriʿot hammishkan',
+    hebrew: '×Ö°×¨Ö´××¢Ö¹×ª ×Ö·×Ö´Ö¼×©Ö°××Ö¸Ö¼×',
+    transliteration: 'yeriÊ¿ot hammishkan',
     text:
         'Ten curtains of fine twined linen, blue, purple and scarlet, with '
         'cherubim of skilled work, each 28 cubits long and 4 broad; five '
         'joined to one another and five to one another, coupled by fifty '
         'loops of blue and fifty clasps of gold, "and it shall be one '
-        'mishkan" (26:1–6).',
+        'mishkan" (26:1â6).',
     passages: [ScripturePassage(1, 26, 1, 6), ScripturePassage(1, 36, 8, 13)],
     notStated:
         'Laid over the frames: the 28 cubits fall nine down each side, the '
-        'forty cubits’ length ten down the back, and the clasps come 20 '
+        'forty cubitsâ length ten down the back, and the clasps come 20 '
         'cubits in, where the veil hangs under them (26:33).',
   ),
   WalkPart(
     id: 'goatHair',
-    name: 'The tent of goats’ hair',
-    hebrew: 'יְרִיעֹת עִזִּים',
-    transliteration: 'yeriʿot ʿizzim',
+    name: 'The tent of goatsâ hair',
+    hebrew: '×Ö°×¨Ö´××¢Ö¹×ª ×¢Ö´×Ö´Ö¼××',
+    transliteration: 'yeriÊ¿ot Ê¿izzim',
     text:
-        'Eleven curtains of goats’ hair, a tent over the mishkan, each 30 '
+        'Eleven curtains of goatsâ hair, a tent over the mishkan, each 30 '
         'cubits by 4, five joined and six joined, the sixth doubled in the '
-        'forefront of the tent (26:7–9); fifty clasps of bronze couple the '
+        'forefront of the tent (26:7â9); fifty clasps of bronze couple the '
         'tent into one (26:11). The half curtain that remains hangs over the '
         'back, and the cubit on each side, which is over in its length, '
-        'hangs over the sides to cover it (26:12–13).',
+        'hangs over the sides to cover it (26:12â13).',
     passages: [ScripturePassage(1, 26, 7, 13), ScripturePassage(1, 36, 14, 18)],
     notStated:
         'Folding two cubits down over the front, it reaches twenty cubits in '
@@ -287,9 +288,9 @@ const _sanctuaryParts = <WalkPart>[
   ),
   WalkPart(
     id: 'ramSkins',
-    name: 'Rams’ skins dyed red',
-    hebrew: 'עֹרֹת אֵילִם מְאָדָּמִים',
-    transliteration: 'ʿorot ʾeilim meʾoddamim',
+    name: 'Ramsâ skins dyed red',
+    hebrew: '×¢Ö¹×¨Ö¹×ª ×Öµ××Ö´× ×Ö°×Ö¸×Ö¸Ö¼×Ö´××',
+    transliteration: 'Ê¿orot Ê¾eilim meÊ¾oddamim',
     text: 'A covering for the tent (26:14; 36:19).',
     passages: [ScripturePassage(1, 26, 14), ScripturePassage(1, 36, 19)],
     notStated: 'Its size is not given: drawn over the roof.',
@@ -297,10 +298,10 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'tachash',
     name: 'Tachash skins',
-    hebrew: 'עֹרֹת תְּחָשִׁים',
-    transliteration: 'ʿorot techashim',
+    hebrew: '×¢Ö¹×¨Ö¹×ª ×ªÖ°Ö¼×Ö¸×©Ö´×××',
+    transliteration: 'Ê¿orot techashim',
     text:
-        'A covering above the rams’ skins (26:14), put "above upon it" '
+        'A covering above the ramsâ skins (26:14), put "above upon it" '
         'when the tent was raised (40:19).',
     passages: [ScripturePassage(1, 26, 14), ScripturePassage(1, 40, 19)],
     notStated:
@@ -310,14 +311,14 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'table',
     name: 'The table',
-    hebrew: 'שֻׁלְחָן',
+    hebrew: '×©Ö»××Ö°×Ö¸×',
     transliteration: 'shulchan',
     text:
         'Acacia, two cubits long, a cubit broad, a cubit and a half high, '
         'overlaid with pure gold, a gold crown round about; a border of a '
         'handbreadth round about with a gold crown; four gold rings at the '
         'four corners on its four feet, close by the border, for the poles '
-        '(25:23–28). On the north side of the tent, outside the veil (26:35; '
+        '(25:23â28). On the north side of the tent, outside the veil (26:35; '
         '40:22).',
     passages: [
       ScripturePassage(1, 25, 23, 29),
@@ -331,31 +332,31 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'showbread',
     name: 'The bread of the presence',
-    hebrew: 'לֶחֶם פָּנִים',
+    hebrew: '×Ö¶×Ö¶× ×¤Ö¸Ö¼× Ö´××',
     transliteration: 'lechem panim',
     text:
         'On the table before me always (25:30): twelve cakes in two rows, '
         'six to a row, pure frankincense on each row, set in order every '
-        'sabbath (Leviticus 24:5–9). With its dishes, pans, jars and bowls of '
+        'sabbath (Leviticus 24:5â9). With its dishes, pans, jars and bowls of '
         'pure gold (25:29).',
     passages: [
       ScripturePassage(1, 25, 29, 30),
       ScripturePassage(ScripturePassage.leviticus, 24, 5, 9),
     ],
-    notStated: 'The cakes’ size and the vessels’ shapes.',
+    notStated: 'The cakesâ size and the vesselsâ shapes.',
   ),
   WalkPart(
     id: 'lampstand',
     name: 'The lampstand',
-    hebrew: 'מְנֹרָה',
+    hebrew: '×Ö°× Ö¹×¨Ö¸×',
     transliteration: 'menorah',
     text:
         'Pure gold, beaten work: its base and shaft, its cups, knops and '
         'flowers of one piece with it; six branches out of its sides, three '
         'cups made like almond blossoms with a knop and a flower on each '
         'branch, four on the shaft, and a knop under each pair of branches; '
-        'seven lamps to give light before it (25:31–37). A talent of pure '
-        'gold, with its tongs and snuff dishes (25:38–39). On the south side, '
+        'seven lamps to give light before it (25:31â37). A talent of pure '
+        'gold, with its tongs and snuff dishes (25:38â39). On the south side, '
         'over against the table (26:35; 40:24).',
     passages: [
       ScripturePassage(1, 25, 31, 40),
@@ -373,13 +374,13 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'incenseAltar',
     name: 'The altar of incense',
-    hebrew: 'מִזְבַּח מִקְטַר קְטֹרֶת',
+    hebrew: '×Ö´×Ö°×Ö·Ö¼× ×Ö´×§Ö°×Ö·×¨ ×§Ö°×Ö¹×¨Ö¶×ª',
     transliteration: 'mizbach miqtar qetoret',
     text:
         'Acacia, a cubit long and a cubit broad, foursquare, two cubits high, '
         'its horns of one piece with it, overlaid with pure gold, top, sides '
         'and horns, with a gold crown; two gold rings under the crown on two '
-        'sides for the poles (30:1–5). Before the veil that is by the ark, '
+        'sides for the poles (30:1â5). Before the veil that is by the ark, '
         'before the kapporet (30:6; 40:26).',
     passages: [ScripturePassage(1, 30, 1, 10), ScripturePassage(1, 37, 25, 28)],
     seeAlso: [ScripturePassage(ScripturePassage.numbers, 4, 11)],
@@ -387,13 +388,13 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'veil',
     name: 'The veil',
-    hebrew: 'פָּרֹכֶת',
+    hebrew: '×¤Ö¸Ö¼×¨Ö¹×Ö¶×ª',
     transliteration: 'parokhet',
     text:
         'Blue, purple, scarlet and fine twined linen, with cherubim of '
         'skilled work, hung on four pillars of acacia overlaid with gold, '
         'their hooks gold, on four sockets of silver; hung under the clasps, '
-        'it divides the holy place from the most holy (26:31–33).',
+        'it divides the holy place from the most holy (26:31â33).',
     passages: [
       ScripturePassage(1, 26, 31, 33),
       ScripturePassage(1, 36, 35, 36),
@@ -406,17 +407,17 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'ark',
     name: 'The ark of the testimony',
-    hebrew: 'אֲרוֹן הָעֵדֻת',
-    transliteration: 'ʾaron haʿedut',
+    hebrew: '×Ö²×¨×Ö¹× ×Ö¸×¢Öµ×Ö»×ª',
+    transliteration: 'Ê¾aron haÊ¿edut',
     text:
         'Acacia, two cubits and a half long, a cubit and a half broad and '
         'high, overlaid with pure gold within and without, a gold crown round '
         'about; four gold rings in its four feet, two on each side, and poles '
-        'of acacia overlaid with gold that are not taken from it (25:10–15). '
+        'of acacia overlaid with gold that are not taken from it (25:10â15). '
         'The testimony is put in it (25:16, 21).',
     passages: [ScripturePassage(1, 25, 10, 16), ScripturePassage(1, 37, 1, 5)],
     notStated:
-        'The poles’ direction: drawn east to west, their ends seen from '
+        'The polesâ direction: drawn east to west, their ends seen from '
         'the holy place (1 Kings 8:8).',
     seeAlso: [
       ScripturePassage(ScripturePassage.numbers, 4, 5, 6),
@@ -426,7 +427,7 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'kapporet',
     name: 'The kapporet (covering)',
-    hebrew: 'כַּפֹּרֶת',
+    hebrew: '×Ö·Ö¼×¤Ö¹Ö¼×¨Ö¶×ª',
     transliteration: 'kapporet',
     text:
         'Pure gold, two cubits and a half long and a cubit and a half broad, '
@@ -443,12 +444,12 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'cherubim',
     name: 'The cherubim',
-    hebrew: 'כְּרֻבִים',
+    hebrew: '×Ö°Ö¼×¨Ö»×Ö´××',
     transliteration: 'kerubim',
     text:
         'Two cherubim of beaten gold, of one piece with the kapporet at its '
         'two ends, their wings spread out on high covering it, their faces '
-        'one to another, toward the kapporet (25:18–20).',
+        'one to another, toward the kapporet (25:18â20).',
     passages: [ScripturePassage(1, 25, 18, 20), ScripturePassage(1, 37, 7, 9)],
     seeAlso: [
       ScripturePassage(ScripturePassage.ezekiel, 1, 10),
@@ -458,20 +459,20 @@ const _sanctuaryParts = <WalkPart>[
         'Exodus gives no form or height: drawn as kneeling winged figures, '
         'each with a head of four faces as Ezekiel saw the cherubim, of a '
         'man, a lion on the right, an ox on the left and an eagle (Ezekiel '
-        '1:10; 10:20), the man’s face toward the other and the kapporet.',
+        '1:10; 10:20), the manâs face toward the other and the kapporet.',
   ),
   WalkPart(
     id: 'cloud',
     name: 'The cloud',
-    hebrew: 'הֶעָנָן',
-    transliteration: 'heʿanan',
+    hebrew: '×Ö¶×¢Ö¸× Ö¸×',
+    transliteration: 'heÊ¿anan',
     text:
         'The cloud covered the tent of meeting, and the glory of Yahweh '
-        'filled the mishkan, so that Moses could not enter (40:34–35). When '
+        'filled the mishkan, so that Moses could not enter (40:34â35). When '
         'the cloud was taken up from over the mishkan, Israel went onward in '
         'all their journeys; if it was not taken up, they did not journey '
-        '(40:36–37). On the day the mishkan was raised the cloud covered it, '
-        'and so it was always: the cloud covered it by day (Numbers 9:15–16).',
+        '(40:36â37). On the day the mishkan was raised the cloud covered it, '
+        'and so it was always: the cloud covered it by day (Numbers 9:15â16).',
     passages: [
       ScripturePassage(1, 40, 34, 38),
       ScripturePassage(ScripturePassage.numbers, 9, 15, 23),
@@ -489,13 +490,13 @@ const _sanctuaryParts = <WalkPart>[
   WalkPart(
     id: 'fire',
     name: 'The appearance of fire',
-    hebrew: 'כְּמַרְאֵה אֵשׁ',
-    transliteration: 'kemarʾeh ʾesh',
+    hebrew: '×Ö°Ö¼×Ö·×¨Ö°×Öµ× ×Öµ×©×',
+    transliteration: 'kemarÊ¾eh Ê¾esh',
     text:
         'The cloud of Yahweh was upon the mishkan by day, and fire was in it '
         'by night, in the sight of all the house of Israel, throughout all '
         'their journeys (40:38). At evening it was upon the mishkan as the '
-        'appearance of fire, until the morning (Numbers 9:15–16).',
+        'appearance of fire, until the morning (Numbers 9:15â16).',
     passages: [
       ScripturePassage(1, 40, 38),
       ScripturePassage(ScripturePassage.numbers, 9, 15, 16),
@@ -550,7 +551,7 @@ const tabernacleStations = <WalkStation>[
     target: _coveringsTarget,
   ),
   WalkStation(
-    title: 'The tent of goats’ hair',
+    title: 'The tent of goatsâ hair',
     parts: ['goatHair'],
     eye: _coveringsEye,
     target: _coveringsTarget,
@@ -639,7 +640,7 @@ const tabernacleStations = <WalkStation>[
     target: V3(0, 0, 0),
     intro:
         '"Every man of the children of Israel shall pitch by his own '
-        'standard … round about the tent of meeting" (Numbers 2:2). One tent '
+        'standard â¦ round about the tent of meeting" (Numbers 2:2). One tent '
         'is drawn for every 500 men numbered.',
   ),
   WalkStation(
@@ -658,7 +659,7 @@ const tabernacleStations = <WalkStation>[
     target: V3(0, 0, 0),
     intro:
         '"Yahweh bless you, and keep you: Yahweh make his face shine upon '
-        'you" (Numbers 6:24–25). The faces of the living creatures, drawn '
+        'you" (Numbers 6:24â25). The faces of the living creatures, drawn '
         'between the Levites and the tribes, look out on every camp.',
   ),
   WalkStation(
@@ -687,7 +688,7 @@ const tabernacleStations = <WalkStation>[
   ),
 ];
 
-/// Where the lampstand’s flames are, for lighting the inside.
+/// Where the lampstandâs flames are, for lighting the inside.
 const lampLight = V3(-10, 3.3, 3);
 
 /// The heart of the fire over the tent by night, which lights the camp.
@@ -763,7 +764,7 @@ RenderOptions tabernacleView(
 }
 
 /// What is seen with each part when it is viewed on its own: the kapporet
-/// and the cherubim beaten out of one piece with it (25:18–19) on the ark,
+/// and the cherubim beaten out of one piece with it (25:18â19) on the ark,
 /// the bread on the table, the vessels at the altar.
 List<String> tabernacleItemParts(String part) => switch (part) {
   'ark' => const ['ark', 'kapporet', 'cherubim'],
@@ -788,7 +789,7 @@ class TabernacleModel extends WalkModel {
   @override
   String get summary =>
       'The mishkan and its court from the measures of Exodus, the cloud and '
-      'the fire, and the camp of Israel round about (Numbers 2–3).';
+      'the fire, and the camp of Israel round about (Numbers 2â3).';
   @override
   List<WalkPart> get parts => tabernacleParts;
   @override
@@ -811,23 +812,23 @@ class TabernacleModel extends WalkModel {
 
   @override
   String get about =>
-      'Built from the measures of Exodus 25–27 and 35–40, in cubits. A '
+      'Built from the measures of Exodus 25â27 and 35â40, in cubits. A '
       'cubit is drawn as a royal cubit of about 52.5 cm; the court is '
       'then about 52.5 m by 26 m.\n\n'
       'Readings chosen where the text leaves room:\n'
-      '• The frames (קְרָשִׁים) are open frames, two hands joined like '
+      'â¢ The frames (×§Ö°×¨Ö¸×©Ö´×××) are open frames, two hands joined like '
       'rungs (26:17), not solid boards.\n'
-      '• The linen, "the mishkan" (26:1, 6), is laid over the frames, '
+      'â¢ The linen, "the mishkan" (26:1, 6), is laid over the frames, '
       'its cherubim seen from within; it falls to a cubit from the '
-      'ground, and the goats’ hair covers that cubit (26:13).\n'
-      '• The veil hangs under the gold clasps, 20 cubits in (26:33), '
+      'ground, and the goatsâ hair covers that cubit (26:13).\n'
+      'â¢ The veil hangs under the gold clasps, 20 cubits in (26:33), '
       'making the most holy place a ten-cubit cube.\n'
-      '• The rams’ and tachash skins have no measures and are drawn '
+      'â¢ The ramsâ and tachash skins have no measures and are drawn '
       'over the roof.\n'
-      '• The priests wash "from" the laver (30:19), so water is poured '
+      'â¢ The priests wash "from" the laver (30:19), so water is poured '
       'from a ewer, and its base is a low dish to stand at.\n'
-      '• Where the tent, altar and laver stand in the court, the height '
-      'of the lampstand, and the cherubim’s form are not given.\n\n'
+      'â¢ Where the tent, altar and laver stand in the court, the height '
+      'of the lampstand, and the cherubimâs form are not given.\n\n'
       'Tap a part to see what the text says and what it leaves open.';
 }
 
@@ -1056,11 +1057,50 @@ void _altar(MeshBuilder b) {
   final c = _altarAt;
   b.color = _C.bronze;
   const t = .25;
-  // Hollow, of boards: four walls, open above.
-  b.box(c + const V3(-2.5, 0, -2.5), c + const V3(2.5, 3, -2.5 + t));
-  b.box(c + const V3(-2.5, 0, 2.5 - t), c + const V3(2.5, 3, 2.5));
-  b.box(c + const V3(-2.5, 0, -2.5 + t), c + const V3(-2.5 + t, 3, 2.5 - t));
-  b.box(c + const V3(2.5 - t, 0, -2.5 + t), c + const V3(2.5, 3, 2.5 - t));
+  // Hollow, of boards: four walls, open above. Their outer faces are
+  // drawn after, whole.
+  b.box(
+    c + const V3(-2.5, 0, -2.5),
+    c + const V3(2.5, 3, -2.5 + t),
+    open: {'-z', '+x', '-x'},
+  );
+  b.box(
+    c + const V3(-2.5, 0, 2.5 - t),
+    c + const V3(2.5, 3, 2.5),
+    open: {'+z', '+x', '-x'},
+  );
+  b.box(
+    c + const V3(-2.5, 0, -2.5 + t),
+    c + const V3(-2.5 + t, 3, 2.5 - t),
+    open: {'-x'},
+  );
+  b.box(
+    c + const V3(2.5 - t, 0, -2.5 + t),
+    c + const V3(2.5, 3, 2.5 - t),
+    open: {'+x'},
+  );
+  // Each outer face: plain above the ledge, and below it the grating, a
+  // network of bronze under the compass of the altar (Exodus 27:4–5),
+  // drawn on the face itself so nothing stands a hair off it to flicker
+  // in front of or behind it as the eye goes round.
+  for (final (n, u) in const [
+    (V3(0, 0, -1), V3(1, 0, 0)),
+    (V3(0, 0, 1), V3(-1, 0, 0)),
+    (V3(-1, 0, 0), V3(0, 0, 1)),
+    (V3(1, 0, 0), V3(0, 0, -1)),
+  ]) {
+    final corner = c + n * 2.5 - u * 2.5;
+    b.panel(
+      corner + const V3(0, 1.4, 0),
+      u * 5,
+      const V3(0, 1.6, 0),
+      normal: n,
+    );
+    b.scoped(() {
+      b.tex = Tex.bronzeNet;
+      b.panel(corner, u * 5, const V3(0, 1.4, 0), cell: 1, normal: n);
+    });
+  }
   // The ledge, halfway up.
   b.scoped(() {
     b.color = 0xFF9C6A38;
@@ -1076,38 +1116,6 @@ void _altar(MeshBuilder b) {
     b.box(c + const V3(-2.5 - l, 1.4, -2.5), c + const V3(-2.5, 1.55, 2.5));
     b.box(c + const V3(2.5, 1.4, -2.5), c + const V3(2.5 + l, 1.55, 2.5));
   });
-  // The grating, a network of bronze, from the ground to the ledge.
-  b.scoped(() {
-    b
-      ..tex = Tex.bronzeNet
-      ..color = _C.bronze
-      ..doubleSided = true;
-    const g = 2.58;
-    b.panel(
-      c + const V3(-g, 1.4, g),
-      const V3(2 * g, 0, 0),
-      const V3(0, -1.4, 0),
-      cell: 1,
-    );
-    b.panel(
-      c + const V3(g, 1.4, -g),
-      const V3(-2 * g, 0, 0),
-      const V3(0, -1.4, 0),
-      cell: 1,
-    );
-    b.panel(
-      c + const V3(g, 1.4, g),
-      const V3(0, 0, -2 * g),
-      const V3(0, -1.4, 0),
-      cell: 1,
-    );
-    b.panel(
-      c + const V3(-g, 1.4, -g),
-      const V3(0, 0, 2 * g),
-      const V3(0, -1.4, 0),
-      cell: 1,
-    );
-  });
   // Horns, of one piece with it.
   for (final sx in [-1.0, 1.0]) {
     for (final sz in [-1.0, 1.0]) {
@@ -1119,7 +1127,7 @@ void _altar(MeshBuilder b) {
   // Rings at the grating's corners and the poles through them.
   for (final sz in [-1.0, 1.0]) {
     for (final sx in [-1.0, 1.0]) {
-      final ring = c + V3(sx * 2.2, 1.3, sz * 2.72);
+      final ring = c + V3(sx * 2.2, 1.3, sz * 2.64);
       b.cylinder(
         ring - const V3(.04, 0, 0),
         ring + const V3(.04, 0, 0),
@@ -1135,24 +1143,9 @@ void _altar(MeshBuilder b) {
     );
   }
   // Fire continually on the altar (Leviticus 6:13).
+  hearthFire(b, c + const V3(0, 2.1, 0), halfX: 2, halfZ: 2, size: .9);
   b.scoped(() {
-    b
-      ..emissive = true
-      ..color = _C.flame;
-    final rnd = math.Random(3);
-    for (var i = 0; i < 9; i++) {
-      final at =
-          c + V3(rnd.nextDouble() * 3 - 1.5, 2.1, rnd.nextDouble() * 3 - 1.5);
-      b.cylinder(
-        at,
-        at + V3(0, .6 + rnd.nextDouble() * .7, 0),
-        .32,
-        r2: 0,
-        segments: 5,
-      );
-    }
     b.color = 0xFF5A2A14;
-    b.emissive = false;
     // Only its top shows, within the walls.
     b.box(
       c + const V3(-2.24, 1.9, -2.24),
@@ -1193,7 +1186,7 @@ void _altarVessels(MeshBuilder b) {
 void _laver(MeshBuilder b) {
   final c = _laverAt;
   b.color = 0xFFC99252;
-  // The base (כֵּן, 30:18), drawn as a low, broad dish to stand at, catching
+  // The base (×ÖµÖ¼×, 30:18), drawn as a low, broad dish to stand at, catching
   // what runs off hands and feet: outside, rim, inside, floor and water.
   const dishWall = .06;
   washDish(b, c, wall: dishWall);
@@ -1579,7 +1572,7 @@ const _tableAt = V3(-10, 0, -3);
 const _lampAt = V3(-10, 0, 3);
 const _incenseAt = V3(-17.5, 0, 0);
 
-/// A crown (זֵר): a gold moulding round the box [min]–[max] at height
+/// A crown (×Öµ×¨): a gold moulding round the box [min]â[max] at height
 /// [y], standing out [out].
 void _crown(MeshBuilder b, V3 min, V3 max, double y, double h, double out) {
   b.box(V3(min.x - out, y, min.z - out), V3(max.x + out, y + h, min.z));
@@ -2009,7 +2002,7 @@ void _fire(MeshBuilder b) {
 // --- For the temples -------------------------------------------------------
 
 /// The holy vessels as the tabernacle has them, set elsewhere: the temples
-/// follow their pattern (1 Chronicles 28:11–19) where the text gives no
+/// follow their pattern (1 Chronicles 28:11â19) where the text gives no
 /// other form. Each is built about [at] on the floor.
 abstract final class HolyVessels {
   static void _at(MeshBuilder b, V3 at, V3 from, void Function() build) =>
