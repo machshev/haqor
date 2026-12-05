@@ -711,6 +711,7 @@ class NehemiahCityModel extends WalkModel {
       dark: night,
       hideIndoor: !inside && mask & NehemiahLayer.house.bit == 0,
       backdropLayers: inside ? NehemiahLayer.hekhal.bit : 0,
+      landHides: mask & NehemiahLayer.ground.bit == 0,
     );
   }
 
