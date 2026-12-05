@@ -42,9 +42,32 @@ Readings chosen where the text leaves room:
   mishkan: 60 × 20 × 30 for 30 × 10 × 10, and the oracle 20 for 10. So the
   inner court is drawn as the tabernacle's court doubled, 200 × 100, with
   the house in its western half. It is raised three cubits ("the higher
-  court", Jeremiah 36:10). The great court is drawn 370 × 220 with three
-  gates. Both have three courses of hewn stone and one of cedar beams (6:36;
-  7:12), each course drawn a cubit and a half.
+  court", Jeremiah 36:10). The great court is drawn 370 × 220 with a gate
+  on each side. Both have three courses of hewn stone and one of cedar
+  beams (6:36; 7:12), each course drawn a cubit and a half.
+- **The porters' posts** (1 Chronicles 26:12–19) put a gate on the west,
+  Shallecheth, "by the causeway of the going up". It is drawn on the
+  house's axis. The causeway is drawn twelve cubits broad, running straight
+  down the slope toward the Tyropoeon. Its deck lies on the ground by the
+  gate and a cubit and a half above it lower down, never above the court.
+  Parbar (26:18; the parvarim of 2 Kings 23:11) is taken as a colonnade
+  inside the west wall. The house of Asuppim (26:15, 17) is drawn as
+  storehouses either side of the south gate. The chambers and treasuries
+  of David's pattern (28:12) are drawn as a row along the north wall. Where
+  any of these stood is not given.
+- **The side chambers within.** The house wall steps in a cubit at each
+  storey. The floor beams of the middle and third storeys lie on those
+  rests, not in the wall (6:6), and are boarded over. A partition is drawn
+  about every ten cubits, each with a door through it. The winding stair
+  (לוּלִים, 6:8) is drawn as a stair turning about a post: eleven steps of
+  half a cubit to a storey, from the chamber inside the south door up to
+  the third storey. The Mishnah uses the word for openings in a floor
+  (Middot 4:5). This layer is seen only when the walls are lifted away
+  ("The plan of the house", "The winding stairs").
+- **The vessels.** The bronze pots, shovels, basins and fleshhooks (7:40,
+  45; 2 Chronicles 4:16) are drawn as three sets by the altar's south
+  side. The gold firepans, spoons, bowls, basins and snuffers (7:50) are
+  drawn as one set beside the altar of gold.
 - **The altar** (2 Chronicles 4:1) is drawn 24 cubits before the porch.
   It has horns, a ledge, and steps on the east as Ezekiel's altar has them
   (43:17).
@@ -71,6 +94,15 @@ Readings chosen where the text leaves room:
 The view leaves out the outside from within the house, and leaves out the
 other room past the veil. The station "The plan of the house" lifts the
 walls and roof away.
+
+**The cloud and the fire** of the dedication (1 Kings 8:10–11; 2
+Chronicles 5:13–14; 7:1–3) are a layer that is hidden unless the layers
+menu or one of two stations ("The glory fills the house", "Within the
+cloud") shows it. The fire falls as a column onto the altar. The cloud
+lies on the roofs and fills the holy place and the oracle. The cloud
+inside each room is its own layer (`gloryWithin`, `gloryOracle`), so
+neither shows through the walls from the other room. Hezekiah's model
+draws neither.
 
 ## The temple of Herod
 

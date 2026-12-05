@@ -41,7 +41,22 @@ enum SolomonLayer implements WalkLayer {
 
   // Hezekiah's Jerusalem only, on the same temple (hezekiah.dart).
   assyrians('The Assyrian camp'),
-  tunnel('Hezekiah’s tunnel');
+  tunnel('Hezekiah’s tunnel'),
+
+  // Added later: new layers go at the end, so that the bits saved in
+  // links keep their meaning.
+
+  /// The side chambers' floors, walls and stair: seen only with the
+  /// house's walls lifted away.
+  chambersWithin('The side chambers within', menu: false),
+
+  /// The cloud and the fire of the dedication (2 Chronicles 5:13–7:3):
+  /// Solomon's model only, hidden unless shown. [gloryWithin] and
+  /// [gloryOracle] are the cloud in the holy place and in the oracle,
+  /// shown and hidden with it.
+  glory('The cloud and the fire'),
+  gloryWithin('The cloud in the holy place', menu: false),
+  gloryOracle('The cloud in the oracle', menu: false);
 
   const SolomonLayer(this.label, {this.menu = true});
   @override
@@ -94,8 +109,8 @@ const solomonParts = <WalkPart>[
     passages: [ScripturePassage(_k, 7, 12), ScripturePassage(_ch, 4, 9)],
     notStated:
         'Its size, its gates and how high the courses stood. It is drawn '
-        '370 by 220 cubits with a gate on the east, north and south, each '
-        'course a cubit and a half.',
+        '370 by 220 cubits with a gate on each side, each course a cubit '
+        'and a half; the west gate is Shallecheth (1 Chronicles 26:16).',
   ),
   WalkPart(
     id: 'innerCourt',
@@ -121,6 +136,117 @@ const solomonParts = <WalkPart>[
         'cubits, with the house in its western half. It is drawn three '
         'cubits higher than the great court, up six steps at its east gate.',
     seeAlso: [ScripturePassage(ScripturePassage.exodus, 27, 18)],
+  ),
+  WalkPart(
+    id: 'shallecheth',
+    name: 'The gate Shallecheth',
+    hebrew: 'שַׁעַר שַׁלֶּכֶת',
+    transliteration: 'shaʿar shallekhet',
+    text:
+        'When David set the porters in their courses for the house, the lot '
+        'fell westward to Shuppim and Hosah, "with the gate Shallecheth, by '
+        'the causeway of the going up, ward over against ward" (1 Chronicles '
+        '26:16). The porters kept the four sides: six Levites a day on the '
+        'east, four on the north, four on the south, two and two at the '
+        'storehouse, four at the causeway and two at Parbar (26:17–18), '
+        'twenty-four posts in all.',
+    passages: [ScripturePassage(ScripturePassage.chronicles1, 26, 12, 19)],
+    notStated:
+        'Which court it stood in and where along the side. It is drawn in '
+        'the great court’s west wall, behind the house and on its axis, '
+        'made as the other gates.',
+    seeAlso: [ScripturePassage(ScripturePassage.chronicles1, 9, 22, 27)],
+  ),
+  WalkPart(
+    id: 'causeway',
+    name: 'The causeway going up',
+    hebrew: 'הַמְסִלָּה הָעוֹלָה',
+    transliteration: 'hamsillah haʿolah',
+    text:
+        'The way built up to the gate Shallecheth on the west, where four '
+        'porters stood (1 Chronicles 26:16, 18). מְסִלָּה is a road cast '
+        'up, as "the highway of the fuller’s field" (Isaiah 7:3). Solomon '
+        'also made of the almug trees "terraces" (מְסִלּוֹת) for the house of '
+        'Yahweh and for the king’s house (2 Chronicles 9:11).',
+    passages: [
+      ScripturePassage(ScripturePassage.chronicles1, 26, 16),
+      ScripturePassage(ScripturePassage.chronicles1, 26, 18),
+      ScripturePassage(_ch, 9, 11),
+    ],
+    notStated:
+        'Its line, breadth and length. It is drawn twelve cubits broad, '
+        'straight west from the gate and down the slope toward the '
+        'Tyropoeon, a little raised above the ground with a kerb on each '
+        'side.',
+    seeAlso: [ScripturePassage(ScripturePassage.isaiah, 7, 3)],
+  ),
+  WalkPart(
+    id: 'parbar',
+    name: 'Parbar',
+    hebrew: 'הַפַּרְבָּר',
+    transliteration: 'happarbar',
+    text:
+        '"At Parbar westward, four at the causeway, and two at Parbar" (1 '
+        'Chronicles 26:18). Josiah took away the horses that the kings of '
+        'Judah had given to the sun, at the entering in of the house, by '
+        'the chamber of Nathan-melech, which was in the precincts '
+        '(פַּרְוָרִים, 2 Kings 23:11).',
+    passages: [ScripturePassage(ScripturePassage.chronicles1, 26, 18)],
+    notStated:
+        'What it was. The word is found only here and, as parvarim, in 2 '
+        'Kings 23:11; it is taken as an open colonnade or annex. It is '
+        'drawn as a roofed colonnade against the inside of the west wall, '
+        'south of the gate.',
+    seeAlso: [ScripturePassage(ScripturePassage.kings2, 23, 11)],
+  ),
+  WalkPart(
+    id: 'asuppim',
+    name: 'The house of Asuppim',
+    hebrew: 'בֵּית הָאֲסֻפִּים',
+    transliteration: 'beit haʾasuppim',
+    text:
+        'The lot southward fell to Obed-edom, "and to his sons the house of '
+        'Asuppim" (1 Chronicles 26:15): the storehouse, where two and two '
+        'kept watch (26:17). In Nehemiah’s day the porters kept "the ward '
+        'at the storehouses of the gates" (Nehemiah 12:25).',
+    passages: [
+      ScripturePassage(ScripturePassage.chronicles1, 26, 15),
+      ScripturePassage(ScripturePassage.chronicles1, 26, 17),
+    ],
+    notStated:
+        'Its size and form, and whether it was one house or more. It is '
+        'drawn as two storehouses within the great court, one either side '
+        'of the south gate, each with three doors.',
+    seeAlso: [ScripturePassage(ScripturePassage.nehemiah, 12, 25)],
+  ),
+  WalkPart(
+    id: 'treasuries',
+    name: 'The chambers round about',
+    hebrew: 'הַלְּשָׁכוֹת סָבִיב',
+    transliteration: 'hallshakhot saviv',
+    text:
+        'David gave Solomon the pattern "of the courts of the house of '
+        'Yahweh, and of all the chambers round about, of the treasuries of '
+        'the house of God, and of the treasuries of the dedicated things" '
+        '(1 Chronicles 28:12). Levites were over the chambers and '
+        'treasuries (9:26), and Hezekiah had chambers prepared for the '
+        'tithes (2 Chronicles 31:11). Jeremiah names the chamber of the '
+        'sons of Hanan, by the chamber of the princes, above the chamber of '
+        'Maaseiah the keeper of the door (Jeremiah 35:4), and the chamber '
+        'of Gemariah in the higher court (36:10).',
+    passages: [
+      ScripturePassage(ScripturePassage.chronicles1, 28, 12),
+      ScripturePassage(ScripturePassage.chronicles1, 9, 26),
+      ScripturePassage(_jer, 35, 4),
+    ],
+    notStated:
+        'How many there were and where. They are drawn as a row of '
+        'chambers along the inside of the great court’s north wall, '
+        'either side of the north gate, each with its own door.',
+    seeAlso: [
+      ScripturePassage(_ch, 31, 11, 12),
+      ScripturePassage(_jer, 36, 10),
+    ],
   ),
   WalkPart(
     id: 'altar',
@@ -185,6 +311,34 @@ const solomonParts = <WalkPart>[
         'Drawn here with a stair to a landing below the brim, a ewer, and '
         'a low dish at the stair’s foot to wash at.',
     seeAlso: [ScripturePassage(ScripturePassage.kings2, 25, 13)],
+  ),
+  WalkPart(
+    id: 'bronzeVessels',
+    name: 'The vessels of bronze',
+    hebrew: 'הַסִּירוֹת וְהַיָּעִים וְהַמִּזְרָקוֹת',
+    transliteration: 'hassirot vehayyaʿim vehammizraqot',
+    text:
+        'Hiram made the pots, the shovels and the basins (1 Kings 7:40), '
+        'and the fleshhooks (2 Chronicles 4:16), "all these vessels … of '
+        'bright bronze" (7:45). They were not weighed, for they were '
+        'exceeding many (7:47). The king cast them in the plain of Jordan, '
+        'in the clay ground between Succoth and Zarethan (7:46). The '
+        'Chaldeans carried away the pots, shovels, snuffers, spoons, '
+        'firepans and bowls (2 Kings 25:14–15).',
+    passages: [
+      ScripturePassage(_k, 7, 40),
+      ScripturePassage(_k, 7, 45, 47),
+      ScripturePassage(_ch, 4, 11),
+      ScripturePassage(_ch, 4, 16, 18),
+    ],
+    notStated:
+        'Their forms, sizes and how many. Drawn as the vessels of the '
+        'tabernacle’s altar (Exodus 27:3), three sets of them laid by the '
+        'altar’s south side.',
+    seeAlso: [
+      ScripturePassage(ScripturePassage.exodus, 27, 3),
+      ScripturePassage(ScripturePassage.kings2, 25, 14, 15),
+    ],
   ),
   WalkPart(
     id: 'stands',
@@ -295,8 +449,30 @@ const solomonParts = <WalkPart>[
     notStated:
         'How many chambers, and the outer wall’s thickness. The outer '
         'wall is drawn five cubits, as Ezekiel’s (Ezekiel 41:9), which '
-        'also has thirty chambers in each storey (41:6).',
+        'also has thirty chambers in each storey (41:6). Within, the '
+        'floors are drawn as cedar beams lying on the rests and boarded '
+        'over (6:9–10), with a wall about every ten cubits and a door '
+        'through each, so that one could pass round to the stair.',
     seeAlso: [ScripturePassage(ScripturePassage.ezekiel, 41, 5, 9)],
+  ),
+  WalkPart(
+    id: 'stairs',
+    name: 'The winding stairs',
+    hebrew: 'לוּלִים',
+    transliteration: 'lulim',
+    text:
+        '"The door for the middle chamber was in the right side of the '
+        'house: and they went up with winding stairs into the middle '
+        'chamber, and out of the middle into the third" (1 Kings 6:8).',
+    passages: [ScripturePassage(_k, 6, 8)],
+    notStated:
+        'Their form and place. לוּלִים is found only here; the Mishnah uses '
+        'the word for openings in a floor (Middot 4:5), and some read it '
+        'so here. It is drawn as a stair turning about a post, rising from '
+        'the chamber inside the door, through the floors to the third '
+        'storey. The Greek reads "the lowest" for "the middle" chamber. '
+        'Right is taken as south.',
+    sources: ['Mishnah, Middot 4:5'],
   ),
   WalkPart(
     id: 'windows',
@@ -407,6 +583,28 @@ const solomonParts = <WalkPart>[
     seeAlso: [ScripturePassage(ScripturePassage.exodus, 30, 1, 6)],
   ),
   WalkPart(
+    id: 'goldVessels',
+    name: 'The vessels of gold',
+    hebrew: 'כְּלֵי הַזָּהָב',
+    transliteration: 'kelei hazzahav',
+    text:
+        'The bowls, the snuffers, the basins, the spoons and the firepans '
+        'of pure gold (1 Kings 7:50); a hundred basins of gold (2 '
+        'Chronicles 4:8). Solomon brought in the silver, the gold and the '
+        'vessels that David his father had dedicated, and put them among '
+        'the treasures of the house (1 Kings 7:51).',
+    passages: [
+      ScripturePassage(_k, 7, 50, 51),
+      ScripturePassage(_ch, 4, 8),
+      ScripturePassage(_ch, 4, 21, 22),
+    ],
+    notStated:
+        'Their forms and where they were kept. A set is drawn on the floor '
+        'beside the altar of gold: two firepans for its coals, spoons for '
+        'the incense, bowls and basins, and snuffers.',
+    seeAlso: [ScripturePassage(ScripturePassage.exodus, 25, 29)],
+  ),
+  WalkPart(
     id: 'veil',
     name: 'The veil',
     hebrew: 'הַפָּרֹכֶת',
@@ -510,6 +708,52 @@ const solomonParts = <WalkPart>[
         'Which way the poles ran: east to west, so that their ends could be '
         'seen from the holy place.',
     seeAlso: [ScripturePassage(ScripturePassage.exodus, 25, 10, 22)],
+  ),
+  WalkPart(
+    id: 'cloud',
+    name: 'The cloud',
+    hebrew: 'הֶעָנָן',
+    transliteration: 'heʿanan',
+    text:
+        'When the priests came out of the holy place, the cloud filled the '
+        'house of Yahweh, so that the priests could not stand to minister '
+        'because of the cloud: the glory of Yahweh had filled the house (1 '
+        'Kings 8:10–11; 2 Chronicles 5:13–14). Then Solomon said, "Yahweh '
+        'said that he would dwell in the thick darkness" (8:12). When he '
+        'had made an end of praying, the glory filled the house again, and '
+        'all Israel saw "the glory of Yahweh upon the house" and bowed with '
+        'their faces to the ground upon the pavement (2 Chronicles 7:1–3).',
+    passages: [
+      ScripturePassage(_k, 8, 10, 12),
+      ScripturePassage(_ch, 5, 13, 14),
+      ScripturePassage(_ch, 7, 1, 3),
+    ],
+    notStated:
+        'Its form. Drawn filling the holy place and the oracle, and lying '
+        'upon the roof, as the cloud covered the tent of meeting (Exodus '
+        '40:34–35). Hidden unless the layers menu or a station shows it.',
+    seeAlso: [ScripturePassage(ScripturePassage.exodus, 40, 34, 35)],
+  ),
+  WalkPart(
+    id: 'heavenFire',
+    name: 'Fire from heaven',
+    hebrew: 'אֵשׁ מִן הַשָּׁמַיִם',
+    transliteration: 'ʾesh min hashshamayim',
+    text:
+        '"When Solomon had made an end of praying, the fire came down from '
+        'heaven, and consumed the burnt offering and the sacrifices" (2 '
+        'Chronicles 7:1), and all Israel saw how the fire came down (7:3). '
+        'So it had answered David at the threshing floor of Ornan, on this '
+        'same hill (1 Chronicles 21:26), and Aaron’s first offerings at the '
+        'tabernacle (Leviticus 9:24).',
+    passages: [ScripturePassage(_ch, 7, 1, 3)],
+    notStated:
+        'Its form: drawn as a column of fire falling on the altar. Hidden '
+        'unless the layers menu or a station shows it.',
+    seeAlso: [
+      ScripturePassage(ScripturePassage.chronicles1, 21, 26),
+      ScripturePassage(ScripturePassage.leviticus, 9, 24),
+    ],
   ),
   WalkPart(
     id: 'cityOfDavid',
@@ -723,7 +967,7 @@ const solomonStations = <WalkStation>[
   ),
   WalkStation(
     title: 'The altar of bronze',
-    parts: ['altar', 'platform'],
+    parts: ['altar', 'platform', 'bronzeVessels'],
     eye: V3(92, _f + 9, 26),
     target: V3(54, _f + 6, 0),
   ),
@@ -771,7 +1015,7 @@ const solomonStations = <WalkStation>[
   ),
   WalkStation(
     title: 'Before the oracle',
-    parts: ['goldenAltar', 'veil', 'oracleDoors', 'chains'],
+    parts: ['goldenAltar', 'veil', 'oracleDoors', 'chains', 'goldVessels'],
     eye: V3(-30, _f + eyeHeight, 3),
     target: V3(-40, _f + 4.5, 0),
   ),
@@ -791,6 +1035,61 @@ const solomonStations = <WalkStation>[
     intro:
         'The walls and roof lifted away: the porch, the holy place and the '
         'oracle, with the side chambers’ three storeys round about.',
+  ),
+  WalkStation(
+    title: 'The winding stairs',
+    parts: ['stairs', 'chambers'],
+    eye: V3(16, _f + 24, 44),
+    target: V3(-12, _f + 4, 17),
+    hidden: {SolomonLayer.house, SolomonLayer.pillars},
+    intro:
+        'The outer wall lifted away from the south side chambers: three '
+        'storeys, five, six and seven broad, their beams lying on the rests '
+        'where the house’s wall steps in (1 Kings 6:6), and the stair '
+        'rising from the door (6:8).',
+  ),
+  WalkStation(
+    title: 'The gate Shallecheth',
+    parts: ['shallecheth', 'causeway', 'parbar'],
+    eye: V3(-120, 34, -60),
+    target: V3(-215, -8, 12),
+    intro:
+        'The west side of the great court, behind the house: the gate '
+        'Shallecheth, the causeway going up to it and Parbar (1 Chronicles '
+        '26:16–18).',
+  ),
+  WalkStation(
+    title: 'The house of Asuppim',
+    parts: ['asuppim'],
+    eye: V3(35, eyeHeight + 6, 62),
+    target: V3(35, 4, 104),
+  ),
+  WalkStation(
+    title: 'The chambers round about',
+    parts: ['treasuries'],
+    eye: V3(35, eyeHeight + 6, -62),
+    target: V3(35, 4, -104),
+  ),
+  WalkStation(
+    title: 'The glory fills the house',
+    parts: ['cloud', 'heavenFire'],
+    eye: V3(110, 46, 150),
+    target: V3(-10, 30, 0),
+    shown: {SolomonLayer.glory},
+    intro:
+        '"The fire came down from heaven, and consumed the burnt offering '
+        'and the sacrifices; and the glory of Yahweh filled the house" (2 '
+        'Chronicles 7:1).',
+  ),
+  WalkStation(
+    title: 'Within the cloud',
+    parts: ['cloud'],
+    eye: V3(-3, _f + eyeHeight, 0),
+    target: V3(-40, _f + 5, 0),
+    shown: {SolomonLayer.glory},
+    intro:
+        '"The priests could not stand to minister because of the cloud" (1 '
+        'Kings 8:11).',
   ),
   WalkStation(
     title: 'The king’s house',
@@ -859,8 +1158,10 @@ class SolomonTempleModel extends WalkModel {
   List<WalkStation> get stations => solomonStations;
   @override
   List<WalkLayer> get layers => SolomonLayer.values
-      .takeWhile((l) => l != SolomonLayer.assyrians)
+      .where((l) => l != SolomonLayer.assyrians && l != SolomonLayer.tunnel)
       .toList();
+  @override
+  int get defaultHidden => SolomonLayer.glory.bit;
   @override
   double get extent => 2800;
   @override
@@ -883,6 +1184,10 @@ class SolomonTempleModel extends WalkModel {
     // From the courts what lies below them beyond their walls would show
     // through their paving; the walls hide it there anyway.
     if (inCourts(eye)) mask |= SolomonLayer.city.bit;
+    // The cloud within comes and goes with the cloud and the fire.
+    if (!shown(SolomonLayer.glory)) {
+      mask |= SolomonLayer.gloryWithin.bit | SolomonLayer.gloryOracle.bit;
+    }
     var backdrop = 0;
     var hideIndoor = false;
     if (inHekhal || inOracle) {
@@ -891,10 +1196,16 @@ class SolomonTempleModel extends WalkModel {
           SolomonLayer.courts.bit |
           SolomonLayer.house.bit |
           SolomonLayer.pillars.bit |
-          SolomonLayer.vessels.bit;
+          SolomonLayer.vessels.bit |
+          SolomonLayer.chambersWithin.bit |
+          SolomonLayer.glory.bit;
       mask |= inHekhal
-          ? SolomonLayer.oracle.bit | SolomonLayer.ark.bit
-          : SolomonLayer.hekhal.bit | SolomonLayer.holyVessels.bit;
+          ? SolomonLayer.oracle.bit |
+                SolomonLayer.ark.bit |
+                SolomonLayer.gloryOracle.bit
+          : SolomonLayer.hekhal.bit |
+                SolomonLayer.holyVessels.bit |
+                SolomonLayer.gloryWithin.bit;
       backdrop = SolomonLayer.hekhal.bit | SolomonLayer.oracle.bit;
     } else {
       // Outside a roofed house, its inside cannot be seen.
@@ -928,7 +1239,11 @@ class SolomonTempleModel extends WalkModel {
       '• The lampstands and tables follow the tabernacle’s pattern.\n'
       '• The sea and the lavers are drawn from, not washed in directly: '
       'a stair and a ewer at the sea, a ewer and a low dish by each '
-      'stand.\n\n'
+      'stand.\n'
+      '• The porters’ gates and storehouses (1 Chronicles 26) and the '
+      'chambers round about (28:12) are placed where the text leaves room.\n'
+      '• The cloud and the fire of the dedication are a layer, hidden '
+      'until shown.\n\n'
       'Tap a part to see what the text says and what it leaves open.';
 }
 
@@ -957,7 +1272,13 @@ Mesh buildSolomonMesh(WalkModel model) {
   part('kingsHouse', SolomonLayer.city, () => _kingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => _forestHouse(b));
   part('gihon', SolomonLayer.city, () => _gihon(b));
-  buildSolomonTemple(b, model);
+  b.scoped(() => buildSolomonTemple(b, model));
+  // The dedication (2 Chronicles 5:13–7:3).
+  part('heavenFire', SolomonLayer.glory, () => _heavenFire(b));
+  part('cloud', SolomonLayer.glory, () => _cloudUpon(b));
+  b.indoor = true;
+  part('cloud', SolomonLayer.gloryWithin, () => _cloudWithin(b, false));
+  part('cloud', SolomonLayer.gloryOracle, () => _cloudWithin(b, true));
   return b.build();
 }
 
@@ -976,12 +1297,24 @@ void buildSolomonTemple(
     });
   }
 
-  part('greatCourt', SolomonLayer.courts, () => _greatCourt(b));
+  part(
+    'greatCourt',
+    SolomonLayer.courts,
+    () => _greatCourt(
+      b,
+      westGate: (build) => part('shallecheth', SolomonLayer.courts, build),
+    ),
+  );
+  part('causeway', SolomonLayer.courts, () => _causeway(b));
+  part('parbar', SolomonLayer.courts, () => _parbar(b));
+  part('asuppim', SolomonLayer.courts, () => _asuppim(b));
+  part('treasuries', SolomonLayer.courts, () => _treasuries(b));
   part('innerCourt', SolomonLayer.courts, () => _innerCourt(b));
   part('altar', SolomonLayer.vessels, () => _altar(b));
   part('platform', SolomonLayer.vessels, () => _platform(b));
   part('sea', SolomonLayer.vessels, () => _sea(b));
   part('stands', SolomonLayer.vessels, () => _stands(b));
+  part('bronzeVessels', SolomonLayer.vessels, () => _bronzeVessels(b));
   part('jachin', SolomonLayer.pillars, () => _pillar(b, 1));
   part('boaz', SolomonLayer.pillars, () => _pillar(b, -1));
   part('house', SolomonLayer.house, () => _houseOutside(b));
@@ -990,6 +1323,8 @@ void buildSolomonTemple(
   part('porch', SolomonLayer.house, () => _porch(b));
   part('hekhalDoors', SolomonLayer.house, () => _hekhalDoors(b));
   b.indoor = true;
+  part('chambers', SolomonLayer.chambersWithin, () => _chambersWithin(b));
+  part('stairs', SolomonLayer.chambersWithin, () => _windingStairs(b));
   part('hekhal', SolomonLayer.hekhal, () => _hekhal(b));
   part('oracle', SolomonLayer.oracle, () => _oracle(b));
   part('lampstands', SolomonLayer.holyVessels, () {
@@ -1009,6 +1344,7 @@ void buildSolomonTemple(
     SolomonLayer.holyVessels,
     () => HolyVessels.incenseAltar(b, const V3(-36, _f, 0)),
   );
+  part('goldVessels', SolomonLayer.holyVessels, () => _goldVessels(b));
   part('veil', SolomonLayer.veil, () => _veil(b));
   part('oracleDoors', SolomonLayer.veil, () => _oracleDoors(b));
   part('chains', SolomonLayer.veil, () => _chains(b));
@@ -1194,9 +1530,28 @@ void _gate(
   });
 }
 
-void _greatCourt(MeshBuilder b) {
+/// The great court, with its gate on the west, Shallecheth (1 Chronicles
+/// 26:16), drawn by [westGate] (as its own part) when given.
+void _greatCourt(
+  MeshBuilder b, {
+  void Function(void Function() build)? westGate,
+}) {
   const x0 = -150.0, x1 = 220.0, z0 = -110.0, z1 = 110.0, t = 2.0;
   const gate = 7.0;
+  // The west, either side of the gate Shallecheth on the house's axis.
+  for (final (za, zb) in [(z0 + t, -gate - 3), (gate + 3, z1 - t)]) {
+    _stoneAndCedar(b, V3(x0, 0, za), V3(x0 + t, 0, zb), 0, open: {'-z', '+z'});
+  }
+  (westGate ?? (build) => build())(
+    () => _gate(
+      b,
+      const V3(x0 + 1, 0, 0),
+      const V3(0, 0, 1),
+      const V3(1, 0, 0),
+      gate * 2,
+      0,
+    ),
+  );
   // North and south, each in two runs either side of a gate at x = 35.
   for (final z in [z0, z1 - t]) {
     _stoneAndCedar(
@@ -1214,13 +1569,6 @@ void _greatCourt(MeshBuilder b) {
       open: {'-x'},
     );
   }
-  _stoneAndCedar(
-    b,
-    const V3(x0, 0, z0 + t),
-    const V3(x0 + t, 0, z1 - t),
-    0,
-    open: {'-z', '+z'},
-  );
   // The east, either side of its gate.
   _stoneAndCedar(
     b,
@@ -2293,6 +2641,656 @@ void _gihon(MeshBuilder b) {
     V3(x - 9.9, y + 5, z + 3),
     cell: 10,
   );
+}
+
+// --- The side chambers within -----------------------------------------------
+
+/// The floor of storey [k] of the side chambers, 0 the lowest: each storey
+/// five cubits high (6:10), over floors of beams and boards half a cubit
+/// deep.
+double chamberFloor(int k) => _f + k * 5.5;
+
+/// Where the house wall's outer face stands in storey [k], from the middle
+/// of the house: it steps in a cubit at each storey (6:6). On the west the
+/// face stands as far beyond the oracle's inside (x −60), less ten.
+double chamberWallFace(int k) => 16.0 - k;
+
+/// The inner face of the chambers' outer wall, north and south (z) and west
+/// (x −71); the chambers end at x −1, against the porch.
+const chamberOut = 21.0, _chamberWest = -71.0, _chamberEast = -1.0;
+
+/// The breadth of storey [k]: five, six and seven cubits (6:6).
+double chamberBreadth(int k) => chamberOut - chamberWallFace(k);
+
+double _westFace(int k) => -50 - chamberWallFace(k);
+
+/// The chamber inside the door (6:8), its floors left open for the stair.
+const _stairX0 = -6.0, _stairX1 = -1.0, _stairZ0 = 16.0;
+const stairAt = V3((_stairX0 + _stairX1) / 2, _f, (_stairZ0 + chamberOut) / 2);
+
+/// The partitions between the chambers along the north and south (x) and
+/// the west (z): about one every ten cubits.
+List<double> chamberPartitionsX() => [
+  for (var i = 0; i < 7; i++) -66.0 + 10 * i,
+];
+List<double> chamberPartitionsZ() => [
+  for (var j = 0; j <= 3; j++) -16.0 + 32 * j / 3,
+];
+
+/// A thin wall across a storey from [from] to [to], at x [at] (running
+/// along z) or at z [at] (along x), with a door through its middle.
+void _partition(
+  MeshBuilder b, {
+  required bool alongZ,
+  required double at,
+  required double from,
+  required double to,
+  required double y0,
+  required double y1,
+}) {
+  const half = .25;
+  final m = (from + to) / 2;
+  V3 p(double off, double y, double s) =>
+      alongZ ? V3(at + off, y, s) : V3(s, y, at + off);
+  for (final side in [1.0, -1.0]) {
+    final off = side * half;
+    final n = alongZ ? V3(side, 0, 0) : V3(0, 0, side);
+    b.rect(
+      n,
+      p(off, y0, from),
+      p(off, y1, to),
+      cell: 3,
+      holes: [(p(off, y0 + .02, m - .75), p(off, y0 + 3.5, m + .75))],
+      depth: side > 0 ? 2 * half : 0,
+      through: true,
+    );
+  }
+}
+
+void _chambersWithin(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  for (var k = 0; k < 3; k++) {
+    final y0 = k == 0 ? _f : chamberFloor(k) - .5;
+    final y1 = chamberFloor(k + 1) - .5;
+    final wf = chamberWallFace(k), wx = _westFace(k);
+    // The house's wall, stepping in at each storey.
+    b.rect(V3(0, 0, 1), V3(wx, y0, wf), V3(_chamberEast, y1, wf), cell: 4);
+    b.rect(V3(0, 0, -1), V3(wx, y0, -wf), V3(_chamberEast, y1, -wf), cell: 4);
+    b.rect(const V3(-1, 0, 0), V3(wx, y0, -wf), V3(wx, y1, wf), cell: 4);
+    // The ends against the porch.
+    b.rect(
+      const V3(-1, 0, 0),
+      V3(_chamberEast, y0, wf),
+      V3(_chamberEast, y1, chamberOut),
+      cell: 4,
+    );
+    b.rect(
+      const V3(-1, 0, 0),
+      V3(_chamberEast, y0, -chamberOut),
+      V3(_chamberEast, y1, -wf),
+      cell: 4,
+    );
+    // The rests: where the wall steps in, the beams of the floor above
+    // lie on it (6:6).
+    if (k > 0) {
+      final below = chamberWallFace(k - 1), bx = _westFace(k - 1);
+      for (final s in [-1.0, 1.0]) {
+        final za = s < 0 ? -below : wf, zb = s < 0 ? -wf : below;
+        b.rect(V3.up, V3(bx, y0, za), V3(_chamberEast, y0, zb), cell: 4);
+      }
+      b.rect(V3.up, V3(bx, y0, -wf), V3(wx, y0, wf), cell: 4);
+    }
+    // The walls between the chambers, each with its door.
+    for (final x in chamberPartitionsX()) {
+      for (final s in [-1.0, 1.0]) {
+        _partition(
+          b,
+          alongZ: true,
+          at: x,
+          from: s < 0 ? -chamberOut : wf,
+          to: s < 0 ? -wf : chamberOut,
+          y0: y0,
+          y1: y1,
+        );
+      }
+    }
+    for (final z in chamberPartitionsZ()) {
+      _partition(
+        b,
+        alongZ: false,
+        at: z,
+        from: _chamberWest,
+        to: wx,
+        y0: y0,
+        y1: y1,
+      );
+    }
+  }
+  // The outer wall's inner face, the door of the middle chamber on the
+  // south (6:8).
+  const top = _f + 16;
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(_chamberWest, _f, chamberOut),
+    const V3(_chamberEast, top, chamberOut),
+    cell: 4,
+    holes: [(const V3(-5, _f, chamberOut), const V3(-2, _f + 5.5, chamberOut))],
+    depth: .3,
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.bronzeDoor
+        ..color = TempleColor.cedar;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, -1));
+    }),
+  );
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(_chamberWest, _f, -chamberOut),
+    const V3(_chamberEast, top, -chamberOut),
+    cell: 4,
+  );
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(_chamberWest, _f, -chamberOut),
+    const V3(_chamberWest, top, chamberOut),
+    cell: 4,
+  );
+  // The house wall cut through above the chambers.
+  final wf = chamberWallFace(2), wx = _westFace(2);
+  b.rect(V3.up, V3(wx, top, 10), V3(_chamberEast, top, wf), cell: 4);
+  b.rect(V3.up, V3(wx, top, -wf), V3(_chamberEast, top, -10), cell: 4);
+  b.rect(V3.up, V3(wx, top, -10), const V3(-60, top, 10), cell: 4);
+  // The floors of the middle and third storeys: cedar beams lying on the
+  // rests, boarded over.
+  for (final k in [1, 2]) {
+    final y = chamberFloor(k), wf = chamberWallFace(k), wx = _westFace(k);
+    final strips = [
+      (V3(_chamberWest, 0, wf), V3(_chamberEast, 0, chamberOut), true),
+      (V3(_chamberWest, 0, -chamberOut), V3(_chamberEast, 0, -wf), false),
+    ];
+    const well = (V3(_stairX0, 0, _stairZ0), V3(_stairX1, 0, chamberOut));
+    b
+      ..tex = Tex.wood
+      ..color = 0xFFC08A55;
+    for (final (lo, hi, stair) in [
+      ...strips,
+      (V3(_chamberWest, 0, -wf), V3(wx, 0, wf), false),
+    ]) {
+      final holes = stair
+          ? [(well.$1 + V3(0, y, 0), well.$2 + V3(0, y, 0))]
+          : <(V3, V3)>[];
+      b.rect(
+        V3.up,
+        lo + V3(0, y, 0),
+        hi + V3(0, y, 0),
+        cell: 4,
+        holes: holes,
+        depth: .15,
+        through: true,
+      );
+      b.rect(
+        const V3(0, -1, 0),
+        lo + V3(0, y - .15, 0),
+        hi + V3(0, y - .15, 0),
+        cell: 4,
+        holes: [
+          for (final (a, c) in holes) (a - V3(0, .15, 0), c - V3(0, .15, 0)),
+        ],
+      );
+    }
+    b.color = TempleColor.cedar;
+    // North and south the beams run across, west they run east and west.
+    for (var x = _chamberWest + 1; x < _chamberEast; x += 2) {
+      for (final s in [-1.0, 1.0]) {
+        if (s > 0 && x > _stairX0 && x < _stairX1) continue;
+        final za = s < 0 ? -chamberOut : wf, zb = s < 0 ? -wf : chamberOut;
+        b.box(
+          V3(x - .2, y - .5, za),
+          V3(x + .2, y - .15, zb),
+          cell: 3,
+          open: {'top'},
+        );
+      }
+    }
+    for (var z = -wf + 1; z < wf; z += 2) {
+      b.box(
+        V3(_chamberWest, y - .5, z - .2),
+        V3(wx, y - .5 + .35, z + .2),
+        cell: 3,
+        open: {'top'},
+      );
+    }
+  }
+}
+
+/// The winding stair (6:8): steps of half a cubit turning about a post,
+/// eleven to a storey, from the lowest floor to the third.
+const windingSteps = 22;
+
+void _windingStairs(MeshBuilder b) {
+  const perTurn = 11, rise = .5, r0 = .35, r1 = 2.3;
+  final c = stairAt;
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  b.cylinder(c, c + const V3(0, windingSteps * rise + 2, 0), r0, segments: 8);
+  b
+    ..tex = Tex.wood
+    ..color = TempleColor.cedar;
+  V3 at(double a, double r, double y) =>
+      c + V3(math.cos(a) * r, y, math.sin(a) * r);
+  // The first step by the door, on the south.
+  const a0 = math.pi / 2, turn = 2 * math.pi / perTurn;
+  for (var i = 0; i < windingSteps; i++) {
+    final a = a0 + i * turn, a1 = a + turn, m = a + turn / 2;
+    final y = (i + 1) * rise, yb = y - rise;
+    final back = V3(math.sin(a), 0, -math.cos(a));
+    final on = V3(-math.sin(a1), 0, math.cos(a1));
+    b.quad(
+      at(a, r0, y),
+      at(a, r1, y),
+      at(a1, r1, y),
+      at(a1, r0, y),
+      normal: V3.up,
+    );
+    b.quad(
+      at(a, r0, yb),
+      at(a, r1, yb),
+      at(a, r1, y),
+      at(a, r0, y),
+      normal: back,
+    );
+    b.quad(
+      at(a1, r0, yb),
+      at(a1, r0, y),
+      at(a1, r1, y),
+      at(a1, r1, yb),
+      normal: on,
+    );
+    b.quad(
+      at(a, r1, yb),
+      at(a1, r1, yb),
+      at(a1, r1, y),
+      at(a, r1, y),
+      normal: V3(math.cos(m), 0, math.sin(m)),
+    );
+    b.quad(
+      at(a, r0, yb),
+      at(a1, r0, yb),
+      at(a1, r1, yb),
+      at(a, r1, yb),
+      normal: -V3.up,
+    );
+  }
+}
+
+// --- The vessels -------------------------------------------------------------
+
+/// Three sets of the altar's vessels laid by its south side: pots, basins,
+/// shovels and fleshhooks (1 Kings 7:40, 45; 2 Chronicles 4:16).
+void _bronzeVessels(MeshBuilder b) {
+  b.color = TempleColor.bronze;
+  b.maxSegments = 8;
+  for (final dx in [-6.0, 0.0, 6.0]) {
+    final c = _altarAt + V3(dx, 0, 12.5);
+    // Pots, for the ashes and for boiling.
+    for (final px in [-1.9, -1.1]) {
+      b.cylinder(c + V3(px, 0, 0), c + V3(px, .6, 0), .3, r2: .36);
+      b.annulus(c + V3(px, .6, 0), .3, .38);
+    }
+    // Basins, for the blood.
+    for (final px in [-.2, .55]) {
+      b.cylinder(c + V3(px, 0, 0), c + V3(px, .25, 0), .14, r2: .33);
+    }
+    // Shovels: a blade and a handle.
+    for (final pz in [-.6, -.2]) {
+      b.box(c + V3(1.1, 0, pz - .15), c + V3(1.45, .04, pz + .15));
+      b.cylinder(
+        c + V3(1.45, .03, pz),
+        c + V3(2.6, .03, pz),
+        .025,
+        segments: 4,
+      );
+    }
+    // Fleshhooks: three tines on a handle.
+    for (final pz in [.25, .6]) {
+      b.cylinder(
+        c + V3(1.35, .03, pz),
+        c + V3(2.6, .03, pz),
+        .025,
+        segments: 4,
+      );
+      for (final t in [-.08, 0.0, .08]) {
+        b.cylinder(
+          c + V3(1.35, .03, pz + t),
+          c + V3(1.05, .03, pz + t),
+          .015,
+          segments: 4,
+        );
+      }
+    }
+  }
+}
+
+/// A set of the vessels of gold beside the altar of gold (1 Kings 7:50):
+/// firepans, spoons, bowls and basins, and snuffers.
+void _goldVessels(MeshBuilder b) {
+  b.color = TempleColor.gold;
+  const c = V3(-36, _f, 1.9);
+  // Two firepans for the coals, with their handles.
+  for (final dx in [-.9, -.3]) {
+    b.cylinder(c + V3(dx, 0, 0), c + V3(dx, .07, 0), .2, r2: .24, segments: 10);
+    b.cylinder(c + V3(dx, .05, .24), c + V3(dx, .05, .62), .02, segments: 4);
+  }
+  // Spoons (palms) for the incense.
+  for (final dx in [.2, .45]) {
+    b.cylinder(c + V3(dx, 0, 0), c + V3(dx, .08, 0), .06, r2: .1, segments: 8);
+  }
+  // Bowls and basins.
+  b.cylinder(
+    const V3(-36.6, _f, 2.5),
+    const V3(-36.6, _f + .14, 2.5),
+    .1,
+    r2: .2,
+    segments: 10,
+  );
+  b.cylinder(
+    const V3(-36.1, _f, 2.55),
+    const V3(-36.1, _f + .18, 2.55),
+    .12,
+    r2: .26,
+    segments: 10,
+  );
+  // Snuffers: two blades joined.
+  for (final t in [-.03, .03]) {
+    b.cylinder(
+      c + V3(.7, .02, .3 + t),
+      c + V3(1.05, .02, .55 - t),
+      .012,
+      segments: 4,
+    );
+  }
+}
+
+// --- About the great court ---------------------------------------------------
+
+/// The causeway's line: west from the gate Shallecheth, down toward the
+/// Tyropoeon, twelve cubits broad.
+const _causewayFrom = -150.0, _causewayTo = -430.0, _causewayHalf = 6.0;
+
+/// The causeway's deck at [x]: on the ground by the gate, then a cubit and
+/// a half above it where the ground falls away, never above the court.
+double causewayDeck(double x) {
+  final g = math.max(
+    solomonSite.surface(x, -_causewayHalf),
+    solomonSite.surface(x, _causewayHalf),
+  );
+  return math.min(0.0, g + 1.5);
+}
+
+void _causeway(MeshBuilder b) {
+  const kerb = .8, inner = _causewayHalf - kerb, step = 7.0;
+  b
+    ..tex = Tex.paving
+    ..color = TempleColor.stone;
+  for (var xa = _causewayFrom; xa > _causewayTo + 1e-9; xa -= step) {
+    final xb = xa - step;
+    final da = causewayDeck(xa), db = causewayDeck(xb);
+    final n = V3(-(da - db) / step, 1, 0).unit;
+    b.quad(
+      V3(xa, da, -inner),
+      V3(xb, db, -inner),
+      V3(xb, db, inner),
+      V3(xa, da, inner),
+      normal: n,
+    );
+    b.scoped(() {
+      b.tex = Tex.ashlar;
+      for (final s in [-1.0, 1.0]) {
+        final zi = s * inner, zo = s * _causewayHalf;
+        // The kerb's inner face and its top.
+        b.quad(
+          V3(xa, da, zi),
+          V3(xb, db, zi),
+          V3(xb, db + kerb, zi),
+          V3(xa, da + kerb, zi),
+          normal: V3(0, 0, -s),
+        );
+        b.quad(
+          V3(xa, da + kerb, zi),
+          V3(xb, db + kerb, zi),
+          V3(xb, db + kerb, zo),
+          V3(xa, da + kerb, zo),
+          normal: n,
+        );
+        // The side, from the ground up.
+        b.quad(
+          V3(xa, solomonSite.surface(xa, zo) - .3, zo),
+          V3(xb, solomonSite.surface(xb, zo) - .3, zo),
+          V3(xb, db + kerb, zo),
+          V3(xa, da + kerb, zo),
+          normal: V3(0, 0, s),
+        );
+      }
+    });
+  }
+  // Its foot.
+  final d = causewayDeck(_causewayTo);
+  b.rect(
+    const V3(-1, 0, 0),
+    V3(_causewayTo, solomonSite.surface(_causewayTo, 0) - .3, -_causewayHalf),
+    V3(_causewayTo, d, _causewayHalf),
+    cell: 4,
+  );
+}
+
+/// A door recessed in a wall facing [n], cedar overlaid with bronze.
+void Function(V3, V3, V3) _doorBack(MeshBuilder b, V3 n) =>
+    (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.bronzeDoor
+        ..color = TempleColor.cedar;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: n);
+    });
+
+/// Parbar: a colonnade against the west wall, south of the gate.
+void _parbar(MeshBuilder b) {
+  const x0 = -148.0, x1 = -139.0, z0 = 14.0, z1 = 44.0, h = 8.0;
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  // Its back, above the court's wall, and its ends.
+  block(
+    b,
+    const V3(x0, 0, z0),
+    const V3(x0 + .6, h, z1),
+    from: const {'-x': 3 * _course + .8},
+    open: const {'top'},
+  );
+  for (final z in [z0, z1 - .6]) {
+    block(b, V3(x0 + .6, 0, z), V3(x1, h, z + .6), open: const {'top'});
+  }
+  // The pillars along its open side.
+  b.color = 0xFFE8DCC4;
+  for (var z = z0 + 4; z < z1 - 2; z += 5) {
+    b.cylinder(V3(x1 - .6, 0, z), V3(x1 - .6, h, z), .5, segments: 10);
+  }
+  // The roof of cedar.
+  b
+    ..tex = Tex.wood
+    ..color = 0xFFC08A55;
+  b.box(const V3(x0, h, z0), const V3(x1, h + .7, z1), cell: 5);
+}
+
+/// A row of storehouses or chambers from [x0] to [x1], between [zWall]
+/// (against the court's wall) and [zFront], [h] high, with doors every
+/// [every] cubits in the front.
+void _rowOfChambers(
+  MeshBuilder b, {
+  required double x0,
+  required double x1,
+  required double zWall,
+  required double zFront,
+  required double h,
+  required double every,
+}) {
+  final front = zFront > zWall ? '+z' : '-z';
+  final back = front == '+z' ? '-z' : '+z';
+  final n = V3(0, 0, zFront > zWall ? 1 : -1);
+  final doors = <(V3, V3)>[];
+  for (var x = x0 + every / 2; x < x1; x += every) {
+    doors.add((V3(x - 1, 0, zFront), V3(x + 1, 4, zFront)));
+  }
+  b
+    ..tex = Tex.ashlar
+    ..color = TempleColor.stone;
+  block(
+    b,
+    V3(x0, 0, math.min(zWall, zFront)),
+    V3(x1, h, math.max(zWall, zFront)),
+    from: {back: 3 * _course + .8},
+    holes: {front: doors},
+    back: _doorBack(b, n),
+    cell: 5,
+  );
+}
+
+/// The house of Asuppim: storehouses either side of the south gate.
+void _asuppim(MeshBuilder b) {
+  for (final (x0, x1) in [(-14.0, 25.0), (45.0, 84.0)]) {
+    _rowOfChambers(b, x0: x0, x1: x1, zWall: 108, zFront: 96, h: 8, every: 13);
+  }
+}
+
+/// The chambers round about: a row along the north wall.
+void _treasuries(MeshBuilder b) {
+  for (final (x0, x1) in [(-60.0, 20.0), (50.0, 130.0)]) {
+    _rowOfChambers(b, x0: x0, x1: x1, zWall: -108, zFront: -98, h: 7, every: 8);
+  }
+}
+
+// --- The dedication ----------------------------------------------------------
+
+/// The cloud filling the holy place, or the oracle, kept within its walls.
+void _cloudWithin(MeshBuilder b, bool oracle) {
+  // Lit evenly, so the puffs read as one haze rather than as balls.
+  b
+    ..emissive = true
+    ..color = oracle ? 0x8CC9C9CF : 0x60D9D9DE;
+  final rnd = math.Random(oracle ? 3 : 2);
+  double jitter() => (rnd.nextDouble() * 2 - 1) * .5;
+  final (x0, x1, step) = oracle ? (-55.0, -45.0, 10.0) : (-34.0, -6.0, 7.0);
+  final top = oracle ? 16.0 : 26.0;
+  for (var x = x0; x <= x1 + 1e-9; x += step) {
+    for (final z in [-4.8, 4.8]) {
+      for (var y = 3.5; y < top; y += 6) {
+        b.sphere(
+          V3(x + jitter(), _f + y + jitter(), z + jitter()),
+          4.4,
+          segments: 8,
+          squash: .8,
+        );
+      }
+    }
+  }
+}
+
+/// The cloud upon the house (2 Chronicles 7:3): on its roof, and on the
+/// side chambers' roofs about it.
+void _cloudUpon(MeshBuilder b) {
+  b
+    ..emissive = true
+    ..color = 0x9CE2E2E8;
+  final rnd = math.Random(9);
+  double jitter(double s) => (rnd.nextDouble() * 2 - 1) * s;
+  for (var x = -60.0; x <= -4; x += 8) {
+    for (final z in [-9.0, 0.0, 9.0]) {
+      b.sphere(
+        V3(x + jitter(1), _f + 34.5 + jitter(.2), z + jitter(1)),
+        6.5,
+        segments: 8,
+        squash: .7,
+      );
+    }
+    for (final z in [-20.0, 20.0]) {
+      b.sphere(
+        V3(x + jitter(1), _f + 18.9, z + jitter(.6)),
+        4,
+        segments: 8,
+        squash: .65,
+      );
+    }
+  }
+  // Billowing up over the roof.
+  for (var i = 0; i < 14; i++) {
+    b.sphere(
+      V3(-32 + jitter(26), _f + 38 + rnd.nextDouble() * 12, jitter(10)),
+      5 + rnd.nextDouble() * 2,
+      segments: 8,
+      squash: .75,
+    );
+  }
+}
+
+/// The fire falling from heaven on the altar (2 Chronicles 7:1).
+void _heavenFire(MeshBuilder b) {
+  b.emissive = true;
+  final c = _altarAt + const V3(0, 10, 0);
+  const height = 240.0;
+  b.color = 0x4CFF9A3C;
+  b.cylinder(
+    c,
+    c + const V3(0, height, 0),
+    6,
+    r2: 10,
+    segments: 14,
+    caps: false,
+    piece: 24,
+  );
+  b.color = 0xCCFFC04A;
+  b.cylinder(
+    c,
+    c + const V3(0, height, 0),
+    2.4,
+    r2: 3.6,
+    segments: 10,
+    caps: false,
+    piece: 24,
+  );
+  final rnd = math.Random(17);
+  const colours = [0xF2FFB02E, 0xF2FF7A1C, 0xF2FFD45A];
+  // Burning on the altar.
+  for (var i = 0; i < 60; i++) {
+    final a = rnd.nextDouble() * 2 * math.pi, r = rnd.nextDouble() * 8.5;
+    final at = c + V3(math.cos(a) * r, 0, math.sin(a) * r);
+    b.color = colours[i % colours.length];
+    b.cylinder(
+      at,
+      at + V3(0, 2 + rnd.nextDouble() * 5, 0),
+      .5 + rnd.nextDouble() * .6,
+      r2: 0,
+      segments: 5,
+      piece: 10,
+    );
+  }
+  // Tongues falling along the column.
+  for (var i = 0; i < 60; i++) {
+    final a = rnd.nextDouble() * 2 * math.pi;
+    final r = 2.5 + rnd.nextDouble() * 4;
+    final y = 12 + rnd.nextDouble() * (height - 20);
+    final at = c + V3(math.cos(a) * r, y, math.sin(a) * r);
+    b.color = colours[i % colours.length];
+    b.cylinder(
+      at + V3(0, 3 + rnd.nextDouble() * 4, 0),
+      at,
+      .7 + rnd.nextDouble() * .5,
+      r2: 0,
+      segments: 5,
+      piece: 10,
+    );
+  }
 }
 
 // --- For the models of later Jerusalem on the same hill ---------------------

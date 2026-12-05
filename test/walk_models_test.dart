@@ -124,6 +124,50 @@ void main() {
       expect(insideOracle(const V3(-59, floor + 19, 9)), isTrue);
       expect(insideOracle(const V3(-50, floor + 21, 0)), isFalse);
     });
+
+    test('side chambers five, six and seven broad, five high', () {
+      expect([for (var k = 0; k < 3; k++) chamberBreadth(k)], [5, 6, 7]);
+      for (var k = 0; k < 2; k++) {
+        // Five cubits of room under each floor's half cubit of beams.
+        expect(chamberFloor(k + 1) - .5 - chamberFloor(k), 5);
+      }
+    });
+
+    test('the winding stair goes up from the lowest into the third', () {
+      expect(stairAt.y, chamberFloor(0));
+      expect(stairAt.y + windingSteps * .5, chamberFloor(2));
+      // In a chamber on the right (south) side, by the door.
+      expect(stairAt.z, greaterThan(chamberWallFace(0)));
+      expect(stairAt.z, lessThan(chamberOut));
+    });
+
+    test('the causeway goes up to the gate, on or above the ground', () {
+      expect(causewayDeck(-150), 0);
+      expect(causewayDeck(-430), lessThan(-30));
+      for (var x = -150.0; x >= -430; x -= 5) {
+        for (final z in [-6.0, 6.0]) {
+          expect(
+            causewayDeck(x),
+            greaterThanOrEqualTo(solomonSite.surface(x, z)),
+          );
+        }
+      }
+    });
+
+    test('the cloud and the fire are shown only when asked for', () {
+      final m = solomonModel;
+      final within = m.stations.firstWhere(
+        (s) => s.title == 'Within the cloud',
+      );
+      final hidden = m.view(within.eye, m.defaultHidden).hiddenLayers;
+      expect(hidden & SolomonLayer.gloryWithin.bit, isNot(0));
+      final shown = m.view(within.eye, m.hiddenMask(within)).hiddenLayers;
+      expect(shown & SolomonLayer.gloryWithin.bit, 0);
+      // From the holy place, neither the oracle's cloud nor the cloud
+      // outside shows through the walls.
+      expect(shown & SolomonLayer.gloryOracle.bit, isNot(0));
+      expect(shown & SolomonLayer.glory.bit, isNot(0));
+    });
   });
 
   group('the temple of Herod, by Josephus', () {

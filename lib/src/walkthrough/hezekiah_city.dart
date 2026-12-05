@@ -447,8 +447,10 @@ class HezekiahCityModel extends SolomonTempleModel {
   List<WalkPart> get parts => hezekiahParts;
   @override
   List<WalkStation> get stations => hezekiahStations;
+  // The cloud and the fire belong to the dedication, not drawn here.
   @override
-  List<WalkLayer> get layers => SolomonLayer.values;
+  List<WalkLayer> get layers =>
+      SolomonLayer.values.where((l) => l != SolomonLayer.glory).toList();
   @override
   int get defaultHidden => SolomonLayer.tunnel.bit;
   @override
