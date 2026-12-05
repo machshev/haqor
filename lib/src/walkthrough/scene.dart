@@ -289,9 +289,14 @@ class MeshBuilder {
 
   (double, double) _atlas(double u, double v) {
     final cell = tex.index;
-    final ox = (cell % atlasColumns) * atlasCell + 3.0;
-    final oy = (cell ~/ atlasColumns) * atlasCell + 3.0;
-    const span = atlasCell - 6.0;
+    // The land is seen far off and at a slant, from the atlas's smaller
+    // mipmaps, where a narrow margin is less than a texel and the next
+    // cell bleeds in along every edge of the land's cells: it keeps to the
+    // middle of its cell.
+    final inset = terrain && !overlay ? 48.0 : 3.0;
+    final ox = (cell % atlasColumns) * atlasCell + inset;
+    final oy = (cell ~/ atlasColumns) * atlasCell + inset;
+    final span = atlasCell - 2 * inset;
     return (ox + u.clamp(0.0, 1.0) * span, oy + v.clamp(0.0, 1.0) * span);
   }
 
@@ -799,7 +804,8 @@ class SceneRenderer {
     : _cam = Float64List(mesh.length * 9),
       _shade = Int32List(mesh.length),
       _visible = Uint8List(mesh.length),
-      _maxOut = mesh.length * 2 {
+      // Room besides for the land cut finer near the eye.
+      _maxOut = mesh.length * 2 + 32768 {
     _outPos = Float32List(_maxOut * 6);
     _outUv = Float32List(_maxOut * 6);
     _outColor = Int32List(_maxOut * 3);
@@ -961,10 +967,14 @@ class SceneRenderer {
         }
         if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
       }
-      if (landHides && flags & TriFlag.terrain == 0 && _behindLand(o)) {
+      // Wholly behind the land, left out; partly, sorted in among it.
+      final hiddenCorners = landHides && flags & TriFlag.terrain == 0
+          ? _cornersBehindLand(o)
+          : 0;
+      if (hiddenCorners == 3) {
         continue;
       }
-      _visible[t] = 1;
+      _visible[t] = hiddenCorners > 0 ? 2 : 1;
 
       double light;
       if (flags & TriFlag.emissive != 0) {
@@ -1015,7 +1025,7 @@ class SceneRenderer {
       for (var t = 0; t < n; t++) {
         if (_visible[t] == 0) continue;
         final flags = m.flags[t];
-        final kind = flags & TriFlag.terrain != 0
+        final kind = flags & TriFlag.terrain != 0 || _visible[t] == 2
             ? TriFlag.terrain
             : flags & TriFlag.ground;
         if (kind != pass) continue;
@@ -1053,14 +1063,60 @@ class SceneRenderer {
         }
         if (count < 3) continue;
         final depth = (_cam[o + 2] + _cam[o + 5] + _cam[o + 8]) / 3;
-        for (var fan = 1; fan + 1 < count; fan++) {
-          if (out >= _maxOut) break;
+        // The land near the eye is cut finer as it is drawn: the texture
+        // is laid flat on the screen, not in depth, and on a cell reaching
+        // from near the feet to far off it would swim as the eye moves.
+        final land =
+            flags & TriFlag.terrain != 0 && flags & TriFlag.overlay == 0;
+        void put(
+          double x0,
+          double y0,
+          double z0,
+          double u0,
+          double v0,
+          double x1,
+          double y1,
+          double z1,
+          double u1,
+          double v1,
+          double x2,
+          double y2,
+          double z2,
+          double u2,
+          double v2,
+          int level,
+        ) {
+          if (out >= _maxOut) return;
+          final zMin = math.min(z0, math.min(z1, z2));
+          final zMax = math.max(z0, math.max(z1, z2));
+          if (land && level < 3 && zMin < 200 && zMax > zMin * 1.5) {
+            final ax = (x0 + x1) / 2, ay = (y0 + y1) / 2, az = (z0 + z1) / 2;
+            final au = (u0 + u1) / 2, av = (v0 + v1) / 2;
+            final bx = (x1 + x2) / 2, by = (y1 + y2) / 2, bz = (z1 + z2) / 2;
+            final bu = (u1 + u2) / 2, bv = (v1 + v2) / 2;
+            final cx = (x2 + x0) / 2, cy = (y2 + y0) / 2, cz = (z2 + z0) / 2;
+            final cu = (u2 + u0) / 2, cv = (v2 + v0) / 2;
+            final l = level + 1;
+            put(x0, y0, z0, u0, v0, ax, ay, az, au, av, cx, cy, cz, cu, cv, l);
+            put(ax, ay, az, au, av, x1, y1, z1, u1, v1, bx, by, bz, bu, bv, l);
+            put(cx, cy, cz, cu, cv, bx, by, bz, bu, bv, x2, y2, z2, u2, v2, l);
+            put(ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv, l);
+            return;
+          }
+          final p = out * 6;
+          _outPos[p] = w / 2 + x0 * focal / z0;
+          _outPos[p + 1] = h / 2 - y0 * focal / z0;
+          _outPos[p + 2] = w / 2 + x1 * focal / z1;
+          _outPos[p + 3] = h / 2 - y1 * focal / z1;
+          _outPos[p + 4] = w / 2 + x2 * focal / z2;
+          _outPos[p + 5] = h / 2 - y2 * focal / z2;
+          _outUv[p] = u0;
+          _outUv[p + 1] = v0;
+          _outUv[p + 2] = u1;
+          _outUv[p + 3] = v1;
+          _outUv[p + 4] = u2;
+          _outUv[p + 5] = v2;
           for (var k = 0; k < 3; k++) {
-            final i = k == 0 ? 0 : fan + k - 1;
-            _outPos[out * 6 + k * 2] = w / 2 + cxs[i] * focal / czs[i];
-            _outPos[out * 6 + k * 2 + 1] = h / 2 - cys[i] * focal / czs[i];
-            _outUv[out * 6 + k * 2] = us[i];
-            _outUv[out * 6 + k * 2 + 1] = vs[i];
             _outColor[out * 3 + k] = _shade[t];
           }
           _outPart[out] = m.parts[t];
@@ -1068,10 +1124,12 @@ class SceneRenderer {
             _keys[out] = out.toDouble();
           } else if (pass == TriFlag.terrain) {
             // Far first, with depth kept as far as the mountains go; what
-            // lies on the land a little nearer than it is.
+            // lies on the land a little nearer than it is. A piece of land
+            // cut finer keys on its own depth.
+            final own = level > 0 ? (z0 + z1 + z2) / 3 : depth;
             final d = flags & TriFlag.overlay != 0
-                ? math.max(0.0, depth - TriFlag.overlayLead)
-                : depth;
+                ? math.max(0.0, own - TriFlag.overlayLead)
+                : own;
             final q = (1e6 - math.min(d, 1.2e5) * 8).floorToDouble();
             _keys[out] = q * 1048576 + out;
           } else {
@@ -1089,6 +1147,28 @@ class SceneRenderer {
             _keys[out] = q * 1048576 + out;
           }
           out++;
+        }
+
+        for (var fan = 1; fan + 1 < count; fan++) {
+          final i = fan, j = fan + 1;
+          put(
+            cxs[0],
+            cys[0],
+            czs[0],
+            us[0],
+            vs[0], //
+            cxs[i],
+            cys[i],
+            czs[i],
+            us[i],
+            vs[i],
+            cxs[j],
+            cys[j],
+            czs[j],
+            us[j],
+            vs[j],
+            0,
+          );
         }
       }
       if (pass == TriFlag.terrain) terrainEnd = out;
@@ -1254,20 +1334,21 @@ class SceneRenderer {
     }
   }
 
-  /// Whether the land hides every corner of the triangle at [o] in [_cam]:
-  /// each lies farther than the land drawn where it falls.
-  bool _behindLand(int o) {
+  /// How many corners of the triangle at [o] in [_cam] the land hides:
+  /// those lying farther than the land drawn where they fall.
+  int _cornersBehindLand(int o) {
+    var hidden = 0;
     final fo = _landFocal;
     for (var k = 0; k < 3; k++) {
       final z = _cam[o + k * 3 + 2];
-      if (z < near) return false;
+      if (z < near) continue;
       final i = (_landHalfW + _cam[o + k * 3] * fo / z).floor();
       final j = (_landHalfH - _cam[o + k * 3 + 1] * fo / z).floor();
-      if (i < 0 || j < 0 || i >= _landW || j >= _landH) return false;
+      if (i < 0 || j < 0 || i >= _landW || j >= _landH) continue;
       // A little leeway, for what stands on the land or follows it.
-      if (1 / z > _landDepth[j * _landW + i] * .98) return false;
+      if (1 / z <= _landDepth[j * _landW + i] * .98) hidden++;
     }
-    return true;
+    return hidden;
   }
 
   static final List<V3> _starDirections = () {
