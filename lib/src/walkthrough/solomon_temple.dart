@@ -35,7 +35,11 @@ enum SolomonLayer implements WalkLayer {
   holyVessels('Lampstands, tables, golden altar'),
   veil('Veil, doors and chains'),
   ark('Cherubim and ark'),
-  city('The city');
+  city('The city'),
+
+  // Hezekiah's Jerusalem only, on the same temple (hezekiah.dart).
+  assyrians('The Assyrian camp'),
+  tunnel('Hezekiah’s tunnel');
 
   const SolomonLayer(this.label, {this.menu = true});
   @override
@@ -817,10 +821,10 @@ bool insideOracle(V3 p) =>
 /// Where the light is inside: the ten lampstands.
 const hekhalLight = V3(-20, _f + 6, 0);
 
-final solomonModel = SolomonTempleModel._();
+final solomonModel = SolomonTempleModel();
 
 class SolomonTempleModel extends WalkModel {
-  SolomonTempleModel._();
+  SolomonTempleModel();
 
   @override
   String get id => 'solomon';
@@ -838,7 +842,9 @@ class SolomonTempleModel extends WalkModel {
   @override
   List<WalkStation> get stations => solomonStations;
   @override
-  List<WalkLayer> get layers => SolomonLayer.values;
+  List<WalkLayer> get layers => SolomonLayer.values
+      .takeWhile((l) => l != SolomonLayer.assyrians)
+      .toList();
   @override
   double get extent => 2800;
   @override
@@ -919,7 +925,7 @@ Mesh buildSolomonMesh(WalkModel model) {
     });
   }
 
-  _ground(b, model);
+  solomonGround(b, model, solomonSite);
   part('olives', SolomonLayer.city, () {
     solomonSite.olives(b, const (
       380,
@@ -932,6 +938,25 @@ Mesh buildSolomonMesh(WalkModel model) {
   part('kingsHouse', SolomonLayer.city, () => _kingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => _forestHouse(b));
   part('gihon', SolomonLayer.city, () => _gihon(b));
+  buildSolomonTemple(b, model);
+  return b.build();
+}
+
+/// The house as Solomon built it, its courts and its vessels, each drawn as
+/// the part of [model] that [partFor] names for it (its own id if null).
+void buildSolomonTemple(
+  MeshBuilder b,
+  WalkModel model, {
+  String Function(String id)? partFor,
+}) {
+  void part(String id, SolomonLayer layer, void Function() build) {
+    b.scoped(() {
+      b.part = model.partIndex(partFor?.call(id) ?? id);
+      b.layer = layer.index;
+      build();
+    });
+  }
+
   part('greatCourt', SolomonLayer.courts, () => _greatCourt(b));
   part('innerCourt', SolomonLayer.courts, () => _innerCourt(b));
   part('altar', SolomonLayer.vessels, () => _altar(b));
@@ -973,7 +998,6 @@ Mesh buildSolomonMesh(WalkModel model) {
     HolyVessels.ark(b, _arkAt);
     HolyVessels.kapporet(b, _arkAt);
   });
-  return b.build();
 }
 
 const _arkAt = V3(-50, _f, 0);
@@ -1018,16 +1042,20 @@ const _cityWall = [
   (-200.0, -190.0),
 ];
 
-void _ground(MeshBuilder b, WalkModel model) {
+/// The land under [site], each part of it drawn as [model]'s part of the
+/// same name where it has one, and the courts' paving.
+void solomonGround(MeshBuilder b, WalkModel model, JerusalemSite site) {
+  final ids = {for (final p in model.parts) p.id};
+  int? named(String id) => ids.contains(id) ? model.partIndex(id) : null;
   b.scoped(() {
     b.layer = SolomonLayer.ground.index;
-    solomonSite.land(
+    site.land(
       b,
       (land) => switch (land) {
-        Land.olives => model.partIndex('olives'),
-        Land.kidron => model.partIndex('kidron'),
-        Land.hinnom => model.partIndex('hinnom'),
-        Land.cityOfDavid => model.partIndex('cityOfDavid'),
+        Land.olives => named('olives'),
+        Land.kidron => named('kidron'),
+        Land.hinnom => named('hinnom'),
+        Land.cityOfDavid => named('cityOfDavid'),
         _ => null,
       },
     );
@@ -2190,3 +2218,21 @@ void _gihon(MeshBuilder b) {
     cell: 10,
   );
 }
+
+// --- For the models of later Jerusalem on the same hill ---------------------
+
+void buildKingsHouse(MeshBuilder b) => _kingsHouse(b);
+void buildForestHouse(MeshBuilder b) => _forestHouse(b);
+void buildGihon(MeshBuilder b) => _gihon(b);
+void buildGreatCourt(MeshBuilder b) => _greatCourt(b);
+void buildInnerCourt(MeshBuilder b) => _innerCourt(b);
+
+/// The king's court's corners and level, for a model's [Flat].
+const palaceFlat = Flat(
+  _palaceX0,
+  _palaceZ0,
+  _palaceX1,
+  _palaceZ1,
+  y: _palaceY,
+  margin: 30,
+);
