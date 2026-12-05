@@ -317,17 +317,26 @@ What is counted or summed is checked in `test/walk_models_test.dart`:
   34, 37), and the house on its "full reed of six great cubits" (41:8);
 - thirty chambers on the pavement (40:17);
 - eight tables and four of hewn stone (40:39–42);
-- the waters widen at each thousand cubits and run downhill (47:3–5).
+- the waters widen at each thousand cubits (47:3–5);
+- the eastern river ends in the salt sea and the western at the great sea,
+  and neither's water ever rises (Zechariah 14:8);
+- the mount of Olives is lower on the house's axis than either half
+  (Zechariah 14:4);
+- the frame is five hundred reeds, and the house's ground is level.
 
 Readings chosen where the text leaves room:
 
-- **The wall's five hundred** (42:15–20). The Hebrew of 42:16–19 reads
-  reeds, which would make each side 3,000 cubits; the Greek reads cubits.
-  The wall is drawn 500 cubits square because chapter 40's measures fill
-  exactly that and 45:2 gives the holy place 500 by 500 with fifty cubits
-  of open land round it (drawn as a paler band). Henry Sulley's 1887 model
-  takes the reeds as written and builds a far greater house; that is not
-  drawn. The wall is a reed thick and a reed high above the outer court.
+- **The house's wall and the frame of a city.** The house's own wall
+  (40:5) is 500 cubits square, the size chapter 40's measures fill, with
+  45:2's fifty cubits of open land round it (a paler band). The wall of
+  42:15–20 is taken as the Hebrew reads it, 500 reeds (3,000 cubits, about
+  1.6 km) a side, and drawn as "the frame of a city on the south" (40:2):
+  Jerusalem as it was, round the house, a reed thick and a reed high on the
+  ground, open where the waters pass. The Greek reads cubits; Henry
+  Sulley's 1887 model also keeps the reeds, for a far greater house.
+  Ezekiel's city of 48:15–35 (4,500 measures, twelve gates) is not drawn.
+  The city's houses are a scatter within the frame west of the Kidron, not
+  a plan.
 - **The gates.** Six, three outer and three inner, each opposite its
   fellow a hundred cubits apart; none on the west. The inner gates are the
   outer turned end for end, their porches toward the outer court (40:31).
@@ -373,19 +382,38 @@ Readings chosen where the text leaves room:
   for the galleries. **The priests' boiling places** (46:19–20) are walled
   yards at their west end. **The building** on the west (41:12) is 70 by
   90 within walls of five, drawn shut, its back on the outer wall.
-- **The land** is a level top falling away on every side, "a very high
-  mountain" (40:2); the city, the oblation and the tribes' portions (45;
-  48) are not drawn.
-- **The waters** (47:1–12) trickle from under the threshold on the south
-  side, pass south of the altar, under the inner court's parapet and down,
-  across the outer court, and out under the wall south of the shut gate.
-  Outside they run down a valley east, widening (as a stand-in for the
-  depths) at each thousand cubits from the gate, where stones mark the
-  measure: ankles, knees, loins, waters to swim in. Fruit trees line both
-  banks (47:7, 12).
-- **The glory** (43:1–5) is its own layer, hidden except at its station:
-  light over the house and along the way from the east.
+- **The land** (`ezekiel_land.dart`, data from
+  `tool/build-ezekiel-land.sh`) is the SRTM survey's (Terrain Tiles,
+  public domain), every 100 cubits over Jerusalem and Olives and every
+  1,600 beyond, from the coast past Joppa to beyond the salt sea, lowered
+  for the earth's curve. The house stands on the temple hill, its most
+  holy place over the rock, its ground held level 300 cubits each way. The
+  sea is held at 0 m and the salt sea at its surface (−412 m).
+- **The mount of Olives cleft** (Zechariah 14:4–5) on the house's axis,
+  east from the Kidron: each half moved 600 cubits away from the axis (less
+  beyond 1,600 cubits, none past 3,800), a valley 1,200 broad between with
+  cut sides, its floor falling east. Azal is not placed.
+- **The waters** (47:1–12; Zechariah 14:8) trickle from under the
+  threshold on the south side. The eastern pass south of the altar, under
+  the inner court's parapet and down, across the outer court and out under
+  the wall south of the shut gate; then down the cleft, widening (as a
+  stand-in for the depths) at each thousand cubits from the gate, where
+  stones mark the measure, and on by the way water finds to the salt sea
+  (about 30 km). The western part from them before the altar, run along
+  the south side of the house and out under the west wall, then west
+  through the city and the Hinnom over the watershed to the head of the
+  valley of Rephaim, and on down the valley of Sorek to the great sea
+  (about 70 km). Each river's way past the city is found by flooding the
+  land from its sea; its water never rises, and where today's ground is
+  higher its bed is cut (at most 17 m on the east, 38 m on the west). Fruit
+  trees line both banks near the city (47:7, 12) and green banks beyond.
+  The salt sea is coloured as healed, its shallow edges white with salt
+  (47:11), and nets lie on the shore below En-gedi (47:10).
+- **The glory** (43:1–5) is its own layer, hidden except at its station on
+  the mount of Olives: light over the house and along the way from the
+  east.
 
 Layers: `EzekielLayer`. Inside the temple or the most holy place,
 everything outside is lifted; from the porch the temple shows through its
-door. Budget about 55k triangles, most of them the land and the trees.
+door. Over the land the haze reaches the seas. Budget about 110k
+triangles, half of them the land and the trees.

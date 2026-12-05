@@ -1,19 +1,24 @@
-// The house Ezekiel was shown "upon a very high mountain" in the
-// twenty-fifth year of the captivity (Ezekiel 40–48): its wall and gates,
+// The house Ezekiel was shown "upon a very high mountain, by which was as
+// the frame of a city on the south" (Ezekiel 40–48): its wall and gates,
 // the outer and inner courts, the altar, the house with its side chambers,
-// the priests' chambers, and the waters that issue from under the
-// threshold. Measured in cubits "of a cubit and an handbreadth" (40:5).
-// See doc/temples.md for the readings chosen.
+// the priests' chambers, the frame of five hundred reeds round about, and
+// the living waters going out east down the cleft mount of Olives to the
+// salt sea and west to the great sea (Zechariah 14:4, 8). Measured in
+// cubits "of a cubit and an handbreadth" (40:5). See doc/temples.md for the
+// readings chosen.
 //
 // Layout, x east, z south, the altar at the middle of the inner court:
 // the outer wall runs ±250 (chapter 40's measures fill 500 cubits: gate
 // 50, court 100, gate 50, court 100 each way from the middle); the inner
-// court runs x −50…50, z −50…50; the house's porch faces east at x −50 and
-// its back wall stands at x −149; the building at the west fills x
-// −244…−170.
+// court runs x −50…50, z −50…50; the house's porch faces east at x −50,
+// its most holy place over the rock on the temple hill, its back wall at
+// x −149; the building at the west fills x −244…−170. The land is
+// ezekiel_land.dart's.
 
 import 'dart:math' as math;
 
+import 'ezekiel_land.dart';
+import 'ezekiel_land_data.dart';
 import 'scene.dart';
 import 'temple_common.dart';
 import 'walk_model.dart';
@@ -70,7 +75,8 @@ enum EzekielLayer implements WalkLayer {
   hekhal('The temple', menu: false),
   holiest('The most holy place', menu: false),
   river('The waters'),
-  glory('The glory of the God of Israel');
+  glory('The glory of the God of Israel'),
+  city('The city and its frame');
 
   const EzekielLayer(this.label, {this.menu = true});
   @override
@@ -93,23 +99,18 @@ const ezekielParts = <WalkPart>[
         '"Behold a wall on the outside of the house round about, and in the '
         'man’s hand a measuring reed of six cubits long by the cubit and an '
         'handbreadth: so he measured the breadth of the building, one reed; '
-        'and the height, one reed" (40:5). At the end of the measuring he '
-        'measured it on the four sides, five hundred long and five hundred '
-        'broad, "to make a separation between the sanctuary and the profane '
-        'place" (42:15–20).',
-    passages: [ScripturePassage(_e, 40, 5), ScripturePassage(_e, 42, 15, 20)],
+        'and the height, one reed" (40:5).',
+    passages: [ScripturePassage(_e, 40, 5)],
     notStated:
-        'The unit of the five hundred. The Hebrew of 42:16–19 reads reeds '
-        '(קָנִים), which would make each side 3,000 cubits; the Greek reads '
-        'cubits. The measures of chapter 40 fill 500 cubits from wall to '
-        'wall each way (gate 50, court 100, gate 50, court 100 from the '
+        'Its length. The measures of chapter 40 fill 500 cubits from wall '
+        'to wall each way (gate 50, court 100, gate 50, court 100 from the '
         'middle; the house 100 and the building with the separate place 100 '
-        'on the west, 41:13), and 45:2 gives the holy place 500 by 500 with '
-        'fifty cubits of open land round it. So the wall is drawn 500 cubits '
-        'square, its height a reed above the outer court. The reed is six '
-        'cubits of a cubit and a handbreadth: the long cubit, drawn as '
-        'about 52.5 cm.',
-    seeAlso: [ScripturePassage(_e, 45, 2)],
+        'on the west, 41:13), so it is drawn 500 cubits square, its height a '
+        'reed above the outer court. The reed is six cubits of a cubit and a '
+        'handbreadth: the long cubit, drawn as about 52.5 cm. The 500 reeds '
+        'of 42:15–20 are drawn as the frame round about (see "The frame of a '
+        'city").',
+    seeAlso: [ScripturePassage(_e, 42, 15, 20), ScripturePassage(_e, 45, 2)],
   ),
   WalkPart(
     id: 'eastGate',
@@ -584,10 +585,84 @@ const ezekielParts = <WalkPart>[
         'holy portion of the land (45:1–4; 48:8–10).',
     passages: [ScripturePassage(_e, 45, 1, 4), ScripturePassage(_e, 48, 8, 10)],
     notStated:
-        'The land about. The house is drawn on a broad level top falling '
-        'away on every side, "a very high mountain" (40:2); the city and the '
-        'portions of the land are not drawn.',
-    seeAlso: [ScripturePassage(_e, 40, 2)],
+        'Its ground. It is drawn as a paler band fifty cubits broad round '
+        'the wall, the ground about the house held level on the temple hill.',
+  ),
+  WalkPart(
+    id: 'cityFrame',
+    name: 'The frame of a city',
+    hebrew: 'כְּמִבְנֵה עִיר מִנֶּגֶב',
+    transliteration: 'kemivneh ‘ir minnegev',
+    text:
+        '"In the visions of God brought he me into the land of Israel, and '
+        'set me upon a very high mountain, by which was as the frame of a '
+        'city on the south" (40:2). When he had made an end of measuring the '
+        'inner house, he measured it by the four sides: "it had a wall round '
+        'about, five hundred reeds long, and five hundred broad, to make a '
+        'separation between the sanctuary and the profane place" (42:15–20).',
+    passages: [ScripturePassage(_e, 40, 2), ScripturePassage(_e, 42, 15, 20)],
+    notStated:
+        'What the frame of a city is, and the wall’s height. The Hebrew of '
+        '42:16–19 reads reeds (the Greek, cubits): five hundred reeds is '
+        '3,000 cubits, about 1.6 km a side, near the size of Jerusalem at '
+        'its greatest. So the wall of five hundred reeds is drawn as the '
+        'frame of the city, Jerusalem as it was, round the house, following '
+        'the ground, a reed thick and a reed high as the house’s wall is '
+        '(40:5), open where the waters pass. Henry Sulley’s model (1887) '
+        'also takes the reeds as written, for a far greater house. Ezekiel '
+        'gives the city of 48:15–35 as 4,500 measures a side with twelve '
+        'gates; that is not drawn.',
+    seeAlso: [
+      ScripturePassage(_e, 45, 1, 6),
+      ScripturePassage(_e, 48, 15, 20),
+      ScripturePassage(_e, 48, 30, 35),
+    ],
+  ),
+  WalkPart(
+    id: 'city',
+    name: 'The city',
+    hebrew: 'הָעִיר',
+    transliteration: 'ha‘ir',
+    text:
+        '"And the name of the city from that day shall be, Yahweh is there" '
+        '(48:35). "Jerusalem shall be lifted up, and inhabited in her place '
+        '... and men shall dwell in it, and there shall be no more utter '
+        'destruction; but Jerusalem shall be safely inhabited" (Zechariah '
+        '14:10–11).',
+    passages: [
+      ScripturePassage(_e, 48, 35),
+      ScripturePassage(ScripturePassage.zechariah, 14, 10, 11),
+    ],
+    notStated:
+        'Its houses and streets. They are drawn as a scatter of houses '
+        'within the frame on the land as it is, not a plan.',
+  ),
+  WalkPart(
+    id: 'olives',
+    name: 'The mount of Olives cleft',
+    hebrew: 'הַר הַזֵּיתִים',
+    transliteration: 'har hazzeitim',
+    text:
+        '"His feet shall stand in that day upon the mount of Olives, which '
+        'is before Jerusalem on the east, and the mount of Olives shall '
+        'cleave in the midst thereof toward the east and toward the west, '
+        'and there shall be a very great valley; and half of the mountain '
+        'shall remove toward the north, and half of it toward the south. And '
+        'ye shall flee to the valley of the mountains" (Zechariah 14:4–5). '
+        'The glory went up from the midst of the city and stood upon the '
+        'mountain on the east side of the city (Ezekiel 11:23); it came '
+        'again from the way of the east (43:2).',
+    passages: [
+      ScripturePassage(ScripturePassage.zechariah, 14, 4, 5),
+      ScripturePassage(_e, 11, 23),
+      ScripturePassage(_e, 43, 2),
+    ],
+    notStated:
+        'Where the cleft runs and how great the valley is. It is drawn on '
+        'the house’s axis, east from the Kidron, each half moved 600 cubits '
+        'away, the valley’s floor falling east; the eastern river runs '
+        'down it. Azal is not placed.',
+    seeAlso: [ScripturePassage(ScripturePassage.acts, 1, 11, 12)],
   ),
   WalkPart(
     id: 'glory',
@@ -608,7 +683,8 @@ const ezekielParts = <WalkPart>[
     ],
     notStated:
         'How it appeared. It is drawn as light over the house and along the '
-        'way it came from the east; the house is not drawn filled.',
+        'way it came from the east, over the cleft; the house is not drawn '
+        'filled.',
     seeAlso: [
       ScripturePassage(_e, 10, 18, 19),
       ScripturePassage(_e, 11, 22, 23),
@@ -625,20 +701,78 @@ const ezekielParts = <WalkPart>[
         'altar"; they ran out on the right side of the outer east gate. A '
         'thousand cubits east, to the ankles; a thousand more, to the '
         'knees; a thousand, to the loins; a thousand, "a river that I could '
-        'not pass over: for the waters were risen, waters to swim in". They '
-        'go down into the desert and the sea, and the waters are healed: '
-        '"every thing shall live whither the river cometh" (47:1–10).',
-    passages: [ScripturePassage(_e, 47, 1, 12)],
-    notStated:
-        'Its breadth. It is drawn a trickle within the courts (the Hebrew '
-        'of 47:2 has the waters trickling), widening to the measures of its '
-        'depth, through a valley falling east. Stones mark each thousand '
-        'cubits from the outer gate.',
-    seeAlso: [
+        'not pass over: for the waters were risen, waters to swim in". '
+        '"These waters issue out toward the east country, and go down into '
+        'the desert, and go into the sea" (47:1–8). "Living waters shall go '
+        'out from Jerusalem; half of them toward the former sea" (Zechariah '
+        '14:8).',
+    passages: [
+      ScripturePassage(_e, 47, 1, 8),
       ScripturePassage(ScripturePassage.zechariah, 14, 8),
+    ],
+    notStated:
+        'Its breadth and its way. It is drawn a trickle within the courts '
+        '(the Hebrew of 47:2 has the waters trickling), widening to the '
+        'measures of its depth, stones marking each thousand cubits from the '
+        'outer gate; then down the cleft of Olives, and on by the way water '
+        'finds down the land to the salt sea, its bed cut where today’s '
+        'ground stands higher than its water.',
+    seeAlso: [
       ScripturePassage(ScripturePassage.joel, 4, 18),
       ScripturePassage(ScripturePassage.revelation, 22, 1, 2),
     ],
+  ),
+  WalkPart(
+    id: 'westRiver',
+    name: 'Toward the hinder sea',
+    hebrew: 'אֶל הַיָּם הָאַחֲרוֹן',
+    transliteration: 'el hayyam ha’acharon',
+    text:
+        '"And it shall be in that day, that living waters shall go out from '
+        'Jerusalem; half of them toward the former sea, and half of them '
+        'toward the hinder sea: in summer and in winter shall it be" '
+        '(Zechariah 14:8).',
+    passages: [ScripturePassage(ScripturePassage.zechariah, 14, 8)],
+    notStated:
+        'Where the waters part, and the western river’s way. Ezekiel tells '
+        'only of the eastern. The western is drawn leaving the house with '
+        'the eastern, turning along the south side of the house and out '
+        'under the west wall; then west through the city and the valley of '
+        'Hinnom over the watershed to the head of the valley of Rephaim, its '
+        'bed cut through the higher ground (at most about 40 m), and on by '
+        'the way water finds, down the valley of Sorek to the sea.',
+    seeAlso: [ScripturePassage(ScripturePassage.joshua, 15, 8, 10)],
+  ),
+  WalkPart(
+    id: 'saltSea',
+    name: 'The sea healed',
+    hebrew: 'וְנִרְפְּאוּ הַמָּיִם',
+    transliteration: 'venirpe’u hammayim',
+    text:
+        '"Being brought forth into the sea, the waters shall be healed. And '
+        'it shall come to pass, that every thing that liveth, which moveth, '
+        'whithersoever the rivers shall come, shall live: and there shall be '
+        'a very great multitude of fish." Fishers shall stand upon it from '
+        'En-gedi even unto En-eglaim, a place to spread forth nets; their '
+        'fish as the fish of the great sea. "But the miry places thereof and '
+        'the marishes thereof shall not be healed; they shall be given to '
+        'salt" (47:8–11).',
+    passages: [ScripturePassage(_e, 47, 8, 11)],
+    notStated:
+        'En-eglaim’s place. The sea is drawn at its present level, its '
+        'water coloured as healed and its shallow edges white with salt; '
+        'nets are spread on the shore below En-gedi.',
+  ),
+  WalkPart(
+    id: 'greatSea',
+    name: 'The great sea',
+    hebrew: 'הַיָּם הַגָּדוֹל',
+    transliteration: 'hayyam haggadol',
+    text:
+        '"Their fish shall be according to their kinds, as the fish of the '
+        'great sea, exceeding many" (47:10). "The west side also shall be '
+        'the great sea from the border" (47:20).',
+    passages: [ScripturePassage(_e, 47, 10), ScripturePassage(_e, 47, 20)],
   ),
   WalkPart(
     id: 'trees',
@@ -654,7 +788,9 @@ const ezekielParts = <WalkPart>[
         'waters they issued out of the sanctuary: and the fruit thereof '
         'shall be for meat, and the leaf thereof for medicine" (47:12).',
     passages: [ScripturePassage(_e, 47, 7), ScripturePassage(_e, 47, 12)],
-    notStated: 'Their kinds. They are drawn as one kind of fruit tree.',
+    notStated:
+        'Their kinds. They are drawn as one kind of fruit tree along both '
+        'rivers near the city, and as green banks beyond.',
     seeAlso: [ScripturePassage(ScripturePassage.revelation, 22, 2)],
   ),
 ];
@@ -663,50 +799,12 @@ const ezekielParts = <WalkPart>[
 
 const _o = Ezk.outer, _i = Ezk.inner, _h = Ezk.house;
 
-/// Where the river runs at [x] east, outside the wall: south of the gate,
-/// then winding down its valley.
-double riverZ(double x) {
-  if (x <= 320) return 14;
-  final t = math.min(1.0, (x - 320) / 600);
-  return 14 + 70 * math.sin((x - 320) / 650) * t;
-}
+/// The land: the house's ground held level 300 cubits each way from the
+/// altar (its wall and the open land), easing into the hill beyond.
+final ezekielLand = EzekielLand(level: 738, held: 300, blend: 260);
 
-/// The river's breadth at [x]: the measures of 47:3–5, a thousand cubits
-/// apart from the outer gate, as breadths.
-double riverWidth(double x) {
-  const points = [
-    (250.0, 1.5),
-    (1250.0, 4.0),
-    (2250.0, 8.0),
-    (3250.0, 16.0),
-    (4250.0, 40.0),
-    (5200.0, 60.0),
-  ];
-  if (x <= points.first.$1) return points.first.$2;
-  for (var k = 0; k + 1 < points.length; k++) {
-    final (x0, w0) = points[k];
-    final (x1, w1) = points[k + 1];
-    if (x <= x1) return w0 + (w1 - w0) * (x - x0) / (x1 - x0);
-  }
-  return points.last.$2;
-}
-
-/// The land at ([x], [z]): a level top about the house, falling away on
-/// every side, the river's valley cut down it to the east.
-double ezekielGround(double x, double z) {
-  final d = math.max(x.abs(), z.abs()) - 320;
-  var y = d > 0 ? -(d * .25 + d * d * .00002) : 0.0;
-  if (x > 300) {
-    final depth = math.min(1.0, (x - 300) / 1200) * 24;
-    final spread = 30 + (x - 300) * .025;
-    final dz = (z - riverZ(x)) / spread;
-    y -= depth * math.exp(-dz * dz);
-  }
-  return y;
-}
-
-/// The water's level at [x] outside the wall.
-double riverLevel(double x) => ezekielGround(x, riverZ(x));
+/// Half the frame of five hundred reeds (42:16–19): 1,500 cubits.
+const frameHalf = 1500.0;
 
 /// The thirty chambers on the pavement: (min, max) of each, in the order
 /// north, east, south.
@@ -766,7 +864,7 @@ const _templeLight = V3(-92, _h + 22, 0);
 
 /// The level the eye walks on at ([x], [z]).
 double ezekielFloor(double x, double z) {
-  if (x.abs() > 250 || z.abs() > 250) return ezekielGround(x, z);
+  if (x.abs() > 250 || z.abs() > 250) return ezekielLand.surface(x, z);
   if (x > -149 && x < -50 && z.abs() < 30) return _h;
   if (x > -152 && x < 50 && z.abs() < 50) return _i;
   // The inner gates, at the inner court's level.
@@ -777,20 +875,35 @@ double ezekielFloor(double x, double z) {
 
 // --- Stations ---------------------------------------------------------------
 
-V3 _atRiver(double x, double side, double up) =>
-    V3(x, riverLevel(x) + up, riverZ(x) + side);
+V3 _east(double d, double side, double up) =>
+    ezekielLand.alongRiver('east', d, side: side, up: up);
+
+V3 _over(String place, double dx, double dz, double up) {
+  final p = ezekielLand.place(place);
+  final x = p.x + dx, z = p.z + dz;
+  return V3(x, ezekielLand.surface(x, z) + up, z);
+}
 
 final ezekielStations = <WalkStation>[
-  const WalkStation(
+  WalkStation(
     title: 'Upon a very high mountain',
-    parts: ['wall', 'migrash'],
-    eye: V3(760, 150, 640),
-    target: V3(-40, 0, 0),
+    parts: ['wall', 'cityFrame'],
+    eye: V3(500, ezekielLand.surface(500, 5200) + 640, 5200),
+    target: const V3(-60, 0, 0),
     intro:
         '"In the visions of God brought he me into the land of Israel, and '
         'set me upon a very high mountain, by which was as the frame of a '
         'city on the south" (40:2). Measures are in cubits of a cubit and a '
         'handbreadth, drawn as royal cubits of about 52.5 cm.',
+  ),
+  WalkStation(
+    title: 'The frame of a city',
+    parts: ['cityFrame', 'city', 'migrash'],
+    eye: V3(-2900, ezekielLand.surface(-2900, 2700) + 520, 2700),
+    target: const V3(0, -30, 0),
+    intro:
+        '"He measured it by the four sides: it had a wall round about, five '
+        'hundred reeds long, and five hundred broad" (42:20).',
   ),
   const WalkStation(
     title: 'The gate that looks toward the east',
@@ -903,26 +1016,36 @@ final ezekielStations = <WalkStation>[
         'holy place, on the foundation the side chambers stood on.',
   ),
   const WalkStation(
-    title: 'The glory returns',
-    parts: ['glory'],
-    eye: V3(330, 55, 70),
-    target: V3(-80, 35, 0),
+    title: 'Waters from under the threshold',
+    parts: ['river', 'westRiver'],
+    eye: V3(-8, _i + eyeHeight + 2, 26),
+    target: V3(-50, _i + 2, 8),
+  ),
+  WalkStation(
+    title: 'The mount of Olives cleft',
+    parts: ['olives'],
+    eye: V3(4300, ezekielLand.surface(4300, 260) + 45, 260),
+    target: V3(600, ezekielLand.surface(600, 0) + 20, 0),
+    intro:
+        '"The mount of Olives shall cleave in the midst thereof toward the '
+        'east and toward the west, and there shall be a very great valley" '
+        '(Zechariah 14:4).',
+  ),
+  WalkStation(
+    title: 'From the mount of Olives',
+    parts: ['glory', 'olives'],
+    eye: ezekielLand.place('olivesNorth', 90),
+    target: const V3(-60, 25, 0),
     shown: {EzekielLayer.glory},
     intro:
         '"The glory of Yahweh came into the house by the way of the gate '
         'whose prospect is toward the east" (43:4).',
   ),
-  const WalkStation(
-    title: 'Waters from under the threshold',
-    parts: ['river'],
-    eye: V3(-8, _i + eyeHeight + 2, 26),
-    target: V3(-50, _i + 2, 8),
-  ),
   WalkStation(
     title: 'Waters to the ankles',
     parts: ['river'],
-    eye: _atRiver(1190, 26, 7),
-    target: _atRiver(1320, 0, 0),
+    eye: _east(940, 22, 8),
+    target: _east(1100, 0, 0),
     intro:
         '"When the man that had the line in his hand went forth eastward, he '
         'measured a thousand cubits, and he brought me through the waters; '
@@ -931,11 +1054,65 @@ final ezekielStations = <WalkStation>[
   WalkStation(
     title: 'Waters to swim in',
     parts: ['river', 'trees'],
-    eye: _atRiver(4060, 110, 34),
-    target: _atRiver(4350, 0, 0),
+    eye: _east(3800, 90, 30),
+    target: _east(4300, 0, 0),
     intro: '"Every thing shall live whither the river cometh" (47:9).',
   ),
+  WalkStation(
+    title: 'The sea healed',
+    parts: ['saltSea'],
+    eye: _over('eastMouth', -2200, -3800, 900),
+    target: ezekielLand.place('engedi'),
+    intro:
+        '"Fishers shall stand upon it from En-gedi even unto En-eglaim" '
+        '(47:10).',
+  ),
+  WalkStation(
+    title: 'A place to spread forth nets',
+    parts: ['saltSea'],
+    eye: _nets(-90, 26, 40),
+    target: _nets(60, 0, 0),
+  ),
+  WalkStation(
+    title: 'Toward the hinder sea',
+    parts: ['westRiver', 'greatSea'],
+    eye: _over('westMouth', 9000, 6000, 1400),
+    target: _over('westMouth', -2000, 0, 0),
+    intro:
+        '"Half of them toward the hinder sea: in summer and in winter shall '
+        'it be" (Zechariah 14:8).',
+  ),
+  WalkStation(
+    title: 'Living waters out of Jerusalem',
+    parts: ['river', 'westRiver'],
+    eye: const V3(-22000, 68000, 72000),
+    target: const V3(-22000, -1500, -4000),
+    intro:
+        'From the south, high over the land: the waters going out from the '
+        'house to the salt sea on the east and the great sea on the west.',
+  ),
 ];
+
+/// Where the salt sea's shore is below En-gedi: walking east from the
+/// spring to the water's edge.
+final V3 netsShore = () {
+  final start = ezekielLand.place('engedi');
+  var x = start.x;
+  final z = start.z;
+  for (var k = 0; k < 400; k++) {
+    final salt =
+        (ezekielSaltSea - EzekielLand.drop(x, z) - ezekielLand.level) /
+        cubitMetres;
+    if (ezekielLand.surface(x, z) <= salt + .5) break;
+    x += 25;
+  }
+  return V3(x - 60, ezekielLand.surface(x - 60, z), z);
+}();
+
+V3 _nets(double dx, double dz, double up) {
+  final x = netsShore.x + dx, z = netsShore.z + dz;
+  return V3(x, ezekielLand.surface(x, z) + up, z);
+}
 
 // --- The model --------------------------------------------------------------
 
@@ -951,9 +1128,10 @@ class EzekielTempleModel extends WalkModel {
   @override
   String get summary =>
       'The house Ezekiel was shown on a very high mountain (Ezekiel '
-      '40–48): its wall and six gates, the courts, the altar, the house '
-      'with its side chambers, and the waters that issue from under the '
-      'threshold.';
+      '40–48), on the temple hill within the frame of a city: its wall and '
+      'six gates, the courts, the altar, the house with its side chambers, '
+      'and the living waters going out east down the cleft mount of Olives '
+      'to the salt sea and west to the great sea.';
   @override
   List<WalkPart> get parts => ezekielParts;
   @override
@@ -963,9 +1141,9 @@ class EzekielTempleModel extends WalkModel {
   @override
   int get defaultHidden => EzekielLayer.glory.bit;
   @override
-  double get extent => 5000;
+  double get extent => 130000;
   @override
-  double get ceiling => 1200;
+  double get ceiling => 60000;
   @override
   double floorAt(double x, double z) => ezekielFloor(x, z);
   @override
@@ -994,6 +1172,7 @@ class EzekielTempleModel extends WalkModel {
         EzekielLayer.house,
         EzekielLayer.river,
         EzekielLayer.glory,
+        EzekielLayer.city,
       ]) {
         mask |= l.bit;
       }
@@ -1006,6 +1185,9 @@ class EzekielTempleModel extends WalkModel {
     } else {
       hideIndoor = shown(EzekielLayer.house);
     }
+    // In the courts the haze is near; over the land it reaches the seas.
+    final aloft = eye.y - ezekielLand.surface(eye.x, eye.z);
+    final far = aloft > 150 || eye.x.abs() > 2000 || eye.z.abs() > 2000;
     return RenderOptions(
       hiddenLayers: mask,
       highlightPart: highlightPart,
@@ -1013,7 +1195,9 @@ class EzekielTempleModel extends WalkModel {
       dark: night,
       hideIndoor: hideIndoor,
       backdropLayers: backdrop,
-      fogRange: 1800,
+      fogStart: far ? 800 : 150,
+      fogRange: far ? 160000 : 2400,
+      fogMost: far ? .5 : .65,
     );
   }
 
@@ -1021,11 +1205,19 @@ class EzekielTempleModel extends WalkModel {
   String get about =>
       'Built from the measures of Ezekiel 40–48, in cubits "of a cubit and '
       'an handbreadth" (40:5), drawn as royal cubits of about 52.5 cm; the '
-      'wall is then about 260 m on each side.\n\n'
+      'house’s wall is then about 260 m on each side.\n\n'
       'Readings chosen where the text leaves room:\n'
-      '• The wall of 42:15–20 is drawn 500 cubits square, the size chapter '
-      '40’s measures fill (45:2). The Hebrew reads 500 reeds, which would '
-      'make it six times as great; that is not drawn.\n'
+      '• The house stands on the temple hill, its most holy place over the '
+      'rock, its ground held level.\n'
+      '• The wall of 500 reeds (42:15–20, as the Hebrew reads) is drawn as '
+      'the frame of the city (40:2), Jerusalem, about 1.6 km a side round '
+      'the house; the house’s own wall is 500 cubits, the size chapter 40’s '
+      'measures fill.\n'
+      '• The mount of Olives is cleft on the house’s axis (Zechariah '
+      '14:4); the eastern river runs down the valley and on to the salt '
+      'sea, the western over the watershed and down the valley of Sorek to '
+      'the great sea (Zechariah 14:8), their beds cut where today’s ground '
+      'is higher.\n'
       '• The posts of sixty cubits (40:14) are drawn as tall posts at the '
       'porch of each gate.\n'
       '• The heights of the gates, the house and the chambers are not '
@@ -1034,10 +1226,10 @@ class EzekielTempleModel extends WalkModel {
       '• The porch is the Hebrew’s eleven cubits deep, up the Greek’s '
       'ten steps.\n'
       '• The eight tables and the washing chamber are drawn at the north '
-      'inner gate (40:40).\n'
-      '• The holy chambers of 42:1–14 are drawn as a row of a hundred and a '
-      'row of fifty either side, with the walk of ten between.\n\n'
-      'Tap a part to see what the text says and what it leaves open.';
+      'inner gate (40:40).\n\n'
+      'The land is the SRTM survey’s, smoothed, from the coast to beyond '
+      'the salt sea. Tap a part to see what the text says and what it leaves '
+      'open.';
 }
 
 // --- Building ---------------------------------------------------------------
@@ -1054,9 +1246,19 @@ Mesh _buildMesh(WalkModel model) {
 
   b.scoped(() {
     b.layer = EzekielLayer.ground.index;
-    _land(b, model.partIndex('river'));
+    ezekielLand.build(
+      b,
+      seaPart: model.partIndex('greatSea'),
+      saltPart: model.partIndex('saltSea'),
+      cleftPart: model.partIndex('olives'),
+    );
   });
+  part('river', EzekielLayer.river, () => ezekielLand.river(b, 'east'));
+  part('westRiver', EzekielLayer.river, () => ezekielLand.river(b, 'west'));
   part('migrash', EzekielLayer.ground, () => _migrash(b));
+  part('cityFrame', EzekielLayer.city, () => _frame(b));
+  part('city', EzekielLayer.city, () => _city(b));
+  part('saltSea', EzekielLayer.river, () => _netsOnShore(b));
   part('wall', EzekielLayer.wall, () => _wall(b));
   _gates(b, model);
   part('pavement', EzekielLayer.outerCourt, () => _paving(b));
@@ -1090,6 +1292,7 @@ Mesh _buildMesh(WalkModel model) {
   part('hekhal', EzekielLayer.house, () => _upperWalls(b));
   part('doors', EzekielLayer.house, () => _templeDoors(b));
   part('river', EzekielLayer.river, () => _waters(b));
+  part('westRiver', EzekielLayer.river, () => _westWaters(b));
   part('trees', EzekielLayer.river, () => _trees(b));
   part('glory', EzekielLayer.glory, () => _glory(b));
   b.indoor = true;
@@ -1100,115 +1303,141 @@ Mesh _buildMesh(WalkModel model) {
   return b.build();
 }
 
-// --- The land ---------------------------------------------------------------
+// --- The land about the house -----------------------------------------------
 
-/// The land, sorted among itself: strips running north to south, joined
-/// column to column, the river's breadth a strip of water down the
-/// valley east of the wall.
-void _land(MeshBuilder b, int riverPart) {
-  final xs = <double>[
-    for (var x = -1600.0; x < -400; x += 100) x,
-    for (var x = -400.0; x < 1000; x += 25) x,
-    for (var x = 1000.0; x <= 5200; x += 50) x,
-  ];
-  // Each column: (z, height, whether it edges the water).
-  List<(double, double, bool)> column(double x) {
-    final river = x >= 250;
-    final c = riverZ(x), w = riverWidth(x) / 2;
-    final out = <(double, double, bool)>[];
-    void add(double z) {
-      if (river && (z - c).abs() < w + 3) return;
-      out.add((z, ezekielGround(x, z), false));
-    }
-
-    for (var z = -1600.0; z < -400; z += 100) {
-      add(z);
-    }
-    for (var z = -400.0; z <= 400; z += 25) {
-      add(z);
-    }
-    for (var z = 500.0; z <= 1600; z += 100) {
-      add(z);
-    }
-    if (river) {
-      final level = ezekielGround(x, c);
-      out
-        ..add((c - w, level, true))
-        ..add((c + w, level, true));
-      out.sort((p, q) => p.$1.compareTo(q.$1));
-    }
-    return out;
-  }
-
-  const dry = 0xFFC8B48C, green = 0xFF97A86C, water = 0xFF6F9DC9;
-  b
-    ..terrain = true
-    ..tex = Tex.solid;
-  var a = column(xs.first);
-  for (var k = 0; k + 1 < xs.length; k++) {
-    final xa = xs[k], xb = xs[k + 1];
-    final c = column(xb);
-    var i = 0, j = 0;
-    void emit(V3 p, V3 q, V3 r, bool wet) {
-      var n = (q - p).cross(r - p);
-      if (n.y < 0) {
-        final t = q;
-        q = r;
-        r = t;
-        n = -n;
-      }
-      final mx = (p.x + q.x + r.x) / 3, mz = (p.z + q.z + r.z) / 3;
-      final near = mx > 330 && (mz - riverZ(mx)).abs() < riverWidth(mx) + 45;
-      b.part = wet ? riverPart : -1;
-      b.color = wet
-          ? water
-          : near
-          ? green
-          : dry;
-      b.tri(p, q, r, normal: n.unit);
-    }
-
-    while (i + 1 < a.length || j + 1 < c.length) {
-      final pa = a[i], pc = c[j];
-      final advanceA =
-          j + 1 >= c.length || (i + 1 < a.length && a[i + 1].$1 <= c[j + 1].$1);
-      if (advanceA) {
-        final na = a[i + 1];
-        emit(
-          V3(xa, pa.$2, pa.$1),
-          V3(xb, pc.$2, pc.$1),
-          V3(xa, na.$2, na.$1),
-          pa.$3 && na.$3 && pc.$3,
-        );
-        i++;
-      } else {
-        final nc = c[j + 1];
-        emit(
-          V3(xa, pa.$2, pa.$1),
-          V3(xb, pc.$2, pc.$1),
-          V3(xb, nc.$2, nc.$1),
-          pa.$3 && pc.$3 && nc.$3,
-        );
-        j++;
-      }
-    }
-    a = c;
-  }
+/// Whether ([x], [z]) is within [within] cubits of either river's water.
+bool _byRiver(double x, double z, double within) {
+  final (d, w) = ezekielLand.nearestRiver(x, z);
+  return d < w / 2 + within;
 }
 
-/// The fifty cubits of open land round the wall (45:2), paler, the water
-/// left showing where it runs out east.
+/// The fifty cubits of open land round the wall (45:2), paler, the waters
+/// left showing where they run out.
 void _migrash(MeshBuilder b) {
   b
     ..ground = true
     ..tex = Tex.sand
     ..color = 0xFFE6D9B8;
-  const y = .03;
-  b.rect(V3.up, const V3(-300, y, -300), const V3(300, y, -250), cell: 25);
-  b.rect(V3.up, const V3(-300, y, 250), const V3(300, y, 300), cell: 25);
-  b.rect(V3.up, const V3(-300, y, -250), const V3(-250, y, 250), cell: 25);
-  b.rect(V3.up, const V3(250, y, -250), const V3(300, y, 13.1), cell: 25);
-  b.rect(V3.up, const V3(250, y, 14.9), const V3(300, y, 250), cell: 25);
+  const y = .03, cell = 10.0;
+  for (var x = -300.0; x < 300; x += cell) {
+    for (var z = -300.0; z < 300; z += cell) {
+      if (x >= -250 && x < 250 && z >= -250 && z < 250) continue;
+      if (_byRiver(x + cell / 2, z + cell / 2, 6)) continue;
+      b.rect(V3.up, V3(x, y, z), V3(x + cell, y, z + cell), cell: cell);
+    }
+  }
+}
+
+/// The frame of five hundred reeds round about (42:15–20): a wall a reed
+/// thick and a reed high on the ground, open where the waters pass.
+void _frame(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE2D6BC;
+  const h = frameHalf, piece = 50.0, t = 3.0;
+  for (final (x0, z0, x1, z1) in const [
+    (-h, -h, h, -h),
+    (h, -h, h, h),
+    (h, h, -h, h),
+    (-h, h, -h, -h),
+  ]) {
+    final len = math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+    final n = (len / piece).round();
+    final dx = (x1 - x0) / n, dz = (z1 - z0) / n;
+    for (var k = 0; k < n; k++) {
+      final ax = x0 + dx * k, az = z0 + dz * k;
+      final mx = ax + dx / 2, mz = az + dz / 2;
+      if (_byRiver(mx, mz, 4)) continue;
+      final ya = ezekielLand.surface(ax, az);
+      final yb = ezekielLand.surface(ax + dx, az + dz);
+      final lo = math.min(ya, yb) - 3, hi = math.max(ya, yb) + 6;
+      final along = V3(dx / 2, 0, dz / 2);
+      final across = along.cross(V3.up).unit * t;
+      b.frameBox(
+        V3(mx, (lo + hi) / 2, mz),
+        along,
+        V3(0, (hi - lo) / 2, 0),
+        across,
+        cell: 60,
+        open: const {'bottom'},
+      );
+    }
+  }
+}
+
+/// The city's houses within the frame: a scatter on the land as it is,
+/// not on its steep slopes, nor by the waters or about the house.
+void _city(MeshBuilder b) {
+  b.tex = Tex.ashlar;
+  const cell = 64.0;
+  var k = 0;
+  for (var x = -frameHalf + 40; x < frameHalf - 40; x += cell) {
+    for (var z = -frameHalf + 40; z < frameHalf - 40; z += cell) {
+      k++;
+      final r = _hash(k, 3);
+      if (r > .42) continue;
+      final px = x + (_hash(k, 5) - .5) * 30, pz = z + (_hash(k, 7) - .5) * 30;
+      if (px.abs() < 340 && pz.abs() < 340) continue;
+      // The city as it was lay west of the Kidron.
+      if (px > 420) continue;
+      if (_byRiver(px, pz, 30)) continue;
+      // Not in the cleft, nor on ground too steep to build on.
+      final y = ezekielLand.surface(px, pz);
+      final slope =
+          (ezekielLand.surface(px + 12, pz) - ezekielLand.surface(px - 12, pz))
+              .abs() +
+          (ezekielLand.surface(px, pz + 12) - ezekielLand.surface(px, pz - 12))
+              .abs();
+      if (slope > 14) continue;
+      final hx = 7 + _hash(k, 11) * 8, hz = 6 + _hash(k, 13) * 7;
+      final height = 8 + _hash(k, 17) * 8;
+      b.color = _hash(k, 19) < .5 ? 0xFFE4D8C0 : 0xFFD9CBB0;
+      b.box(
+        V3(px - hx, y - 4, pz - hz),
+        V3(px + hx, y + height, pz + hz),
+        cell: 40,
+        open: const {'bottom'},
+      );
+    }
+  }
+}
+
+double _hash(int i, int j) {
+  var h = i * 374761393 + j * 668265263;
+  h = (h ^ (h >> 13)) * 1274126177;
+  h ^= h >> 16;
+  return (h & 0xFFFFFF) / 0x1000000;
+}
+
+/// Nets spread to dry on the shore below En-gedi (47:10).
+void _netsOnShore(MeshBuilder b) {
+  for (var k = 0; k < 6; k++) {
+    final p = _nets(-20 + (k % 3) * 18.0, (k ~/ 3) * 22.0 - 11, 0);
+    b
+      ..tex = Tex.wood
+      ..color = 0xFF7A5A3A;
+    for (final s in [-1.0, 1.0]) {
+      b.cylinder(
+        p + V3(0, 0, s * 6),
+        p + V3(0, 6, s * 6),
+        .25,
+        segments: 4,
+        caps: false,
+      );
+    }
+    b.scoped(() {
+      b
+        ..tex = Tex.bronzeNet
+        ..color = 0xFFB9A57E
+        ..doubleSided = true;
+      b.quad(
+        p + const V3(0, 6, -6),
+        p + const V3(0, 6, 6),
+        p + const V3(-2.5, 1, 6),
+        p + const V3(-2.5, 1, -6),
+      );
+    });
+  }
 }
 
 // --- The wall and the gates -------------------------------------------------
@@ -1233,6 +1462,10 @@ void _wall(MeshBuilder b) {
     const V3(-244, t, 244),
     from: {'+x': _o},
     open: {'-z', '+z'},
+    holes: {
+      '+x': [(const V3(-244, _o, 52.3), const V3(-244, _o + 1.4, 53.7))],
+      '-x': [(const V3(-250, _o, 52.3), const V3(-250, _o + 1.4, 53.7))],
+    },
   );
   // The east, either side of its gate, the water let out under it south
   // of the gate.
@@ -1618,6 +1851,10 @@ void _innerCourt(MeshBuilder b) {
     const V3(-150, top, 48),
     from: {'-x': _o, '+x': _i},
     open: {'-z', '+z'},
+    holes: {
+      '+x': [(const V3(-150, _i, 39.3), const V3(-150, _i + .9, 40.7))],
+      '-x': [(const V3(-152, _i, 39.3), const V3(-152, _i + .9, 40.7))],
+    },
   );
   // East, either side of the gate; the water passes under it on the south.
   block(
@@ -2284,31 +2521,37 @@ void _table(MeshBuilder b) {
 
 // --- The waters, the trees and the glory ------------------------------------
 
-/// The waters' way within the courts: from under the threshold on the
-/// south, past the altar's south side, under the court's wall and down,
-/// across the outer court and out under the wall south of the gate.
-void _waters(MeshBuilder b) {
-  b
-    ..tex = Tex.solid
-    ..color = 0xFF7FB0DE;
-  void strip(List<(double, double)> points, double y, double w) {
-    b.ground = true;
+/// A strip of water [w] broad along [points] at height [y], laid as ground.
+void _strip(MeshBuilder b, List<(double, double)> points, double y, double w) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..tex = Tex.solid
+      ..color = 0xFF7FB0DE;
     for (var k = 0; k + 1 < points.length; k++) {
       final p = V3(points[k].$1, y, points[k].$2);
       final q = V3(points[k + 1].$1, y, points[k + 1].$2);
       final across = (q - p).cross(V3.up).unit * (w / 2);
       b.quad(p - across, q - across, q + across, p + across, normal: V3.up);
     }
-    b.ground = false;
-  }
+  });
+}
 
-  strip(
+/// The waters' way within the courts: from under the threshold on the
+/// south, past the altar's south side, under the court's wall and down,
+/// across the outer court and out under the wall south of the gate.
+void _waters(MeshBuilder b) {
+  _strip(
+    b,
     const [(-50, 9), (-36, 9), (-24, 10.5), (-12, 14), (50, 14)],
     _i + .05,
     1,
   );
-  strip(const [(50, 14), (250, 14)], _o + .06, 1.4);
+  _strip(b, const [(50, 14), (250, 14)], _o + .06, 1.4);
   // Falling down the court's face and the wall's.
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF7FB0DE;
   b.rect(
     const V3(1, 0, 0),
     const V3(50.05, _o + .06, 13.5),
@@ -2321,18 +2564,47 @@ void _waters(MeshBuilder b) {
     const V3(250.05, _o + .06, 14.7),
     cell: 2,
   );
+  _strip(b, const [(250, 14), (262, 14)], .05, 1.5);
   // Stones at each thousand cubits from the gate (47:3–5).
   b
     ..tex = Tex.rock
     ..color = 0xFFD8C8A8;
   for (var k = 1; k <= 4; k++) {
-    final x = 250.0 + 1000 * k;
-    final z = riverZ(x) - riverWidth(x) / 2 - 5;
-    final y = ezekielGround(x, z);
-    block(b, V3(x - 1, y - .5, z - 1), V3(x + 1, y + 3, z + 1), cell: 2);
+    final d = 1000.0 * k;
+    final p = ezekielLand.alongRiver(
+      'east',
+      d,
+      side: -(EzekielLand.width(d) / 2 + 6),
+    );
+    block(b, p + const V3(-1, -.5, -1), p + const V3(1, 3, 1), cell: 2);
   }
 }
 
+/// The western waters within the courts (Zechariah 14:8): parting from the
+/// eastern before the altar, along the south side of the house, under the
+/// court's wall and down, and out under the west wall.
+void _westWaters(MeshBuilder b) {
+  _strip(b, const [(-36, 9), (-36, 40), (-152, 40)], _i + .05, 1);
+  _strip(b, const [(-152, 40), (-160, 53), (-250, 53)], _o + .06, 1.4);
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF7FB0DE;
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-152.05, _o + .06, 39.5),
+    const V3(-152.05, _i + .05, 40.5),
+    cell: 2,
+  );
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(-250.05, 0, 52.3),
+    const V3(-250.05, _o + .06, 53.7),
+    cell: 2,
+  );
+  _strip(b, const [(-250, 53), (-262, 53)], .05, 1.5);
+}
+
+/// Fruit trees on both banks of both rivers near the city (47:7, 12).
 void _trees(MeshBuilder b) {
   b.tex = Tex.solid;
   var seed = 7;
@@ -2341,30 +2613,32 @@ void _trees(MeshBuilder b) {
     return seed / 0x7fffffff;
   }
 
-  for (var x = 340.0; x < 5000; x += 34) {
-    for (final s in [-1.0, 1.0]) {
-      final z = riverZ(x) + s * (riverWidth(x) / 2 + 5 + next() * 12);
-      final y = ezekielGround(x, z);
-      final size = 11 + next() * 6;
-      b.color = 0xFF6B5640;
-      b.cylinder(
-        V3(x, y - .5, z),
-        V3(x, y + size * .45, z),
-        size * .07,
-        segments: 3,
-        caps: false,
-      );
-      b.color = next() < .5 ? 0xFF557F43 : 0xFF6A9150;
-      final c = V3(x, y + size * .66, z);
-      final r = size * .38,
-          top = c + V3(0, r * .8, 0),
-          low = c - V3(0, r * .5, 0);
-      const sides = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
-      for (var i = 0; i < 4; i++) {
-        final a = c + sides[i] * r, d = c + sides[(i + 1) % 4] * r;
-        final out = sides[i] + sides[(i + 1) % 4];
-        b.tri(top, d, a, normal: (out + V3.up).unit);
-        b.tri(low, a, d, normal: (out - V3.up * .6).unit);
+  for (final name in ['east', 'west']) {
+    for (var d = 120.0; d < 18000; d += d < 6000 ? 70 : 160) {
+      for (final s in [-1.0, 1.0]) {
+        final off = s * (EzekielLand.width(d) / 2 + 5 + next() * 14);
+        final p = ezekielLand.alongRiver(name, d, side: off);
+        if (p.x.abs() < 320 && p.z.abs() < 320) continue;
+        final size = 11 + next() * 6;
+        b.color = 0xFF6B5640;
+        b.cylinder(
+          p - const V3(0, .5, 0),
+          p + V3(0, size * .45, 0),
+          size * .07,
+          segments: 3,
+          caps: false,
+        );
+        b.color = next() < .5 ? 0xFF557F43 : 0xFF6A9150;
+        final c = p + V3(0, size * .66, 0);
+        final r = size * .38;
+        final top = c + V3(0, r * .8, 0), low = c - V3(0, r * .5, 0);
+        const sides = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
+        for (var i = 0; i < 4; i++) {
+          final a = c + sides[i] * r, e = c + sides[(i + 1) % 4] * r;
+          final out = sides[i] + sides[(i + 1) % 4];
+          b.tri(top, e, a, normal: (out + V3.up).unit);
+          b.tri(low, a, e, normal: (out - V3.up * .6).unit);
+        }
       }
     }
   }

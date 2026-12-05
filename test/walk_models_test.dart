@@ -8,6 +8,8 @@ import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/aragats.dart';
 import 'package:haqor/src/walkthrough/eden.dart';
+import 'package:haqor/src/walkthrough/ezekiel_land.dart';
+import 'package:haqor/src/walkthrough/ezekiel_land_data.dart';
 import 'package:haqor/src/walkthrough/ezekiel_temple.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/hezekiah_city.dart';
@@ -461,14 +463,46 @@ void main() {
 
     test('the waters deepen at each thousand cubits', () {
       final widths = [
-        for (var k = 1; k <= 4; k++) riverWidth(250.0 + 1000 * k),
+        for (var k = 1; k <= 4; k++) EzekielLand.width(1000.0 * k),
       ];
       for (var k = 0; k + 1 < widths.length; k++) {
         expect(widths[k + 1], greaterThan(widths[k]));
       }
-      // And run downhill, east.
-      expect(riverLevel(4250), lessThan(riverLevel(1250)));
-      expect(riverLevel(1250), lessThan(0));
+    });
+
+    test('half to the former sea and half to the hinder sea', () {
+      final east = ezekielRivers['east']!, west = ezekielRivers['west']!;
+      // Zechariah 14:8: the eastern ends in the salt sea, the western at
+      // the great sea, west of the house.
+      expect(east.last.$3, closeTo(ezekielSaltSea, 1));
+      expect(east.last.$1, greaterThan(30000));
+      expect(west.last.$3, lessThan(2));
+      expect(west.last.$1, lessThan(-80000));
+      // The water never rises on its way.
+      for (final c in [east, west]) {
+        for (var k = 1; k < c.length; k++) {
+          expect(c[k].$3, lessThanOrEqualTo(c[k - 1].$3));
+        }
+      }
+    });
+
+    test('the mount of Olives cleft toward the east and the west', () {
+      // Zechariah 14:4: on the axis the valley, either side the halves.
+      final land = ezekielLand;
+      for (final x in [1500.0, 2500.0]) {
+        final valley = land.surface(x, 0);
+        final north = land.surface(x, -ezekielCleftGap - 250);
+        final south = land.surface(x, ezekielCleftGap + 250);
+        expect(north - valley, greaterThan(40 / cubitMetres), reason: '$x');
+        expect(south - valley, greaterThan(40 / cubitMetres), reason: '$x');
+      }
+    });
+
+    test('the frame of five hundred reeds round the house', () {
+      expect(frameHalf * 2, 500 * 6);
+      // The house's ground is held level on the hill.
+      expect(ezekielLand.surface(0, 0), closeTo(0, .01));
+      expect(ezekielLand.surface(280, -280), closeTo(0, .01));
     });
 
     test('the eye walks the courts at their levels', () {
@@ -476,7 +510,7 @@ void main() {
       expect(ezekielModel.floorAt(20, -20), Ezk.inner);
       expect(ezekielModel.floorAt(-100, 0), Ezk.house);
       expect(ezekielModel.floorAt(0, -75), Ezk.inner);
-      expect(ezekielModel.floorAt(600, 600), lessThan(0));
+      expect(ezekielModel.floorAt(2000, 0), lessThan(0));
     });
   });
 }
