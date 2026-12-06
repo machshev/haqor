@@ -342,6 +342,55 @@ void main() {
       expect(setup.teams.first.score, 3);
     });
 
+    GameSession placing(VerseLevel level, int seed) => GameSession(
+      GameSetup(
+        kind: GameKind.verse,
+        teams: [GameTeam(name: 'You', grade: 'little')],
+        rounds: 1,
+        verseLevel: level,
+      ),
+      _store(),
+      random: math.Random(seed),
+    );
+
+    test('hard: the right book goes on to the chapter, two for it', () {
+      final s = placing(VerseLevel.chapter, 15);
+      expect(s.worth, 4);
+      s.chooseBook(42);
+      expect((s.done, s.step), (false, VerseStep.chapter));
+      s.chooseChapter(3);
+      expect(s.done, isTrue);
+      expect(s.team.score, 4);
+    });
+
+    test('a chapter one off scores one and ends it, even placing verses', () {
+      final s = placing(VerseLevel.verse, 16);
+      expect(s.worth, 6);
+      s.chooseBook(42);
+      s.chooseChapter(4);
+      expect(s.chapterNearness, Nearness.near);
+      expect(s.done, isTrue);
+      expect(s.team.score, 3);
+    });
+
+    test('very hard: the verse too, less a point for the hint', () {
+      final s = placing(VerseLevel.verse, 17);
+      s.showContext();
+      expect(s.worth, 5);
+      s.chooseBook(42);
+      s.chooseChapter(3);
+      expect(s.step, VerseStep.verse);
+      s.chooseVerse(17);
+      expect(s.verseNearness, Nearness.near);
+      expect(s.team.score, 2 + 2 + 1 - 1);
+    });
+
+    test('a wrong book ends it with nothing', () {
+      final s = placing(VerseLevel.verse, 18);
+      s.chooseBook(s.books.firstWhere((b) => b != 42));
+      expect((s.done, s.step, s.team.score), (true, VerseStep.book, 0));
+    });
+
     test(
       'the next verse runs on into the next chapter, or back at the end',
       () {
@@ -378,6 +427,42 @@ void main() {
     await tester.pump();
     expect(find.text('John 3:16'), findsOneWidget);
     expect(find.text('Right! 2 points'), findsOneWidget);
+    texts.dispose();
+  });
+
+  testWidgets('very hard: chapter and verse are chosen from numbers', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final setup = GameSetup(
+      kind: GameKind.verse,
+      teams: [GameTeam(name: 'You', grade: 'little')],
+      rounds: 1,
+      verseLevel: VerseLevel.verse,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePlayPage(
+          setup: setup,
+          store: _store(),
+          random: math.Random(19),
+          verseTexts: texts,
+        ),
+      ),
+    );
+    expect(find.text('Which chapter?'), findsNothing);
+    await tester.tap(find.text('John'));
+    await tester.pump();
+    expect(find.text('Which chapter?'), findsOneWidget);
+    expect(find.textContaining('3:16'), findsNothing);
+    await tester.tap(find.byKey(const Key('chapter-3')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('verse-16')));
+    await tester.tap(find.byKey(const Key('verse-16')));
+    await tester.pump();
+    expect(find.text('Right! 6 points'), findsOneWidget);
+    expect(find.text('John 3:16'), findsOneWidget);
     texts.dispose();
   });
 }

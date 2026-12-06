@@ -79,6 +79,23 @@ enum RiddleStyle { turns, open }
 /// or anywhere in the Bible.
 enum VerseSource { known, anywhere }
 
+/// How closely "where is it from?" is placed: the book; then, hard, the
+/// chapter too; then, very hard, the verse as well.
+enum VerseLevel {
+  book('Book'),
+  chapter('Chapter'),
+  verse('Verse');
+
+  const VerseLevel(this.title);
+  final String title;
+}
+
+/// What a "where is it from?" guess is being made of now.
+enum VerseStep { book, chapter, verse }
+
+/// How near a chapter or verse guess came.
+enum Nearness { exact, near, wide }
+
 /// A team, or the one player of a solo game, with the grade its questions
 /// are drawn from.
 class GameTeam {
@@ -99,6 +116,7 @@ class GameSetup {
     this.openGrade,
     this.categories = const {},
     this.verseSource = VerseSource.known,
+    this.verseLevel = VerseLevel.book,
   });
 
   final GameKind kind;
@@ -117,6 +135,7 @@ class GameSetup {
   final Set<String> categories;
 
   final VerseSource verseSource;
+  final VerseLevel verseLevel;
 
   bool get solo => teams.length == 1;
 
@@ -337,6 +356,17 @@ class GameSession extends ChangeNotifier {
   int? chosenBook;
   bool context = false;
 
+  /// "Where is it from?" placed closer: what is being guessed now, and the
+  /// chapter and verse guessed with how near each came.
+  VerseStep step = VerseStep.book;
+  int? chosenChapter;
+  Nearness? chapterNearness;
+  int? chosenVerse;
+  Nearness? verseNearness;
+
+  /// The verse's points so far, before the hint's point comes off.
+  int _placed = 0;
+
   /// The quiz answer chosen, or null before one is.
   String? chosen;
 
@@ -365,10 +395,11 @@ class GameSession extends ChangeNotifier {
   /// The grade the item is drawn from.
   String get grade => setup.open ? (setup.openGrade ?? team.grade) : team.grade;
 
-  /// What guessing the riddle now earns: a point for each clue still hidden,
-  /// and one for the last.
+  /// What the item can now earn: a riddle, a point for each clue still hidden
+  /// and one for the last; a verse, two for each step it is placed by, a
+  /// point less for the hint.
   int get worth => passage != null
-      ? (context ? 1 : 2)
+      ? _verseWorth
       : riddle == null
       ? 0
       : riddle!.clues.length - revealed + 1;
@@ -388,6 +419,12 @@ class GameSession extends ChangeNotifier {
     passage = null;
     chosenBook = null;
     context = false;
+    step = VerseStep.book;
+    chosenChapter = null;
+    chapterNearness = null;
+    chosenVerse = null;
+    verseNearness = null;
+    _placed = 0;
     if (played > total) return;
     if (setup.kind == GameKind.verse) {
       final known =
@@ -417,15 +454,89 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "Where is it from?": [book] (0-based) chosen. The right one scores
-  /// [worth].
+  /// "Where is it from?": [book] (0-based) chosen. The right one scores two
+  /// and, placing it closer, goes on to the chapter; a wrong one ends it.
   void chooseBook(int book) {
-    if (done || passage == null) return;
+    if (done || passage == null || step != VerseStep.book) return;
     chosenBook = book;
+    if (book != passage!.book - 1) return _placedAll();
+    _placed += 2;
+    if (setup.verseLevel == VerseLevel.book) return _placedAll();
+    step = VerseStep.chapter;
+    notifyListeners();
+  }
+
+  /// "Where is it from?" placed closer: [chapter] chosen. The right one
+  /// scores two and, placing the verse too, goes on to it; one off scores
+  /// one and ends it, as any other does.
+  void chooseChapter(int chapter) {
+    if (done || passage == null || step != VerseStep.chapter) return;
+    final p = passage!;
+    chosenChapter = chapter;
+    chapterNearness = _nearness(chapter, p.chapter, p.lastChapter);
+    _placed += _points(chapterNearness!);
+    if (chapterNearness != Nearness.exact ||
+        setup.verseLevel != VerseLevel.verse) {
+      return _placedAll();
+    }
+    step = VerseStep.verse;
+    notifyListeners();
+  }
+
+  /// "Where is it from?" placed to the verse: [verse] of [chosenChapter]
+  /// chosen, two for the right one, one for one off.
+  void chooseVerse(int verse) {
+    if (done || passage == null || step != VerseStep.verse) return;
+    final p = passage!;
+    final chapter = chosenChapter!;
+    chosenVerse = verse;
+    // A passage running into the next chapter starts or ends at its edge.
+    final first = chapter == p.chapter ? p.verse : 1;
+    final last = chapter == p.lastChapter
+        ? p.lastVerse
+        : verseCount(p.book - 1, chapter) ?? first;
+    verseNearness = _nearness(verse, first, last);
+    _placed += _points(verseNearness!);
+    _placedAll();
+  }
+
+  static Nearness _nearness(int guess, int first, int last) {
+    final off = guess < first
+        ? first - guess
+        : guess > last
+        ? guess - last
+        : 0;
+    return off == 0
+        ? Nearness.exact
+        : off == 1
+        ? Nearness.near
+        : Nearness.wide;
+  }
+
+  static int _points(Nearness n) => switch (n) {
+    Nearness.exact => 2,
+    Nearness.near => 1,
+    Nearness.wide => 0,
+  };
+
+  /// The verse placed as closely as it will be: it scores what it earned,
+  /// a point less if the hint was shown.
+  void _placedAll() {
     done = true;
-    earned = book == passage!.book - 1 ? worth : 0;
+    earned = math.max(0, _placed - (context ? 1 : 0));
     team.score += earned;
     notifyListeners();
+  }
+
+  /// The most "where is it from?" can earn: two for each step, a point less
+  /// for the hint.
+  int get _verseWorth {
+    final steps = switch (setup.verseLevel) {
+      VerseLevel.book => 1,
+      VerseLevel.chapter => 2,
+      VerseLevel.verse => 3,
+    };
+    return 2 * steps - (context ? 1 : 0);
   }
 
   /// "Where is it from?": show the next verse too, for a point less.

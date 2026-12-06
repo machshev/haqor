@@ -77,6 +77,7 @@ class _GamesPageState extends State<GamesPage> {
   Set<String> _categories = {};
   int _rounds = 10;
   VerseSource _verseSource = VerseSource.known;
+  VerseLevel _verseLevel = VerseLevel.book;
 
   @override
   void initState() {
@@ -92,6 +93,7 @@ class _GamesPageState extends State<GamesPage> {
       _categories = last.categories.toSet();
       _openGrade = last.openGrade;
       _verseSource = last.verseSource;
+      _verseLevel = last.verseLevel;
       if (last.solo) {
         _soloGrade = last.teams.first.grade;
       } else {
@@ -147,6 +149,7 @@ class _GamesPageState extends State<GamesPage> {
       openGrade: open ? (_openGrade ?? _defaultGrade) : null,
       categories: _categories.toSet(),
       verseSource: _verseSource,
+      verseLevel: _verseLevel,
     );
     _lastSetup = setup;
     Navigator.of(context).push(
@@ -267,7 +270,8 @@ class _GamesPageState extends State<GamesPage> {
                   : _kind == GameKind.verse
                   ? 'A verse is shown without its reference: which book is '
                         'it from? Two points, or one if you need the next '
-                        'verse too.'
+                        'verse too. Harder, guess the chapter as well, and '
+                        'then the verse: two more for each, one if one off.'
                   : 'Clues are shown one at a time, hardest first. The '
                         'sooner you know who, what or where, the more '
                         'points you score.',
@@ -409,6 +413,29 @@ class _GamesPageState extends State<GamesPage> {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
+            ]),
+          if (_kind == GameKind.verse)
+            section('Guess', [
+              SegmentedButton<VerseLevel>(
+                segments: const [
+                  ButtonSegment(value: VerseLevel.book, label: Text('Book')),
+                  ButtonSegment(
+                    value: VerseLevel.chapter,
+                    label: Text('Chapter'),
+                  ),
+                  ButtonSegment(value: VerseLevel.verse, label: Text('Verse')),
+                ],
+                selected: {_verseLevel},
+                onSelectionChanged: (s) =>
+                    setState(() => _verseLevel = s.first),
+              ),
+              const SizedBox(height: 6),
+              Text(switch (_verseLevel) {
+                VerseLevel.book => 'Just the book.',
+                VerseLevel.chapter => 'Hard: the book, then the chapter.',
+                VerseLevel.verse =>
+                  'Very hard: the book, the chapter, then the verse.',
+              }, style: theme.textTheme.bodySmall),
             ])
           else
             section('Drawn from', [
@@ -1193,9 +1220,39 @@ class _VerseCard extends StatelessWidget {
         for (final b in s.books)
           _ChoiceButton(
             text: bookDisplayName(b, useEnglish: useEnglishBookNames),
-            onTap: s.done ? null : () => s.chooseBook(b),
-            right: s.done && b == book,
+            onTap: s.step == VerseStep.book && !s.done
+                ? () => s.chooseBook(b)
+                : null,
+            right: (s.done || s.chosenBook != null) && b == book,
             wrong: s.done && b == s.chosenBook && b != book,
+          ),
+        if (s.step != VerseStep.book)
+          _NumberGrid(
+            title: 'Which chapter?',
+            name: 'chapter',
+            count: kVerseCounts[book].length,
+            onTap: s.step == VerseStep.chapter && !s.done
+                ? s.chooseChapter
+                : null,
+            colour: (n) => _placedColour(
+              n,
+              chosen: s.chosenChapter,
+              nearness: s.chapterNearness,
+              right: s.done && n >= p.chapter && n <= p.lastChapter,
+            ),
+          ),
+        if (s.step == VerseStep.verse)
+          _NumberGrid(
+            title: 'Which verse?',
+            name: 'verse',
+            count: verseCount(book, s.chosenChapter!) ?? 0,
+            onTap: s.done ? null : s.chooseVerse,
+            colour: (n) => _placedColour(
+              n,
+              chosen: s.chosenVerse,
+              nearness: s.verseNearness,
+              right: s.done && _inPassage(p, s.chosenChapter!, n),
+            ),
           ),
         if (!s.done && !s.context)
           Padding(
@@ -1212,12 +1269,10 @@ class _VerseCard extends StatelessWidget {
           ),
         if (s.done)
           _Answer(
-            title: s.right
-                ? 'Right! ${s.earned} ${s.earned == 1 ? 'point' : 'points'}'
-                : 'It is from',
-            good: s.right,
+            title: _verseTitle(s),
+            good: s.chosenBook == book ? s.earned > 0 : false,
             answer: apologeticPassageLabel(p, useEnglish: useEnglishBookNames),
-            note: '',
+            note: _verseNote(s),
             passages: const [],
             verses: verses,
             useEnglishBookNames: useEnglishBookNames,
@@ -1227,6 +1282,126 @@ class _VerseCard extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+String _points(int n) => '$n ${n == 1 ? 'point' : 'points'}';
+
+/// Whether [chapter]:[verse] is in [p].
+bool _inPassage(PassageSpan p, int chapter, int verse) =>
+    (chapter > p.chapter || (chapter == p.chapter && verse >= p.verse)) &&
+    (chapter < p.lastChapter ||
+        (chapter == p.lastChapter && verse <= p.lastVerse));
+
+/// The verse game's result: right only when placed as closely as the game
+/// asks, every step exact.
+String _verseTitle(GameSession s) {
+  if (s.chosenBook != s.passage!.book - 1) return 'It is from';
+  final exact = switch (s.setup.verseLevel) {
+    VerseLevel.book => true,
+    VerseLevel.chapter => s.chapterNearness == Nearness.exact,
+    VerseLevel.verse =>
+      s.chapterNearness == Nearness.exact && s.verseNearness == Nearness.exact,
+  };
+  if (exact) return 'Right! ${_points(s.earned)}';
+  return s.earned == 0 ? 'No points' : _points(s.earned);
+}
+
+/// How near each step came, when the game asks for more than the book.
+String _verseNote(GameSession s) {
+  if (s.setup.verseLevel == VerseLevel.book) return '';
+  if (s.chosenBook != s.passage!.book - 1) return 'Wrong book.';
+  String near(String what, Nearness? n) => switch (n) {
+    Nearness.exact => 'right $what',
+    Nearness.near => '$what one off',
+    Nearness.wide => 'wrong $what',
+    null => '',
+  };
+  final parts = [
+    'Right book',
+    near('chapter', s.chapterNearness),
+    if (s.verseNearness != null) near('verse', s.verseNearness),
+  ];
+  final hint = s.context ? ', less a point for the hint' : '';
+  return '${parts.join(' · ')}$hint.';
+}
+
+/// A guessed number's colour: the guess by how near it came, and once
+/// done the right one.
+Color? _placedColour(
+  int n, {
+  required int? chosen,
+  required Nearness? nearness,
+  required bool right,
+}) {
+  if (right) return Colors.green;
+  if (n != chosen) return null;
+  return switch (nearness) {
+    Nearness.exact => Colors.green,
+    Nearness.near => Colors.amber.shade700,
+    _ => Colors.red,
+  };
+}
+
+/// Numbers 1 to [count] to choose a chapter or verse from.
+class _NumberGrid extends StatelessWidget {
+  const _NumberGrid({
+    required this.title,
+    required this.name,
+    required this.count,
+    required this.onTap,
+    required this.colour,
+  });
+
+  final String title;
+
+  /// Keys each number, as "chapter-3".
+  final String name;
+  final int count;
+  final ValueChanged<int>? onTap;
+  final Color? Function(int) colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var n = 1; n <= count; n++)
+                Builder(
+                  builder: (context) {
+                    final c = colour(n);
+                    return SizedBox(
+                      width: 48,
+                      height: 44,
+                      child: OutlinedButton(
+                        key: Key('$name-$n'),
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: c?.withValues(alpha: 0.2),
+                          side: c == null
+                              ? null
+                              : BorderSide(color: c, width: 2),
+                        ),
+                        onPressed: onTap == null ? null : () => onTap!(n),
+                        child: Text('$n'),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
