@@ -7,6 +7,9 @@ import 'package:haqor/src/walkthrough/tabernacle_model.dart';
 import 'package:haqor/src/widgets/walkthrough_page.dart';
 
 void main() {
+  // A passage's preview reads no verses from the core.
+  scripturePreviewVerses = (_, _) async => const [];
+
   testWidgets('the index lists every model and opens one', (tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
@@ -29,7 +32,6 @@ void main() {
     void Function(int, int, int)? navigate,
     Size size = const Size(1200, 800),
     int? station,
-    List<WalkModel>? models,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -46,7 +48,6 @@ void main() {
                   useEnglishBookNames: true,
                   onNavigateToPassage: navigate,
                   initialStation: station,
-                  models: models,
                 ),
                 child: const Text('open'),
               ),
@@ -152,60 +153,89 @@ void main() {
       find.text('2/${tabernacleTours.first.stations.length} The gate'),
       findsOneWidget,
     );
+    leftWalk.value = null;
     await tester.tap(find.text('Exodus 27:13–16'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // A preview first, over the walk, which is still there.
+    expect(find.byKey(const ValueKey('element-preview')), findsOneWidget);
+    expect(opened, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('element-preview-open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
     expect(opened, [(1, 27, 13)]);
     expect(find.byType(WalkthroughPage), findsNothing);
+    // The reader keeps the station to come back to.
+    expect(leftWalk.value?.label, 'The gate');
+    leftWalk.value = null;
+  });
+
+  testWidgets('nothing is before a walkthrough\'s first way', (tester) async {
+    // The index's other walkthroughs are not walked into.
+    final first = tabernacleModel.tourStations(tabernacleModel.tours.first);
+    await pumpPage(tester, station: first.first);
+    final prev = find.byKey(const Key('walk-previous'));
+    expect(tester.widget<IconButton>(prev).onPressed, isNull);
   });
 
   testWidgets('the arrows go on into the next way and back into the last', (
     tester,
   ) async {
-    final ways = walkWays(walkModels);
-    final here = ways.indexWhere((w) => w.$1 == tabernacleModel);
-    final (prevSite, prevTour) = ways[here - 1];
+    final ways = walkWays(tabernacleModel);
+    expect(ways.first, (tabernacleModel, 0));
     final first = tabernacleModel.tourStations(tabernacleModel.tours.first);
-    await pumpPage(tester, station: first.first);
-    final prev = find.byKey(const Key('walk-previous'));
-    final icon = find.descendant(of: prev, matching: find.byType(Icon));
+    // At the end of the first way, on into the second, in the arrow's own
+    // colour.
+    await pumpPage(tester, station: first.last);
+    final next = find.byKey(const Key('walk-next'));
     expect(
-      tester.widget<Icon>(icon).color,
-      Theme.of(tester.element(prev)).colorScheme.tertiary,
+      tester
+          .widget<Icon>(find.descendant(of: next, matching: find.byType(Icon)))
+          .color,
+      Theme.of(tester.element(next)).colorScheme.tertiary,
     );
-    await tester.tap(prev);
+    final (site, tour) = ways[1];
+    final second = site.tourStations(site.tours[tour]);
+    await tester.tap(next);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1600));
-    final back = prevSite.tourStations(prevSite.tours[prevTour]);
     expect(
-      find.text(
-        '${back.length}/${back.length} '
-        '${prevSite.stations[back.last].title}',
-      ),
+      find.text('1/${second.length} ${site.stations[second.first].title}'),
       findsOneWidget,
     );
-    // And on again from that last station, to where it began.
-    await tester.tap(find.byKey(const Key('walk-next')));
+
+    // And back from its first station to the end of the first way.
+    await tester.tap(find.byKey(const Key('walk-previous')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1600));
     expect(
       find.text(
-        '1/${first.length} '
-        '${tabernacleModel.stations[first.first].title}',
+        '${first.length}/${first.length} '
+        '${tabernacleModel.stations[first.last].title}',
       ),
       findsOneWidget,
     );
   });
 
+  test('a walkthrough\'s ways are its own and its grounds\', no other\'s', () {
+    for (final m in walkModels) {
+      for (final (site, _) in walkWays(m)) {
+        expect(m.sites, contains(site));
+      }
+    }
+  });
+
   testWidgets('the station arrows stay put as the title changes', (
     tester,
   ) async {
-    await pumpPage(tester, models: const []);
+    await pumpPage(tester);
     final prev = find.byKey(const Key('walk-previous'));
     final next = find.byKey(const Key('walk-next'));
     final before = (tester.getCenter(prev), tester.getCenter(next));
-    for (var i = 1; i < tabernacleModel.stations.length; i++) {
+    // Along the first way, which the arrows end on.
+    final way = tabernacleModel.tourStations(tabernacleModel.tours.first);
+    for (var i = 1; i < way.length; i++) {
       await tester.tap(next);
       await tester.pump(const Duration(milliseconds: 1600));
       expect((tester.getCenter(prev), tester.getCenter(next)), before);

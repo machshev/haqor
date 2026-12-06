@@ -7,12 +7,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../bible_data.dart';
+import '../study_workspace.dart';
 import '../walkthrough/scene.dart';
 import '../walkthrough/models.dart';
 import '../walkthrough/textures.dart';
 import '../walkthrough/walk_refs.dart';
 import 'apologetics_page.dart' show NavigateToPassage;
 import 'element_actions.dart';
+import 'element_preview.dart';
 import 'walk_item_page.dart';
 
 /// A walk through one of the 3D models ([walkModels]): a guided way from
@@ -30,14 +32,9 @@ class WalkthroughPage extends StatefulWidget {
     this.initialHidden,
     this.initialNight,
     this.initialTour,
-    this.models,
   });
 
   final WalkModel model;
-
-  /// The walkthroughs walked on into past the end of a way, and back into
-  /// before its start ([walkWays]); [walkModels] when null.
-  final List<WalkModel>? models;
 
   /// The way to walk ([WalkModel.tours]), by title; else the first that
   /// passes the station begun at.
@@ -66,12 +63,10 @@ class WalkthroughPage extends StatefulWidget {
     int? initialHidden,
     bool? initialNight,
     String? initialTour,
-    List<WalkModel>? models,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WalkthroughPage(
         model: model,
-        models: models,
         initialStation: initialStation,
         initialCamera: initialCamera,
         initialHidden: initialHidden,
@@ -105,12 +100,13 @@ List<(WalkModel, List<int>)> waysOf(WalkModel model) {
   ].where((e) => e.$2.isNotEmpty).toList();
 }
 
-/// Every way through every walkthrough of [models], in order, as (ground,
-/// way): what the station arrows walk on into past the end of a way.
-List<(WalkModel, int)> walkWays(List<WalkModel> models) => [
-  for (final m in models)
-    for (final (site, tours) in waysOf(m))
-      for (final t in tours) (site, t),
+/// Every way through the walkthrough [model] is a ground of, in order, as
+/// (ground, way): its own ways and its other grounds', which the station
+/// arrows walk on into past the end of a way; never into another
+/// walkthrough of the index.
+List<(WalkModel, int)> walkWays(WalkModel model) => [
+  for (final (site, tours) in waysOf(model.sites.first))
+    for (final t in tours) (site, t),
 ];
 
 String scripturePassageLabel(ScripturePassage p, {required bool useEnglish}) {
@@ -118,6 +114,38 @@ String scripturePassageLabel(ScripturePassage p, {required bool useEnglish}) {
   final last = p.lastVerse == p.verse ? '' : '–${p.lastVerse}';
   return '$book ${p.chapter}:${p.verse}$last';
 }
+
+/// Where a walk was left when a verse took the reader from it to the
+/// passage: the station, the view or the item, which the reader keeps on
+/// its tab bar to come back to. Null until a walk is left so.
+final leftWalk = ValueNotifier<ElementRef?>(null);
+
+/// The verses of [p] in a preview over the walk, so they can be read
+/// without leaving it; with [onOpen], a button goes on to the passage in
+/// the reader.
+/// How [showScripturePreview] fetches its verses; a test sets its own.
+@visibleForTesting
+PreviewVerseFetch? scripturePreviewVerses;
+
+Future<void> showScripturePreview(
+  BuildContext context,
+  ScripturePassage p, {
+  bool useEnglishBookNames = false,
+  VoidCallback? onOpen,
+}) => showElementPreview(
+  context,
+  ElementRef.passage(
+    StudyPassage(
+      bookIndex: p.book,
+      chapter: p.chapter,
+      verse: p.verse,
+      endVerse: p.lastVerse == p.verse ? null : p.lastVerse,
+    ),
+  ),
+  useEnglishBookNames: useEnglishBookNames,
+  onOpen: onOpen == null ? null : (_) => onOpen(),
+  fetchVerses: scripturePreviewVerses,
+);
 
 class _WalkthroughPageState extends State<WalkthroughPage>
     with SingleTickerProviderStateMixin {
@@ -393,7 +421,6 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => WalkthroughPage(
           model: site,
-          models: widget.models,
           useEnglishBookNames: widget.useEnglishBookNames,
           onNavigateToPassage: widget.onNavigateToPassage,
           textured: widget.textured,
@@ -414,11 +441,11 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// the ground's name.
   List<(WalkModel, List<int>)> get _allWays => waysOf(_m);
 
-  /// The way [step] on from this one through every walkthrough
-  /// ([walkWays]): the next (1) or the one before (-1); null at either end,
-  /// or where this way is not among them.
+  /// The way [step] on from this one through the walkthrough ([walkWays]):
+  /// the next (1) or the one before (-1); null at either end, or where
+  /// this way is not among them.
   (WalkModel, int)? _wayBeside(int step) {
-    final ways = walkWays(widget.models ?? walkModels);
+    final ways = walkWays(_m);
     var i = ways.indexWhere((w) => w.$1 == _m && w.$2 == _tour);
     if (i < 0) {
       // A way another ground shares, listed under the first.
@@ -432,14 +459,8 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     return j < 0 || j >= ways.length ? null : ways[j];
   }
 
-  /// What the arrow onto [way] names it: the way, if on this same work;
-  /// else the walkthrough.
-  String _wayName((WalkModel, int) way) {
-    final (site, tour) = way;
-    return _m.sites.contains(site)
-        ? site.tours[tour].title
-        : site.sites.first.indexTitle;
-  }
+  /// What the arrow onto [way] names it.
+  String _wayName((WalkModel, int) way) => way.$1.tours[way.$2].title;
 
   /// Walks [way] from its first station, or from its last if [atEnd],
   /// moving to its ground first if it is another.
@@ -520,12 +541,23 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     }
   }
 
+  /// Leaves the walk for the passage in the reader, which keeps where the
+  /// walk was left ([leftWalk]) to come back to.
   void _openPassage(ScripturePassage p) {
     final go = widget.onNavigateToPassage;
     if (go == null) return;
+    leftWalk.value = _here;
     Navigator.of(context).pop();
     go(p.book, p.chapter, p.verse);
   }
+
+  /// The passage's verses over the walk, with a way on to the reader.
+  void _previewPassage(ScripturePassage p) => showScripturePreview(
+    context,
+    p,
+    useEnglishBookNames: widget.useEnglishBookNames,
+    onOpen: widget.onNavigateToPassage == null ? null : () => _openPassage(p),
+  );
 
   int? get _highlight =>
       _selected ??
@@ -539,22 +571,25 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   void _reference() {
     final station = walkStationElement(_m, _station);
     final model = walkthroughElement(_m);
-    if (_atStation && _to == null) {
-      showWalkReferenceSheet(context, view: station, others: [model]);
-      return;
-    }
+    final here = _here;
     showWalkReferenceSheet(
       context,
-      view: walkViewElement(
-        _m,
-        _camera,
-        hidden: _hidden,
-        night: _night,
-        label: 'Near ${_lowerFirst(_m.stations[_station].title)}',
-      ),
-      others: [station, model],
+      view: here,
+      others: [if (here.key != station.key) station, model],
     );
   }
+
+  /// Where the walk is: the station while the eye is where it put it (or
+  /// on its way there), else the eye as it stands.
+  ElementRef get _here => _atStation
+      ? walkStationElement(_m, _station)
+      : walkViewElement(
+          _m,
+          _camera,
+          hidden: _hidden,
+          night: _night,
+          label: 'Near ${_lowerFirst(_m.stations[_station].title)}',
+        );
 
   static String _lowerFirst(String s) =>
       s.startsWith('The ') ? 'the ${s.substring(4)}' : s;
@@ -571,6 +606,8 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           onNavigateToPassage: go == null
               ? null
               : (book, chapter, verse) {
+                  // Back to the walk, not the item, from the reader.
+                  leftWalk.value = _here;
                   Navigator.of(context).pop();
                   go(book, chapter, verse);
                 },
@@ -962,9 +999,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           WalkPartCard(
             part: part,
             useEnglishBookNames: widget.useEnglishBookNames,
-            onOpenPassage: widget.onNavigateToPassage == null
-                ? null
-                : _openPassage,
+            onOpenPassage: _previewPassage,
             footer: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -1029,7 +1064,8 @@ class WalkPartCard extends StatelessWidget {
   final WalkPart part;
   final bool useEnglishBookNames;
 
-  /// Opens a passage in the reader; the passages are not buttons without it.
+  /// Opens a passage: its preview, from which the reader; the passages are
+  /// not buttons without it.
   final void Function(ScripturePassage passage)? onOpenPassage;
   final Widget? footer;
 
@@ -1278,7 +1314,6 @@ class WalkthroughIndexPage extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => WalkthroughPage(
           model: model,
-          models: models,
           useEnglishBookNames: useEnglishBookNames,
           textured: textured,
           // A verse leaves the model and the index for the reader.

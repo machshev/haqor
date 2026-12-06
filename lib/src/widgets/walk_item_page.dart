@@ -373,12 +373,19 @@ class _WalkItemPageState extends State<WalkItemPage> {
           WalkPartCard(
             part: part,
             useEnglishBookNames: widget.useEnglishBookNames,
-            onOpenPassage: widget.onNavigateToPassage == null
-                ? null
-                : (p) {
-                    Navigator.of(context).pop();
-                    widget.onNavigateToPassage!(p.book, p.chapter, p.verse);
-                  },
+            onOpenPassage: (p) => showScripturePreview(
+              context,
+              p,
+              useEnglishBookNames: widget.useEnglishBookNames,
+              onOpen: widget.onNavigateToPassage == null
+                  ? null
+                  : () {
+                      // The reader keeps the item to come back to.
+                      leftWalk.value = _element;
+                      Navigator.of(context).pop();
+                      widget.onNavigateToPassage!(p.book, p.chapter, p.verse);
+                    },
+            ),
           ),
         Padding(
           padding: const EdgeInsets.only(top: 12),

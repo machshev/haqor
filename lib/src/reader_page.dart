@@ -515,6 +515,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     super.initState();
     // The menu's admin tools follow the setting as it changes.
     adminModeChanges.addListener(_onAdminModeChanged);
+    // The walk a verse was read from takes a place on the tab bar.
+    leftWalk.addListener(_onAdminModeChanged);
     unawaited(adminModeEnabled());
     _studyStore = StudyWorkspaceStore(
       sendRequest: widget.sendStudyStateRequest,
@@ -776,6 +778,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _saveWorkspace();
   }
 
+  /// Rebuilds for what the workspace shows from outside it: the admin
+  /// tools, and the walk tab.
   void _onAdminModeChanged() {
     if (mounted) setState(() {});
   }
@@ -783,6 +787,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   @override
   void dispose() {
     adminModeChanges.removeListener(_onAdminModeChanged);
+    leftWalk.removeListener(_onAdminModeChanged);
     _wordToolbarActions.dispose();
     _studyStore.dispose();
     if (elementHub.value == _elementHub) elementHub.value = null;
@@ -1744,34 +1749,52 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     leaveApp();
   }
 
-  /// The reader tabs, as wide as they need up to the room they are given.
-  Widget _workspaceTabStrip() => ScrollConfiguration(
-    behavior: mouseDraggable(context),
-    child: ListView.separated(
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      scrollDirection: Axis.horizontal,
-      itemCount: _tabs.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 4),
-      itemBuilder: (context, index) {
-        final tab = _tabs[index];
-        return InputChip(
-          label: _tabLabel(tab),
-          selected:
-              !_studyPageSelected &&
-              !_wordPageSelected &&
-              !_crossReferencesPageSelected &&
-              tab.id == _activeTabId,
-          onPressed: () {
-            setState(() => _activeTabId = tab.id);
-            _showReaderPage();
-            _saveWorkspace();
-          },
-          onDeleted: _tabs.length > 1 ? () => _closeTab(tab.id) : null,
-          deleteButtonTooltipMessage: 'Close reader tab',
-        );
-      },
+  /// The reader tabs, as wide as they need up to the room they are given;
+  /// and after them the walk a verse was read from ([leftWalk]), to go back
+  /// to where it was left.
+  Widget _workspaceTabStrip() {
+    final walk = leftWalk.value;
+    return ScrollConfiguration(
+      behavior: mouseDraggable(context),
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: _tabs.length + (walk == null ? 0 : 1),
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
+        itemBuilder: (context, index) => index < _tabs.length
+            ? _readerTabChip(_tabs[index])
+            : _walkTabChip(walk!),
+      ),
+    );
+  }
+
+  Widget _walkTabChip(ElementRef walk) => InputChip(
+    key: const ValueKey('reader-walk-tab'),
+    avatar: const Icon(Icons.view_in_ar, size: 18),
+    label: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 160),
+      child: Text(walk.label, maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
+    onPressed: () => _activeReader?._openElement(walk),
+    onDeleted: () => leftWalk.value = null,
+    deleteButtonTooltipMessage: 'Close walkthrough tab',
+  );
+
+  Widget _readerTabChip(_ReaderTab tab) => InputChip(
+    label: _tabLabel(tab),
+    selected:
+        !_studyPageSelected &&
+        !_wordPageSelected &&
+        !_crossReferencesPageSelected &&
+        tab.id == _activeTabId,
+    onPressed: () {
+      setState(() => _activeTabId = tab.id);
+      _showReaderPage();
+      _saveWorkspace();
+    },
+    onDeleted: _tabs.length > 1 ? () => _closeTab(tab.id) : null,
+    deleteButtonTooltipMessage: 'Close reader tab',
   );
 
   @override
@@ -1814,7 +1837,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                           .toList();
                       final tabWidth = math.min(
                         constraints.maxWidth * 0.7,
-                        _tabs.length * 150.0,
+                        _tabs.length * 150.0 +
+                            // The walk tab: its icon, title and close.
+                            (leftWalk.value == null ? 0 : 240),
                       );
                       // New tab, tiling, Find a word, Reference, the
                       // pinned actions and the overflow menu.

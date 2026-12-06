@@ -26,6 +26,9 @@ import 'package:haqor/src/widgets/syntax_sheet.dart';
 import 'package:haqor/src/widgets/verse_row.dart';
 import 'package:haqor/src/widgets/study_workspace_panel.dart';
 import 'package:haqor/src/widgets/timeline_chart.dart' show TimelinePage;
+import 'package:haqor/src/walkthrough/tabernacle_model.dart';
+import 'package:haqor/src/walkthrough/walk_refs.dart';
+import 'package:haqor/src/widgets/walkthrough_page.dart';
 import 'package:haqor/src/widgets/word_info_sheet.dart';
 import 'package:haqor/src/word_proximity.dart';
 
@@ -596,6 +599,47 @@ void main() {
     expect(find.text('Genesis 5'), findsNWidgets(2)); // header and tab chip
     expect(find.text('Bereshit 5'), findsNothing);
     rust.deliverAll(); // prefetched neighbours
+    await tester.pump();
+  });
+
+  testWidgets('a walk left for a verse waits on the tab bar to go back to', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => leftWalk.value = null);
+    final rust = await _pumpReader(tester, chapter: 5);
+    expect(find.byKey(const ValueKey('reader-walk-tab')), findsNothing);
+
+    leftWalk.value = walkStationElement(tabernacleModel, 1);
+    await tester.pump();
+    final tab = find.byKey(const ValueKey('reader-walk-tab'));
+    expect(tab, findsOneWidget);
+    expect(
+      find.descendant(of: tab, matching: find.text('The gate')),
+      findsOneWidget,
+    );
+
+    await tester.tap(tab);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(WalkthroughPage), findsOneWidget);
+    expect(
+      tester
+          .widget<WalkthroughPage>(find.byType(WalkthroughPage))
+          .initialStation,
+      1,
+    );
+    Navigator.of(tester.element(find.byType(WalkthroughPage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.byTooltip('Close walkthrough tab'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('reader-walk-tab')), findsNothing);
+    rust.deliverAll();
     await tester.pump();
   });
 
