@@ -1938,9 +1938,9 @@ void main() {
       title: 'Passion week',
       scale: TimelineScale.calendar,
     );
-    const cross = StudyTimelineEntry(
-      id: 'cross',
-      title: 'Crucifixion',
+    const stake = StudyTimelineEntry(
+      id: 'stake',
+      title: 'The stake',
       timelineId: 'passion',
       start: TimelineTime(30, month: 1, day: 14),
     );
@@ -1963,7 +1963,7 @@ void main() {
                   initial: passover,
                   creating: false,
                   timelines: const [feasts, passion],
-                  entries: const [passover, cross],
+                  entries: const [passover, stake],
                   useEnglishBookNames: true,
                   loadChapter: _chapter,
                   loadBibleEntries: () async {
@@ -1999,9 +1999,9 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('timeline-entry-add-link')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('timeline-link-choice-cross')));
+    await tester.tap(find.byKey(const ValueKey('timeline-link-choice-stake')));
     await tester.pumpAndSettle();
-    expect(find.text('Crucifixion · Passion week'), findsOneWidget);
+    expect(find.text('The stake · Passion week'), findsOneWidget);
     // Then the Bible's, read only when chosen, found by title.
     expect(loads, 0);
     await tester.ensureVisible(
@@ -2025,7 +2025,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(saved?.links, const [
-      TimelineLink('passion', 'cross'),
+      TimelineLink('passion', 'stake'),
       TimelineLink(bibleTimelineId, '412'),
     ]);
     expect(saved?.links.last.title, 'The Last Supper');

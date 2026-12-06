@@ -1139,9 +1139,9 @@ void main() {
       title: 'Passion week',
       scale: TimelineScale.calendar,
     );
-    const cross = StudyTimelineEntry(
-      id: 'cross',
-      title: 'Crucifixion',
+    const stake = StudyTimelineEntry(
+      id: 'stake',
+      title: 'The stake',
       timelineId: 'passion',
       start: TimelineTime(30, month: 1, day: 14),
     );
@@ -1153,7 +1153,7 @@ void main() {
           start: TimelineTime(0, month: 1, day: 14),
         ).copyWith(
           links: const [
-            TimelineLink('passion', 'cross', title: 'Crucifixion'),
+            TimelineLink('passion', 'stake', title: 'The stake'),
             TimelineLink(bibleTimelineId, '412', title: 'The Last Supper'),
           ],
         );
@@ -1164,9 +1164,9 @@ void main() {
     var workspace = const StudyWorkspace(id: 's', name: 'Study')
         .putTimeline(feasts)
         .putTimeline(passion)
-        .putTimelineEntry(cross)
+        .putTimelineEntry(stake)
         .putTimelineEntry(passover);
-    expect(workspace.entriesLinkedTo('passion', 'cross').map((e) => e.id), [
+    expect(workspace.entriesLinkedTo('passion', 'stake').map((e) => e.id), [
       'passover',
     ]);
     expect(workspace.entriesLinkedTo(bibleTimelineId, '412').map((e) => e.id), [
@@ -1174,15 +1174,15 @@ void main() {
     ]);
     StudyTimelineEntry stored() =>
         workspace.timelineEntries.singleWhere((e) => e.id == 'passover');
-    // The crucifixion gone, the link to it goes; the Bible's stays.
-    workspace = workspace.removeTimelineEntry(cross);
+    // The stake gone, the link to it goes; the Bible's stays.
+    workspace = workspace.removeTimelineEntry(stake);
     expect(stored().links.map((l) => l.entryId), ['412']);
     // So with a whole timeline.
     workspace = workspace
-        .putTimelineEntry(cross)
+        .putTimelineEntry(stake)
         .putTimelineEntry(
           stored().copyWith(
-            links: [...stored().links, const TimelineLink('passion', 'cross')],
+            links: [...stored().links, const TimelineLink('passion', 'stake')],
           ),
         )
         .removeTimeline(passion);

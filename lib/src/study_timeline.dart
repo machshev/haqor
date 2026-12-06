@@ -1060,7 +1060,7 @@ String renamedTimelineEntryId(String id) => _renamedTimelineEntryIds[id] ?? id;
 
 /// A link from an entry to another, on another timeline or its own: a
 /// study's timeline, or the Bible timeline ([bibleTimelineId]). Passover
-/// on a timeline of the feasts may link to the crucifixion on the Bible
+/// on a timeline of the feasts may link to his death on the stake on the Bible
 /// timeline. [title] is the other's title when linked, shown where it
 /// cannot be read.
 @immutable

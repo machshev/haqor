@@ -2517,7 +2517,7 @@ final _messiahEntries = <StudyTimelineEntry>[
         'night that begins the fourteenth, the day running from sunset.',
   ),
   StudyTimelineEntry(
-    id: 'cross',
+    id: 'stake',
     title: 'To pascha hēmōn (our pascha) sacrificed',
     shortTitle: 'Our pascha',
     timelineId: '',
@@ -2547,7 +2547,7 @@ final _messiahEntries = <StudyTimelineEntry>[
     start: const TimelineTime(0, month: 1, day: 14),
     part: TimelineDayPart.evening,
     category: _messiah,
-    pin: const TimelinePin('cross', TimelineDuration(1, _day)),
+    pin: const TimelinePin('stake', TimelineDuration(1, _day)),
     verses: [
       _ref(_john, 19, 31),
       _ref(_john, 19, 38, 42),
