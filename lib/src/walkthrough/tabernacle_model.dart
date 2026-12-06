@@ -16,6 +16,7 @@ import 'priest.dart';
 import 'cherub.dart';
 import 'scene.dart';
 import 'sinai.dart';
+import 'tabernacle_sites.dart';
 import 'temple_common.dart';
 import 'walk_model.dart';
 
@@ -1251,7 +1252,14 @@ class TabernacleModel extends WalkModel {
   @override
   List<WalkTour> get tours => tabernacleTours;
   @override
-  List<WalkModel> get sites => [this, sinaiModel];
+  List<WalkModel> get sites => [
+    this,
+    sinaiModel,
+    kadeshModel,
+    moabModel,
+    shilohModel,
+    gibeonModel,
+  ];
   @override
   String get siteName => 'On the sand';
   @override
@@ -1311,10 +1319,17 @@ abstract final class _C {
   static const bread = 0xFFD8B278;
 }
 
-/// The whole scene's mesh, on the plain sand or on what [ground] lays.
-Mesh buildTabernacleMesh({void Function(MeshBuilder b)? ground}) {
+/// The whole scene's mesh, on the plain sand or on what [ground] lays;
+/// without the camp unless [camp], and without the parts [omit] names.
+Mesh buildTabernacleMesh({
+  void Function(MeshBuilder b)? ground,
+  bool camp = true,
+  Set<String> omit = const {},
+}) {
   final b = MeshBuilder();
   void part(String id, TabernacleLayer layer, void Function() build) {
+    if (omit.contains(id)) return;
+    if (!camp && layer == TabernacleLayer.camp) return;
     b.scoped(() {
       b.part = tabernacleModel.partIndex(id);
       b.layer = layer.index;

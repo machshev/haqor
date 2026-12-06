@@ -44,7 +44,7 @@ void main() {
     await tester.runAsync(() async {
       if (out != null) Directory(out).createSync(recursive: true);
       var flagged = 0;
-      for (final model in walkModels) {
+      for (final model in allWalkModels) {
         if (only != null && model.id != only) continue;
         for (var i = 0; i < model.stations.length; i++) {
           if (station != null && i + 1 != station) continue;

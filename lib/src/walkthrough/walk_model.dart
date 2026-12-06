@@ -22,7 +22,8 @@ class ScripturePassage {
 
   static const genesis = 0, exodus = 1, leviticus = 2, numbers = 3;
   // The reader's books are in the Tanakh's order (kEnglishBookNames).
-  static const deuteronomy = 4, joshua = 5, samuel2 = 8, kings1 = 9;
+  static const deuteronomy = 4, joshua = 5, judges = 6, samuel1 = 7;
+  static const samuel2 = 8, kings1 = 9;
   static const kings2 = 10, isaiah = 11, jeremiah = 12, ezekiel = 13;
   static const joel = 15;
   static const haggai = 23, zechariah = 24, psalms = 26;
@@ -205,6 +206,10 @@ abstract class WalkModel {
 
   /// The ground, as the sites menu names it.
   String get siteName => indexTitle;
+
+  /// Parts the model names, as a site shares its list with the others, that
+  /// are not at this one: not drawn and shown at no station.
+  Set<String> get absentParts => const {};
 
   /// The stations of [tour], as indices into [stations].
   List<int> tourStations(WalkTour tour) => [

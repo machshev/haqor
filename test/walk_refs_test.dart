@@ -32,6 +32,7 @@ void main() {
 
       test('every part is an item with something to see', () {
         for (final part in m.parts) {
+          if (m.absentParts.contains(part.id)) continue;
           for (final id in m.itemParts(part.id)) {
             expect(m.parts.map((p) => p.id), contains(id), reason: part.id);
           }

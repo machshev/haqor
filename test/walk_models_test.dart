@@ -72,6 +72,11 @@ void main() {
         final drawn = m.mesh.parts.toSet();
         final shown = {for (final s in m.stations) ...s.parts};
         for (var i = 0; i < m.parts.length; i++) {
+          if (m.absentParts.contains(m.parts[i].id)) {
+            expect(drawn, isNot(contains(i)), reason: m.parts[i].id);
+            expect(shown, isNot(contains(m.parts[i].id)));
+            continue;
+          }
           expect(drawn, contains(i), reason: m.parts[i].id);
           expect(shown, contains(m.parts[i].id));
         }

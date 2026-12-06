@@ -267,3 +267,38 @@ The counts of the text are checked in `test/tabernacle_test.dart`:
 - 100 silver sockets;
 - the camps' hosts: 186,400, 151,450, 108,100 and 157,600, which make
   603,550 (Numbers 2:9, 16, 24, 31, 32).
+
+## Kadesh, the plains of Moab, Shiloh and Gibeon
+
+`lib/src/walkthrough/tabernacle_sites.dart` sets the same tabernacle where
+scripture records the tent of meeting standing: each a `TabernacleSite` on
+heights baked by `tool/build-site-land.sh <site>` (`<site>_land_data.dart`),
+with its land's own parts and its events as a way of its own.
+
+- **Kadesh** (Numbers 13:26; 14:10; 20:1–16). One Kadesh: the spies' Kadesh
+  and Kadesh-barnea are named of the same sending (13:26; 32:8), and both
+  lie in the wilderness of Zin at Edom's border (20:16; 34:3–4). Taken as
+  Ein el-Qudeirat (30.648 N, 34.422 E); Petra, the Targums' "Reqam", lies
+  within Edom (20:17) and is not used. The camp is on the flattest ground
+  within 3 km of the spring, on the wadi plain below it. Stations: the
+  fruit of Eshcol at the gate, the glory in the tent, the spring with
+  palms and a rock (the rock of 20:8 is not located), Edom to the east.
+- **The plains of Moab** (Numbers 22:1; 25:6; 27:2; 31:54; 33:48–49;
+  Deuteronomy 31:14–15; 34:1). Camp on the flattest ground between Tell
+  el-Azeimeh (Beth-jeshimoth) and Tall el-Hammam (Abel-shittim). The raster
+  is every 260 cubits out to Jericho; the Jordan's floor is green below
+  −358 m and the salt sea is drawn where the ground lies at its surface.
+- **Shiloh** (Joshua 18:1; 19:51; 1 Samuel 1:9; 3:3; Jeremiah 7:12). The
+  court alone, no camp, no cloud or fire, on the level court north of the
+  tell (Wilson 1873, Kaufman 1988): the held ground is a rectangle 160 × 80
+  cubits, as the platform is some 25 m wide. The city is a cluster of
+  houses on the tell.
+- **Gibeon** (1 Kings 3:4; 1 Chronicles 16:39–40; 21:29; 2 Chronicles
+  1:3–6). The court alone on Nebi Samwil's summit, the ark, kapporet,
+  cherubim and testimony left out (2 Chronicles 1:4; `absentParts`), so
+  stations that show them are left out too. El-Jib is a cluster of houses
+  1.6 km north.
+
+The held ground is a rectangle on the raster's lines (`LandData.sand`,
+`sandZ`). Parts a site leaves out stay in its part list, so indices match
+the tabernacle's, and are listed in `WalkModel.absentParts`.

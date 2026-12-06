@@ -20,6 +20,8 @@ class LandData {
     required this.origin,
     required this.step,
     required this.count,
+    this.sand = 400,
+    this.sandZ = 400,
     required this.heights,
     required this.places,
   });
@@ -31,6 +33,10 @@ class LandData {
   /// in cubits; and its lines each way.
   final double origin, step;
   final int count;
+
+  /// Half the held rectangle's length east and west and its width north
+  /// and south, in cubits, on the raster's lines.
+  final double sand, sandZ;
 
   /// Heights at each line crossing, row by row from the north, as
   /// little-endian 16-bit decimetres above [level], in base64.
@@ -47,7 +53,7 @@ typedef LandFace = (int color, int part) Function(V3 c, double steep, double m);
 
 /// The land about a site, in the walkthrough's cubits.
 class SiteLand {
-  SiteLand(this.data, {this.sand = 400, this.blend = 600}) {
+  SiteLand(this.data, {this.blend = 600}) {
     final bytes = ByteData.sublistView(base64.decode(data.heights));
     _h = Float64List(data.count * data.count);
     for (var j = 0; j < data.count; j++) {
@@ -57,23 +63,26 @@ class SiteLand {
         _h[k] = raw * (1 - hold(_x(i), _x(j)));
       }
     }
-    _sandLo = ((-sand - data.origin) / data.step).floor();
-    _sandHi = ((sand - data.origin) / data.step).floor();
+    _sandLo = ((-sand - data.origin) / data.step).round();
+    _sandHi = ((sand - data.origin) / data.step).round();
+    _sandLoZ = ((-sandZ - data.origin) / data.step).round();
+    _sandHiZ = ((sandZ - data.origin) / data.step).round();
     _tree();
   }
 
   final LandData data;
 
-  /// The square about the middle held level and laid with [build]'s ground,
-  /// half its side in cubits; it should fall on the raster's lines.
-  final double sand;
+  /// The rectangle about the middle held level and laid with [build]'s
+  /// ground: half its length and width in cubits.
+  double get sand => data.sand;
+  double get sandZ => data.sandZ;
 
   /// Beyond the square the ground is eased from level into the land over so
   /// many cubits.
   final double blend;
 
   late final Float64List _h;
-  late final int _sandLo, _sandHi;
+  late final int _sandLo, _sandHi, _sandLoZ, _sandHiZ;
 
   int get _n => data.count - 1;
 
@@ -92,7 +101,7 @@ class SiteLand {
 
   /// How far the site holds the ground level at ([x], [z]), 0 to 1.
   double hold(double x, double z) {
-    final d = math.max(x.abs(), z.abs()) - sand;
+    final d = math.max(x.abs() - sand, z.abs() - sandZ);
     if (d <= 0) return 1;
     final t = (d / blend).clamp(0.0, 1.0);
     return 1 - t * t * (3 - 2 * t);
@@ -139,9 +148,9 @@ class SiteLand {
   }
 
   bool _inSand(int i, int j, int s) =>
-      i >= _sandLo && i + s <= _sandHi && j >= _sandLo && j + s <= _sandHi;
+      i >= _sandLo && i + s <= _sandHi && j >= _sandLoZ && j + s <= _sandHiZ;
   bool _meetsSand(int i, int j, int s) =>
-      i < _sandHi && i + s > _sandLo && j < _sandHi && j + s > _sandLo;
+      i < _sandHi && i + s > _sandLo && j < _sandHiZ && j + s > _sandLoZ;
 
   /// Whether the square should be cut in four: rougher than the distance
   /// from the middle allows, too large for its nearness, or half on the
@@ -299,7 +308,7 @@ class SiteLand {
 
   /// The ground as drawn at ([x], [z]): what the eye walks on.
   double surface(double x, double z) {
-    if (math.max(x.abs(), z.abs()) <= sand) return 0;
+    if (x.abs() <= sand && z.abs() <= sandZ) return 0;
     final n = _n;
     final fx = ((x - data.origin) / data.step).clamp(0.0, n - 1e-9);
     final fz = ((z - data.origin) / data.step).clamp(0.0, n - 1e-9);
@@ -384,16 +393,17 @@ class SiteLand {
         ..tex = groundTex
         ..color = ground;
       // The held square, finer near the middle.
-      final cells = (sand * 2 / 80).round();
-      final cell = sand * 2 / cells;
+      final cells = math.max(1, (sand * 2 / 80).round());
+      final cellsZ = math.max(1, (sandZ * 2 / 80).round());
+      final cell = sand * 2 / cells, cellZ = sandZ * 2 / cellsZ;
       for (var i = 0; i < cells; i++) {
-        for (var j = 0; j < cells; j++) {
-          final x0 = -sand + i * cell, z0 = -sand + j * cell;
-          final mid = (cells - 1) / 2;
-          final n = (i - mid).abs() < 2 && (j - mid).abs() < 2 ? 16 : 6;
+        for (var j = 0; j < cellsZ; j++) {
+          final x0 = -sand + i * cell, z0 = -sandZ + j * cellZ;
+          final mid = (cells - 1) / 2, midZ = (cellsZ - 1) / 2;
+          final n = (i - mid).abs() < 2 && (j - midZ).abs() < 2 ? 16 : 6;
           b.grid(
             V3(x0, 0, z0),
-            V3(0, 0, cell),
+            V3(0, 0, cellZ),
             V3(cell, 0, 0),
             n,
             n,
@@ -458,7 +468,8 @@ class SiteLand {
         // shows no edge between them; the ground is the same.
         final x = _x(_squares[q * 3]), z = _x(_squares[q * 3 + 1]);
         final cut =
-            s * data.step <= 200 && math.max(x.abs(), z.abs()) < sand + blend
+            s * data.step <= 200 &&
+                math.max(x.abs() - sand, z.abs() - sandZ) < blend
             ? (4 * s * data.step / 100).round().clamp(1, 16)
             : 1;
         for (var k = 0; k < t.length; k += 3) {

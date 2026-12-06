@@ -10,6 +10,8 @@ const sinaiLand = LandData(
   origin: -19200.0,
   step: 100.0,
   count: 289,
+  sand: 400.0,
+  sandZ: 400.0,
   places: {
     'maqla': (-11135, -3237, 2392),
     'lawz': (-16679, -15462, 2533),

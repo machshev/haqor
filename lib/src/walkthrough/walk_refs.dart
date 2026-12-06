@@ -208,6 +208,7 @@ final Map<(int, int, int), List<WalkItemAt>> _walkItemIndex = () {
   final seen = <String>{};
   for (final model in allWalkModels) {
     for (final part in model.parts) {
+      if (model.absentParts.contains(part.id)) continue;
       String key(ScripturePassage p) => '${p.book}:${p.chapter}:${p.verse}';
       final same = '${part.id}|${part.name}|${part.passages.map(key).join()}';
       if (!seen.add(same)) continue;

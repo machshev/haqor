@@ -30,9 +30,10 @@ class Site {
     required this.count,
     this.origin,
     this.sand = 400,
+    double? sandZ,
     this.flattest = 0,
     this.places = const {},
-  });
+  }) : sandZ = sandZ ?? sand;
 
   /// Where it is, for the header.
   final String name;
@@ -49,8 +50,9 @@ class Site {
   /// default the middle is the raster's.
   final double? origin;
 
-  /// Half the side of the held square, in cubits.
-  final double sand;
+  /// Half the held rectangle's length east and west, and its width north
+  /// and south, in cubits; each a multiple of [step].
+  final double sand, sandZ;
 
   /// When more than 0, the middle is moved to the flattest ground within so
   /// many metres: where the held square varies least.
@@ -106,6 +108,7 @@ const sites = <String, Site>{
     lon: 35.645,
     step: 260,
     count: 289,
+    sand: 520,
     flattest: 1500,
     places: {
       'abelShittim': (31.8402, 35.6737, 0),
@@ -116,14 +119,16 @@ const sites = <String, Site>{
       'jordan': (31.815, 35.556, 0),
     },
   ),
-  // The level court north of the tell at Khirbet Seilun.
+  // The level court north of the tell at Khirbet Seilun, some 25 m wide
+  // between rock north and south and 100 m long.
   'shiloh': Site(
     name: 'Shiloh',
     lat: 32.0571,
     lon: 35.2893,
-    step: 50,
+    step: 40,
     count: 257,
-    sand: 60,
+    sand: 80,
+    sandZ: 40,
     places: {'tell': (32.0557, 35.2895, 150)},
   ),
   // The great high place (1 Kings 3:4), on Nebi Samwil's summit over el-Jib.
@@ -131,13 +136,11 @@ const sites = <String, Site>{
     name: 'Gibeon',
     lat: 31.8327,
     lon: 35.1802,
-    step: 50,
+    step: 40,
     count: 257,
-    sand: 60,
-    places: {
-      'gibeon': (31.8475, 35.1834, 300),
-      'jerusalem': (31.7781, 35.2354, 0),
-    },
+    sand: 80,
+    sandZ: 40,
+    places: {'gibeon': (31.8475, 35.1834, 300)},
   ),
 };
 
@@ -181,18 +184,27 @@ void main(List<String> args) {
   // The mean over a box [half] cubits each way about (x, z) from the point
   // (lat0, lon0), so each height carries the ground about it and not one
   // pixel's.
-  double mean(double lat0, double lon0, double x, double z, double half) {
+  double mean(
+    double lat0,
+    double lon0,
+    double x,
+    double z,
+    double half, [
+    double? halfZ,
+  ]) {
     const pixel = 17 / cubit;
+    final hz = halfZ ?? half;
     final n = math.max(1, math.min(24, (half * 2 / pixel).ceil()));
+    final m = math.max(1, math.min(24, (hz * 2 / pixel).ceil()));
     var sum = 0.0;
     for (var a = 0; a < n; a++) {
-      for (var c = 0; c < n; c++) {
+      for (var c = 0; c < m; c++) {
         final sx = n == 1 ? x : x - half + (a + .5) * half * 2 / n;
-        final sz = n == 1 ? z : z - half + (c + .5) * half * 2 / n;
+        final sz = m == 1 ? z : z - hz + (c + .5) * hz * 2 / m;
         sum += sample(latAt(lat0, sz), lonAt(lon0, sx));
       }
     }
-    return sum / (n * n);
+    return sum / (n * m);
   }
 
   // The flattest ground near the given point: the least spread of heights
@@ -210,7 +222,7 @@ void main(List<String> args) {
         for (var a = -4; a <= 4; a++) {
           for (var c = -4; c <= 4; c++) {
             final v = sample(
-              latAt(la, c * site.sand / 4),
+              latAt(la, c * site.sandZ / 4),
               lonAt(lo, a * site.sand / 4),
             );
             lo_ = math.min(lo_, v);
@@ -231,7 +243,7 @@ void main(List<String> args) {
   }
 
   // The held ground: the mean over the held square.
-  final level = mean(lat0, lon0, 0, 0, site.sand);
+  final level = mean(lat0, lon0, 0, 0, site.sand, site.sandZ);
   final count = site.count;
   final data = ByteData(count * count * 2);
   var top = -1e9, bottom = 1e9;
@@ -302,6 +314,8 @@ void main(List<String> args) {
     ..writeln('  origin: ${origin.toStringAsFixed(1)},')
     ..writeln('  step: ${site.step.toStringAsFixed(1)},')
     ..writeln('  count: $count,')
+    ..writeln('  sand: ${site.sand.toStringAsFixed(1)},')
+    ..writeln('  sandZ: ${site.sandZ.toStringAsFixed(1)},')
     ..writeln('  places: {');
   for (final MapEntry(key: name, value: (x, z, m)) in marked.entries) {
     out.writeln("    '$name': (${x.round()}, ${z.round()}, ${m.round()}),");
