@@ -405,8 +405,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'Cut off at the end of the seventy',
         parts: const ['cutOff', 'lastSeven'],
-        eye: V3(roadX(cutOffYear - 12), 9, roadZ + 22),
-        target: V3(roadX(cutOffYear + 2), 5, roadZ - 12),
+        eye: V3(roadX(cutOffYear) - 15, 8, roadZ + 1),
+        target: V3(roadX(cutOffYear) + 1, 6, roadZ - 12),
         intro:
             '"After threescore and two weeks shall Messiah be cut off, but not '
             'for himself … and in the midst of the week he shall cause the '
@@ -648,7 +648,7 @@ class DanielModel extends WalkModel {
       '• The seventy sevens are 490 years from Artaxerxes\' commandment to '
       'Nehemiah in his twentieth year: 483 years to John\'s proclamation of '
       'Messiah the Prince, Christ\'s ministry the latter half of the last '
-      'seven, and the cross at its end. The city and sanctuary fell after, '
+      'seven, and the stake at its end. The city and sanctuary fell after, '
       'in AD 70.\n\n'
       'Sizes the text does not give are chosen to be seen: the image is '
       'sixty cubits high, as the image of Daniel 3:1, and the beasts some '
@@ -2087,7 +2087,7 @@ void _road(MeshBuilder b, int Function(String) p) {
 }
 
 /// What stands beside the road: the commandment, the wall built again, the
-/// pillar of Messiah the Prince, the stake he was cut off on, the end of
+/// pillar of Messiah the Prince, the stake he was lifted up on, the end of
 /// the seventy, and the ruin of the city and the sanctuary.
 void _roadMarkers(MeshBuilder b, int Function(String) p) {
   b.scoped(() {
@@ -2150,16 +2150,37 @@ void _roadMarkers(MeshBuilder b, int Function(String) p) {
       b.cylinder(at, at + const V3(0, 1.2, 0), .25, r2: 0, segments: 4);
     }
 
-    // Cut off at the end of the seventy: the stake and its crossbeam, just
-    // short of the boundary stone.
+    // Cut off at the end of the seventy: a stake with the serpent of brass
+    // upon it, "so must the Son of man be lifted up", just short of the
+    // boundary stone.
     final c = roadX(cutOffYear) - 3;
     b
       ..part = p('cutOff')
       ..tex = Tex.wood
       ..color = 0xFF8A6440
       ..box(V3(c - .4, 0, side - .4), V3(c + .4, 10, side + .4))
-      ..box(V3(c - .35, 7, side - 3), V3(c + .35, 7.7, side + 3))
       ..tex = Tex.solid
+      ..color = 0xFFD09A48;
+    // Coiled two turns and a half round the top of the stake, rising to its
+    // head, which looks out over the road.
+    const turns = 2.5, steps = 30;
+    V3 coil(int k) {
+      final u = k / steps, a = u * turns * math.pi * 2;
+      return V3(c + math.cos(a) * .72, 5.6 + u * 3.6, side + math.sin(a) * .72);
+    }
+
+    for (var k = 0; k < steps; k++) {
+      b.cylinder(
+        coil(k),
+        coil(k + 1),
+        .14 + .16 * (k + 1) / steps,
+        segments: 6,
+      );
+    }
+    final head = V3(c + .2, 10.9, side + .8);
+    b
+      ..cylinder(coil(steps), head, .28, segments: 6)
+      ..sphere(head, .42, segments: 6, squash: .7)
       ..color = 0xFF9A8A70;
     for (var k = 0; k < 6; k++) {
       final a = k / 6 * math.pi * 2;

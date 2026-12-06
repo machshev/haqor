@@ -764,7 +764,7 @@ const danielParts = <WalkPart>[
         'kingdom of God is at hand" (Mark 1:15), sent "that he should be '
         'made manifest to Israel" (John 1:31). Jesus was anointed at his '
         'baptism a little after, some three and a half years before the '
-        'cross, "God anointed Jesus of Nazareth with the Holy Ghost and with '
+        'stake, "God anointed Jesus of Nazareth with the Holy Ghost and with '
         'power" (Acts 10:38).',
     passages: [ScripturePassage(_dan, 9, 25)],
     seeAlso: [
@@ -789,7 +789,7 @@ const danielParts = <WalkPart>[
     meaning:
         'The crucifixion, at the Passover, three and a half years after his '
         'anointing and 490 years from the commandment given in Nisan: the '
-        'seventy sevens end at the cross. "In the half of the week" is the '
+        'seventy sevens end at the stake. "In the half of the week" is the '
         'latter half, his ministry, which closed when his one offering made '
         'the sacrifices to cease as a way to God: the veil was rent (Matthew '
         '27:51), and "this man, after he had offered one sacrifice for sins '
@@ -799,10 +799,16 @@ const danielParts = <WalkPart>[
       ScripturePassage(_mat, 27, 50, 51),
       ScripturePassage(ScripturePassage.hebrews, 10, 12, 18),
       ScripturePassage(ScripturePassage.isaiah, 53, 8),
+      ScripturePassage(ScripturePassage.numbers, 21, 8, 9),
+      ScripturePassage(ScripturePassage.john, 3, 14, 15),
     ],
     notStated:
-        'It is drawn as the stake and crossbeam of the Roman cross, at the '
-        'end of the last seven.',
+        'Daniel names no instrument. It is drawn as a stake (stauros, an '
+        'upright pole) with the serpent of brass upon it, at the end of the '
+        'last seven: "As Moses lifted up the serpent in the wilderness, even '
+        'so must the Son of man be lifted up" (John 3:14). The serpent, the '
+        'likeness of the flesh that brought death, lifted up and its power '
+        'destroyed, is sin condemned in the flesh (Romans 8:3).',
   ),
   WalkPart(
     id: 'lastSeven',
@@ -819,7 +825,7 @@ const danielParts = <WalkPart>[
         'confirmed before of God in Christ" (Galatians 3:17); "this is my '
         'blood of the new testament, which is shed for many" (Matthew '
         '26:28). The last seven is John\'s preaching and then Christ\'s own, '
-        'ending at the cross.',
+        'ending at the stake.',
     passages: [ScripturePassage(_dan, 9, 27)],
     seeAlso: [
       ScripturePassage(ScripturePassage.romans, 15, 8),

@@ -66,7 +66,7 @@ Israel ch. 12–16, Exposition of Daniel, Eureka), stated plainly:
 - The seventy sevens: from Artaxerxes' commandment to Nehemiah in his
   twentieth year (Thomas's 456 BC; Ptolemy's canon gives 445 BC). The 483
   years reach John's proclamation of Messiah the Prince; the last seven's
-  latter half is Christ's ministry, and the cross ends the 490. AD 70 falls
+  latter half is Christ's ministry, and the stake ends the 490. AD 70 falls
   after them (`decreeBC`, `cutOffYear`, `desolationYear`).
 
 Verse numbers follow the Hebrew text, as the reader does: Daniel 4:30–31

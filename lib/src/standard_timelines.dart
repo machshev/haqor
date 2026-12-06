@@ -2458,9 +2458,9 @@ final _homeSolomon = _home(
   [_ref(_kings1, 8, 66), _ref(_chronicles2, 7, 10)],
 );
 
-/// The Messiah's feasts: John's Sukkot and Dedication, the pesach of the
-/// cross, the resurrection on the morrow of the sabbath, the forty days,
-/// and the fiftieth.
+/// The Messiah's feasts: John's Sukkot and Dedication, the pesach at which
+/// he was lifted up, the resurrection on the morrow of the sabbath, the forty
+/// days, and the fiftieth.
 final _messiahEntries = <StudyTimelineEntry>[
   StudyTimelineEntry(
     id: 'bethany',
@@ -2554,7 +2554,8 @@ final _messiahEntries = <StudyTimelineEntry>[
       _ref(_mark, 15, 42, 46),
     ],
     note:
-        '"That the bodies should not remain upon the cross on the sabbath, '
+        '"That the bodies should not remain upon the stake (stauros) on the '
+        'sabbath, '
         'for that sabbath day was a high day (megalē)" (John 19:31): the '
         'fifteenth, the first day of matzot, a calling of holiness '
         '(Leviticus 23:7). "There laid they Jesus therefore because of the '
@@ -2686,7 +2687,7 @@ final _messiahEntries = <StudyTimelineEntry>[
         '"Now the feast of the Jews, the pitching of booths (skēnopēgia), '
         'was at hand" (John 7:2); "now about the middle of the feast Jesus '
         'went up into the temple, and taught" (John 7:14). The autumn '
-        'before the pascha of the cross.',
+        'before the pascha at which he was lifted up.',
   ),
   StudyTimelineEntry(
     id: 'great-day',
