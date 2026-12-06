@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/games/games_page.dart';
 import 'package:haqor/src/games/games_store.dart';
+import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/widgets/verse_text_cache.dart';
 
 /// A cache that never reaches the core.
@@ -77,6 +78,7 @@ GamesStore _store() => GamesStore()
         for (var i = 0; i < 4; i++) _riddle('l$i', 'little'),
         _riddle('a0', 'adult', wrong: ['X', 'Y', 'Z']),
       ],
+      verses: [GameVerseEntry(grade: 'little', passage: _span(43, 3, 16))],
     ),
   );
 
@@ -293,6 +295,89 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Question a'), findsOneWidget);
+    texts.dispose();
+  });
+  group('where is it from?', () {
+    test(
+      'the youngest choose between parts of the Bible, the oldest within one',
+      () {
+        final random = math.Random(11);
+        for (var i = 0; i < 20; i++) {
+          final easy = bookChoices(44, 0, random);
+          expect(easy, contains(44));
+          expect(easy.map(bookSection).toSet(), hasLength(4));
+          final hard = bookChoices(44, 3, random);
+          expect(hard, hasLength(4));
+          expect(hard.map(bookSection).toSet(), {bookSection(44)});
+        }
+      },
+    );
+
+    test('a random verse is a verse of the Bible', () {
+      final random = math.Random(12);
+      for (var i = 0; i < 200; i++) {
+        final v = randomVerse(random);
+        expect(
+          v.verse,
+          inInclusiveRange(1, verseCount(v.book - 1, v.chapter)!),
+        );
+      }
+    });
+
+    test('a well-known verse scores two, or one after the next verse', () {
+      final setup = GameSetup(
+        kind: GameKind.verse,
+        teams: [GameTeam(name: 'You', grade: 'little')],
+        rounds: 2,
+      );
+      final s = GameSession(setup, _store(), random: math.Random(13));
+      expect(s.passage!.book, 43);
+      expect(s.books, contains(42));
+      s.chooseBook(42);
+      expect(setup.teams.first.score, 2);
+      s.advance();
+      s.showContext();
+      expect(s.worth, 1);
+      s.chooseBook(s.passage!.book - 1);
+      expect(setup.teams.first.score, 3);
+    });
+
+    test(
+      'the next verse runs on into the next chapter, or back at the end',
+      () {
+        expect(contextVerse(_span(1, 1, 31)).chapter, 2);
+        final last = contextVerse(_span(66, 22, 21));
+        expect((last.chapter, last.verse), (22, 20));
+      },
+    );
+  });
+
+  testWidgets('a verse is shown without its reference until chosen', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final setup = GameSetup(
+      kind: GameKind.verse,
+      teams: [GameTeam(name: 'You', grade: 'little')],
+      rounds: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePlayPage(
+          setup: setup,
+          store: _store(),
+          random: math.Random(14),
+          verseTexts: texts,
+        ),
+      ),
+    );
+    expect(find.text('Where is it from?'), findsWidgets);
+    expect(find.textContaining('3:16'), findsNothing);
+    await tester.tap(find.text('John'));
+    await tester.pump();
+    expect(find.text('John 3:16'), findsOneWidget);
+    expect(find.text('Right! 2 points'), findsOneWidget);
     texts.dispose();
   });
 }

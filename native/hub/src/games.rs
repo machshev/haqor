@@ -6,21 +6,22 @@ use rinf::{DartSignal, RustSignal, debug_print};
 
 use crate::functions::{SharedBible, lock};
 use crate::signals::{
-    GameCategoryEntry, GameGradeEntry, Games, GetGames, PassageSpan, QuizQuestionEntry,
+    GameCategoryEntry, GameGradeEntry, GameVerseEntry, Games, GetGames, PassageSpan, QuizQuestionEntry,
     RiddleClueEntry, RiddleEntry,
 };
 
+fn passage(span: VerseSpan) -> PassageSpan {
+    PassageSpan {
+        book: span.first.book,
+        chapter: span.first.chapter,
+        verse: span.first.verse,
+        last_chapter: span.last.chapter,
+        last_verse: span.last.verse,
+    }
+}
+
 fn passages(spans: Vec<VerseSpan>) -> Vec<PassageSpan> {
-    spans
-        .into_iter()
-        .map(|span| PassageSpan {
-            book: span.first.book,
-            chapter: span.first.chapter,
-            verse: span.first.verse,
-            last_chapter: span.last.chapter,
-            last_verse: span.last.verse,
-        })
-        .collect()
+    spans.into_iter().map(passage).collect()
 }
 
 pub async fn get_games(bible: SharedBible) {
@@ -84,6 +85,14 @@ pub async fn get_games(bible: SharedBible) {
                         })
                         .collect(),
                     note: r.note,
+                })
+                .collect(),
+            verses: games
+                .verses
+                .into_iter()
+                .map(|v| GameVerseEntry {
+                    grade: v.grade,
+                    passage: passage(v.passage),
                 })
                 .collect(),
         }

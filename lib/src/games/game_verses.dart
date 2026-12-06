@@ -40,7 +40,7 @@ class GameVerses extends StatelessWidget {
                     color: theme.colorScheme.primary,
                   ),
                 ),
-                _PassageText(passage: p, cache: cache),
+                PassageText(passage: p, cache: cache),
               ],
             ),
           ),
@@ -65,11 +65,19 @@ List<(int, int)> passageVerseList(PassageSpan p) {
   return verses;
 }
 
-class _PassageText extends StatelessWidget {
-  const _PassageText({required this.passage, required this.cache});
+/// The English of [passage], its verses numbered when there are several, without
+/// its reference.
+class PassageText extends StatelessWidget {
+  const PassageText({
+    super.key,
+    required this.passage,
+    required this.cache,
+    this.style,
+  });
 
   final PassageSpan passage;
   final VerseTextCache cache;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -96,21 +104,23 @@ class _PassageText extends StatelessWidget {
             for (final (i, (_, v)) in shown.indexed) ...[
               if (shown.length > 1)
                 TextSpan(text: '$v ', style: theme.textTheme.labelSmall),
-              TextSpan(text: '${_english(texts[i].value)} '),
+              TextSpan(text: '${verseEnglish(texts[i].value)} '),
             ],
             if (more) const TextSpan(text: '…'),
           ],
         ),
-        style: theme.textTheme.bodyMedium,
+        style: style ?? theme.textTheme.bodyMedium,
       ),
     );
   }
 }
 
-String _english(VerseTextData? data) {
+/// The English of a verse to read aloud: without the translation's "(object)"
+/// marks for the Hebrew's object marker.
+String verseEnglish(VerseTextData? data) {
   if (data == null) return '…';
-  return (data.translation.isNotEmpty
-          ? data.translation.map((s) => s.text).join()
-          : data.text)
-      .trim();
+  final text = data.translation.isNotEmpty
+      ? data.translation.map((s) => s.text).join()
+      : data.text;
+  return text.replaceAll(RegExp(r'\s*\(object\)'), '').trim();
 }

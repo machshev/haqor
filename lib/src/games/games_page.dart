@@ -2,9 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../bible_data.dart';
 import '../bindings/bindings.dart';
+import '../verse_counts.dart';
 import '../widgets/verse_text_cache.dart';
 import 'game_verses.dart';
+import '../widgets/apologetics_page.dart' show apologeticPassageLabel;
 import 'games_store.dart';
 
 /// The most teams a game keeps score for.
@@ -73,6 +76,7 @@ class _GamesPageState extends State<GamesPage> {
   final List<GameTeam> _teams = [];
   Set<String> _categories = {};
   int _rounds = 10;
+  VerseSource _verseSource = VerseSource.known;
 
   @override
   void initState() {
@@ -87,6 +91,7 @@ class _GamesPageState extends State<GamesPage> {
       _rounds = last.rounds;
       _categories = last.categories.toSet();
       _openGrade = last.openGrade;
+      _verseSource = last.verseSource;
       if (last.solo) {
         _soloGrade = last.teams.first.grade;
       } else {
@@ -119,6 +124,7 @@ class _GamesPageState extends State<GamesPage> {
 
   int _available(String grade) {
     bool within(String c) => _categories.isEmpty || _categories.contains(c);
+    if (_kind == GameKind.verse) return 1;
     return _kind == GameKind.quiz
         ? _store.quiz
               .where((q) => q.grade == grade && within(q.category))
@@ -140,6 +146,7 @@ class _GamesPageState extends State<GamesPage> {
       style: _style,
       openGrade: open ? (_openGrade ?? _defaultGrade) : null,
       categories: _categories.toSet(),
+      verseSource: _verseSource,
     );
     _lastSetup = setup;
     Navigator.of(context).push(
@@ -216,6 +223,10 @@ class _GamesPageState extends State<GamesPage> {
               ? {_openGrade ?? _defaultGrade}
               : {for (final t in _teams) t.grade})
         : {_defaultGrade};
+    final unlisted = [
+      for (final g in grades)
+        if (!_store.verses.any((v) => v.grade == g)) _store.gradeTitle(g),
+    ];
     final short = [
       for (final g in grades)
         if (_available(g) == 0) _store.gradeTitle(g),
@@ -239,6 +250,11 @@ class _GamesPageState extends State<GamesPage> {
                   icon: Icon(Icons.psychology_alt_outlined),
                   label: Text('Who am I?'),
                 ),
+                ButtonSegment(
+                  value: GameKind.verse,
+                  icon: Icon(Icons.format_quote_outlined),
+                  label: Text('Where is it from?'),
+                ),
               ],
               selected: {_kind},
               onSelectionChanged: (s) => setState(() => _kind = s.first),
@@ -248,6 +264,10 @@ class _GamesPageState extends State<GamesPage> {
               _kind == GameKind.quiz
                   ? 'Choose the right answer from four. Each answer shows '
                         'the verses that give it.'
+                  : _kind == GameKind.verse
+                  ? 'A verse is shown without its reference: which book is '
+                        'it from? Two points, or one if you need the next '
+                        'verse too.'
                   : 'Clues are shown one at a time, hardest first. The '
                         'sooner you know who, what or where, the more '
                         'points you score.',
@@ -364,37 +384,64 @@ class _GamesPageState extends State<GamesPage> {
               onSelectionChanged: (s) => setState(() => _rounds = s.first),
             ),
           ]),
-          section('Drawn from', [
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                FilterChip(
-                  label: const Text('Everything'),
-                  selected: _categories.isEmpty,
-                  onSelected: (_) => setState(() => _categories = {}),
-                ),
-                for (final c in _store.categories)
-                  FilterChip(
-                    label: Text(c.title),
-                    selected: _categories.contains(c.key),
-                    onSelected: (on) => setState(() {
-                      _categories = _categories.toSet();
-                      on ? _categories.add(c.key) : _categories.remove(c.key);
-                    }),
+          if (_kind == GameKind.verse)
+            section('Verses', [
+              SegmentedButton<VerseSource>(
+                segments: const [
+                  ButtonSegment(
+                    value: VerseSource.known,
+                    label: Text('Well-known'),
                   ),
-              ],
-            ),
-            if (short.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Nothing here yet for ${short.join(', ')}: they will be '
-                  'asked from every category.',
-                  style: theme.textTheme.bodySmall,
-                ),
+                  ButtonSegment(
+                    value: VerseSource.anywhere,
+                    label: Text('Anywhere'),
+                  ),
+                ],
+                selected: {_verseSource},
+                onSelectionChanged: (s) =>
+                    setState(() => _verseSource = s.first),
               ),
-          ]),
+              if (_verseSource == VerseSource.known && unlisted.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '${unlisted.join(', ')} play verses from anywhere.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ])
+          else
+            section('Drawn from', [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  FilterChip(
+                    label: const Text('Everything'),
+                    selected: _categories.isEmpty,
+                    onSelected: (_) => setState(() => _categories = {}),
+                  ),
+                  for (final c in _store.categories)
+                    FilterChip(
+                      label: Text(c.title),
+                      selected: _categories.contains(c.key),
+                      onSelected: (on) => setState(() {
+                        _categories = _categories.toSet();
+                        on ? _categories.add(c.key) : _categories.remove(c.key);
+                      }),
+                    ),
+                ],
+              ),
+              if (short.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Nothing here yet for ${short.join(', ')}: they will be '
+                    'asked from every category.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ]),
           const SizedBox(height: 28),
           FilledButton.icon(
             icon: const Icon(Icons.play_arrow),
@@ -559,6 +606,12 @@ class _GamePlayPageState extends State<GamePlayPage> {
                       )
                     else if (s.riddle != null)
                       _RiddleCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.passage != null)
+                      _VerseCard(
                         session: s,
                         verses: _verses,
                         useEnglishBookNames: widget.useEnglishBookNames,
@@ -1046,6 +1099,133 @@ class _Results extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton(onPressed: onNew, child: const Text('New game')),
+      ],
+    );
+  }
+}
+
+/// The verse after [p], or, after a book's last, the one before it.
+PassageSpan contextVerse(PassageSpan p) {
+  final count = verseCount(p.book - 1, p.lastChapter) ?? 0;
+  final chapters = kVerseCounts[p.book - 1].length;
+  final (int, int) at = p.lastVerse < count
+      ? (p.lastChapter, p.lastVerse + 1)
+      : p.lastChapter < chapters
+      ? (p.lastChapter + 1, 1)
+      : p.verse > 1
+      ? (p.chapter, p.verse - 1)
+      : (p.chapter - 1, verseCount(p.book - 1, p.chapter - 1) ?? 1);
+  return PassageSpan(
+    book: p.book,
+    chapter: at.$1,
+    verse: at.$2,
+    lastChapter: at.$1,
+    lastVerse: at.$2,
+  );
+}
+
+class _VerseCard extends StatelessWidget {
+  const _VerseCard({
+    required this.session,
+    required this.verses,
+    required this.useEnglishBookNames,
+  });
+
+  final GameSession session;
+  final VerseTextCache verses;
+  final bool useEnglishBookNames;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final p = s.passage!;
+    final theme = Theme.of(context);
+    final quote = theme.textTheme.titleLarge?.copyWith(
+      fontStyle: FontStyle.italic,
+      height: 1.4,
+    );
+    final book = p.book - 1;
+    final last = s.played >= s.total;
+    final nextVerse = contextVerse(p);
+    final before =
+        nextVerse.chapter < p.chapter ||
+        (nextVerse.chapter == p.chapter && nextVerse.verse < p.verse);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Where is it from?',
+          style: theme.textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PassageText(passage: p, cache: verses, style: quote),
+                if (s.context) ...[
+                  const Divider(height: 24),
+                  Text(
+                    before ? 'The verse before' : 'The next verse',
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  PassageText(
+                    passage: nextVerse,
+                    cache: verses,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!s.done)
+          Text(
+            'Worth ${s.worth} ${s.worth == 1 ? 'point' : 'points'} now',
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        for (final b in s.books)
+          _ChoiceButton(
+            text: bookDisplayName(b, useEnglish: useEnglishBookNames),
+            onTap: s.done ? null : () => s.chooseBook(b),
+            right: s.done && b == book,
+            wrong: s.done && b == s.chosenBook && b != book,
+          ),
+        if (!s.done && !s.context)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Center(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.lightbulb_outline),
+                label: Text(
+                  before ? 'Show the verse before' : 'Show the next verse',
+                ),
+                onPressed: s.showContext,
+              ),
+            ),
+          ),
+        if (s.done)
+          _Answer(
+            title: s.right
+                ? 'Right! ${s.earned} ${s.earned == 1 ? 'point' : 'points'}'
+                : 'It is from',
+            good: s.right,
+            answer: apologeticPassageLabel(p, useEnglish: useEnglishBookNames),
+            note: '',
+            passages: const [],
+            verses: verses,
+            useEnglishBookNames: useEnglishBookNames,
+            action: FilledButton(
+              onPressed: s.advance,
+              child: Text(last ? 'See the scores' : 'Next'),
+            ),
+          ),
       ],
     );
   }

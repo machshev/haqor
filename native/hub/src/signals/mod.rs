@@ -2940,6 +2940,14 @@ pub struct RiddleEntry {
     pub note: String,
 }
 
+/// A well-known verse for "where is it from?" (see
+/// `haqor_core::games::GameVerse`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GameVerseEntry {
+    pub grade: String,
+    pub passage: PassageSpan,
+}
+
 /// Ask for all of Haqor's games: few enough to send whole.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetGames {
@@ -2947,7 +2955,7 @@ pub struct GetGames {
 }
 
 /// Reply to [`GetGames`]: the grades and categories in order, and every quiz
-/// question and riddle.
+/// question, riddle and well-known verse.
 #[derive(Debug, Serialize, RustSignal)]
 pub struct Games {
     pub request_id: u32,
@@ -2955,4 +2963,6 @@ pub struct Games {
     pub categories: Vec<GameCategoryEntry>,
     pub quiz: Vec<QuizQuestionEntry>,
     pub riddles: Vec<RiddleEntry>,
+    /// Empty for a grade that plays verses from anywhere.
+    pub verses: Vec<GameVerseEntry>,
 }

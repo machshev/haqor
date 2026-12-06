@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../bindings/bindings.dart';
+import '../verse_counts.dart';
 
 /// Haqor's games, from the core: the grades, categories, quiz questions and
 /// riddles, asked for once and kept.
@@ -24,6 +25,11 @@ class GamesStore extends ChangeNotifier {
   List<GameCategoryEntry> get categories => _games?.categories ?? const [];
   List<QuizQuestionEntry> get quiz => _games?.quiz ?? const [];
   List<RiddleEntry> get riddles => _games?.riddles ?? const [];
+  List<GameVerseEntry> get verses => _games?.verses ?? const [];
+
+  /// Where [grade] stands among the grades, youngest 0.
+  int gradeRank(String grade) =>
+      math.max(0, grades.indexWhere((g) => g.key == grade));
 
   /// Asks Rust for them, once; [send] stands in for the signal, for tests.
   void load({void Function(GetGames)? send}) {
@@ -58,7 +64,8 @@ class GamesStore extends ChangeNotifier {
 
 enum GameKind {
   quiz('Bible quiz'),
-  riddle('Who am I?');
+  riddle('Who am I?'),
+  verse('Where is it from?');
 
   const GameKind(this.title);
   final String title;
@@ -67,6 +74,10 @@ enum GameKind {
 /// How teams play "who am I?": each its own riddle in turn, choosing from
 /// answers, or one riddle for everyone, called out and then revealed.
 enum RiddleStyle { turns, open }
+
+/// Where "where is it from?" draws its verses: the grade's well-known ones,
+/// or anywhere in the Bible.
+enum VerseSource { known, anywhere }
 
 /// A team, or the one player of a solo game, with the grade its questions
 /// are drawn from.
@@ -87,6 +98,7 @@ class GameSetup {
     this.style = RiddleStyle.turns,
     this.openGrade,
     this.categories = const {},
+    this.verseSource = VerseSource.known,
   });
 
   final GameKind kind;
@@ -103,6 +115,8 @@ class GameSetup {
 
   /// The categories drawn from; empty for all.
   final Set<String> categories;
+
+  final VerseSource verseSource;
 
   bool get solo => teams.length == 1;
 
@@ -157,6 +171,101 @@ List<String> riddleChoices(
   return [r.answer, ...wrong.take(3)]..shuffle(random);
 }
 
+/// The parts of the Bible, as book indices (in [kBooks]' order): the law,
+/// the history, the poetry and wisdom, the prophets, the gospels and Acts, and
+/// the letters and Revelation.
+const List<List<int>> kBookSections = [
+  [0, 1, 2, 3, 4],
+  [5, 6, 7, 8, 9, 10, 30, 33, 35, 36, 37, 38],
+  [26, 27, 28, 29, 31, 32],
+  [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 34],
+  [39, 40, 41, 42, 43],
+  [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+  ],
+];
+
+int bookSection(int book) => kBookSections.indexWhere((s) => s.contains(book));
+
+/// The books to choose between for a verse of [book]: it and three others,
+/// in a random order. The youngest ([rank] 0 and 1) choose between books from
+/// different parts of the Bible; the oldest (3 and up) between books of the
+/// same part, where it has enough.
+List<int> bookChoices(int book, int rank, math.Random random) {
+  final own = bookSection(book);
+  final List<int> pool;
+  if (rank <= 1) {
+    final others = [
+      for (final (i, s) in kBookSections.indexed)
+        if (i != own) s,
+    ]..shuffle(random);
+    pool = [for (final s in others.take(3)) s[random.nextInt(s.length)]];
+  } else if (rank >= 3 && kBookSections[own].length > 3) {
+    pool = kBookSections[own].where((b) => b != book).toList();
+  } else {
+    pool = [
+      for (var b = 0; b < kVerseCounts.length; b++)
+        if (b != book) b,
+    ];
+  }
+  pool.shuffle(random);
+  return [book, ...pool.take(3)]..shuffle(random);
+}
+
+/// A verse anywhere in the Bible, every verse as likely as any other, as a
+/// 1-based book [PassageSpan] like the core's.
+PassageSpan randomVerse(math.Random random) {
+  var total = 0;
+  for (final chapters in kVerseCounts) {
+    for (final n in chapters) {
+      total += n;
+    }
+  }
+  var pick = random.nextInt(total);
+  for (final (b, chapters) in kVerseCounts.indexed) {
+    for (final (c, n) in chapters.indexed) {
+      if (pick < n) {
+        return PassageSpan(
+          book: b + 1,
+          chapter: c + 1,
+          verse: pick + 1,
+          lastChapter: c + 1,
+          lastVerse: pick + 1,
+        );
+      }
+      pick -= n;
+    }
+  }
+  return PassageSpan(
+    book: 1,
+    chapter: 1,
+    verse: 1,
+    lastChapter: 1,
+    lastVerse: 1,
+  );
+}
+
 /// "Who am I?", "What am I?", "Where am I?".
 String riddleQuestion(String kind) => switch (kind) {
   'place' => 'Where am I?',
@@ -171,6 +280,12 @@ class GameSession extends ChangeNotifier {
   GameSession(this.setup, GamesStore store, {math.Random? random})
     : _random = random ?? math.Random(),
       _riddles = store.riddles,
+      _store = store,
+      _verseDeck = GameDeck(
+        store.verses,
+        (v) => v.grade,
+        random ?? math.Random(),
+      ),
       _quizDeck = GameDeck(
         _within(store.quiz, setup.categories, (q) => q.category),
         (q) => q.grade,
@@ -202,6 +317,8 @@ class GameSession extends ChangeNotifier {
   final List<RiddleEntry> _riddles;
   final GameDeck<QuizQuestionEntry> _quizDeck;
   final GameDeck<RiddleEntry> _riddleDeck;
+  final GamesStore _store;
+  final GameDeck<GameVerseEntry> _verseDeck;
 
   /// How many items have been played, this one included.
   int played = 0;
@@ -212,6 +329,13 @@ class GameSession extends ChangeNotifier {
   QuizQuestionEntry? question;
   RiddleEntry? riddle;
   List<String> choices = const [];
+
+  /// "Where is it from?": the verse, its books to choose between (0-based),
+  /// the one chosen, and whether the next verse has been shown as a hint.
+  PassageSpan? passage;
+  List<int> books = const [];
+  int? chosenBook;
+  bool context = false;
 
   /// The quiz answer chosen, or null before one is.
   String? chosen;
@@ -234,7 +358,8 @@ class GameSession extends ChangeNotifier {
 
   int get total =>
       setup.open ? setup.rounds : setup.rounds * setup.teams.length;
-  bool get finished => played > total || (question == null && riddle == null);
+  bool get finished =>
+      played > total || (question == null && riddle == null && passage == null);
   GameTeam get team => setup.teams[turn];
 
   /// The grade the item is drawn from.
@@ -242,7 +367,11 @@ class GameSession extends ChangeNotifier {
 
   /// What guessing the riddle now earns: a point for each clue still hidden,
   /// and one for the last.
-  int get worth => riddle == null ? 0 : riddle!.clues.length - revealed + 1;
+  int get worth => passage != null
+      ? (context ? 1 : 2)
+      : riddle == null
+      ? 0
+      : riddle!.clues.length - revealed + 1;
 
   bool get right => done && earned > 0;
 
@@ -256,8 +385,18 @@ class GameSession extends ChangeNotifier {
     earned = 0;
     question = null;
     riddle = null;
+    passage = null;
+    chosenBook = null;
+    context = false;
     if (played > total) return;
-    if (setup.kind == GameKind.quiz) {
+    if (setup.kind == GameKind.verse) {
+      final known =
+          setup.verseSource == VerseSource.known && _verseDeck.has(grade)
+          ? _verseDeck.draw(grade)
+          : null;
+      passage = known?.passage ?? randomVerse(_random);
+      books = bookChoices(passage!.book - 1, _store.gradeRank(grade), _random);
+    } else if (setup.kind == GameKind.quiz) {
       question = _quizDeck.draw(grade);
       choices = question == null ? const [] : quizChoices(question!, _random);
     } else {
@@ -275,6 +414,24 @@ class GameSession extends ChangeNotifier {
     done = true;
     earned = answer == question!.answer ? 1 : 0;
     team.score += earned;
+    notifyListeners();
+  }
+
+  /// "Where is it from?": [book] (0-based) chosen. The right one scores
+  /// [worth].
+  void chooseBook(int book) {
+    if (done || passage == null) return;
+    chosenBook = book;
+    done = true;
+    earned = book == passage!.book - 1 ? worth : 0;
+    team.score += earned;
+    notifyListeners();
+  }
+
+  /// "Where is it from?": show the next verse too, for a point less.
+  void showContext() {
+    if (done || passage == null) return;
+    context = true;
     notifyListeners();
   }
 
