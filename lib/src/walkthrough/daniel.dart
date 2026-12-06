@@ -308,7 +308,8 @@ class DanielModel extends WalkModel {
     ),
     WalkMotion(
       plays: const {_mountainStation: 0},
-      pivot: V3(stoneAt.x, 0, stoneAt.z),
+      pivot: _growsFrom,
+      holds: true,
       pose: _stoneGrowing,
     ),
   ];
@@ -653,19 +654,25 @@ Pose _dustBlownAway(double t) {
   final w = ((t - blow.from) / blow.len).clamp(0.0, 1.0);
   if (u == 1 && w == 0) return Pose.rest;
   return Pose(
-    offset:
-        V3(0, -30 * (1 - u), 0) +
-        V3(320 * w * w, 70 * w * w, -40 * w),
+    offset: V3(0, -30 * (1 - u), 0) + V3(320 * w * w, 70 * w * w, -40 * w),
     sunkBelow: u < 1 ? 0 : null,
   );
 }
 
-/// The stone grows to a great mountain and fills the earth.
+/// Where the mountain grows from: the stone where it lay at the feet.
+const _growsFrom = V3(9, 0, 2);
+
+/// How small the mountain is built, as the stone: it rests so, unseen,
+/// and only grows at its station.
+const _seed = .005;
+const _grown = Pose(scale: 1 / _seed);
+
+/// The stone grows to a great mountain and fills the earth, and stays so.
 Pose _stoneGrowing(double t) {
-  const from = 1.0, len = 8.0, seed = .005;
-  if (t >= from + len) return Pose.rest;
+  const from = 1.0, len = 8.0;
+  if (t >= from + len) return _grown;
   final u = _ease(t, from, len);
-  return Pose(scale: math.pow(seed, 1 - u).toDouble());
+  return Pose(scale: math.pow(1 / _seed, u).toDouble());
 }
 
 // --- Daniel 2: the image ----------------------------------------------------------
@@ -955,7 +962,8 @@ void _greatMountain(MeshBuilder b) {
       if (n.y < 0) n = -n;
       final m = (ms[a] + ms[c] + ms[d]) / 3;
       b.color = land.groundColor(m, (1 - n.y) * .5, r.nextInt(1 << 20));
-      b.tri(p, q, s, normal: n);
+      V3 small(V3 v) => _growsFrom + (v - _growsFrom) * _seed;
+      b.tri(small(p), small(q), small(s), normal: n);
     }
 
     for (var j = 0; j < cells; j++) {

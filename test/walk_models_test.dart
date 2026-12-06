@@ -772,8 +772,10 @@ void main() {
       expect(m.motions[6].at(broken, 7).isRest, isTrue);
       final grow = m.motions[7];
       const mountain = 'A great mountain that filled the earth';
-      expect(grow.at(mountain, 0).scale, lessThan(.01));
-      expect(grow.at(mountain, 30).isRest, isTrue);
+      // Built as small as the stone, it rests so and grows at its station.
+      expect(grow.at(mountain, 0).isRest, isTrue);
+      expect(grow.at(mountain, 30).scale, greaterThan(100));
+      expect(grow.at('The great image', 0).isRest, isTrue);
     });
 
     test('the stone is not seen till it is cut out, and is cast once', () {
