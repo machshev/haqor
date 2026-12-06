@@ -54,6 +54,7 @@ class WalkPart {
     required this.text,
     required this.passages,
     this.notStated,
+    this.meaning,
     this.seeAlso = const [],
     this.sources = const [],
   });
@@ -69,6 +70,10 @@ class WalkPart {
 
   /// What the sources do not give, and how the model fills it.
   final String? notStated;
+
+  /// What it stands for, where the vision is a figure: the reading Haqor
+  /// takes.
+  final String? meaning;
 
   /// Other scripture that speaks of it.
   final List<ScripturePassage> seeAlso;

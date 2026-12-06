@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
+import 'package:haqor/src/walkthrough/daniel.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/aragats.dart';
 import 'package:haqor/src/walkthrough/eden.dart';
@@ -584,6 +585,53 @@ void main() {
       expect(ezekielModel.floorAt(-100, 0), Ezk.house);
       expect(ezekielModel.floorAt(0, -75), Ezk.inner);
       expect(ezekielModel.floorAt(2000, 0), lessThan(0));
+    });
+  });
+  group('the visions of Daniel, by the text', () {
+    test('seventy sevens: 483 years to Messiah, cut off in the midst', () {
+      expect(endYear, 490);
+      expect(messiahYear, 483);
+      expect(cutOffYear, 486.5);
+      // 457 BC to AD 27 and AD 70, with no year nought.
+      expect(messiahYear - 457 + 1, 27);
+      expect(desolationYear - 457 + 1, 70);
+      // The road lies on the land, within the plain.
+      expect(roadX(0), greaterThan(shoreX));
+      expect(roadX(desolationYear) + 60, lessThan(danielModel.extent));
+    });
+
+    test('the beasts come up on the shore, east of the sea', () {
+      for (final at in [lionAt, bearAt, leopardAt, fourthAt]) {
+        expect(at.x, greaterThan(shoreX));
+        expect(at.x, lessThan(shoreX + 120));
+      }
+    });
+
+    test('the image is sixty cubits, standing on the ground', () {
+      final m = danielModel.mesh;
+      var top = double.negativeInfinity, bottom = double.infinity;
+      for (var t = 0; t < m.length; t++) {
+        if (m.layers[t] != DanielLayer.image.index) continue;
+        for (var k = 0; k < 3; k++) {
+          final y = m.positions[t * 9 + k * 3 + 1];
+          top = math.max(top, y);
+          bottom = math.min(bottom, y);
+        }
+      }
+      expect(top, closeTo(imageHeight, 2));
+      expect(bottom, closeTo(0, .5));
+    });
+
+    test('the broken image and the mountain wait for their stations', () {
+      final mask = danielModel.defaultHidden;
+      expect(mask & DanielLayer.chaff.bit, isNot(0));
+      expect(mask & DanielLayer.mountain.bit, isNot(0));
+      final shown = danielModel.stations.where(
+        (s) => danielModel.hiddenMask(s) & DanielLayer.mountain.bit == 0,
+      );
+      expect(shown.map((s) => s.parts), [
+        ['mountain'],
+      ]);
     });
   });
 }

@@ -780,6 +780,16 @@ class WalkPartCard extends StatelessWidget {
           Text(part.text),
           const SizedBox(height: 6),
           chips(part.passages),
+          if (part.meaning != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Its meaning',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            Text(part.meaning!),
+          ],
           if (part.notStated != null) ...[
             const SizedBox(height: 8),
             Text(

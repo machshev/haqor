@@ -598,6 +598,7 @@ ElementSummary? walkSummary(ElementRef element) {
       lead: '${part.name} (${part.transliteration})',
       body: part.text,
       facts: [
+        if (part.meaning != null) ('Its meaning', part.meaning!),
         if (part.notStated != null) ('Not stated', part.notStated!),
         if (part.seeAlso.isNotEmpty) ('See also', passages(part.seeAlso)),
       ],

@@ -1,5 +1,6 @@
 // The index of 3D models to walk through, in the order they are listed.
 
+import 'daniel.dart';
 import 'david_city.dart';
 import 'eden.dart';
 import 'ezekiel_temple.dart';
@@ -24,4 +25,5 @@ final walkModels = <WalkModel>[
   nehemiahModel,
   herodModel,
   ezekielModel,
+  danielModel,
 ];
