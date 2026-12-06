@@ -16,6 +16,7 @@ import 'dart:math' as math;
 
 import 'aragats.dart';
 import 'cherub.dart';
+import 'daniel_dura.dart';
 import 'daniel_parts.dart';
 import 'daniel_sea.dart';
 import 'daniel_shapes.dart';
@@ -51,7 +52,10 @@ enum DanielLayer implements WalkLayer {
 
   /// The Mishnah's causeway over the Kidron, which Josephus does not give,
   /// as [HerodLayer.causeway].
-  causeway('The heifer causeway (unconfirmed)');
+  causeway('The heifer causeway (unconfirmed)'),
+
+  /// Daniel 3: the image of gold, the gathering and the furnace.
+  dura('The image of gold and the furnace');
 
   const DanielLayer(this.label, {this.menu = true});
   @override
@@ -66,6 +70,7 @@ enum DanielLayer implements WalkLayer {
 /// is the one the index lists.
 final List<WalkModel> danielSites = [
   danielModel,
+  danielDuraModel,
   danielSeaModel,
   danielUlaiModel,
   danielWeeksModel,
@@ -145,7 +150,8 @@ class DanielModel extends WalkModel {
   String get siteName => 'The great image (Daniel 2)';
   @override
   String get summary =>
-      'The great image and the stone, the four beasts coming up on to the '
+      'The great image and the stone, the image of gold on the plain of '
+      'Dura and the furnace, the four beasts coming up on to the '
       'land, the ram and the he-goat by the Ulai, the seventy sevens as a '
       'road of years, and Jerusalem as Rome left it in AD 70, with what '
       'each stands for.';
@@ -650,10 +656,11 @@ Pose _dustBlownAway(double t) {
   const blow = (from: 9.5, len: 4.0);
   if (t >= blow.from + blow.len) return Pose.gone;
   final u = _ease(t, rise.from, rise.len);
-  if (u == 0) return const Pose(offset: V3(0, -30, 0), sunkBelow: 0);
+  if (u == 0) return Pose.gone;
   final w = ((t - blow.from) / blow.len).clamp(0.0, 1.0);
-  if (u == 1 && w == 0) return Pose.rest;
+  if (u == 1 && w == 0) return _heaped;
   return Pose(
+    scale: 1 / _dustSeed,
     offset: V3(0, -30 * (1 - u), 0) + V3(320 * w * w, 70 * w * w, -40 * w),
     sunkBelow: u < 1 ? 0 : null,
   );
@@ -668,12 +675,22 @@ const _seed = .005;
 const _grown = Pose(scale: 1 / _seed);
 
 /// The stone grows to a great mountain and fills the earth, and stays so.
+///
+/// It grows steadily in size, swiftly at first and slowing as it fills the
+/// plain, so it is seen growing from the start.
 Pose _stoneGrowing(double t) {
-  const from = 1.0, len = 8.0;
+  const from = .4, len = 7.0;
   if (t >= from + len) return _grown;
-  final u = _ease(t, from, len);
-  return Pose(scale: math.pow(1 / _seed, u).toDouble());
+  final x = ((t - from) / len).clamp(0.0, 1.0);
+  final u = 1 - (1 - x) * (1 - x);
+  return Pose(scale: 1 + (1 / _seed - 1) * u);
 }
+
+/// How small the dust is built, so it is not seen before the image is
+/// broken, even while the eye comes to the station; and the mound it
+/// rises to.
+const _dustSeed = .001;
+const _heaped = Pose(scale: 1 / _dustSeed);
 
 // --- Daniel 2: the image ----------------------------------------------------------
 
@@ -914,8 +931,9 @@ void _chaff(MeshBuilder b) {
       b
         ..color = k % 3 == 0 ? metals[k ~/ 3 % metals.length] : dust
         ..sphere(
-          at,
-          aloft ? .5 + r.nextDouble() * 1.2 : 2.2 + r.nextDouble() * 3.4,
+          moundAt + (at - moundAt) * _dustSeed,
+          (aloft ? .5 + r.nextDouble() * 1.2 : 2.2 + r.nextDouble() * 3.4) *
+              _dustSeed,
           segments: 5,
           squash: aloft ? .35 : .55,
         );

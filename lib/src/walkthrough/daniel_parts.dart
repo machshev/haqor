@@ -13,7 +13,7 @@ const _luke = ScripturePassage.luke;
 const _acts = ScripturePassage.acts;
 
 // The reader's books are in the Tanakh's order, then the New Testament's.
-const _thess2 = 52, _jude = 64;
+const _thess2 = 52, _peter1 = 59, _jude = 64;
 
 const danielParts = <WalkPart>[
   // --- Daniel 2: the great image --------------------------------------------
@@ -243,6 +243,232 @@ const danielParts = <WalkPart>[
         'It fills the whole earth; it is drawn growing from the stone where '
         'it lay at the image\'s feet into a mountain rising where the image '
         'stood, as far as can be seen from about it.',
+  ),
+
+  // --- Daniel 3: the image of gold on the plain of Dura -----------------------
+  WalkPart(
+    id: 'dura',
+    name: 'The plain of Dura',
+    hebrew: 'בִּקְעַת דּוּרָא',
+    transliteration: 'biqʿat dura',
+    text:
+        '"He set it up in the plain of Dura, in the province of Babylon" '
+        '(Daniel 3:1).',
+    passages: [ScripturePassage(_dan, 3, 1)],
+    notStated:
+        'Where the plain of Dura was is not known beyond "the province of '
+        'Babylon". It is drawn as the land about Babylon is: level river '
+        'plain, a canal from the Euphrates, and date palms along it.',
+  ),
+  WalkPart(
+    id: 'goldImage',
+    name: 'The image of gold',
+    hebrew: 'צְלֵם דִּי־דְהַב',
+    transliteration: 'tselem di-dehav',
+    text:
+        '"Nebuchadnezzar the king made an image of gold, whose height was '
+        'threescore cubits, and the breadth thereof six cubits: he set it up '
+        'in the plain of Dura, in the province of Babylon" (Daniel 3:1).',
+    meaning:
+        'Made after the dream of Daniel 2, in which Babylon was the head of '
+        'gold; here the image is gold throughout. Worship of it was '
+        'required of every people on pain of death, as worship of the image '
+        'of the beast is in Revelation: "as many as would not worship the '
+        'image of the beast should be killed" (Revelation 13:15).',
+    passages: [ScripturePassage(_dan, 3, 1), ScripturePassage(_dan, 3, 5, 6)],
+    seeAlso: [
+      ScripturePassage(_dan, 2, 38),
+      ScripturePassage(_rev, 13, 14, 15),
+    ],
+    notStated:
+        'Its form is not described, only its height and breadth. Six cubits '
+        'broad is too slender for a man sixty cubits high, so it is drawn '
+        'as a robed figure on a pedestal, all of gold, sixty cubits in all, '
+        'facing east.',
+  ),
+  WalkPart(
+    id: 'gathered',
+    name: 'The princes and the peoples gathered',
+    hebrew: 'כֹּל שִׁלְטֹנֵי מְדִינָתָא',
+    transliteration: 'kol shiltone medinata',
+    text:
+        '"Then Nebuchadnezzar the king sent to gather together the princes, '
+        'the governors, and the captains, the judges, the treasurers, the '
+        'counsellors, the sheriffs, and all the rulers of the provinces, to '
+        'come to the dedication of the image … and they stood before the '
+        'image" (Daniel 3:2–3). "All the people, the nations, and the '
+        'languages, fell down and worshipped the golden image" (3:7).',
+    passages: [ScripturePassage(_dan, 3, 2, 7)],
+    notStated:
+        'How many came is not said. They are drawn as a gathering in rows '
+        'before the image, falling down when the music sounds.',
+  ),
+  WalkPart(
+    id: 'three',
+    name: 'Hananiah, Mishael and Azariah',
+    hebrew: 'חֲנַנְיָה מִישָׁאֵל וַעֲזַרְיָה',
+    transliteration: 'chananyah mishael vaʿazaryah',
+    text:
+        '"There are certain Jews whom thou hast set over the affairs of the '
+        'province of Babylon, Shadrach, Meshach, and Abed-nego; these men, O '
+        'king, have not regarded thee: they serve not thy gods, nor worship '
+        'the golden image which thou hast set up" (Daniel 3:12). "Our God '
+        'whom we serve is able to deliver us from the burning fiery furnace '
+        '… But if not, be it known unto thee, O king, that we will not '
+        'serve thy gods" (3:17–18). Their own names were Hananiah, Mishael '
+        'and Azariah (1:6–7).',
+    meaning:
+        'Faith that will not bow, whether God delivers or not: among those '
+        'who "quenched the violence of fire" (Hebrews 11:34).',
+    passages: [
+      ScripturePassage(_dan, 3, 12),
+      ScripturePassage(_dan, 3, 16, 18),
+      ScripturePassage(_dan, 1, 6, 7),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.hebrews, 11, 33, 34)],
+    notStated:
+        'Where they stood is not said. They are drawn standing among the '
+        'rulers in the front row, before the image.',
+  ),
+  WalkPart(
+    id: 'furnace',
+    name: 'The burning fiery furnace',
+    hebrew: 'אַתּוּן נוּרָא יָקִדְתָּא',
+    transliteration: 'attun nura yaqidta',
+    text:
+        '"Whoso falleth not down and worshippeth shall the same hour be cast '
+        'into the midst of a burning fiery furnace" (Daniel 3:6). "He spake, '
+        'and commanded that they should heat the furnace one seven times '
+        'more than it was wont to be heated" (3:19).',
+    passages: [ScripturePassage(_dan, 3, 6), ScripturePassage(_dan, 3, 19)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.isaiah, 43, 2),
+      ScripturePassage(_peter1, 1, 7),
+    ],
+    notStated:
+        'Its shape is not described. It had a mouth the king could come '
+        'near to and see into (3:26), and the three were taken up and fell '
+        'down into its midst (3:22–23). It is drawn as a round kiln of '
+        'brick with a door at the foot and an opening above, reached by a '
+        'ramp.',
+  ),
+  WalkPart(
+    id: 'bound',
+    name: 'Cast bound into the midst of the fire',
+    hebrew: 'מְכַפְּתִין',
+    transliteration: 'mekhappetin',
+    text:
+        '"Then these men were bound in their coats, their hosen, and their '
+        'hats, and their other garments, and were cast into the midst of '
+        'the burning fiery furnace … And these three men, Shadrach, '
+        'Meshach, and Abed-nego, fell down bound into the midst of the '
+        'burning fiery furnace" (Daniel 3:21, 23).',
+    passages: [ScripturePassage(_dan, 3, 20, 23)],
+    notStated:
+        'They are drawn bound at the opening above the furnace, falling '
+        'into it.',
+  ),
+  WalkPart(
+    id: 'mighty',
+    name: 'The mighty men, slain by the flame',
+    hebrew: 'גֻּבְרִין גִּבָּרֵי־חַיִל',
+    transliteration: 'guvrin gibbare-chayil',
+    text:
+        '"And he commanded the most mighty men that were in his army to bind '
+        'Shadrach, Meshach, and Abed-nego, and to cast them into the burning '
+        'fiery furnace … the flame of the fire slew those men that took up '
+        'Shadrach, Meshach, and Abed-nego" (Daniel 3:20, 22).',
+    passages: [ScripturePassage(_dan, 3, 20), ScripturePassage(_dan, 3, 22)],
+    notStated:
+        'How many they were is not said. Three are drawn, one to each of '
+        'the bound.',
+  ),
+  WalkPart(
+    id: 'inFire',
+    name: 'Loose, walking in the midst of the fire',
+    hebrew: 'שְׁרַיִן מַהְלְכִין בְּגוֹא־נוּרָא',
+    transliteration: 'sherayin mahlekhin bego-nura',
+    text:
+        '"Lo, I see four men loose, walking in the midst of the fire, and '
+        'they have no hurt" (Daniel 3:25).',
+    meaning:
+        '"When thou walkest through the fire, thou shalt not be burned; '
+        'neither shall the flame kindle upon thee" (Isaiah 43:2).',
+    passages: [ScripturePassage(_dan, 3, 24, 25)],
+    seeAlso: [ScripturePassage(ScripturePassage.isaiah, 43, 2)],
+    notStated: 'They are drawn walking round within the furnace.',
+  ),
+  WalkPart(
+    id: 'fourthInFire',
+    name: 'The fourth, like a son of God',
+    hebrew: 'דָּמֵה לְבַר־אֱלָהִין',
+    transliteration: 'dameh levar-elahin',
+    text:
+        '"And the form of the fourth is like the Son of God" (Daniel 3:25). '
+        '"Blessed be the God of Shadrach, Meshach, and Abed-nego, who hath '
+        'sent his angel, and delivered his servants that trusted in him" '
+        '(3:28).',
+    meaning:
+        'An angel, as Nebuchadnezzar himself says (3:28): "a son of the '
+        'gods" is how the king described what he saw. It is not the Son of '
+        'God before his birth, for the Son was begotten of Mary (Luke '
+        '1:35). "The angel of Yahweh encampeth round about them that fear '
+        'him, and delivereth them" (Psalm 34:7).',
+    passages: [ScripturePassage(_dan, 3, 25), ScripturePassage(_dan, 3, 28)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.psalms, 34, 7),
+      ScripturePassage(_luke, 1, 35),
+    ],
+    notStated:
+        'His form is not described. He is drawn in white, with a light of '
+        'his own.',
+  ),
+  WalkPart(
+    id: 'comeForth',
+    name: 'Come forth, and come hither',
+    hebrew: 'פֻּקוּ וֶאֱתוֹ',
+    transliteration: 'puqu veetho',
+    text:
+        '"Then Nebuchadnezzar came near to the mouth of the burning fiery '
+        'furnace, and spake, and said, Shadrach, Meshach, and Abed-nego, ye '
+        'servants of the most high God, come forth, and come hither … And '
+        'the princes, governors, and captains, and the king\'s counsellors, '
+        'being gathered together, saw these men, upon whose bodies the fire '
+        'had no power, nor was an hair of their head singed, neither were '
+        'their coats changed, nor the smell of fire had passed on them" '
+        '(Daniel 3:26–27).',
+    passages: [ScripturePassage(_dan, 3, 26, 30)],
+  ),
+  WalkPart(
+    id: 'king',
+    name: 'Nebuchadnezzar and his counsellors',
+    hebrew: 'נְבוּכַדְנֶצַּר מַלְכָּא',
+    transliteration: 'nevukhadnetsar malka',
+    text:
+        '"Then Nebuchadnezzar the king was astonied, and rose up in haste, '
+        'and spake, and said unto his counsellors, Did not we cast three '
+        'men bound into the midst of the fire? They answered and said unto '
+        'the king, True, O king" (Daniel 3:24).',
+    passages: [ScripturePassage(_dan, 3, 24)],
+    notStated:
+        'Where the king sat is not said; he saw into the fire and came near '
+        'to its mouth (3:26). He is drawn standing before the mouth with his '
+        'counsellors.',
+  ),
+  WalkPart(
+    id: 'babylon',
+    name: 'Babylon',
+    hebrew: 'בָּבֶל',
+    transliteration: 'bavel',
+    text:
+        '"Is not this great Babylon, that I have built for the house of the '
+        'kingdom by the might of my power, and for the honour of my '
+        'majesty?" (Daniel 4:30).',
+    passages: [ScripturePassage(_dan, 4, 30)],
+    notStated:
+        'How far the plain of Dura lay from the city is not known. Babylon '
+        'is drawn on the skyline to the north-west, its walls and its '
+        'stepped temple tower, smaller and nearer than it would be.',
   ),
 
   // --- Daniel 7: the four beasts and the judgment ---------------------------
@@ -956,6 +1182,22 @@ final danielWeeksParts = _only({
   'cutOff',
   'lastSeven',
   'desolation',
+});
+
+/// What is seen on the plain of Dura: Daniel 3.
+final danielDuraParts = _only({
+  'dura',
+  'goldImage',
+  'gathered',
+  'three',
+  'furnace',
+  'bound',
+  'mighty',
+  'inFire',
+  'fourthInFire',
+  'comeForth',
+  'king',
+  'babylon',
 });
 
 /// What is seen by the great sea: Daniel 7.

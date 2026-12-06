@@ -662,8 +662,8 @@ void main() {
     });
 
     test('each vision is seen in its own place', () {
-      expect(danielModel.sites, hasLength(5));
-      expect(danielModel.sites.map((s) => s.id).toSet(), hasLength(5));
+      expect(danielModel.sites, hasLength(6));
+      expect(danielModel.sites.map((s) => s.id).toSet(), hasLength(6));
       expect(walkModels.where((m) => m.id.startsWith('daniel')), [danielModel]);
     });
 
@@ -768,12 +768,17 @@ void main() {
           expect(identical(mo.at(broken, 30), Pose.gone), isTrue);
         }
       }
-      // The dust is a mound before the wind takes it.
-      expect(m.motions[6].at(broken, 7).isRest, isTrue);
+      // The dust is not seen till the image is broken; then it is a full
+      // mound before the wind takes it.
+      expect(identical(m.motions[6].at(broken, 0), Pose.gone), isTrue);
+      expect(m.motions[6].at(broken, 7).scale, greaterThan(100));
+      expect(m.motions[6].at(broken, 7).offset, V3.zero);
       final grow = m.motions[7];
       const mountain = 'A great mountain that filled the earth';
       // Built as small as the stone, it rests so and grows at its station.
       expect(grow.at(mountain, 0).isRest, isTrue);
+      // Seen growing within a second and a half.
+      expect(grow.at(mountain, 1.5).scale, greaterThan(40));
       expect(grow.at(mountain, 30).scale, greaterThan(100));
       expect(grow.at('The great image', 0).isRest, isTrue);
     });
