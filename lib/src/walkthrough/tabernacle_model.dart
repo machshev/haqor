@@ -1152,6 +1152,7 @@ RenderOptions tabernacleView(
   double fogStart = 150,
   double fogRange = 1100,
   double fogMost = .65,
+  bool landHides = false,
 }) {
   var mask = hidden;
   bool shown(TabernacleLayer l) => mask & l.bit == 0;
@@ -1204,6 +1205,7 @@ RenderOptions tabernacleView(
     fogStart: fogStart,
     fogRange: fogRange,
     fogMost: fogMost,
+    landHides: landHides,
   ).withHiddenParts(inside && eye.x < -20.3 ? _behindVeil : null);
 }
 

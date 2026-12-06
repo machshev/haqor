@@ -357,6 +357,7 @@ class SinaiTabernacleModel extends WalkModel {
     fogStart: 400,
     fogRange: 32000,
     fogMost: .55,
+    landHides: hidden & TabernacleLayer.ground.bit == 0,
   );
 
   @override

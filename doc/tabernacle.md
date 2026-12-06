@@ -315,3 +315,14 @@ in rows in the court (16:18–19), and the twelve rods before the ark with
 Aaron's budded, blossomed and bearing almonds (17:22–23, Hebrew numbering).
 The figures are `WalkModel.eventParts` (layer `people`): drawn only at the
 stations that name them, and hidden when the eye is not at a station.
+
+### Places
+
+Moab, Gibeon and Shiloh have a second way of their places
+(`TabernacleSite.moreWays`): the Jordan (traced along the lowest ground,
+its windings the model's, with a thicket on its banks), walled Jericho on
+Tell es-Sultan with Rahab's house and the scarlet line on the east wall
+north of the gate, the acacias of Abel-shittim, Pisgah; Gibeon's town and
+the great pool (Pritchard's shaft, drawn as its rim, dark shaft and the
+stair's first turns); Shiloh's city and vineyards. Land sites pass
+`landHides` to `tabernacleView`, so nothing shows through a rise.

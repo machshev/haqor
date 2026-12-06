@@ -39,6 +39,7 @@ class TabernacleSite extends WalkModel {
     required this.tourTitle,
     required this.tourSummary,
     required List<WalkStation> Function(SiteLand land) stations,
+    this.moreWays = const [],
     required this.face,
     required this.plain,
     this.camp = true,
@@ -105,9 +106,20 @@ class TabernacleSite extends WalkModel {
   /// The site's own stations.
   late final List<WalkStation> own = _stations(siteLand);
 
+  /// Further ways of the site's own, as a tour of its places: title,
+  /// summary and stations.
+  final List<(String, String, List<WalkStation> Function(SiteLand land))>
+  moreWays;
+
+  late final List<(String, String, List<WalkStation>)> _more = [
+    for (final (title, summary, stations) in moreWays)
+      (title, summary, stations(siteLand)),
+  ];
+
   @override
   late final List<WalkStation> stations = [
     ...own,
+    for (final (_, _, more) in _more) ...more,
     for (final s in tabernacleStations)
       if (!s.parts.any(absentParts.contains)) s,
   ];
@@ -115,6 +127,8 @@ class TabernacleSite extends WalkModel {
   @override
   late final List<WalkTour> tours = [
     WalkTour(tourTitle, [for (final s in own) s.title], summary: tourSummary),
+    for (final (title, summary, more) in _more)
+      WalkTour(title, [for (final s in more) s.title], summary: summary),
     for (final t in tabernacleTours)
       if (t.stations.where(_has).isNotEmpty)
         WalkTour(t.title, [
@@ -174,6 +188,7 @@ class TabernacleSite extends WalkModel {
     fogStart: fogStart,
     fogRange: fogRange,
     fogMost: .55,
+    landHides: hidden & TabernacleLayer.ground.bit == 0,
   );
 
   @override
@@ -530,9 +545,6 @@ final moabModel = TabernacleSite(
     };
   },
   stations: (land) {
-    final (nx, nz, _) = land.place('nebo');
-    final (jx, jz, _) = land.place('jericho');
-    final jy = land.surface(jx, jz);
     return [
       WalkStation(
         title: 'The plains of Moab',
@@ -588,31 +600,109 @@ final moabModel = TabernacleSite(
             'cloud: and the pillar of the cloud stood over the door of the '
             'tent" (Deuteronomy 31:14–15).',
       ),
-      WalkStation(
-        title: 'Over against Jericho',
-        parts: ['jordanValley'],
-        eye: const V3(-1500, 520, 500),
-        target: V3(jx, jy, jz),
-        intro:
-            '"Joshua the son of Nun sent out of Shittim two men to spy '
-            'secretly, saying, Go view the land, even Jericho" (Joshua 2:1). '
-            'The Jordan’s valley floor lies between, Jericho beyond it.',
-      ),
-      WalkStation(
-        title: 'From the top of Pisgah',
-        parts: ['nebo', 'saltSea'],
-        eye: () {
-          // On the summit's brow toward the plains, above its own slope.
-          final d = math.sqrt(nx * nx + nz * nz);
-          return land.over(nx - nx / d * 500, nz - nz / d * 500, 260);
-        }(),
-        target: const V3(-14000, -250, -1500),
-        intro:
-            '"And Moses went up from the plains of Moab unto the mountain of '
-            'Nebo, to the top of Pisgah, that is over against Jericho. And '
-            'Yahweh shewed him all the land" (Deuteronomy 34:1).',
-      ),
     ];
+  },
+  moreWays: [
+    (
+      'Places about the plains',
+      'The Jordan, Jericho, the acacias of Shittim and Nebo.',
+      (land) {
+        final (nx, nz, _) = land.place('nebo');
+        final (jx, jz, _) = land.place('jericho');
+        final (ax, az, _) = land.place('abelShittim');
+        final jy = land.surface(jx, jz);
+        final river = _jordan(land);
+        final ford = river.reduce((a, b) => a.z.abs() < b.z.abs() ? a : b);
+        return [
+          WalkStation(
+            title: 'Over against Jericho',
+            parts: ['jordanValley'],
+            eye: const V3(-1500, 520, 500),
+            target: V3(jx, jy, jz),
+            intro:
+                '"Joshua the son of Nun sent out of Shittim two men to spy '
+                'secretly, saying, Go view the land, even Jericho" (Joshua '
+                '2:1). The Jordan’s valley floor lies between, Jericho beyond '
+                'it.',
+          ),
+          WalkStation(
+            title: 'The Jordan',
+            parts: ['jordanRiver'],
+            eye: land.over(ford.x + 160, ford.z + 120, 30),
+            target: V3(ford.x - 40, ford.y, ford.z - 260),
+            intro:
+                '"For Jordan overfloweth all his banks all the time of '
+                'harvest" (Joshua 3:15). The river where it runs nearest the '
+                'camp, some 7 km west of it.',
+          ),
+          WalkStation(
+            title: 'Jericho, straitly shut up',
+            parts: ['jericho'],
+            eye: land.over(jx + 520, jz + 260, 90),
+            target: V3(jx, jy + 10, jz),
+            intro:
+                '"Now Jericho was straitly shut up because of the children of '
+                'Israel: none went out, and none came in" (Joshua 6:1).',
+          ),
+          WalkStation(
+            title: 'The house upon the wall',
+            parts: ['rahab'],
+            eye: () {
+              final (hx, hz) = _rahabAt(jx, jz, 150, 320);
+              return land.over(hx + 60, hz + 20, 34);
+            }(),
+            target: () {
+              final (hx, hz) = _rahabAt(jx, jz, 150, 320);
+              return V3(hx, land.surface(hx, hz) + 14, hz);
+            }(),
+            intro:
+                '"Then she let them down by a cord through the window: for her '
+                'house was upon the town wall, and she dwelt upon the wall" '
+                '(Joshua 2:15). "Thou shalt bind this line of scarlet thread in '
+                'the window" (2:18).',
+          ),
+          WalkStation(
+            title: 'The acacias of Shittim',
+            parts: ['acacias'],
+            eye: land.over(ax - 260, az + 220, 24),
+            target: land.over(ax, az, 4),
+            intro:
+                '"And Israel abode in Shittim" (Numbers 25:1), the acacias; '
+                '"from Beth-jeshimoth even unto Abel-shittim", the meadow of '
+                'the acacias (33:49).',
+          ),
+          WalkStation(
+            title: 'From the top of Pisgah',
+            parts: ['nebo', 'saltSea'],
+            eye: () {
+              // On the summit's brow toward the plains, above its own slope.
+              final d = math.sqrt(nx * nx + nz * nz);
+              return land.over(nx - nx / d * 500, nz - nz / d * 500, 260);
+            }(),
+            target: const V3(-14000, -250, -1500),
+            intro:
+                '"And Moses went up from the plains of Moab unto the mountain '
+                'of Nebo, to the top of Pisgah, that is over against Jericho. '
+                'And Yahweh shewed him all the land" (Deuteronomy 34:1).',
+          ),
+        ];
+      },
+    ),
+  ],
+  extras: (b, m) {
+    final land = m.siteLand;
+    b.part = m.partIndex('jordanRiver');
+    _river(b, _jordan(land), 26);
+    b.part = m.partIndex('jordanValley');
+    _thicket(b, land, _jordan(land), seed: 3);
+    final (jx, jz, _) = land.place('jericho');
+    b.part = m.partIndex('jericho');
+    _walledCity(b, land, jx, jz, 150, 320, seed: 31);
+    b.part = m.partIndex('rahab');
+    _rahabHouse(b, land, jx, jz, 150, 320);
+    final (ax, az, _) = land.place('abelShittim');
+    b.part = m.partIndex('acacias');
+    _acacias(b, land, ax, az, 520, 60, seed: 41);
   },
   landAbout:
       'The land: Israel camped "in the plains of Moab by Jordan near '
@@ -714,6 +804,90 @@ const _moabParts = <WalkPart>[
         'below the sea); its shore in Moses’ day is not stated.',
     sources: [_srtm],
   ),
+  WalkPart(
+    id: 'jordanRiver',
+    name: 'The river Jordan',
+    hebrew: 'הַיַּרְדֵּן',
+    transliteration: 'hayarden',
+    text:
+        '"For Jordan overfloweth all his banks all the time of harvest" '
+        '(Joshua 3:15). When the priests’ feet dipped in its brim, "the waters '
+        'which came down from above stood and rose up upon an heap very far '
+        'from the city Adam … and the people passed over right against '
+        'Jericho" (3:15–16).',
+    passages: [ScripturePassage(_josh, 3, 14, 17)],
+    seeAlso: [
+      ScripturePassage(_josh, 4, 18, 19),
+      ScripturePassage(_num, 34, 12),
+    ],
+    notStated:
+        'The river is drawn along the lowest ground of the satellite heights, '
+        'smoothed, about 14 m broad, its windings the model’s; its bed in '
+        'Joshua’s day and the place of '
+        'the crossing are not stated.',
+    sources: [_srtm],
+  ),
+  WalkPart(
+    id: 'jericho',
+    name: 'Jericho',
+    hebrew: 'יְרִיחוֹ',
+    transliteration: 'yericho',
+    text:
+        '"Jericho, the city of palm trees" (Deuteronomy 34:3). "Now Jericho '
+        'was straitly shut up because of the children of Israel: none went '
+        'out, and none came in" (Joshua 6:1). Israel compassed it seven days, '
+        'and "the wall fell down flat" (6:20).',
+    passages: [
+      ScripturePassage(_josh, 2, 1, 7),
+      ScripturePassage(_josh, 6, 1, 5),
+      ScripturePassage(_josh, 6, 20),
+    ],
+    seeAlso: [
+      ScripturePassage(_deut, 34, 3),
+      ScripturePassage(ScripturePassage.hebrews, 11, 30, 31),
+    ],
+    notStated:
+        'Jericho is taken as Tell es-Sultan. The wall, its gate on the east '
+        'and the houses are drawn round the mound’s shape; their measures are '
+        'not given.',
+    sources: [_srtm],
+  ),
+  WalkPart(
+    id: 'rahab',
+    name: 'Rahab’s house upon the wall',
+    hebrew: 'בֵּיתָהּ בְּקִיר הַחוֹמָה',
+    transliteration: 'beitah bekir hachomah',
+    text:
+        '"Then she let them down by a cord through the window: for her house '
+        'was upon the town wall, and she dwelt upon the wall" (Joshua 2:15). '
+        '"Thou shalt bind this line of scarlet thread in the window" (2:18); '
+        '"and she bound the scarlet line in the window" (2:21). "By faith the '
+        'harlot Rahab perished not" (Hebrews 11:31).',
+    passages: [
+      ScripturePassage(_josh, 2, 15, 21),
+      ScripturePassage(_josh, 6, 22, 25),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.hebrews, 11, 31)],
+    notStated:
+        'Where on the wall her house stood is not stated; it is drawn on the '
+        'east, toward the camp.',
+  ),
+  WalkPart(
+    id: 'acacias',
+    name: 'The acacias of Shittim',
+    hebrew: 'אָבֵל הַשִּׁטִּים',
+    transliteration: 'avel hashittim',
+    text:
+        'Israel pitched "from Beth-jeshimoth even unto Abel-shittim", the '
+        'meadow of the acacias (Numbers 33:49), "and Israel abode in Shittim" '
+        '(25:1). Acacia, shittim wood, is the wood of the ark, the table, the '
+        'altars and the frames (Exodus 25:10; 26:15).',
+    passages: [ScripturePassage(_num, 25, 1), ScripturePassage(_num, 33, 49)],
+    seeAlso: [ScripturePassage(_josh, 2, 1)],
+    notStated:
+        'Abel-shittim is taken as Tall el-Hammam; the grove about it is the '
+        'model’s, from the name.',
+  ),
 ];
 
 // --- Shiloh ---------------------------------------------------------------------
@@ -747,6 +921,8 @@ final shilohModel = TabernacleSite(
     final (tx, tz, _) = land.place('tell');
     b.part = m.partIndex('shilohTell');
     _town(b, land, tx + 20, tz + 40, 110, houses: 45, seed: 7);
+    b.part = m.partIndex('vineyards');
+    _vineyard(b, land, 140, -170, 200, 150, seed: 5);
   },
   tourTitle: 'At Shiloh',
   tourSummary:
@@ -820,6 +996,36 @@ final shilohModel = TabernacleSite(
       ),
     ];
   },
+  moreWays: [
+    (
+      'Places about Shiloh',
+      'The city on its hill and the vineyards.',
+      (land) {
+        final (tx, tz, _) = land.place('tell');
+        return [
+          WalkStation(
+            title: 'The city on its hill',
+            parts: ['shilohTell'],
+            eye: land.over(tx + 300, tz + 260, 70),
+            target: land.over(tx + 20, tz + 40, 6),
+            intro:
+                '"And when the man came into the city, and told it, all the '
+                'city cried out" (1 Samuel 4:13).',
+          ),
+          WalkStation(
+            title: 'The vineyards of Shiloh',
+            parts: ['vineyards'],
+            eye: land.over(110, -240, 26),
+            target: land.over(240, -95, 2),
+            intro:
+                '"Go and lie in wait in the vineyards; and see, and, behold, if '
+                'the daughters of Shiloh come out to dance in dances" (Judges '
+                '21:20–21).',
+          ),
+        ];
+      },
+    ),
+  ],
   landAbout:
       'The land: Shiloh lay "on the north side of Bethel, on the east side '
       'of the highway that goeth up from Bethel to Shechem, and on the south '
@@ -890,6 +1096,21 @@ const _shilohParts = <WalkPart>[
         'and houses are not drawn.',
     sources: [_srtm],
   ),
+  WalkPart(
+    id: 'vineyards',
+    name: 'The vineyards of Shiloh',
+    hebrew: 'הַכְּרָמִים',
+    transliteration: 'hakkeramim',
+    text:
+        '"Behold, there is a feast of Yahweh in Shiloh yearly" (Judges '
+        '21:19). "Go and lie in wait in the vineyards; and see, and, behold, if '
+        'the daughters of Shiloh come out to dance in dances, then come ye out '
+        'of the vineyards" (21:20–21).',
+    passages: [ScripturePassage(_judg, 21, 19, 23)],
+    notStated:
+        'Where the vineyards lay is not stated; they are drawn in rows on the '
+        'slope north-east of the court.',
+  ),
 ];
 
 // --- Gibeon -----------------------------------------------------------------------
@@ -914,8 +1135,11 @@ final gibeonModel = TabernacleSite(
   extras: (b, m) {
     final land = m.siteLand;
     final (gx, gz, _) = land.place('gibeon');
+    final (px, pz) = _poolAt(land);
+    b.part = m.partIndex('gibeonPool');
+    _pool(b, land, px, pz);
     b.part = m.partIndex('gibeonTown');
-    _town(b, land, gx, gz, 260, houses: 110, seed: 9);
+    _town(b, land, gx, gz, 260, houses: 110, seed: 9, avoid: [(px, pz, 24)]);
   },
   tourTitle: 'At Gibeon',
   tourSummary:
@@ -934,7 +1158,6 @@ final gibeonModel = TabernacleSite(
     );
   },
   stations: (land) {
-    final (gx, gz, _) = land.place('gibeon');
     return [
       WalkStation(
         title: 'The great high place',
@@ -977,18 +1200,51 @@ final gibeonModel = TabernacleSite(
             'the place which David had prepared for it: for he had pitched a '
             'tent for it at Jerusalem" (2 Chronicles 1:4).',
       ),
-      WalkStation(
-        title: 'Gibeon below',
-        parts: ['gibeonTown'],
-        eye: land.over(60, -330, 50),
-        target: V3(gx, land.surface(gx, gz), gz),
-        intro:
-            '"Now therefore ye are cursed, and there shall none of you be freed '
-            'from being bondmen, and hewers of wood and drawers of water for '
-            'the house of my God" (Joshua 9:23).',
-      ),
     ];
   },
+  moreWays: [
+    (
+      'Places about Gibeon',
+      'The town on its hill and the great pool.',
+      (land) {
+        final (gx, gz, _) = land.place('gibeon');
+        final (px, pz) = _poolAt(land);
+        final py = land.surface(px, pz);
+        return [
+          WalkStation(
+            title: 'Gibeon below',
+            parts: ['gibeonTown'],
+            eye: land.over(60, -330, 50),
+            target: V3(gx, land.surface(gx, gz), gz),
+            intro:
+                '"Now therefore ye are cursed, and there shall none of you be '
+                'freed from being bondmen, and hewers of wood and drawers of '
+                'water for the house of my God" (Joshua 9:23).',
+          ),
+          WalkStation(
+            title: 'Gibeon, a great city',
+            parts: ['gibeonTown'],
+            eye: land.over(gx + 330, gz + 300, 140),
+            target: land.over(gx, gz, 6),
+            intro:
+                '"Gibeon was a great city, as one of the royal cities, and … '
+                'greater than Ai, and all the men thereof were mighty" '
+                '(Joshua 10:2).',
+          ),
+          WalkStation(
+            title: 'The pool of Gibeon',
+            parts: ['gibeonPool'],
+            eye: V3(px + 22, py + 30, pz + 18),
+            target: V3(px, py, pz),
+            intro:
+                '"And Abner … and Joab the son of Zeruiah, and the servants of '
+                'David, went out, and met together by the pool of Gibeon" '
+                '(2 Samuel 2:12–13).',
+          ),
+        ];
+      },
+    ),
+  ],
   landAbout:
       'The land: the tabernacle that Moses made and the altar of burnt '
       'offering were "in the high place at Gibeon" (1 Chronicles 21:29), '
@@ -1050,6 +1306,25 @@ const _gibeonParts = <WalkPart>[
         'name found there; its walls and houses are not drawn.',
     sources: [_srtm, 'J. B. Pritchard, excavations at el-Jib, 1956–62'],
   ),
+  WalkPart(
+    id: 'gibeonPool',
+    name: 'The pool of Gibeon',
+    hebrew: 'בְּרֵכַת גִּבְעוֹן',
+    transliteration: 'berechat givon',
+    text:
+        'Abner and Joab "met together by the pool of Gibeon: and they sat '
+        'down, the one on the one side of the pool, and the other on the '
+        'other side of the pool" (2 Samuel 2:13). Johanan found Ishmael "by '
+        'the great waters that are in Gibeon" (Jeremiah 41:12).',
+    passages: [ScripturePassage(ScripturePassage.samuel2, 2, 12, 17)],
+    seeAlso: [ScripturePassage(_jer, 41, 12)],
+    notStated:
+        'Taken as the round shaft cut into the rock at el-Jib, about 11.3 m '
+        'across and 10.8 m deep, a stair winding down its wall to a tunnel '
+        'and the water below (Pritchard). That it is the pool of 2 Samuel 2 '
+        'is not stated; its place on the mound is drawn near the north.',
+    sources: ['J. B. Pritchard, Gibeon, Where the Sun Stood Still (1962)'],
+  ),
 ];
 
 /// A town of flat-roofed stone houses within [radius] cubits of ([x], [z]),
@@ -1062,6 +1337,8 @@ void _town(
   double radius, {
   required int houses,
   required int seed,
+  double squash = 1,
+  List<(double, double, double)> avoid = const [],
 }) {
   final rnd = math.Random(seed);
   final placed = <(double, double, double)>[];
@@ -1069,7 +1346,13 @@ void _town(
   for (var tries = 0; placed.length < houses && tries < houses * 20; tries++) {
     final a = rnd.nextDouble() * math.pi * 2;
     final d = math.sqrt(rnd.nextDouble()) * radius;
-    final hx = x + math.cos(a) * d, hz = z + math.sin(a) * d;
+    final hx = x + math.cos(a) * d, hz = z + math.sin(a) * d * squash;
+    if (avoid.any((o) {
+      final dx = hx - o.$1, dz = hz - o.$2;
+      return dx * dx + dz * dz < o.$3 * o.$3;
+    })) {
+      continue;
+    }
     final w = 7 + rnd.nextDouble() * 7, l = 7 + rnd.nextDouble() * 9;
     final s = math.max(w, l);
     if (placed.any((p) {
@@ -1097,4 +1380,289 @@ void _town(
       cell: 4,
     );
   }
+}
+
+final _rivers = Expando<List<V3>>();
+
+/// The Jordan through the plains: in each row of the raster, the lowest
+/// ground in the valley west of the camp, smoothed, from the raster's north
+/// edge to where it meets the salt sea.
+List<V3> _jordan(SiteLand land) => _rivers[land] ??= () {
+  final reach = land.reach - 600;
+  final raw = <(double, double)>[];
+  for (var z = -reach; z <= reach; z += 130) {
+    var best = (0.0, double.infinity);
+    for (var x = -26000.0; x <= -6000; x += 130) {
+      final y = land.surface(x, z);
+      if (y < best.$2) best = (x, y);
+    }
+    raw.add((best.$1, z));
+    if (land.metres(best.$2) < -404) break;
+  }
+  // A running mean, so it winds rather than zigzags from cell to cell.
+  return [
+    for (var i = 0; i < raw.length; i++)
+      () {
+        var sx = 0.0, n = 0;
+        for (
+          var k = math.max(0, i - 3);
+          k <= math.min(raw.length - 1, i + 3);
+          k++
+        ) {
+          sx += raw[k].$1;
+          n++;
+        }
+        // Windings, which the raster is too coarse to find: the model's.
+        final z = raw[i].$2;
+        final x = sx / n + math.sin(z / 900) * 160 + math.sin(z / 310) * 70;
+        return V3(x, land.surface(x, z) + 1, z);
+      }(),
+  ];
+}();
+
+/// Water along [path], [width] cubits broad, drawn over the land.
+void _river(MeshBuilder b, List<V3> path, double width) {
+  b.scoped(() {
+    b
+      ..overlay = true
+      ..tex = Tex.solid
+      ..color = 0xFF4F7F95;
+    for (var i = 0; i + 1 < path.length; i++) {
+      final a = path[i], c = path[i + 1];
+      final d = c - a;
+      final side = V3(-d.z, 0, d.x).unit * (width / 2);
+      b.quad(a - side, c - side, c + side, a + side, normal: V3.up);
+    }
+  });
+}
+
+/// A town wall round an oval [rx] by [rz] cubits about ([x], [z]), its gate
+/// on the east, set on the ground as it lies, with houses within.
+void _walledCity(
+  MeshBuilder b,
+  SiteLand land,
+  double x,
+  double z,
+  double rx,
+  double rz, {
+  required int seed,
+}) {
+  const n = 64, high = 14.0, thick = 4.0;
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFC9B48E;
+  V3 ring(int i, double out) {
+    final a = i / n * math.pi * 2;
+    return V3(x + math.cos(a) * (rx + out), 0, z + math.sin(a) * (rz + out));
+  }
+
+  for (var i = 0; i < n; i++) {
+    // The gate: a gap on the east.
+    if (i == 0 || i == n - 1) continue;
+    final o0 = ring(i, 0), o1 = ring(i + 1, 0);
+    final i0 = ring(i, -thick), i1 = ring(i + 1, -thick);
+    double ground(V3 p) => land.surface(p.x, p.z);
+    final lo = [o0, o1, i0, i1].map(ground).reduce(math.min) - 2;
+    final top = [o0, o1, i0, i1].map(ground).reduce(math.max) + high;
+    V3 at(V3 p, double y) => V3(p.x, y, p.z);
+    b
+      ..quad(at(o0, lo), at(o1, lo), at(o1, top), at(o0, top))
+      ..quad(at(i1, lo), at(i0, lo), at(i0, top), at(i1, top))
+      ..quad(at(o0, top), at(o1, top), at(i1, top), at(i0, top), normal: V3.up);
+  }
+  _town(
+    b,
+    land,
+    x,
+    z,
+    math.min(rx, rz) - 10,
+    houses: 70,
+    seed: seed,
+    squash: rz / rx,
+  );
+}
+
+/// Rahab's house on the east wall, the scarlet line from its window.
+void _rahabHouse(
+  MeshBuilder b,
+  SiteLand land,
+  double cx,
+  double cz,
+  double rx,
+  double rz,
+) {
+  final (wx, z) = _rahabAt(cx, cz, rx, rz);
+  final y = land.surface(wx, z);
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFB8A27E;
+  b.box(V3(wx - 4, y + 12, z - 5), V3(wx + 3, y + 20, z + 5), cell: 4);
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF2A2420;
+  b.quad(
+    V3(wx + 3.05, y + 15.5, z - 1),
+    V3(wx + 3.05, y + 15.5, z + 1),
+    V3(wx + 3.05, y + 17.5, z + 1),
+    V3(wx + 3.05, y + 17.5, z - 1),
+  );
+  b.color = 0xFFC0182A;
+  b.cylinder(
+    V3(wx + 3.3, y + 15.6, z),
+    V3(wx + 3.6, land.surface(wx + 4, z) + .5, z),
+    .12,
+    segments: 4,
+  );
+}
+
+/// A grove of acacias, flat-crowned, about ([x], [z]).
+void _acacias(
+  MeshBuilder b,
+  SiteLand land,
+  double x,
+  double z,
+  double radius,
+  int count, {
+  required int seed,
+}) {
+  final rnd = math.Random(seed);
+  for (var k = 0; k < count; k++) {
+    final a = rnd.nextDouble() * math.pi * 2;
+    final d = math.sqrt(rnd.nextDouble()) * radius;
+    final tx = x + math.cos(a) * d, tz = z + math.sin(a) * d;
+    final y = land.surface(tx, tz);
+    final h = 7 + rnd.nextDouble() * 5;
+    b
+      ..tex = Tex.wood
+      ..color = 0xFF6E5236;
+    b.cylinder(
+      V3(tx, y - .5, tz),
+      V3(tx + .6, y + h, tz),
+      .5,
+      r2: .3,
+      segments: 5,
+    );
+    b
+      ..tex = Tex.solid
+      ..color = SiteLand.mix(0xFF6F7D4A, 0xFF8A9460, rnd.nextDouble());
+    b.sphere(
+      V3(tx + .6, y + h + .6, tz),
+      5 + rnd.nextDouble() * 2,
+      segments: 7,
+      squash: .3,
+    );
+  }
+}
+
+/// Where the great pool lies: on the north of the mound of el-Jib.
+(double, double) _poolAt(SiteLand land) {
+  final (gx, gz, _) = land.place('gibeon');
+  return (gx + 40, gz - 150);
+}
+
+/// The pool cut down into the rock, 11.3 m across, its stair winding down
+/// round the wall; drawn as its rim and the dark shaft within.
+void _pool(MeshBuilder b, SiteLand land, double x, double z) {
+  const r = 10.8;
+  final y = land.surface(x, z);
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFC8BDA6;
+  b.cylinder(
+    V3(x, y - 1, z),
+    V3(x, y + .8, z),
+    r + 1.2,
+    segments: 24,
+    caps: false,
+  );
+  b.scoped(() {
+    b
+      ..sunk = true
+      ..tex = Tex.solid
+      ..color = 0xFF2C2A28;
+    final rim = [
+      for (var k = 0; k <= 24; k++)
+        V3(
+          x + math.cos(k / 24 * math.pi * 2) * r,
+          y + .3,
+          z + math.sin(k / 24 * math.pi * 2) * r,
+        ),
+    ];
+    for (var k = 0; k < 24; k++) {
+      b.tri(V3(x, y + .3, z), rim[k + 1], rim[k], normal: V3.up);
+    }
+    // The stair, cut round the wall, its treads catching the light as they
+    // wind down out of sight.
+    b.color = 0xFF8E8676;
+    for (var k = 0; k < 18; k++) {
+      final a0 = k / 24 * math.pi * 2, a1 = (k + .8) / 24 * math.pi * 2;
+      final shade = 1 - k / 22;
+      b.color = SiteLand.mix(0xFF2C2A28, 0xFFB2A894, shade);
+      V3 at(double a, double rr) =>
+          V3(x + math.cos(a) * rr, y + .35, z + math.sin(a) * rr);
+      b.quad(
+        at(a0, r),
+        at(a1, r),
+        at(a1, r - 1.6),
+        at(a0, r - 1.6),
+        normal: V3.up,
+      );
+    }
+  });
+}
+
+/// Rows of vines from ([x], [z]) over [w] by [d] cubits, each set on the
+/// ground as it lies.
+void _vineyard(
+  MeshBuilder b,
+  SiteLand land,
+  double x,
+  double z,
+  double w,
+  double d, {
+  required int seed,
+}) {
+  final rnd = math.Random(seed);
+  b.tex = Tex.solid;
+  for (var rz = z; rz < z + d; rz += 7) {
+    for (var rx = x; rx < x + w; rx += 4.5) {
+      final px = rx + rnd.nextDouble(), pz = rz + rnd.nextDouble() * .6;
+      final y = land.surface(px, pz);
+      b.color = SiteLand.mix(0xFF5E7A3A, 0xFF7E9450, rnd.nextDouble());
+      b.sphere(V3(px, y + 1.1, pz), 1.3, segments: 5, squash: .8);
+    }
+  }
+}
+
+/// The thicket of the Jordan's banks (Jeremiah 12:5; 49:19): trees along
+/// both sides of [path].
+void _thicket(
+  MeshBuilder b,
+  SiteLand land,
+  List<V3> path, {
+  required int seed,
+}) {
+  final rnd = math.Random(seed);
+  b.tex = Tex.solid;
+  for (var i = 0; i + 1 < path.length; i++) {
+    final a = path[i], c = path[i + 1];
+    final d = c - a;
+    final side = V3(-d.z, 0, d.x).unit;
+    for (var k = 0; k < 3; k++) {
+      final t = rnd.nextDouble();
+      final off = (20 + rnd.nextDouble() * 60) * (rnd.nextBool() ? 1 : -1);
+      final p = a + d * t + side * off;
+      final y = land.surface(p.x, p.z);
+      final r = 4 + rnd.nextDouble() * 4;
+      b.color = SiteLand.mix(0xFF4E6B34, 0xFF6F8A47, rnd.nextDouble());
+      b.sphere(V3(p.x, y + r * .7, p.z), r, segments: 5, squash: .8);
+    }
+  }
+}
+
+/// Where Rahab's house stands on the wall round ([x], [z]): on the east, a
+/// little north of the gate.
+(double, double) _rahabAt(double x, double z, double rx, double rz) {
+  const a = -.3;
+  return (x + math.cos(a) * (rx - 2), z + math.sin(a) * (rz - 2));
 }
