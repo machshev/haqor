@@ -37,7 +37,7 @@ const _hornsStation = 'Four horns, and a little horn';
 /// stamps upon it (Daniel 8:5–7); then all is as it was, and it comes
 /// again.
 const _period = 11.0;
-const _arrive = (from: .4, len: 2.6), _charge = (from: 3.0, len: .6);
+const _arrive = (from: .2, len: 2.2), _charge = (from: 3.0, len: .6);
 const _struck = 3.6;
 
 double _ease(double t, double from, double len) {
@@ -50,9 +50,11 @@ bool _resting(double t) => t >= _period - 1;
 
 Pose _goatCharge(double t) {
   if (_resting(t)) return Pose.rest;
-  // From far in the west to where it is drawn, the ground swept beneath.
-  final come = _ease(t, _arrive.from, _arrive.len);
-  var x = -360 * (1 - come);
+  // From the west, just beyond the view, to where it is drawn: swift at
+  // first, as touching not the ground, and slowing to face the ram.
+  final a = ((t - _arrive.from) / _arrive.len).clamp(0.0, 1.0);
+  final come = 1 - (1 - a) * (1 - a);
+  var x = -150 * (1 - come);
   // On at the ram, to strike it head to head.
   final run = ((t - _charge.from) / _charge.len).clamp(0.0, 1.0);
   x += 44 * run * run;
@@ -140,6 +142,11 @@ class DanielUlaiModel extends WalkModel {
     ], summary: 'By the river Ulai, at Shushan the palace'),
   ];
 
+  /// The goat grown great, not yet there until the ram is cast down: seen
+  /// only at its own station.
+  @override
+  Set<String> get eventParts => const {'fourHorns', 'goatHorn'};
+
   @override
   late final List<WalkStation> stations = [
     WalkStation(
@@ -158,8 +165,9 @@ class DanielUlaiModel extends WalkModel {
     WalkStation(
       title: _goatStation,
       parts: const ['goat', 'ram'],
-      eye: const V3(122, 13, -84),
-      target: const V3(162, 6, -30),
+      // From the south, the way it comes from the west across the view.
+      eye: const V3(130, 18, -140),
+      target: const V3(135, 6, -30),
       intro:
           '"Behold, an he goat came from the west on the face of the whole '
           'earth, and touched not the ground: and the goat had a notable '
