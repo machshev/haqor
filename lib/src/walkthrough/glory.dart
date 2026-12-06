@@ -416,28 +416,50 @@ void _wheel(
   });
 }
 
+/// Where the throne's foot stands on the firmament: x from, x to, z each
+/// way. The firmament is left open beneath it, so nothing lies under the
+/// foot to be drawn over it.
+const _throneFootX0 = -3.2, _throneFootX1 = 3.4, _throneFootZ = 3.4;
+
 /// The firmament over the heads of the living creatures, as the colour of
 /// the terrible crystal, stretched forth over their heads above (Ezekiel
-/// 1:22).
+/// 1:22): a slab, its edges catching the light.
 void _firmament(MeshBuilder b) {
   b.scoped(() {
-    b
-      ..doubleSided = true
-      ..color = 0xFFDCEEF6;
-    const h = gloryFirmamentHalf;
-    b.box(
-      const V3(-h, gloryFirmament - .5, -h),
-      const V3(h, gloryFirmament, h),
+    const h = gloryFirmamentHalf, f = gloryFirmament, t = .5;
+    const x0 = _throneFootX0, x1 = _throneFootX1, z = _throneFootZ;
+    // The top, about the throne's foot.
+    b.color = 0xFFDCEEF6;
+    void top(double ax, double az, double bx, double bz) => b.panel(
+      V3(ax, f, az),
+      V3(0, 0, bz - az),
+      V3(bx - ax, 0, 0),
+      cell: 2.5,
+      normal: V3.up,
     );
-    // An edge catching the light.
+    top(-h, -h, x0, h);
+    top(x1, -h, h, h);
+    top(x0, -h, x1, -z);
+    top(x0, z, x1, h);
+    // Beneath, over the creatures' heads.
+    b
+      ..color = 0xFFB9D3DE
+      ..panel(
+        const V3(-h, f - t, -h),
+        const V3(h * 2, 0, 0),
+        const V3(0, 0, h * 2),
+        cell: 2.5,
+        normal: const V3(0, -1, 0),
+      );
+    // The edges.
     b.color = 0xFFF4FBFF;
-    for (final (a, c) in [
-      (const V3(-h, gloryFirmament, -h), const V3(h, gloryFirmament, -h)),
-      (const V3(h, gloryFirmament, -h), const V3(h, gloryFirmament, h)),
-      (const V3(h, gloryFirmament, h), const V3(-h, gloryFirmament, h)),
-      (const V3(-h, gloryFirmament, h), const V3(-h, gloryFirmament, -h)),
+    for (final (o, u, n) in [
+      (const V3(-h, f - t, -h), const V3(h * 2, 0, 0), const V3(0, 0, -1)),
+      (const V3(h, f - t, -h), const V3(0, 0, h * 2), const V3(1, 0, 0)),
+      (const V3(h, f - t, h), const V3(-h * 2, 0, 0), const V3(0, 0, 1)),
+      (const V3(-h, f - t, h), const V3(0, 0, -h * 2), const V3(-1, 0, 0)),
     ]) {
-      b.cylinder(a, c, .2, segments: 6);
+      b.panel(o, u, const V3(0, t, 0), cell: 2.5, normal: n);
     }
   });
 }
@@ -452,7 +474,11 @@ void _throne(MeshBuilder b, GloryStyle style) {
       ..emissive = fire
       ..color = fire ? 0xFFFF9A2E : 0xFF27479E;
     b
-      ..box(V3(-3.2, f, -3.4), V3(3.4, f + .4, 3.4))
+      ..box(
+        V3(_throneFootX0, f, -_throneFootZ),
+        V3(_throneFootX1, f + .4, _throneFootZ),
+        open: const {'bottom'},
+      )
       ..color = fire ? 0xFFFF8A20 : 0xFF2F55B8
       ..box(V3(-1.3, f + .4, -1.9), V3(1.7, f + 2.9, 1.9))
       ..color = fire ? 0xFFFFB648 : 0xFF3A62C8
@@ -547,7 +573,8 @@ void _bow(MeshBuilder b) {
     b
       ..emissive = true
       ..doubleSided = true;
-    const centre = V3(-2.6, gloryFirmament + 7.5, 0);
+    // Its foot clear of the firmament and the throne's foot.
+    const centre = V3(-2.6, gloryFirmament + 9, 0);
     const bands = [
       0xFFE0442E,
       0xFFF08A2A,
