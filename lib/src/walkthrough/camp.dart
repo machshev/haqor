@@ -739,3 +739,8 @@ void _sign(MeshBuilder b, V3 at, V3 facing, Tex banner, bool standard) {
     b.quad(tr, tl, bl, br, normal: -f);
   });
 }
+
+/// A tribe's sign or a camp's [standard] on its pole at [at], facing
+/// [facing]: as the camp draws them, for others to carry.
+void campSign(MeshBuilder b, V3 at, V3 facing, Tex banner, bool standard) =>
+    _sign(b, at, facing, banner, standard);

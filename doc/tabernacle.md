@@ -326,3 +326,26 @@ north of the gate, the acacias of Abel-shittim, Pisgah; Gibeon's town and
 the great pool (Pritchard's shaft, drawn as its rim, dark shaft and the
 stair's first turns); Shiloh's city and vineyards. Land sites pass
 `landHides` to `tabernacleView`, so nothing shows through a rise.
+
+## The making and the journey (at Sinai)
+
+`lib/src/walkthrough/sinai_journey.dart` adds two ways to the Sinai site.
+
+- **The making** (Exodus 35–39): the people bringing the offering from the
+  camp (moving), the heaps of gold, silver, brass, yarns, linen, goats'
+  hair, skins, acacia, oil and stones; "much more than enough" (36:5–7);
+  Bezalel and Oholiab with a loom, a smith beating gold (his hammer moves,
+  39:3) and planks; the work brought to Moses laid out (39:33–43). The whole
+  sanctuary is left out (`sanctuaryPartIds`), and the wagons (Num 7:1–3).
+- **Taking down and journeying** (Numbers 4; 10): the cloud taken up; the
+  ark covered with the veil, tachash and blue (4:5–6); the vessels covered
+  (4:7–14); Gershon's charge (curtains rolled by their two wagons) and
+  Merari's (frames, bars, pillars, sockets by their four), each step
+  leaving out what is taken down; the Kohathites carrying on their
+  shoulders (7:9; they walk out, once); and the march in Numbers 10's
+  order, the ark before them under the cloud, about thirty figures to a
+  tribe, which moves off northward once on arriving.
+
+Readings that are the model's: how things were laid out, folded and
+laden, the number of bearers, and the ark's place at the head (10:33)
+rather than with the Kohathites (10:21).

@@ -114,7 +114,7 @@ void main() {
     expect(at(exodus, 37, 1), startsWith('tabernacle:ark'));
     // Covered for the march.
     expect(at(numbers, 4, 5), startsWith('tabernacle:ark'));
-    expect(at(numbers, 4, 7), 'tabernacle:table');
+    expect(at(numbers, 4, 7), startsWith('tabernacle:table'));
     // Only where a passage starts.
     expect(at(exodus, 25, 11), isEmpty);
     // The tabernacle at Sinai draws the same parts: listed once.

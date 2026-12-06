@@ -12,6 +12,7 @@
 import 'dart:math' as math;
 
 import 'scene.dart';
+import 'sinai_journey.dart';
 import 'sinai_land_data.dart';
 import 'site_land.dart';
 import 'tabernacle_model.dart';
@@ -291,9 +292,16 @@ class SinaiTabernacleModel extends WalkModel {
       'The mishkan and the camp pitched before the mount, on the land about '
       'Jabal al-Lawz in Arabia, drawn from satellite heights.';
   @override
-  late final List<WalkPart> parts = [...tabernacleParts, ...sinaiParts];
+  late final List<WalkPart> parts = [
+    ...tabernacleParts,
+    ...sinaiParts,
+    ...sinaiJourneyParts,
+  ];
   @override
-  List<WalkStation> get stations => sinaiStations;
+  late final List<WalkStation> stations = [
+    ...sinaiStations,
+    ...sinaiJourneyStations(TabernacleLayer.presence, TabernacleLayer.camp),
+  ];
   @override
   late final List<WalkTour> tours = [
     WalkTour('At Sinai', [
@@ -302,8 +310,14 @@ class SinaiTabernacleModel extends WalkModel {
       ))
         s.title,
     ], summary: 'The mount, the range and the rock by the camp.'),
+    makingTour,
     ...tabernacleTours,
+    journeyTour,
   ];
+  @override
+  Set<String> get eventParts => sinaiJourneyIds;
+  @override
+  late final List<WalkMotion> motions = sinaiJourneyMotions();
   @override
   List<WalkModel> get sites => tabernacleModel.sites;
   @override
@@ -323,6 +337,11 @@ class SinaiTabernacleModel extends WalkModel {
 
   @override
   Mesh buildMesh() => buildTabernacleMesh(
+    partIndex: partIndex,
+    more: (b, part) => buildSinaiJourney(
+      b,
+      (id, build) => part(id, TabernacleLayer.people, build),
+    ),
     ground: (b) {
       SinaiLand.instance.build(
         b,

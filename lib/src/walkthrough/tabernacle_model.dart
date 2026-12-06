@@ -1344,6 +1344,7 @@ Mesh buildTabernacleMesh({
   void Function(MeshBuilder b)? ground,
   bool camp = true,
   Set<String> omit = const {},
+  int Function(String id)? partIndex,
   void Function(
     MeshBuilder b,
     void Function(String id, TabernacleLayer layer, void Function() build) part,
@@ -1355,7 +1356,7 @@ Mesh buildTabernacleMesh({
     if (omit.contains(id)) return;
     if (!camp && layer == TabernacleLayer.camp) return;
     b.scoped(() {
-      b.part = tabernacleModel.partIndex(id);
+      b.part = (partIndex ?? tabernacleModel.partIndex)(id);
       b.layer = layer.index;
       build();
     });
@@ -2673,3 +2674,55 @@ abstract final class HolyVessels {
     _cherubim(b);
   });
 }
+
+/// Where each piece of furniture stands in the court and the tent, its
+/// middle on the ground.
+const tabernacleFurniture = <String, V3>{
+  'ark': _arkAt,
+  'table': _tableAt,
+  'lampstand': _lampAt,
+  'incenseAltar': _incenseAt,
+  'altar': _altarAt,
+  'laver': _laverAt,
+};
+
+/// The furniture [id] (a key of [tabernacleFurniture]) built with its
+/// middle at [at] instead of its place, as the work laid out before Moses.
+void tabernacleFurnitureAt(MeshBuilder b, String id, V3 at) {
+  final place = tabernacleFurniture[id]!;
+  b.scoped(() {
+    b.origin = b.origin + at - place;
+    switch (id) {
+      case 'ark':
+        _ark(b);
+        _kapporet(b);
+        _cherubim(b);
+      case 'table':
+        _table(b);
+        _showbread(b);
+      case 'lampstand':
+        _lampstand(b);
+      case 'incenseAltar':
+        _incenseAltar(b);
+      case 'altar':
+        _altar(b);
+      case 'laver':
+        _laver(b);
+    }
+  });
+}
+
+/// One of the covered wagons with its two oxen, at [b]'s origin, its pole
+/// toward -x.
+void tabernacleWagon(MeshBuilder b) => _wagon(b);
+
+/// The ids of the mishkan, its court, furniture and priests: everything but
+/// the camp, the cloud and the fire.
+final sanctuaryPartIds = [
+  for (final p in tabernacleParts)
+    if (!campParts.any((c) => c.id == p.id) &&
+        p.id != 'wagons' &&
+        p.id != 'cloud' &&
+        p.id != 'fire')
+      p.id,
+];
