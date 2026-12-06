@@ -1413,7 +1413,7 @@ void _ground(MeshBuilder b) {
     b
       ..ground = true
       ..layer = TabernacleLayer.ground.index
-      ..tex = Tex.sand
+      ..tex = Tex.gravel
       ..color = 0xFFF2E6D0;
     // Finer near the court, where it is walked on.
     for (var i = 0; i < 5; i++) {

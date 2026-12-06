@@ -923,7 +923,7 @@ void _threshingFloor(MeshBuilder b) {
   b.scoped(() {
     b
       ..ground = true
-      ..tex = Tex.sand
+      ..tex = Tex.earth
       ..color = 0xFFE2CFA4;
     const n = 20;
     for (var i = 0; i < n; i++) {

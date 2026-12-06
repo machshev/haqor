@@ -744,7 +744,7 @@ void _upper(MeshBuilder b) {
       ..color = 0xFF3F7AAE;
     _strip(b, const [(-480.0, -312.0), (-470.0, -230.0), (-440.0, -150.0)], 2);
     b
-      ..tex = Tex.sand
+      ..tex = Tex.earth
       ..color = 0xFFD8C7A2;
     _strip(b, const [
       (-760.0, -600.0),

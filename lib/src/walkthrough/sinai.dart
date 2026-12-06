@@ -347,6 +347,7 @@ class SinaiTabernacleModel extends WalkModel {
         b,
         layer: TabernacleLayer.ground.index,
         plain: partIndex('wilderness'),
+        groundTex: Tex.gravel,
         face: SinaiLand.face(
           mount: partIndex('sinai'),
           range: partIndex('horeb'),

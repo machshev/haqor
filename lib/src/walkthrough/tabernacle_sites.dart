@@ -45,6 +45,7 @@ class TabernacleSite extends WalkModel {
     this.camp = true,
     this.omit = const {},
     this.ground = 0xFFF2E6D0,
+    this.groundTex = Tex.earth,
     this.blend = 600,
     this.ceiling = 1200,
     this.fogStart = 400,
@@ -77,6 +78,9 @@ class TabernacleSite extends WalkModel {
   /// Parts of the tabernacle not there.
   final Set<String> omit;
   final int ground;
+
+  /// What the level ground is: earth, stones, gravel.
+  final Tex groundTex;
   final double blend;
   @override
   final double ceiling;
@@ -163,6 +167,7 @@ class TabernacleSite extends WalkModel {
         face: face(this),
         flat: flat,
         ground: ground,
+        groundTex: groundTex,
       );
       final more = extras;
       if (more != null) {
@@ -224,6 +229,7 @@ final kadeshModel = TabernacleSite(
       'The mishkan and the camp in the wilderness of Zin, below the spring '
       'of Ein el-Qudeirat.',
   land: kadeshLand,
+  groundTex: Tex.gravel,
   plain: 'zin',
   ceiling: 1400,
   fogRange: 22000,
@@ -907,6 +913,7 @@ final shilohModel = TabernacleSite(
       'The tent of meeting set up at Shiloh, on the level court north of the '
       'city’s hill.',
   land: shilohLand,
+  groundTex: Tex.stony,
   plain: 'shiloh',
   camp: false,
   omit: const {'cloud', 'fire'},
@@ -1123,6 +1130,7 @@ final gibeonModel = TabernacleSite(
       'The tabernacle and the bronze altar on the great high place at Gibeon, '
       'the ark away in Jerusalem.',
   land: gibeonLand,
+  groundTex: Tex.stony,
   plain: 'highPlace',
   camp: false,
   omit: const {'cloud', 'fire', 'ark', 'kapporet', 'cherubim', 'testimony'},

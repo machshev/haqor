@@ -1322,7 +1322,7 @@ bool _byRiver(double x, double z, double within) {
 void _migrash(MeshBuilder b) {
   b
     ..ground = true
-    ..tex = Tex.sand
+    ..tex = Tex.earth
     ..color = 0xFFE6D9B8;
   const y = .03, cell = 10.0;
   for (var x = -300.0; x < 300; x += cell) {

@@ -1,4 +1,4 @@
-// The temples' cells of the texture atlas: stone, paving and rock, the
+// The temples' cells of the texture atlas: stone and paving, the
 // carved gold of Solomon's house, its windows, bronze doors, and the marble,
 // gold plates, golden vine, curtain, coffered roofs and warning inscription
 // of Herod's. Painted once, with the rest, by textures.dart.
@@ -41,11 +41,6 @@ void paintTempleCell(ui.Canvas c, Tex tex) {
       _herodian(c);
     case Tex.paving:
       _paving(c);
-    case Tex.rock:
-      c.drawRect(_full, _fill(const ui.Color(0xFFCDB894)));
-      _speckle(c, 51, const ui.Color(0x2A6B5434), 420, 4);
-      _speckle(c, 52, const ui.Color(0x22FFFFFF), 260, 3);
-      _speckle(c, 53, const ui.Color(0x18403020), 40, 14);
     case Tex.goldCarved:
       _goldCarved(c);
     case Tex.goldPlanks:

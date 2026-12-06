@@ -400,6 +400,7 @@ class DanielSeaModel extends WalkModel {
       layer: DanielLayer.ground.index,
       plain: land,
       ground: 0xFFC4BB90,
+      groundTex: Tex.sand,
       water: (m) => m < -.5,
       // Sand on the beach; the plain and the ridge are earth and scrub.
       flat: (c, steep) => carmelShore.metres(c.y) < 1.6 && steep < .05,

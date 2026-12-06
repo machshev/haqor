@@ -259,7 +259,7 @@ class EzekielVisionModel extends WalkModel {
       b
         ..ground = true
         ..layer = EzekielVisionLayer.ground.index
-        ..tex = Tex.sand
+        ..tex = Tex.silt
         ..color = 0xFFD6C595;
       for (var x = -700.0; x < 700; x += 100) {
         for (var z = -700.0; z < 700; z += 100) {

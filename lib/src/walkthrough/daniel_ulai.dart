@@ -229,7 +229,7 @@ class DanielUlaiModel extends WalkModel {
       b
         ..ground = true
         ..layer = DanielLayer.ground.index
-        ..tex = Tex.sand
+        ..tex = Tex.silt
         ..color = 0xFFE2D4AE;
       for (var x = -_plain; x < _plain; x += 100) {
         for (var z = -_plain; z < _plain; z += 100) {

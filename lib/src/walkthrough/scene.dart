@@ -100,6 +100,13 @@ enum Tex {
   // the palm trees on the gates' posts.
   carvedWood,
   palmStone,
+
+  // The ground: loam, the hill country's stony red earth, the desert's
+  // gravel, and the dried silt of the rivers' plains.
+  earth,
+  stony,
+  gravel,
+  silt,
 }
 
 const atlasCell = 256;

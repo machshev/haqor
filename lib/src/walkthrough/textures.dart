@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'camp.dart';
+import 'ground_textures.dart';
 import 'scene.dart';
 import 'temple_textures.dart';
 
@@ -322,13 +323,13 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
       canvas.drawLine(const ui.Offset(128, 0), const ui.Offset(128, 256), seam);
     case Tex.courtLinen:
       _weave(canvas, _linen, const ui.Color(0x28806A40), 5);
-    case Tex.sand:
-      canvas.drawRect(
-        const ui.Rect.fromLTWH(0, 0, 256, 256),
-        _fill(const ui.Color(0xFFD9C29A)),
-      );
-      _noise(canvas, 31, const ui.Color(0x228A6A3A), 500, 3);
-      _noise(canvas, 32, const ui.Color(0x18FFFFFF), 300, 2.5);
+    case Tex.sand ||
+        Tex.earth ||
+        Tex.stony ||
+        Tex.gravel ||
+        Tex.silt ||
+        Tex.rock:
+      paintGroundCell(canvas, tex);
     case Tex.wood:
       canvas.drawRect(
         const ui.Rect.fromLTWH(0, 0, 256, 256),
@@ -368,7 +369,6 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
     case Tex.ashlar ||
         Tex.herodian ||
         Tex.paving ||
-        Tex.rock ||
         Tex.goldCarved ||
         Tex.goldPlanks ||
         Tex.lattice ||

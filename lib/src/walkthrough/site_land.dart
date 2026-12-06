@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'ground_textures.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 
@@ -383,7 +384,7 @@ class SiteLand {
     required int plain,
     required LandFace face,
     int ground = 0xFFF2E6D0,
-    Tex groundTex = Tex.sand,
+    Tex groundTex = Tex.earth,
     bool Function(V3 c, double steep)? flat,
     bool Function(double m)? water,
   }) {
@@ -442,7 +443,9 @@ class SiteLand {
         final level =
             (flat?.call(c, steep) ?? (steep < .02 && c.y < 200)) || held > .2;
         b
-          ..color = size > 2 ? times(color, 0xFFCDB894) : color
+          ..color = size > 2
+              ? times(color, groundMean(level ? groundTex : Tex.rock))
+              : color
           // Large squares lie far off, where a texture's grains would show
           // as specks.
           ..tex = size > 2

@@ -385,15 +385,23 @@ class JerusalemSite {
         if (nrm.y < 0) nrm = -nrm;
         final c = (p + q + r) * (1 / 3);
         final land = landOf(c.x, c.z);
-        var color = 0xFFC9B68C;
-        if (land == Land.olives) color = _mix(color, 0xFF8E9362, .55);
+        var color = 0xFFD6CAB4;
+        if (land == Land.olives) color = _mix(color, 0xFF9AA070, .55);
         if (land == Land.kidron || land == Land.hinnom) {
-          color = _mix(color, 0xFFA29C6A, .4);
+          color = _mix(color, 0xFFB0AC80, .4);
         }
-        // Steep ground shows its rock.
-        color = _mix(color, 0xFFB09A76, ((.95 - nrm.y) * 4).clamp(0.0, .6));
+        // Steep ground shows its grey rock.
+        color = _mix(color, 0xFFCAC6BC, ((.95 - nrm.y) * 4).clamp(0.0, .6));
         // Level ground about the courts is paler, worn bare.
-        color = _mix(color, 0xFFE8DCC4, _held(c.x, c.z).$1 * .8);
+        final held = _held(c.x, c.z).$1;
+        color = _mix(color, 0xFFF0E8D8, held * .8);
+        // The hill country's red earth and stones on the level, bare
+        // limestone where it is steep, and trodden earth about the courts.
+        b.tex = nrm.y < .95
+            ? Tex.rock
+            : held > .5
+            ? Tex.earth
+            : Tex.stony;
         final shade = .97 + _hash(i, j, 7) * .06;
         color = _mix(
           color,
