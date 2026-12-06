@@ -99,8 +99,9 @@ const ezekielVisionParts = <WalkPart>[
         'looks from afar, a pillar of cloud turning about the chariot: '
         'Yahweh went before Israel in a pillar of cloud (Exodus 13:21), and '
         'the cloud filled the house in Ezekiel\'s own vision (10:4). It is open low '
-        'toward Ezekiel, so the chariot shows out of its midst, with fire '
-        'folding in and out of it.',
+        'toward Ezekiel, so the chariot shows out of its midst. It is first '
+        'seen by night, the fire infolding itself glowing in it as in the '
+        'pillar of fire, the brightness about it lighting the plain.',
   ),
   WalkPart(
     id: 'creatures',

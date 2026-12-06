@@ -11,7 +11,6 @@
 import 'dart:math' as math;
 
 import 'ezekiel_vision_parts.dart';
-import 'fire.dart';
 import 'glory.dart';
 import 'scene.dart';
 import 'walk_model.dart';
@@ -20,13 +19,17 @@ enum EzekielVisionLayer implements WalkLayer {
   ground('Ground'),
   river('The river and the captives'),
   cloud('The cloud and the whirlwind'),
-  chariot('The chariot');
+  chariot('The chariot'),
 
-  const EzekielVisionLayer(this.label);
+  /// The cloud by night, lit by the fire in it: shown in place of [cloud]
+  /// by night, and hidden with it.
+  fire('The fire in the cloud', menu: false);
+
+  const EzekielVisionLayer(this.label, {this.menu = true});
   @override
   final String label;
   @override
-  bool get menu => true;
+  final bool menu;
   @override
   int get bit => 1 << index;
 }
@@ -103,6 +106,7 @@ class EzekielVisionModel extends WalkModel {
       parts: ['cloud'],
       eye: V3(9, 4.5, 40),
       target: V3(0, 21, -60),
+      night: true,
       intro:
           '"And I looked, and, behold, a whirlwind came out of the north, a '
           'great cloud, and a fire infolding itself, and a brightness was '
@@ -286,20 +290,26 @@ class EzekielVisionModel extends WalkModel {
 
     // The chariot, built standing; it moves as a whole, and its wheels
     // turn as they go.
-    b.scoped(() {
-      b
-        ..layer = EzekielVisionLayer.cloud.index
-        ..part = p('cloud')
-        ..motion = EzekielVisionMotion.chariot.number;
-      _cloud(b);
-    });
-    b.scoped(() {
-      b
-        ..layer = EzekielVisionLayer.cloud.index
-        ..part = p('cloud')
-        ..motion = EzekielVisionMotion.whirl.number;
-      _whirl(b);
-    });
+    // The cloud by day and by night, each with its bands of wind.
+    for (final (layer, night) in [
+      (EzekielVisionLayer.cloud, false),
+      (EzekielVisionLayer.fire, true),
+    ]) {
+      b.scoped(() {
+        b
+          ..layer = layer.index
+          ..part = p('cloud')
+          ..motion = EzekielVisionMotion.chariot.number;
+        night ? _fire(b) : _cloud(b);
+      });
+      b.scoped(() {
+        b
+          ..layer = layer.index
+          ..part = p('cloud')
+          ..motion = EzekielVisionMotion.whirl.number;
+        _whirl(b, night: night);
+      });
+    }
     b.scoped(() {
       b
         ..layer = EzekielVisionLayer.chariot.index
@@ -337,7 +347,14 @@ class EzekielVisionModel extends WalkModel {
     int? highlightPart,
     bool night = false,
   }) => RenderOptions(
-    hiddenLayers: hidden,
+    // The cloud by day; by night, the fire in it.
+    hiddenLayers:
+        hidden |
+        (hidden & EzekielVisionLayer.cloud.bit != 0
+            ? EzekielVisionLayer.fire.bit
+            : night
+            ? EzekielVisionLayer.cloud.bit
+            : EzekielVisionLayer.fire.bit),
     highlightPart: highlightPart,
     dark: night,
     glow: night && hidden & EzekielVisionLayer.chariot.bit == 0
@@ -561,129 +578,180 @@ bool _beforeTheChariot(double angle, double y) {
   return off.abs() < open;
 }
 
-/// The great cloud: a whirlwind standing as a pillar about the chariot, as
-/// a whirlwind looks from afar and as the cloud of the glory stood over
-/// the tabernacle, wound about in arms of cloud that rise as they turn;
-/// fire folding in and out of it, and a brightness about it within
-/// (Ezekiel 1:4).
+V3 _around(double a, double d, double y) =>
+    V3(math.cos(a) * d, y, math.sin(a) * d);
+
+/// The puffs of the great cloud: where each is, how big, and how thick
+/// (an alpha). A whirlwind standing as a pillar about the chariot, as a
+/// whirlwind looks from afar and as the cloud of the glory stood over the
+/// tabernacle, wound about in arms of cloud that rise as they turn.
+final List<(V3, double, int)> _cloudPuffs = () {
+  final out = <(V3, double, int)>[];
+  final r = math.Random(13);
+  double jitter(double s) => (r.nextDouble() * 2 - 1) * s;
+  void puff(double a, double d, double y, double size, int alpha) {
+    if (_beforeTheChariot(a, y)) return;
+    out.add((_around(a, d, y), size, alpha));
+  }
+
+  // Three arms of cloud wound about the pillar, each rising as it turns.
+  for (var y = 0.5; y < _pillarTop; y += 2.4) {
+    final d = _pillarRadius(y);
+    for (var arm = 0; arm < 3; arm++) {
+      final a0 = arm * math.pi * 2 / 3 - y * .11;
+      for (var k = 0; k < 3; k++) {
+        puff(
+          a0 + k * .32 + jitter(.08),
+          d + jitter(1.2),
+          y + jitter(.6),
+          3.0 + y * .045 + r.nextDouble() * 1.2,
+          0x6C,
+        );
+      }
+    }
+  }
+  // Thinner cloud between the arms.
+  for (var k = 0; k < 70; k++) {
+    final y = r.nextDouble() * _pillarTop;
+    puff(
+      r.nextDouble() * math.pi * 2,
+      _pillarRadius(y) - 1 + jitter(1.5),
+      y,
+      3.2 + r.nextDouble() * 1.5,
+      0x48,
+    );
+  }
+  // Over the chariot the pillar is filled, cloud throughout.
+  for (var y = 21.0; y < _pillarTop - 2; y += 4.5) {
+    final d = _pillarRadius(y) * .45;
+    for (var k = 0; k < 4; k++) {
+      puff(
+        k * math.pi / 2 + y * .2,
+        d,
+        y + jitter(1),
+        _pillarRadius(y) * .5,
+        0x50,
+      );
+    }
+  }
+  // Its head spreading out, the great cloud.
+  for (var k = 0; k < 22; k++) {
+    final a = k / 22 * math.pi * 2 + jitter(.1);
+    puff(
+      a,
+      _pillarRadius(_pillarTop) * (.55 + r.nextDouble() * .45),
+      _pillarTop - 1 + jitter(2),
+      5 + r.nextDouble() * 2,
+      0x78,
+    );
+  }
+  return out;
+}();
+
+/// The great cloud by day, grey at its foot and whiter as it rises, with
+/// a brightness about it within, behind the chariot (Ezekiel 1:4).
 void _cloud(MeshBuilder b) {
   b.scoped(() {
     b.tex = Tex.solid;
-    final r = math.Random(13);
-    double jitter(double s) => (r.nextDouble() * 2 - 1) * s;
-    V3 around(double a, double d, double y) =>
-        V3(math.cos(a) * d, y, math.sin(a) * d);
-    // Grey and heavy at its foot, whiter as it rises.
-    int grey(double y, int alpha) {
-      final v = (0xDE + (y / _pillarTop).clamp(0.0, 1.0) * 0x1A).round();
-      return alpha << 24 | v << 16 | v << 8 | (v + 6).clamp(0, 255);
-    }
-
-    void puff(double a, double d, double y, double size, int alpha) {
-      if (_beforeTheChariot(a, y)) return;
+    for (final (at, size, alpha) in _cloudPuffs) {
+      final v = (0xDE + (at.y / _pillarTop).clamp(0.0, 1.0) * 0x1A).round();
       b
-        ..color = grey(y, alpha)
-        ..sphere(around(a, d, y), size, segments: 14, squash: .58);
+        ..color = alpha << 24 | v << 16 | v << 8 | (v + 6).clamp(0, 255)
+        ..sphere(at, size, segments: 14, squash: .58);
     }
-
-    // Three arms of cloud wound about the pillar, each rising as it turns.
-    for (var y = 0.5; y < _pillarTop; y += 2.4) {
-      final d = _pillarRadius(y);
-      for (var arm = 0; arm < 3; arm++) {
-        final a0 = arm * math.pi * 2 / 3 - y * .11;
-        for (var k = 0; k < 3; k++) {
-          puff(
-            a0 + k * .32 + jitter(.08),
-            d + jitter(1.2),
-            y + jitter(.6),
-            3.0 + y * .045 + r.nextDouble() * 1.2,
-            0x6C,
-          );
-        }
-      }
-    }
-    // Thinner cloud between the arms.
-    for (var k = 0; k < 70; k++) {
-      final y = r.nextDouble() * _pillarTop;
-      puff(
-        r.nextDouble() * math.pi * 2,
-        _pillarRadius(y) - 1 + jitter(1.5),
-        y,
-        3.2 + r.nextDouble() * 1.5,
-        0x48,
-      );
-    }
-    // Over the chariot the pillar is filled, cloud throughout.
-    for (var y = 21.0; y < _pillarTop - 2; y += 4.5) {
-      final d = _pillarRadius(y) * .45;
-      for (var k = 0; k < 4; k++) {
-        puff(
-          k * math.pi / 2 + y * .2,
-          d,
-          y + jitter(1),
-          _pillarRadius(y) * .5,
-          0x50,
-        );
-      }
-    }
-    // Its head spreading out, the great cloud.
-    for (var k = 0; k < 22; k++) {
-      final a = k / 22 * math.pi * 2 + jitter(.1);
-      puff(
-        a,
-        _pillarRadius(_pillarTop) * (.55 + r.nextDouble() * .45),
-        _pillarTop - 1 + jitter(2),
-        5 + r.nextDouble() * 2,
-        0x78,
-      );
-    }
-
-    // A brightness about it, within the cloud behind the chariot.
-    b.scoped(() {
-      b
-        ..emissive = true
-        ..color = 0x40FFE2A0;
-      for (var k = 0; k < 16; k++) {
-        final y = 2 + r.nextDouble() * 30;
-        final a = math.pi * (.95 + r.nextDouble() * 1.1);
-        if (_beforeTheChariot(a, y)) continue;
-        b.sphere(
-          around(a, _pillarRadius(y) - 3.5, y),
-          3 + r.nextDouble() * 1.5,
-          segments: 10,
-          squash: .7,
-        );
-      }
-    });
-
-    // Fire infolding itself: tongues in the wall of the cloud, caught up
-    // and leaning the way the whirlwind turns.
-    for (var k = 0; k < 40; k++) {
-      final y = 1 + r.nextDouble() * 40;
-      final a = r.nextDouble() * math.pi * 2;
-      if (_beforeTheChariot(a, y + 2)) continue;
-      final inward = V3(-math.cos(a), 0, -math.sin(a));
-      final turning = V3(math.sin(a), 0, -math.cos(a));
-      flameTongue(
-        b,
-        around(a, _pillarRadius(y) - 1.5, y),
-        height: 1.8 + r.nextDouble() * 1.8,
-        width: .8,
-        lean: turning * .6 + inward * .3 + const V3(0, .2, 0),
-        phase: k * 1.3,
+    final r = math.Random(17);
+    b
+      ..emissive = true
+      ..color = 0x40FFE2A0;
+    for (var k = 0; k < 16; k++) {
+      final y = 2 + r.nextDouble() * 30;
+      final a = math.pi * (.95 + r.nextDouble() * 1.1);
+      if (_beforeTheChariot(a, y)) continue;
+      b.sphere(
+        _around(a, _pillarRadius(y) - 3.5, y),
+        3 + r.nextDouble() * 1.5,
+        segments: 10,
+        squash: .7,
       );
     }
   });
 }
 
+/// The great cloud by night, as the pillar of fire: the cloud thin and lit
+/// by the fire in it, the fire infolding itself glowing along the arms of
+/// the whirlwind as they wind up, and the heart of it burning over the
+/// chariot, as the colour of amber out of the midst of the fire (Ezekiel
+/// 1:4).
+void _fire(MeshBuilder b) {
+  b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..emissive = true;
+    // The cloud, lit from within: warmer and brighter low, where the fire
+    // is, dimmer toward its head.
+    for (final (at, size, alpha) in _cloudPuffs) {
+      final up = (at.y / _pillarTop).clamp(0.0, 1.0);
+      final a = (alpha * (.42 - up * .18)).round();
+      final g = (0x8C - up * 0x34).round(), bl = (0x4C - up * 0x1C).round();
+      b
+        ..color = a << 24 | 0xFF << 16 | g << 8 | bl
+        ..sphere(at, size, segments: 14, squash: .58);
+    }
+    // The fire infolding itself: glowing along each arm as it winds up.
+    final r = math.Random(23);
+    for (var y = 1.0; y < 46; y += 1.6) {
+      final d = _pillarRadius(y) - 1.2;
+      for (var arm = 0; arm < 3; arm++) {
+        final a = arm * math.pi * 2 / 3 - y * .11 + .3 + r.nextDouble() * .2;
+        if (_beforeTheChariot(a, y + 1)) continue;
+        final hot = r.nextBool();
+        b
+          ..color = hot ? 0xA6FFD25A : 0x8CFF8A2A
+          ..sphere(
+            _around(a, d, y),
+            (hot ? 1.6 : 2.4) + r.nextDouble() * .9,
+            segments: 10,
+            squash: .55,
+          );
+      }
+    }
+    // The heart of it, over the chariot and behind it.
+    for (var y = 18.0; y < 46; y += 3.2) {
+      b
+        ..color = y < 30 ? 0xA6FFC24A : 0x80FF8A2A
+        ..sphere(
+          V3((r.nextDouble() - .5) * 3, y, (r.nextDouble() - .5) * 3),
+          4.2 + r.nextDouble() * 1.6,
+          segments: 12,
+          squash: .8,
+        );
+    }
+    for (var k = 0; k < 14; k++) {
+      final y = 1.5 + r.nextDouble() * 16;
+      final a = math.pi * (1.0 + r.nextDouble());
+      if (_beforeTheChariot(a, y)) continue;
+      b
+        ..color = 0x66FFC060
+        ..sphere(
+          _around(a, _pillarRadius(y) - 3.5, y),
+          3 + r.nextDouble() * 1.5,
+          segments: 10,
+          squash: .7,
+        );
+    }
+  });
+}
+
 /// The whirlwind's bands of wind, sweeping about the pillar and rising as
-/// they go; they turn as the whirlwind comes.
-void _whirl(MeshBuilder b) {
+/// they go, pale by day and lit by the fire by night; they turn as the
+/// whirlwind comes.
+void _whirl(MeshBuilder b, {required bool night}) {
   b.scoped(() {
     b
       ..tex = Tex.solid
       ..doubleSided = true
-      ..color = 0x7AF2F4F8;
+      ..emissive = night
+      ..color = night ? 0x40FFA860 : 0x7AF2F4F8;
     final r = math.Random(5);
     for (var w = 0; w < 7; w++) {
       final y0 = 2.0 + w * 6.5 + r.nextDouble() * 2;
