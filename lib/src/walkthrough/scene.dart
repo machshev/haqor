@@ -180,13 +180,21 @@ class Mesh {
 
   int get length => colors.length;
 
+  /// The triangles of every part but [parts], as they were: a model with
+  /// some of what it was built from taken away.
+  Mesh without(Set<int> parts) => _only([
+    for (var t = 0; t < length; t++)
+      if (!parts.contains(this.parts[t])) t,
+  ], keepFlags: true);
+
   /// Only the triangles of [parts]: one thing of a model, to be seen on its
   /// own.
-  Mesh subset(Set<int> parts) {
-    final keep = [
-      for (var t = 0; t < length; t++)
-        if (parts.contains(this.parts[t])) t,
-    ];
+  Mesh subset(Set<int> parts) => _only([
+    for (var t = 0; t < length; t++)
+      if (parts.contains(this.parts[t])) t,
+  ]);
+
+  Mesh _only(List<int> keep, {bool keepFlags = false}) {
     final n = keep.length;
     final out = Mesh._(
       Float32List(n * 9),
@@ -203,13 +211,14 @@ class Mesh {
       out.uvs.setRange(i * 6, i * 6 + 6, uvs, t * 6);
       out.normals.setRange(i * 3, i * 3 + 3, normals, t * 3);
       out.colors[i] = colors[t];
-      out.parts[i] = this.parts[t];
+      out.parts[i] = parts[t];
       out.layers[i] = layers[t];
       out.motions[i] = motions[t];
       // Seen on its own, nothing stands on it and it lies on nothing: what
       // was land or ground is sorted with the rest.
-      out.flags[i] =
-          flags[t] & ~(TriFlag.terrain | TriFlag.ground | TriFlag.overlay);
+      out.flags[i] = keepFlags
+          ? flags[t]
+          : flags[t] & ~(TriFlag.terrain | TriFlag.ground | TriFlag.overlay);
     }
     return out;
   }
@@ -799,7 +808,8 @@ class MeshBuilder {
 /// about [axis] (a unit vector) through its pivot, then by [yaw] about the
 /// vertical and [pitch] about the east–west line through it, and carried
 /// by [offset]. Triangles that would lie wholly below [sunkBelow] are not
-/// drawn, as a beast still under the sea.
+/// drawn, as a beast still under the sea. It is first drawn at [scale] times its
+/// size.
 class Pose {
   const Pose({
     this.offset = V3.zero,
@@ -808,6 +818,7 @@ class Pose {
     this.sunkBelow,
     this.axis = const V3(0, 0, 1),
     this.angle = 0,
+    this.scale = 1,
   });
 
   /// Where it was built.
@@ -820,6 +831,10 @@ class Pose {
   final double yaw, pitch;
   final V3 axis;
   final double angle;
+
+  /// How many times its built size it is drawn, about its pivot, before it
+  /// is turned: a stone grown to a mountain.
+  final double scale;
   final double? sunkBelow;
 
   bool get isRest =>
@@ -829,6 +844,7 @@ class Pose {
       yaw == 0 &&
       pitch == 0 &&
       angle == 0 &&
+      scale == 1 &&
       sunkBelow == null;
 }
 
@@ -857,7 +873,7 @@ class MovingPiece {
 
   /// Lays the piece where [p] puts it; whether that moved it.
   bool set(Pose p) {
-    if (p.isRest && _pose.isRest) return false;
+    if (identical(p, _pose) || (p.isRest && _pose.isRest)) return false;
     _pose = p;
     final cy = math.cos(p.yaw), sy = math.sin(p.yaw);
     final cp = math.cos(p.pitch), sp = math.sin(p.pitch);
@@ -882,9 +898,9 @@ class MovingPiece {
       for (var k = 0; k < 3; k++) {
         final o = i * 9 + k * 3;
         var (x, y, z) = about(
-          _pos[o] - pivot.x,
-          _pos[o + 1] - pivot.y,
-          _pos[o + 2] - pivot.z,
+          (_pos[o] - pivot.x) * p.scale,
+          (_pos[o + 1] - pivot.y) * p.scale,
+          (_pos[o + 2] - pivot.z) * p.scale,
         );
         final x1 = x * cy - z * sy, z1 = x * sy + z * cy;
         final y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;

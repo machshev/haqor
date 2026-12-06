@@ -29,48 +29,19 @@ const _micah = 19;
 /// treats them.
 const danielSiegeParts = <WalkPart>[
   WalkPart(
-    id: 'sanctuary',
-    name: 'The sanctuary',
-    hebrew: 'הַקֹּדֶשׁ',
-    transliteration: 'haqqodesh',
+    id: 'razed',
+    name: 'What was thrown down',
+    hebrew: 'הָעִיר וְהַקֹּדֶשׁ',
+    transliteration: 'haʿir vehaqqodesh',
     text:
-        '"And the people of the prince that shall come shall destroy the city '
-        'and the sanctuary" (Daniel 9:26). "And Jesus went out, and departed '
-        'from the temple: and his disciples came to him for to shew him the '
-        'buildings of the temple" (Matthew 24:1).',
+        '"The people of the prince that shall come shall destroy the city '
+        'and the sanctuary" (Daniel 9:26).',
     meaning:
-        'The holy house of Herod\'s rebuilding, with its courts, its gates '
-        'and the altar: the house the Lord left desolate (Matthew 23:38), '
-        'burned by the Romans under Titus in AD 70.',
-    passages: [
-      ScripturePassage(_dan, 9, 26),
-      ScripturePassage(_mat, 24, 1),
-      ScripturePassage(_mat, 23, 38),
-    ],
-    sources: ['Josephus, War 5.5'],
-    notStated:
-        'The house and its courts are drawn as the temple of Herod draws '
-        'them; see that model for the measures and what they leave open.',
-  ),
-  WalkPart(
-    id: 'cloisters',
-    name: 'The cloisters and Antonia',
-    hebrew: 'הַר הַבַּיִת',
-    transliteration: 'har habbayit',
-    text:
-        '"Seest thou these great buildings? there shall not be left one '
-        'stone upon another, that shall not be thrown down" (Mark 13:2).',
-    meaning:
-        'The cloisters round the mount and the tower of Antonia at its '
-        'north-west corner. Josephus tells how the cloisters were burned, '
-        'first by the defenders and then by the Romans, and Antonia\'s '
-        'foundations dug up to make a way for the army to the temple.',
-    passages: [ScripturePassage(ScripturePassage.mark, 13, 1, 2)],
-    sources: ['Josephus, War 6.2–6.3'],
-    notStated:
-        'The cloisters are drawn as the temple of Herod draws them. Their '
-        'burning is drawn together with the house\'s, though Josephus has '
-        'it come some days before.',
+        'The holy house, its courts and cloisters, Antonia, and the houses '
+        'of the city, as the temple of Herod draws them: here not drawn, '
+        'for they were thrown down.',
+    passages: [ScripturePassage(_dan, 9, 26)],
+    sources: ['Josephus, War 7.1.1'],
   ),
   WalkPart(
     id: 'mount',
@@ -87,25 +58,6 @@ const danielSiegeParts = <WalkPart>[
         'south-west corner where they fell.',
     passages: [ScripturePassage(ScripturePassage.mark, 13, 1)],
     sources: ['Josephus, War 5.5.1'],
-  ),
-  WalkPart(
-    id: 'city',
-    name: 'The city',
-    hebrew: 'הָעִיר',
-    transliteration: 'haʿir',
-    text:
-        '"And when he was come near, he beheld the city, and wept over it … '
-        'For the days shall come upon thee, that thine enemies shall cast a '
-        'trench about thee … and shall lay thee even with the ground, and '
-        'thy children within thee" (Luke 19:41–44).',
-    meaning:
-        'Jerusalem within its walls, which the Romans took quarter by '
-        'quarter and burned, and Titus then commanded to be razed.',
-    passages: [
-      ScripturePassage(_dan, 9, 26),
-      ScripturePassage(_luke, 19, 41, 44),
-    ],
-    sources: ['Josephus, War 6.8; 7.1.1'],
   ),
   WalkPart(
     id: 'towers',
@@ -193,27 +145,6 @@ const danielSiegeParts = <WalkPart>[
         'Josephus names, some 7 km round, its forts at the bends.',
   ),
   WalkPart(
-    id: 'burning',
-    name: 'The house set on fire',
-    hebrew: 'וְקִצּוֹ בַשֶּׁטֶף',
-    transliteration: 'veqitso vashshetef',
-    text:
-        '"And the end thereof shall be with a flood" (Daniel 9:26). "But '
-        'when the king heard thereof, he was wroth: and he sent forth his '
-        'armies, and destroyed those murderers, and burned up their city" '
-        '(Matthew 22:7).',
-    meaning:
-        'Josephus: a soldier, unbidden, threw a burning brand in at a golden '
-        'window, and the holy house burned, on the tenth day of the fifth '
-        'month, the day the first house was burned by the king of Babylon. '
-        'Titus could not stay the fire.',
-    passages: [ScripturePassage(_dan, 9, 26), ScripturePassage(_mat, 22, 7)],
-    sources: ['Josephus, War 6.4.5–7'],
-    notStated:
-        'The fire is drawn on the house, the cloisters and the city at once; '
-        'the city\'s burning came later.',
-  ),
-  WalkPart(
     id: 'ensigns',
     name: 'The ensigns over against the eastern gate',
     hebrew: 'שִׁקּוּץ מְשֹׁמֵם',
@@ -276,35 +207,37 @@ const danielSiegeParts = <WalkPart>[
 
 /// The temple's own parts, as the siege gathers them.
 const _herodPart = {
-  'altar': 'sanctuary',
-  'corinthianGate': 'sanctuary',
-  'courtWomen': 'sanctuary',
-  'curtain': 'sanctuary',
-  'gates': 'sanctuary',
-  'holyOfHolies': 'sanctuary',
-  'holyPlace': 'sanctuary',
-  'house': 'sanctuary',
-  'incenseAltar': 'sanctuary',
-  'innerCourt': 'sanctuary',
-  'lampstand': 'sanctuary',
-  'porch': 'sanctuary',
-  'soreg': 'sanctuary',
-  'table': 'sanctuary',
-  'terrace': 'sanctuary',
-  'veil': 'sanctuary',
-  'vine': 'sanctuary',
-  'antonia': 'cloisters',
-  'pinnacle': 'cloisters',
-  'royalStoa': 'cloisters',
-  'solomonsPorch': 'cloisters',
+  'city': 'razed',
+  'cloisters': 'razed',
+  'altar': 'razed',
+  'corinthianGate': 'razed',
+  'courtWomen': 'razed',
+  'curtain': 'razed',
+  'gates': 'razed',
+  'holyOfHolies': 'razed',
+  'holyPlace': 'razed',
+  'house': 'razed',
+  'incenseAltar': 'razed',
+  'innerCourt': 'razed',
+  'lampstand': 'razed',
+  'porch': 'razed',
+  'soreg': 'razed',
+  'table': 'razed',
+  'terrace': 'razed',
+  'veil': 'razed',
+  'vine': 'razed',
+  'antonia': 'razed',
+  'pinnacle': 'razed',
+  'royalStoa': 'razed',
+  'solomonsPorch': 'razed',
   'courtGentiles': 'mount',
   'heiferCauseway': 'mount',
   'robinsonsArch': 'mount',
   'southGates': 'mount',
-  'bethesda': 'city',
-  'siloam': 'city',
-  'street': 'city',
-  'tunnelPool': 'city',
+  'bethesda': 'razed',
+  'siloam': 'razed',
+  'street': 'razed',
+  'tunnelPool': 'razed',
   'herodsPalace': 'towers',
   'gethsemane': 'land',
   'hinnom': 'land',
@@ -353,9 +286,8 @@ const _siegeWall = [
   (-900.0, -880.0),
 ];
 
-/// The house's middle, and where the ensigns stand: in the court before
-/// the women's court's eastern gate.
-const _houseMiddle = V3(-125, 70, -100);
+/// Where the ensigns stand: in the court before the women's court's
+/// eastern gate.
 const _ensignsAt = V3(196, 0, -100);
 
 // --- the model --------------------------------------------------------------------
@@ -363,11 +295,12 @@ const _ensignsAt = V3(196, 0, -100);
 const _first = 'The city and the sanctuary destroyed';
 const _compassed = 'Jerusalem compassed with armies';
 const _trench = 'A trench cast about thee';
-const _fire = 'The house set on fire';
-const _ensignsStation = 'The ensigns over against the eastern gate';
+const _ensignsStation = 'The abomination of desolation';
 const _ruinStation = 'Not one stone upon another';
+const _towersStation = 'The towers left standing';
 
-/// Daniel 9:26–27 done: Jerusalem in AD 70.
+/// Daniel 9:26–27 done: Jerusalem as the Romans left it in AD 70, the city
+/// and the sanctuary thrown down, the armies about it.
 class DanielSiegeModel extends WalkModel {
   DanielSiegeModel._();
 
@@ -395,12 +328,12 @@ class DanielSiegeModel extends WalkModel {
   double get ceiling => 1400;
   @override
   double floorAt(double x, double z) => herodModel.floorAt(x, z);
-
   @override
   int get defaultHidden => DanielLayer.causeway.bit;
 
+  /// What was thrown down is not drawn.
   @override
-  Set<String> get eventParts => const {'burning', 'ensigns', 'ruin'};
+  Set<String> get absentParts => const {'razed'};
 
   @override
   int partIndex(String id) => super.partIndex(_herodPart[id] ?? id);
@@ -409,14 +342,14 @@ class DanielSiegeModel extends WalkModel {
   late final List<WalkTour> tours = [
     WalkTour('The city and the sanctuary (Daniel 9:26–27)', [
       for (final s in stations) s.title,
-    ], summary: 'Jerusalem compassed with armies, burned and thrown down'),
+    ], summary: 'Jerusalem as the Romans left it, compassed with armies'),
   ];
 
   @override
-  late final List<WalkStation> stations = [
-    const WalkStation(
+  late final List<WalkStation> stations = const [
+    WalkStation(
       title: _first,
-      parts: ['city', 'sanctuary', 'land'],
+      parts: ['ruin', 'towers', 'land', 'armies'],
       eye: V3(1480, 170, -260),
       target: V3(-200, 0, 120),
       intro:
@@ -425,19 +358,20 @@ class DanielSiegeModel extends WalkModel {
           'shall destroy the city and the sanctuary; and the end thereof '
           'shall be with a flood, and unto the end of the war desolations '
           'are determined" (Daniel 9:26). Jerusalem from the mount of '
-          'Olives, in the spring of AD 70.',
+          'Olives, as the Romans left it in AD 70.',
     ),
-    const WalkStation(
+    WalkStation(
       title: _compassed,
       parts: ['armies', 'land'],
       eye: V3(2300, 900, -3900),
       target: V3(-100, -60, 200),
       intro:
           '"And when ye shall see Jerusalem compassed with armies, then know '
-          'that the desolation thereof is nigh" (Luke 21:20): the legions of '
-          'Titus at Scopus, on the mount of Olives, and before the walls.',
+          'that the desolation thereof is nigh" (Luke 21:20): the camps of '
+          'Titus\'s legions at Scopus, on the mount of Olives, and before the '
+          'walls.',
     ),
-    const WalkStation(
+    WalkStation(
       title: _trench,
       parts: ['siegeWall'],
       eye: V3(2200, 380, 3300),
@@ -448,41 +382,37 @@ class DanielSiegeModel extends WalkModel {
           'Titus raised round the city in three days, thirty-nine furlongs '
           'with thirteen forts.',
     ),
-    const WalkStation(
-      title: _fire,
-      parts: ['burning', 'sanctuary', 'cloisters'],
-      eye: V3(130, 40, 330),
-      target: V3(-110, 70, -100),
-      night: true,
-      intro:
-          'The tenth day of the fifth month, AD 70: "And the end thereof '
-          'shall be with a flood" (Daniel 9:26). The holy house burns, on '
-          'the day of the year the first house was burned by the king of '
-          'Babylon.',
-    ),
-    const WalkStation(
+    WalkStation(
       title: _ensignsStation,
-      parts: ['ensigns', 'burning'],
-      eye: V3(238, 9, -74),
-      target: V3(188, 7, -100),
-      night: true,
+      parts: ['ensigns', 'ruin'],
+      eye: V3(250, 12, -66),
+      target: V3(170, 6, -100),
       intro:
           '"When ye therefore shall see the abomination of desolation, '
           'spoken of by Daniel the prophet, stand in the holy place …" '
-          '(Matthew 24:15). The ensigns set up over against the eastern '
-          'gate, and sacrifices offered to them.',
+          '(Matthew 24:15). The Roman ensigns where they were set up, over '
+          'against the eastern gate, among the ruins.',
     ),
-    const WalkStation(
+    WalkStation(
       title: _ruinStation,
-      parts: ['ruin', 'towers', 'mount'],
+      parts: ['ruin', 'mount'],
       eye: V3(300, 230, 430),
       target: V3(-120, 0, -80),
-      night: false,
-      hiddenParts: ['sanctuary', 'cloisters', 'city'],
       intro:
           '"There shall not be left here one stone upon another, that shall '
-          'not be thrown down" (Matthew 24:2). The city and the temple laid '
-          'even with the ground, the three towers left standing.',
+          'not be thrown down" (Matthew 24:2). The house, its courts and its '
+          'cloisters in heaps; the great walls of the mount below them left.',
+    ),
+    WalkStation(
+      title: _towersStation,
+      parts: ['towers', 'ruin'],
+      eye: V3(-980, 150, -600),
+      target: V3(-1310, 20, -120),
+      intro:
+          'Titus left standing the three highest towers, Phasaelus, Hippicus '
+          'and Mariamne, and the wall on the city\'s west, to show what a '
+          'city the Romans had taken (Josephus, War 7.1.1). All else was laid '
+          'even with the ground (Luke 19:44).',
     ),
   ];
 
@@ -512,17 +442,13 @@ class DanielSiegeModel extends WalkModel {
     });
     b.scoped(() {
       b
-        ..layer = DanielLayer.burning.index
-        ..part = p('burning');
-      _burning(b);
-    });
-    b.scoped(() {
-      b
         ..layer = DanielLayer.city.index
         ..part = p('ruin');
       _ruin(b);
     });
-    return b.build();
+    // The house, the courts, the cloisters and the city's houses are
+    // thrown down: what Herod's temple builds of them is taken away.
+    return b.build().without({p('razed')});
   }
 
   @override
@@ -533,27 +459,11 @@ class DanielSiegeModel extends WalkModel {
     bool night = false,
   }) {
     var mask = hidden;
-    final inside = insideHouse(eye);
-    var backdrop = 0;
-    var hideIndoor = false;
     if (onMount(eye)) mask |= DanielLayer.below.bit;
-    if (inside) {
-      mask |=
-          DanielLayer.city.bit |
-          DanielLayer.below.bit |
-          DanielLayer.siege.bit |
-          DanielLayer.burning.bit;
-      backdrop = DanielLayer.within.bit;
-    } else {
-      hideIndoor = mask & DanielLayer.city.bit == 0;
-    }
     return RenderOptions(
       hiddenLayers: mask,
       highlightPart: highlightPart,
       dark: night,
-      hideIndoor: hideIndoor,
-      backdropLayers: backdrop,
-      glow: night && mask & DanielLayer.burning.bit == 0 ? _houseMiddle : null,
       fogStart: 300,
       fogRange: 5000,
       groundHides: onMount(eye) && mask & DanielLayer.ground.bit == 0,
@@ -564,9 +474,12 @@ class DanielSiegeModel extends WalkModel {
   @override
   String get about =>
       'Daniel 9:26–27 fulfilled: "the people of the prince that shall come '
-      'shall destroy the city and the sanctuary". The city and the temple '
-      'are those of the temple of Herod, on the same land; the siege is '
-      'drawn from Josephus, who was there, and is a firm witness for it.\n\n'
+      'shall destroy the city and the sanctuary". Jerusalem is drawn as the '
+      'Romans left it in AD 70, on the land of the temple of Herod: the '
+      'house, its courts and cloisters, and the city\'s houses in heaps; '
+      'the walls of the mount and the three towers left; the legions\' '
+      'camps about it and the wall of the siege. The siege is drawn from '
+      'Josephus, who was there.\n\n'
       'The readings taken:\n'
       '• The prince that should come is Titus, and his people the Roman '
       'legions; the end came "with a flood" of armies (Daniel 11:22).\n'
@@ -575,13 +488,11 @@ class DanielSiegeModel extends WalkModel {
       'shall see Jerusalem compassed with armies" (Luke 21:20).\n'
       '• The seventy sevens had ended with Messiah cut off; the desolation '
       'came after them, in AD 70.\n\n'
-      'What is drawn: the camps at Scopus, on the mount of Olives and '
+      'From Josephus: the camps at Scopus, on the mount of Olives and '
       'before the wall (War 5.2.3; 5.3.5); the wall of the siege, '
-      'thirty-nine furlongs with thirteen forts (5.12.2); the house set on '
-      'fire on the tenth of the fifth month (6.4.5–7); the ensigns set '
-      'over against the eastern gate (6.6.1); and the city and temple '
-      'thrown down, the three towers left (7.1.1). Events some days apart '
-      'are drawn together at each station; each part says which.\n\n'
+      'thirty-nine furlongs with thirteen forts (5.12.2); the ensigns set '
+      'over against the eastern gate (6.6.1); the city and temple thrown '
+      'down, the three towers left (7.1.1).\n\n'
       'Tap a part to see its verses, its sources and what they leave open.';
 }
 
@@ -754,89 +665,6 @@ void _ensigns(MeshBuilder b) {
     width: 1.4,
     phase: .7,
   );
-}
-
-/// The burning: the holy house aflame, the cloisters along the north and
-/// west, fires in the city, and smoke going up over all.
-void _burning(MeshBuilder b) {
-  final r = math.Random(70);
-  // The house: its roof, its porch and its sides.
-  const front = -75.0, back = -175.0, roof = 123.0;
-  for (var k = 0; k < 18; k++) {
-    final x = back + r.nextDouble() * (front - back);
-    final z = -100 + (r.nextDouble() - .5) * 64;
-    flameTongue(
-      b,
-      V3(x, roof - 2, z),
-      height: 14 + r.nextDouble() * 18,
-      width: 5 + r.nextDouble() * 4,
-      lean: const V3(.3, 0, .1),
-      phase: k * 1.3,
-    );
-  }
-  for (var k = 0; k < 8; k++) {
-    flameTongue(
-      b,
-      V3(front + 4, 30 + r.nextDouble() * 70, -100 + (k - 3.5) * 11),
-      height: 12 + r.nextDouble() * 10,
-      width: 4,
-      lean: const V3(.4, 0, 0),
-      phase: k * .9,
-    );
-  }
-  // The cloisters, north and west.
-  for (var x = -270.0; x < 270; x += 26) {
-    flameTongue(
-      b,
-      V3(x + r.nextDouble() * 8, 26, -436),
-      height: 8 + r.nextDouble() * 8,
-      width: 4,
-      phase: x,
-    );
-  }
-  for (var z = -420.0; z < 440; z += 30) {
-    flameTongue(
-      b,
-      V3(-276, 26, z + r.nextDouble() * 8),
-      height: 8 + r.nextDouble() * 8,
-      width: 4,
-      phase: z,
-    );
-  }
-  // The city: here and there a house aflame.
-  final houses = herodCityHouses;
-  for (var k = 0; k < houses.length; k += 7) {
-    final h = houses[k];
-    flameTongue(
-      b,
-      V3(h.foot.x, h.foot.y + h.height, h.foot.z),
-      height: 6 + r.nextDouble() * 6,
-      width: 3,
-      phase: k * .37,
-    );
-  }
-  // Smoke going up over the house, and drifting east.
-  b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..maxSegments = 8;
-    for (var k = 0; k < 46; k++) {
-      final t = k / 46;
-      final at = V3(
-        -125 + t * 260 + (r.nextDouble() - .5) * 40,
-        roof + 20 + t * 420,
-        -100 + (r.nextDouble() - .5) * 50,
-      );
-      b
-        ..color = k.isEven ? 0xFF4C4843 : 0xFF625D57
-        ..sphere(
-          at,
-          18 + t * 46 + r.nextDouble() * 10,
-          segments: 8,
-          squash: .7,
-        );
-    }
-  });
 }
 
 /// The ruin: heaps of stone where the house and the courts stood, the

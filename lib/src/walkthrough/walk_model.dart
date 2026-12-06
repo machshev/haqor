@@ -138,16 +138,21 @@ class WalkTour {
 /// It moves at the stations named in [plays] (title to a delay in
 /// seconds) from the moment the eye arrives, once, or over again every
 /// [period] seconds while the eye stays; anywhere else it rests where it
-/// was built, which is where [pose] must bring it in the end.
+/// was built, which is where [pose] must bring it in the end. A motion
+/// that [holds] instead stays where [pose] leaves it while the eye stays,
+/// as an image broken and gone, and rests only when the eye leaves; its
+/// last pose must be one object, so it is not laid again every frame.
 class WalkMotion {
   const WalkMotion({
     required this.plays,
     required this.pivot,
     required this.pose,
     this.period,
+    this.holds = false,
   });
 
   final Map<String, double> plays;
+  final bool holds;
   final V3 pivot;
 
   /// Where it is [t] seconds after it starts; [Pose.rest] once done.
@@ -170,6 +175,7 @@ class WalkMotion {
     final delay = plays[station];
     if (delay == null) return false;
     if (period != null || t < delay) return true;
+    if (holds) return !identical(pose(t - delay), pose(t - delay + 60));
     return !pose(t - delay).isRest;
   }
 }

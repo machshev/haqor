@@ -199,6 +199,11 @@ const danielParts = <WalkPart>[
       ScripturePassage(_rev, 11, 15),
       ScripturePassage(ScripturePassage.isaiah, 41, 15, 16),
     ],
+    notStated:
+        'How the image fell is not said. It is drawn struck on its feet, '
+        'its legs giving way and its upper part, heavy with gold and silver, '
+        'toppling and breaking to a mound of dust, which the wind then '
+        'carries off.',
   ),
   WalkPart(
     id: 'mountain',
@@ -222,8 +227,9 @@ const danielParts = <WalkPart>[
       ScripturePassage(ScripturePassage.psalms, 72, 8),
     ],
     notStated:
-        'It fills the whole earth; it is drawn as a mountain rising where '
-        'the image stood, as far as can be seen from about it.',
+        'It fills the whole earth; it is drawn growing from the stone where '
+        'it lay at the image\'s feet into a mountain rising where the image '
+        'stood, as far as can be seen from about it.',
   ),
 
   // --- Daniel 7: the four beasts and the judgment ---------------------------
@@ -915,8 +921,8 @@ List<WalkPart> _only(Set<String> ids) => [
     if (ids.contains(p.id)) p,
 ];
 
-/// What is seen in Babylon: the image of Daniel 2 and the road of Daniel 9.
-final danielBabylonParts = _only({
+/// What is seen in Daniel 2: the image, the stone and the mountain.
+final danielImageParts = _only({
   'head',
   'silver',
   'brass',
@@ -925,6 +931,10 @@ final danielBabylonParts = _only({
   'stone',
   'chaff',
   'mountain',
+});
+
+/// What is seen in Daniel 9: the road of years.
+final danielWeeksParts = _only({
   'decree',
   'sevenSevens',
   'sixtyTwo',

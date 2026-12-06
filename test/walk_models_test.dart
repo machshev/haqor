@@ -633,7 +633,10 @@ void main() {
         for (final title in mo.plays.keys) {
           expect(titles, contains(title), reason: '${m.id} motion ${i + 1}');
         }
-        if (mo.period == null) {
+        if (mo.holds) {
+          // Stays where it ends, one pose, while the eye stays.
+          expect(identical(mo.pose(60), mo.pose(120)), isTrue);
+        } else if (mo.period == null) {
           expect(mo.pose(60).isRest, isTrue, reason: '${m.id} ${i + 1}');
         } else {
           // Rests before it begins again.
@@ -659,8 +662,8 @@ void main() {
     });
 
     test('each vision is seen in its own place', () {
-      expect(danielModel.sites, hasLength(4));
-      expect(danielModel.sites.map((s) => s.id).toSet(), hasLength(4));
+      expect(danielModel.sites, hasLength(5));
+      expect(danielModel.sites.map((s) => s.id).toSet(), hasLength(5));
       expect(walkModels.where((m) => m.id.startsWith('daniel')), [danielModel]);
     });
 
@@ -742,14 +745,35 @@ void main() {
       expect(shown, 0);
     });
 
-    test('Jerusalem thrown down: the house gone, the towers left', () {
+    test('Jerusalem as Rome left it: the house gone, the towers left', () {
       final m = danielSiegeModel;
-      final ruin = m.stations.last;
-      expect(ruin.hiddenParts, containsAll(['sanctuary', 'city']));
-      expect(ruin.hiddenParts, isNot(contains('towers')));
-      expect(ruin.parts, contains('towers'));
+      final razed = m.partIndex('razed');
+      expect(m.absentParts, contains('razed'));
+      expect(m.mesh.parts, isNot(contains(razed)));
+      // The house and the city's houses are among what was thrown down.
+      expect(m.partIndex('house'), razed);
+      expect(m.partIndex('city'), razed);
+      expect(m.mesh.parts, contains(m.partIndex('towers')));
       // Every part of the temple is gathered into one of the siege's.
       expect(m.mesh.parts.where((p) => p >= m.parts.length), isEmpty);
+    });
+
+    test('the image falls and is gone; the stone grows to the mountain', () {
+      final m = danielModel;
+      const broken = 'Broken to pieces together';
+      for (var i = 1; i <= 6; i++) {
+        final mo = m.motions[i];
+        if (i < 6) {
+          expect(mo.at(broken, 0).isRest, isTrue, reason: 'stands at first');
+          expect(identical(mo.at(broken, 30), Pose.gone), isTrue);
+        }
+      }
+      // The dust is a mound before the wind takes it.
+      expect(m.motions[6].at(broken, 7).isRest, isTrue);
+      final grow = m.motions[7];
+      const mountain = 'A great mountain that filled the earth';
+      expect(grow.at(mountain, 0).scale, lessThan(.01));
+      expect(grow.at(mountain, 30).isRest, isTrue);
     });
 
     test('the image is sixty cubits, standing on the ground', () {
@@ -775,7 +799,7 @@ void main() {
         (s) => danielModel.hiddenMask(s) & DanielLayer.mountain.bit == 0,
       );
       expect(shown.map((s) => s.parts), [
-        ['mountain'],
+        ['mountain', 'stone'],
       ]);
     });
   });

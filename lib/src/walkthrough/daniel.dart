@@ -1,24 +1,23 @@
 // The visions of Daniel, each seen where it belongs, as the tabernacle is
-// pitched at each of its places: in Babylon, the great image of
-// Nebuchadnezzar's dream with the stone and the mountain (Daniel 2) and the
-// seventy sevens laid out as a road of years (Daniel 9), seen by Daniel
-// there; on the shore of the great sea, the four beasts coming up on to the
-// land of Israel, and the judgment (Daniel 7, daniel_sea.dart); by the river
-// Ulai, the ram and the he-goat (Daniel 8, daniel_ulai.dart); and Jerusalem
-// in AD 70, the city and the sanctuary destroyed (Daniel 9:26,
-// daniel_siege.dart). Each part carries what it stands for as John Thomas
-// read it (daniel_parts.dart).
+// pitched at each of its places: the great image of Nebuchadnezzar's dream
+// with the stone and the mountain (Daniel 2); the four beasts coming up from
+// the great sea on to the land of Israel, and the judgment (Daniel 7,
+// daniel_sea.dart); the ram and the he-goat by the river Ulai (Daniel 8,
+// daniel_ulai.dart); the seventy sevens laid out as a road of years, shown
+// to Daniel in Babylon (Daniel 9); and Jerusalem as the Romans left it in
+// AD 70 (Daniel 9:26, daniel_siege.dart). Each part carries what it stands
+// for as John Thomas read it (daniel_parts.dart).
 //
-// World axes, in cubits: x east, y up, z south. In Babylon the image stands
-// at the middle facing east, the hill the stone was cut from to the
-// north-east, and the road of years runs west to east to the north.
+// World axes, in cubits: x east, y up, z south. The image stands at the
+// middle facing east, the hill the stone was cut from to the north-east.
+// The road of years runs west to east along z −650 on its own plain.
 
 import 'dart:math' as math;
 
+import 'cherub.dart';
 import 'daniel_parts.dart';
 import 'daniel_sea.dart';
 import 'daniel_shapes.dart';
-import 'cherub.dart';
 import 'daniel_siege.dart';
 import 'daniel_ulai.dart';
 import 'fire.dart';
@@ -48,7 +47,6 @@ enum DanielLayer implements WalkLayer {
   within('Within the house', menu: false),
   below('Below the mount', menu: false),
   siege('The Roman armies'),
-  burning('The burning'),
 
   /// The Mishnah's causeway over the Kidron, which Josephus does not give,
   /// as [HerodLayer.causeway].
@@ -63,11 +61,13 @@ enum DanielLayer implements WalkLayer {
   int get bit => 1 << index;
 }
 
-/// Every place the visions are seen; the first is the one the index lists.
+/// Every place the visions are seen, in the order of the book; the first
+/// is the one the index lists.
 final List<WalkModel> danielSites = [
   danielModel,
   danielSeaModel,
   danielUlaiModel,
+  danielWeeksModel,
   danielSiegeModel,
 ];
 
@@ -110,12 +110,28 @@ const quarryAt = V3(110, 0, -170);
 /// The stone, striking the feet.
 const stoneAt = V3(9, 3.6, 2);
 
-/// How far the plain of Babylon reaches each way.
+/// Which way the image falls when its feet are broken: back and away from
+/// the stone, to the north-west.
+const fallToward = V3(-.45, 0, -.893);
+
+/// The hips the image's upper part topples about.
+const imageHips = V3(0, 2.85 * _imageScale, 0);
+
+/// The mound of dust it is broken into, where it fell, its reach and its
+/// height.
+const moundAt = V3(-10, 0, -20);
+const moundRadius = 36.0, moundHeight = 15.0;
+
+/// How far the plain reaches each way.
 const _plain = 1300.0;
 
-// --- the model --------------------------------------------------------------------
+const _strikes = 'The stone cut out without hands';
+const _broken = 'Broken to pieces together';
+const _mountainStation = 'A great mountain that filled the earth';
 
-/// Daniel 2 and Daniel 9, in Babylon.
+// --- Daniel 2 ---------------------------------------------------------------------
+
+/// Daniel 2: the great image, the stone, and the mountain.
 class DanielModel extends WalkModel {
   DanielModel._();
 
@@ -126,17 +142,17 @@ class DanielModel extends WalkModel {
   @override
   String get indexTitle => 'The visions of Daniel';
   @override
-  String get siteName => 'In Babylon (Daniel 2 and 9)';
+  String get siteName => 'The great image (Daniel 2)';
   @override
   String get summary =>
       'The great image and the stone, the four beasts coming up on to the '
       'land, the ram and the he-goat by the Ulai, the seventy sevens as a '
-      'road of years, and Jerusalem destroyed in AD 70, with what each '
-      'stands for.';
+      'road of years, and Jerusalem as Rome left it in AD 70, with what '
+      'each stands for.';
   @override
   List<WalkModel> get sites => danielSites;
   @override
-  List<WalkPart> get parts => danielBabylonParts;
+  List<WalkPart> get parts => danielImageParts;
   @override
   List<WalkLayer> get layers => DanielLayer.values;
   @override
@@ -146,38 +162,18 @@ class DanielModel extends WalkModel {
   @override
   double get ceiling => 900;
 
-  static const _image = [
-    'The great image',
-    'The head of gold',
-    'The breast and arms of silver',
-    'The belly and thighs of brass',
-    'The legs of iron',
-    'Feet of iron and clay',
-    'The stone cut out without hands',
-    'Broken to pieces together',
-    'A great mountain that filled the earth',
-  ];
-
   @override
   late final List<WalkTour> tours = [
-    const WalkTour(
-      'The great image (Daniel 2)',
-      _image,
-      summary: 'Nebuchadnezzar\'s dream: four kingdoms and the stone',
-    ),
-    WalkTour('The seventy sevens (Daniel 9)', [
-      for (final s in stations)
-        if (!_image.contains(s.title)) s.title,
-    ], summary: 'A road of 490 years, from the commandment to Messiah'),
+    WalkTour('The great image (Daniel 2)', [
+      for (final s in stations) s.title,
+    ], summary: 'Nebuchadnezzar\'s dream: four kingdoms and the stone'),
   ];
 
   @override
-  late final List<WalkStation> stations = _stations();
-
-  List<WalkStation> _stations() {
+  late final List<WalkStation> stations = () {
     const s = _imageScale;
-    return [
-      const WalkStation(
+    return const [
+      WalkStation(
         title: 'The great image',
         parts: ['head', 'silver', 'brass', 'iron', 'feet'],
         eye: V3(92, 36, 52),
@@ -189,14 +185,14 @@ class DanielModel extends WalkModel {
             'iron and part of clay" (Daniel 2:31–33). Four kingdoms, from '
             'Babylon to the return of Christ.',
       ),
-      const WalkStation(
+      WalkStation(
         title: 'The head of gold',
         parts: ['head'],
         eye: V3(30, 56, 14),
         target: V3(0, 8.7 * s, 0),
         intro: '"Thou art this head of gold" (Daniel 2:38): Babylon.',
       ),
-      const WalkStation(
+      WalkStation(
         title: 'The breast and arms of silver',
         parts: ['silver'],
         eye: V3(42, 46, 26),
@@ -205,7 +201,7 @@ class DanielModel extends WalkModel {
             '"After thee shall arise another kingdom inferior to thee" '
             '(Daniel 2:39): Media and Persia, the two arms.',
       ),
-      const WalkStation(
+      WalkStation(
         title: 'The belly and thighs of brass',
         parts: ['brass'],
         eye: V3(44, 30, 24),
@@ -214,7 +210,7 @@ class DanielModel extends WalkModel {
             '"Another third kingdom of brass, which shall bear rule over all '
             'the earth" (Daniel 2:39): Greece.',
       ),
-      const WalkStation(
+      WalkStation(
         title: 'The legs of iron',
         parts: ['iron'],
         eye: V3(42, 14, 28),
@@ -223,7 +219,7 @@ class DanielModel extends WalkModel {
             '"The fourth kingdom shall be strong as iron" (Daniel 2:40): '
             'Rome, east and west.',
       ),
-      const WalkStation(
+      WalkStation(
         title: 'Feet of iron and clay',
         parts: ['feet'],
         eye: V3(26, 7, 20),
@@ -233,8 +229,8 @@ class DanielModel extends WalkModel {
             'the kingdom shall be partly strong, and partly broken" (Daniel '
             '2:42).',
       ),
-      const WalkStation(
-        title: 'The stone cut out without hands',
+      WalkStation(
+        title: _strikes,
         parts: ['stone', 'feet'],
         eye: V3(70, 22, 62),
         target: V3(20, 6, -30),
@@ -243,94 +239,84 @@ class DanielModel extends WalkModel {
             'his feet that were of iron and clay" (Daniel 2:34). The mountain '
             'it was cut from stands to the north.',
       ),
-      const WalkStation(
-        title: 'Broken to pieces together',
-        parts: ['chaff', 'stone'],
-        eye: V3(95, 38, 80),
-        target: V3(0, 4, 0),
-        hidden: {DanielLayer.image},
+      WalkStation(
+        title: _broken,
+        parts: ['chaff', 'stone', 'feet'],
+        eye: V3(78, 34, 64),
+        target: V3(-8, 14, -16),
         shown: {DanielLayer.chaff},
         intro:
             '"Then was the iron, the clay, the brass, the silver, and the '
             'gold, broken to pieces together, and became like the chaff of '
-            'the summer threshingfloors" (Daniel 2:35).',
+            'the summer threshingfloors; and the wind carried them away, that '
+            'no place was found for them" (Daniel 2:35). Struck on its feet, '
+            'the image falls under its own weight.',
       ),
-      const WalkStation(
-        title: 'A great mountain that filled the earth',
-        parts: ['mountain'],
+      WalkStation(
+        title: _mountainStation,
+        parts: ['mountain', 'stone'],
         eye: V3(1180, 330, 760),
         target: V3(0, 160, 0),
-        hidden: {DanielLayer.image, DanielLayer.stone, DanielLayer.weeks},
+        hidden: {DanielLayer.image},
         shown: {DanielLayer.mountain},
         intro:
-            '"The stone that smote the image became a great mountain, and '
+            '"And the stone that smote the image became a great mountain, and '
             'filled the whole earth" (Daniel 2:35): the kingdom of God, which '
             'shall stand for ever.',
       ),
-      WalkStation(
-        title: 'Seventy sevens',
-        parts: const ['decree', 'sevenSevens', 'sixtyTwo', 'lastSeven'],
-        eye: V3(roadX(16), 80, roadZ + 110),
-        target: V3(roadX(200), 0, roadZ),
-        intro:
-            '"Seventy weeks are determined upon thy people and upon thy holy '
-            'city" (Daniel 9:24): 490 years, a road of seventy stretches, '
-            'three cubits to a year. Daniel was shown it in Babylon, in the '
-            'first year of Darius the Mede (9:1–2).',
-      ),
-      WalkStation(
-        title: 'The going forth of the commandment',
-        parts: const ['decree', 'sevenSevens'],
-        eye: V3(roadX(-12), 14, roadZ + 30),
-        target: V3(roadX(30), 2, roadZ - 6),
-        intro:
-            '"From the going forth of the commandment to restore and to build '
-            'Jerusalem … seven weeks: the street shall be built again, and '
-            'the wall, even in troublous times" (Daniel 9:25).',
-      ),
-      WalkStation(
-        title: 'Unto Messiah the Prince',
-        parts: const ['messiah', 'sixtyTwo'],
-        eye: V3(roadX(messiahYear - 26), 12, roadZ + 26),
-        target: V3(roadX(messiahYear), 6, roadZ - 10),
-        intro:
-            '"Unto the Messiah the Prince shall be seven weeks, and threescore '
-            'and two weeks" (Daniel 9:25): 483 years, to John\'s proclamation '
-            'of the Messiah.',
-      ),
-      WalkStation(
-        title: 'Cut off at the end of the seventy',
-        parts: const ['cutOff', 'lastSeven'],
-        eye: V3(roadX(cutOffYear) - 15, 8, roadZ + 1),
-        target: V3(roadX(cutOffYear) + 1, 6, roadZ - 12),
-        intro:
-            '"After threescore and two weeks shall Messiah be cut off, but not '
-            'for himself … and in the midst of the week he shall cause the '
-            'sacrifice and the oblation to cease" (Daniel 9:26–27).',
-      ),
-      WalkStation(
-        title: 'The way on to AD 70',
-        parts: const ['desolation'],
-        eye: V3(roadX(desolationYear - 28), 22, roadZ + 40),
-        target: V3(roadX(desolationYear), 3, roadZ - 6),
-        intro:
-            '"The people of the prince that shall come shall destroy the city '
-            'and the sanctuary; and the end thereof shall be with a flood" '
-            '(Daniel 9:26): Rome, in AD 70. See it done in Jerusalem, AD 70, '
-            'from the ways menu.',
-      ),
     ];
-  }
+  }();
 
-  /// The stone flies from the hollow in the hill and smites the feet,
-  /// over again while the eye stays.
+  /// What moves, in the order of [motions], numbered from 1.
+  static const _chaffMotion = 7, _mountain = 8;
+  static const _metals = {
+    'head': 2,
+    'silver': 3,
+    'brass': 4,
+    'iron': 5,
+    'feet': 6,
+  };
+
+  /// The stone flies from the hollow in the hill and smites the feet; the
+  /// image falls and is broken to dust, and the wind carries the dust
+  /// away; the stone grows to the mountain.
   @override
-  List<WalkMotion> get motions => [
+  late final List<WalkMotion> motions = [
     WalkMotion(
-      plays: const {'The stone cut out without hands': 0},
+      plays: const {_strikes: 0, _broken: 0},
       pivot: stoneAt,
-      period: 6,
       pose: _stoneFlight,
+    ),
+    // The gold, the silver and the brass.
+    for (var k = 0; k < 3; k++)
+      WalkMotion(
+        plays: const {_broken: 0},
+        pivot: imageHips,
+        holds: true,
+        pose: (t) => _toppling(t, 2 - k),
+      ),
+    WalkMotion(
+      plays: const {_broken: 0},
+      pivot: const V3(0, 2.5, 0),
+      holds: true,
+      pose: _legsBuckling,
+    ),
+    WalkMotion(
+      plays: const {_broken: 0},
+      pivot: V3.zero,
+      holds: true,
+      pose: _feetShattered,
+    ),
+    WalkMotion(
+      plays: const {_broken: 0},
+      pivot: moundAt,
+      holds: true,
+      pose: _dustBlownAway,
+    ),
+    WalkMotion(
+      plays: const {_mountainStation: 0},
+      pivot: V3(stoneAt.x, 0, stoneAt.z),
+      pose: _stoneGrowing,
     ),
   ];
 
@@ -338,39 +324,12 @@ class DanielModel extends WalkModel {
   Mesh buildMesh() {
     final b = MeshBuilder();
     int p(String id) => partIndex(id);
-
-    // The plain, and the road on it.
-    b.scoped(() {
-      b
-        ..ground = true
-        ..layer = DanielLayer.ground.index
-        ..tex = Tex.silt
-        ..color = 0xFFE6D7B4;
-      for (var x = -_plain; x < _plain; x += 100) {
-        for (var z = -_plain; z < _plain; z += 100) {
-          final near = x.abs() < 300 && z.abs() < 300;
-          b.grid(
-            V3(x, 0, z),
-            const V3(0, 0, 100),
-            const V3(100, 0, 0),
-            near ? 8 : 3,
-            near ? 8 : 3,
-            normal: V3.up,
-          );
-        }
-      }
-    });
-    _road(b, p);
-
+    _plainGround(b);
     b.scoped(() {
       b.layer = DanielLayer.image.index;
       greatImage(b, {
-        'head': p('head'),
-        'silver': p('silver'),
-        'brass': p('brass'),
-        'iron': p('iron'),
-        'feet': p('feet'),
-      });
+        for (final id in _metals.keys) id: p(id),
+      }, motions: _metals);
     });
     b.scoped(() {
       b
@@ -381,15 +340,160 @@ class DanielModel extends WalkModel {
     b.scoped(() {
       b
         ..layer = DanielLayer.chaff.index
-        ..part = p('chaff');
+        ..part = p('chaff')
+        ..motion = _chaffMotion;
       _chaff(b);
     });
     b.scoped(() {
       b
         ..layer = DanielLayer.mountain.index
-        ..part = p('mountain');
+        ..part = p('mountain')
+        ..motion = _mountain;
       _greatMountain(b);
     });
+    return b.build();
+  }
+
+  @override
+  RenderOptions view(
+    V3 eye,
+    int hidden, {
+    int? highlightPart,
+    bool night = false,
+  }) => _plainView(hidden, highlightPart, night);
+
+  @override
+  String get about =>
+      'The visions of Daniel, drawn as Daniel describes them and each seen '
+      'in its own place, with what each stands for as John Thomas read '
+      'them. Here: the image of Daniel 2. From the places menu: the four '
+      'beasts coming up from the great sea on to the land of Israel (Daniel '
+      '7), the ram and the he-goat by the Ulai (Daniel 8), the seventy '
+      'sevens (Daniel 9), and Jerusalem as the Romans left it in AD 70 '
+      '(Daniel 9:26).\n\n'
+      'The readings taken:\n'
+      '• The image and the four beasts are the same four kingdoms: Babylon, '
+      'Media and Persia, Greece and Rome. The angel names the second and '
+      'third in Daniel 8:20–21.\n'
+      '• The feet and toes and the ten horns are the kingdoms of Rome\'s '
+      'lands in the latter days: the iron the west, the clay the Russian '
+      'power. The image stands whole again under Gog when the stone, '
+      'Christ at his return, strikes it; the mountain is the kingdom of God '
+      'filling the earth.\n\n'
+      'What moves: the stone flies from the hill and strikes the feet; the '
+      'feet shatter, the legs give way and the image, heavy above, topples '
+      'and is broken to a mound of dust, which the wind carries away; then '
+      'the stone grows into the mountain that fills the earth.\n\n'
+      'Where Daniel 2 is seen is not said: it is Nebuchadnezzar\'s dream. '
+      'The image is drawn sixty cubits high, as the image of gold he set up '
+      'on the plain of Dura (Daniel 3:1), on a level plain. Royal cubits of '
+      'about 52.5 cm give the scale.\n\n'
+      'After John Thomas: Elpis Israel, Exposition of Daniel and Eureka.\n\n'
+      'Tap a part to see what the text says, what it stands for, and what '
+      'the text leaves open.';
+}
+
+final danielModel = DanielModel._();
+
+// --- Daniel 9 ---------------------------------------------------------------------
+
+/// Daniel 9: the seventy sevens as a road of years, shown to Daniel in
+/// Babylon in the first year of Darius the Mede.
+class DanielWeeksModel extends WalkModel {
+  DanielWeeksModel._();
+
+  @override
+  String get id => 'daniel-weeks';
+  @override
+  String get title => 'The seventy sevens';
+  @override
+  String get indexTitle => 'The visions of Daniel: the seventy sevens';
+  @override
+  String get siteName => 'The seventy sevens (Daniel 9)';
+  @override
+  String get summary =>
+      'Seventy sevens as a road of years, from the commandment to Messiah '
+      'the Prince.';
+  @override
+  List<WalkModel> get sites => danielSites;
+  @override
+  List<WalkPart> get parts => danielWeeksParts;
+  @override
+  List<WalkLayer> get layers => DanielLayer.values;
+  @override
+  double get extent => 1250;
+  @override
+  double get ceiling => 900;
+
+  @override
+  late final List<WalkTour> tours = [
+    WalkTour('The seventy sevens (Daniel 9)', [
+      for (final s in stations) s.title,
+    ], summary: 'A road of 490 years, from the commandment to Messiah'),
+  ];
+
+  @override
+  late final List<WalkStation> stations = [
+    WalkStation(
+      title: 'Seventy sevens',
+      parts: const ['decree', 'sevenSevens', 'sixtyTwo', 'lastSeven'],
+      eye: V3(roadX(16), 80, roadZ + 110),
+      target: V3(roadX(200), 0, roadZ),
+      intro:
+          '"Seventy weeks are determined upon thy people and upon thy holy '
+          'city" (Daniel 9:24): 490 years, a road of seventy stretches, '
+          'three cubits to a year. Daniel was shown it in Babylon, in the '
+          'first year of Darius the Mede (9:1–2).',
+    ),
+    WalkStation(
+      title: 'The going forth of the commandment',
+      parts: const ['decree', 'sevenSevens'],
+      eye: V3(roadX(-12), 14, roadZ + 30),
+      target: V3(roadX(30), 2, roadZ - 6),
+      intro:
+          '"From the going forth of the commandment to restore and to build '
+          'Jerusalem … seven weeks: the street shall be built again, and '
+          'the wall, even in troublous times" (Daniel 9:25).',
+    ),
+    WalkStation(
+      title: 'Unto Messiah the Prince',
+      parts: const ['messiah', 'sixtyTwo'],
+      eye: V3(roadX(messiahYear - 26), 12, roadZ + 26),
+      target: V3(roadX(messiahYear), 6, roadZ - 10),
+      intro:
+          '"Unto the Messiah the Prince shall be seven weeks, and threescore '
+          'and two weeks" (Daniel 9:25): 483 years, to John\'s proclamation '
+          'of the Messiah.',
+    ),
+    WalkStation(
+      title: 'Cut off at the end of the seventy',
+      parts: const ['cutOff', 'lastSeven'],
+      eye: V3(roadX(cutOffYear) - 15, 8, roadZ + 1),
+      target: V3(roadX(cutOffYear) + 1, 6, roadZ - 12),
+      intro:
+          '"After threescore and two weeks shall Messiah be cut off, but not '
+          'for himself … and in the midst of the week he shall cause the '
+          'sacrifice and the oblation to cease" (Daniel 9:26–27).',
+    ),
+    WalkStation(
+      title: 'The way on to AD 70',
+      parts: const ['desolation'],
+      eye: V3(roadX(desolationYear - 28), 22, roadZ + 40),
+      target: V3(roadX(desolationYear), 3, roadZ - 6),
+      intro:
+          '"The people of the prince that shall come shall destroy the city '
+          'and the sanctuary; and the end thereof shall be with a flood" '
+          '(Daniel 9:26): Rome, in AD 70. See Jerusalem as they left it from '
+          'the places menu.',
+    ),
+  ];
+
+  @override
+  Mesh buildMesh() {
+    final b = MeshBuilder();
+    int p(String id) => partIndex(id);
+    _plainGround(b);
+    _road(b, p);
     b.scoped(() {
       b.layer = DanielLayer.weeks.index;
       _roadMarkers(b, p);
@@ -403,45 +507,58 @@ class DanielModel extends WalkModel {
     int hidden, {
     int? highlightPart,
     bool night = false,
-  }) => RenderOptions(
-    hiddenLayers: hidden,
-    highlightPart: highlightPart,
-    dark: night,
-    fogStart: 500,
-    fogRange: 4000,
-    fogMost: .45,
-  );
+  }) => _plainView(hidden, highlightPart, night);
 
   @override
   String get about =>
-      'The visions of Daniel, drawn as Daniel describes them and each seen '
-      'where it belongs, with what each stands for as John Thomas read '
-      'them. Here in Babylon: the image of Daniel 2, and the seventy sevens '
-      'of Daniel 9. From the ways and the places menus: the four beasts '
-      'coming up from the great sea on to the land of Israel (Daniel 7), the '
-      'ram and the he-goat by the Ulai (Daniel 8), and Jerusalem destroyed '
-      'in AD 70 (Daniel 9:26).\n\n'
-      'The readings taken:\n'
-      '• The image and the four beasts are the same four kingdoms: Babylon, '
-      'Media and Persia, Greece and Rome. The angel names the second and '
-      'third in Daniel 8:20–21.\n'
-      '• The feet and toes and the ten horns are the kingdoms of Rome\'s '
-      'lands in the latter days: the iron the west, the clay the Russian '
-      'power. The image stands whole again under Gog when the stone, '
-      'Christ at his return, strikes it; the mountain is the kingdom of God '
-      'filling the earth.\n'
-      '• The seventy sevens are 490 years from Artaxerxes\' commandment to '
-      'Nehemiah in his twentieth year: 483 years to John\'s proclamation of '
-      'Messiah the Prince, Christ\'s ministry the latter half of the last '
-      'seven, and the stake at its end. The city and sanctuary fell after, '
-      'in AD 70.\n\n'
-      'Sizes the text does not give are chosen to be seen: the image is '
-      'sixty cubits high, as the image of Daniel 3:1. Royal cubits of about '
-      '52.5 cm give the scale.\n\n'
-      'After John Thomas: Elpis Israel, Exposition of Daniel and Eureka.\n\n'
-      'Tap a part to see what the text says, what it stands for, and what '
-      'the text leaves open.';
+      'Daniel 9, the seventy sevens, laid out as a road of years, three '
+      'cubits to a year, with what each part stands for as John Thomas read '
+      'it.\n\n'
+      'The reading taken: the seventy sevens are 490 years from '
+      'Artaxerxes\' commandment to Nehemiah in his twentieth year: 483 years '
+      'to John\'s proclamation of Messiah the Prince, Christ\'s ministry the '
+      'latter half of the last seven, and the stake at its end. The city '
+      'and sanctuary fell after, in AD 70.\n\n'
+      'After John Thomas: Elpis Israel, Exposition of Daniel and Eureka.';
 }
+
+final danielWeeksModel = DanielWeeksModel._();
+
+/// The level plain both Babylon's places are drawn on.
+void _plainGround(MeshBuilder b) {
+  b.scoped(() {
+    b
+      ..ground = true
+      ..layer = DanielLayer.ground.index
+      ..tex = Tex.silt
+      ..color = 0xFFE6D7B4;
+    for (var x = -_plain; x < _plain; x += 100) {
+      for (var z = -_plain; z < _plain; z += 100) {
+        final near = x.abs() < 300 && z.abs() < 300;
+        b.grid(
+          V3(x, 0, z),
+          const V3(0, 0, 100),
+          const V3(100, 0, 0),
+          near ? 8 : 3,
+          near ? 8 : 3,
+          normal: V3.up,
+        );
+      }
+    }
+  });
+}
+
+RenderOptions _plainView(int hidden, int? highlightPart, bool night) =>
+    RenderOptions(
+      hiddenLayers: hidden,
+      highlightPart: highlightPart,
+      dark: night,
+      fogStart: 500,
+      fogRange: 4000,
+      fogMost: .45,
+    );
+
+// --- the motions of Daniel 2 ------------------------------------------------------
 
 /// Where the stone flew from: the hollow in the side of the hill.
 V3 get stoneFrom {
@@ -449,11 +566,14 @@ V3 get stoneFrom {
   return quarryAt + toward * 40 + const V3(0, 26, 0);
 }
 
+/// When the stone strikes the feet.
+const _struck = 2.4;
+
 /// The stone [t] seconds on: still in its hollow, then thrown in an arc,
 /// gathering speed and turning over, to strike the feet and lie there.
 Pose _stoneFlight(double t) {
-  const wait = .6, flight = 1.8;
-  if (t >= wait + flight) return Pose.rest;
+  const wait = .6, flight = _struck - wait;
+  if (t >= _struck) return Pose.rest;
   final u = ((t - wait) / flight).clamp(0.0, 1.0);
   final s = u * u;
   return Pose(
@@ -463,7 +583,88 @@ Pose _stoneFlight(double t) {
   );
 }
 
-final danielModel = DanielModel._();
+double _ease(double t, double from, double len) {
+  final x = ((t - from) / len).clamp(0.0, 1.0);
+  return x * x * (3 - 2 * x);
+}
+
+/// The line about which the image topples toward [fallToward].
+final _fallAxis = V3.up.cross(fallToward).unit;
+
+/// The feet, struck: broken and sunk into the dust.
+Pose _feetShattered(double t) {
+  const len = .8;
+  if (t >= _struck + len) return Pose.gone;
+  final u = _ease(t, _struck, len);
+  if (u == 0) return Pose.rest;
+  final shake = math.sin(t * 60) * .3 * (1 - u);
+  return Pose(offset: V3(shake, -7 * u, 0), sunkBelow: 0);
+}
+
+/// The legs of iron, their feet gone: they buckle and go down.
+Pose _legsBuckling(double t) {
+  const from = _struck + .15, len = 1.3;
+  if (t >= from + len) return Pose.gone;
+  final u = ((t - from) / len).clamp(0.0, 1.0);
+  if (u == 0) return Pose.rest;
+  return Pose(
+    axis: _fallAxis,
+    angle: .5 * u,
+    offset: V3(0, -17 * u * u, 0),
+    sunkBelow: 0,
+  );
+}
+
+/// The upper image, heavy with its gold and silver, topples about its hips
+/// as the legs give way, gathering speed, and strikes the ground; each
+/// metal is broken and goes into the dust, the gold [k] 2 flung furthest.
+Pose _toppling(double t, int k) {
+  const from = _struck + .25, fall = 1.5;
+  const hit = from + fall;
+  final end = hit + 1.6 + k * .25;
+  if (t >= end) return Pose.gone;
+  final u = ((t - from) / fall).clamp(0.0, 1.0);
+  if (u == 0) return Pose.rest;
+  final down = u * u;
+  // Broken where it struck, scattering and sinking into the dust.
+  final v = ((t - hit) / (end - hit)).clamp(0.0, 1.0);
+  final burst = math.sin(math.min(v * 3, 1) * math.pi / 2);
+  return Pose(
+    axis: _fallAxis,
+    angle: (math.pi / 2 - .08) * down,
+    offset:
+        V3(0, -(imageHips.y - 2) * down, 0) +
+        fallToward * (burst * (2 + k * 4)) +
+        V3(0, burst * (1 + k) * (1 - v) * 3 - 14 * v * v, 0),
+    sunkBelow: v > 0 ? 0 : null,
+  );
+}
+
+/// The mound of dust rises where the image fell; then the wind carries it
+/// away, and no place is found for it.
+Pose _dustBlownAway(double t) {
+  const rise = (from: _struck + 1.4, len: 2.0);
+  const blow = (from: 9.5, len: 4.0);
+  if (t >= blow.from + blow.len) return Pose.gone;
+  final u = _ease(t, rise.from, rise.len);
+  if (u == 0) return const Pose(offset: V3(0, -20, 0), sunkBelow: 0);
+  final w = ((t - blow.from) / blow.len).clamp(0.0, 1.0);
+  if (u == 1 && w == 0) return Pose.rest;
+  return Pose(
+    offset:
+        V3(0, -moundHeight * 1.6 * (1 - u), 0) +
+        V3(320 * w * w, 70 * w * w, -40 * w),
+    sunkBelow: u < 1 ? 0 : null,
+  );
+}
+
+/// The stone grows to a great mountain and fills the earth.
+Pose _stoneGrowing(double t) {
+  const from = 1.0, len = 8.0, seed = .005;
+  if (t >= from + len) return Pose.rest;
+  final u = _ease(t, from, len);
+  return Pose(scale: math.pow(seed, 1 - u).toDouble());
+}
 
 // --- Daniel 2: the image ----------------------------------------------------------
 
@@ -482,7 +683,16 @@ abstract final class _M {
 /// origin: the head of gold, breast and arms of silver, belly and thighs of
 /// brass, legs of iron, and feet and toes of iron and clay (Daniel
 /// 2:32–33). [parts] gives each metal's part.
-void greatImage(MeshBuilder b, Map<String, int> parts) {
+void greatImage(
+  MeshBuilder b,
+  Map<String, int> parts, {
+  Map<String, int> motions = const {},
+}) {
+  void metal(String id) {
+    b.part = parts[id]!;
+    b.motion = motions[id] ?? b.motion;
+  }
+
   b.scoped(() {
     b
       ..tex = Tex.solid
@@ -490,7 +700,7 @@ void greatImage(MeshBuilder b, Map<String, int> parts) {
     final s = Sc(b, _imageScale);
 
     // The feet, of iron and clay, and the ten toes, iron and clay by turns.
-    b.part = parts['feet']!;
+    metal('feet');
     for (final z in [-.55, .55]) {
       b.color = _M.iron;
       s
@@ -522,9 +732,8 @@ void greatImage(MeshBuilder b, Map<String, int> parts) {
     }
 
     // The legs, of iron, to the knee.
-    b
-      ..part = parts['iron']!
-      ..color = _M.iron;
+    metal('iron');
+    b.color = _M.iron;
     for (final z in [-.55, .55]) {
       s.upright([
         (V3(-.05, .42, z), .19, .19),
@@ -536,9 +745,8 @@ void greatImage(MeshBuilder b, Map<String, int> parts) {
     }
 
     // The thighs and the belly, of brass.
-    b
-      ..part = parts['brass']!
-      ..color = _M.brass;
+    metal('brass');
+    b.color = _M.brass;
     for (final z in [-.55, .55]) {
       s.upright([
         (V3(0, 2.8, z), .27, .27),
@@ -559,9 +767,8 @@ void greatImage(MeshBuilder b, Map<String, int> parts) {
     ]);
 
     // The breast and the arms, of silver.
-    b
-      ..part = parts['silver']!
-      ..color = _M.silver;
+    metal('silver');
+    b.color = _M.silver;
     s.upright([
       (const V3(.04, 6.0, 0), .58, .94),
       (const V3(.06, 6.7, 0), .63, 1.06),
@@ -585,9 +792,8 @@ void greatImage(MeshBuilder b, Map<String, int> parts) {
     }
 
     // The head, of fine gold: neck, face, beard and crown.
-    b
-      ..part = parts['head']!
-      ..color = _M.gold;
+    metal('head');
+    b.color = _M.gold;
     s
       ..rod(const V3(0, 7.55, 0), const V3(0, 8.2, 0), .27, seg: 12)
       ..ball(const V3(0, 8.7, 0), .52, seg: 14, squash: 1.18)
@@ -661,8 +867,9 @@ void _stone(MeshBuilder b) {
   });
 }
 
-/// The pieces of the image like chaff on a threshing floor, and some
-/// carried off on the wind.
+/// The image broken to pieces together into a mound like the chaff of the
+/// summer threshingfloors (Daniel 2:35), where it fell: dust of every metal
+/// heaped highest in the middle, and some already lifting on the wind.
 void _chaff(MeshBuilder b) {
   b.scoped(() {
     b
@@ -670,20 +877,35 @@ void _chaff(MeshBuilder b) {
       ..maxSegments = 5;
     final r = math.Random(7);
     const metals = [_M.gold, _M.silver, _M.brass, _M.iron, _M.clay];
-    for (var k = 0; k < 220; k++) {
-      final aloft = k % 4 == 0;
+    const dust = 0xFFB8A888;
+    for (var k = 0; k < 900; k++) {
+      final aloft = k % 6 == 0;
       final a = r.nextDouble() * math.pi * 2;
-      final d = math.sqrt(r.nextDouble()) * (aloft ? 60 : 34);
-      final at = aloft
-          ? V3(
-              30 + r.nextDouble() * 120,
-              6 + r.nextDouble() * 30,
-              math.sin(a) * d * .5,
-            )
-          : V3(math.cos(a) * d, .3, math.sin(a) * d);
+      final d = math.sqrt(r.nextDouble());
+      final V3 at;
+      if (aloft) {
+        at =
+            moundAt +
+            V3(
+              10 + r.nextDouble() * 50,
+              4 + r.nextDouble() * 22,
+              math.sin(a) * d * 30,
+            );
+      } else {
+        // Heaped: highest at the middle, falling away to the edge.
+        final x = math.cos(a) * d * moundRadius;
+        final z = math.sin(a) * d * moundRadius * .75;
+        final y = (1 - d * d) * moundHeight * (.55 + r.nextDouble() * .45);
+        at = moundAt + V3(x, y, z);
+      }
       b
-        ..color = metals[k % metals.length]
-        ..sphere(at, .5 + r.nextDouble() * 1.4, segments: 5, squash: .35);
+        ..color = k % 3 == 0 ? metals[k ~/ 3 % metals.length] : dust
+        ..sphere(
+          at,
+          aloft ? .5 + r.nextDouble() * 1.2 : 2.2 + r.nextDouble() * 3.4,
+          segments: 5,
+          squash: aloft ? .35 : .55,
+        );
     }
   });
 }
