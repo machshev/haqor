@@ -88,7 +88,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(
-      find.widgetWithText(CheckedPopupMenuItem<int>, 'The raising'),
+      find.widgetWithText(
+        CheckedPopupMenuItem<(WalkModel, int)>,
+        'The raising',
+      ),
     );
     await tester.pump(const Duration(milliseconds: 1600));
     expect(
@@ -96,6 +99,33 @@ void main() {
       'The raising',
     );
     expect(find.textContaining('1/9 Raising:'), findsOneWidget);
+  });
+
+  testWidgets('the ways menu lists every site’s ways, and one elsewhere '
+      'moves the tabernacle there', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('walk-ways')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    // Each way once: the shared ones under this ground only.
+    expect(find.text('The raising'), findsOneWidget);
+    expect(find.text(sinaiModel.siteName), findsOneWidget);
+    final item = find.widgetWithText(
+      CheckedPopupMenuItem<(WalkModel, int)>,
+      'Taking down and journeying',
+    );
+    await tester.ensureVisible(item);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(item);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('The mishkan at Sinai'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('walk-way-title'))).data,
+      'Taking down and journeying',
+    );
+    expect(find.text('1/8 The cloud taken up'), findsOneWidget);
   });
 
   testWidgets('opens on the court with its parts and verses', (tester) async {

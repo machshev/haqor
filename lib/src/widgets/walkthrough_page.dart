@@ -338,9 +338,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   /// The same work on other ground ([WalkModel.sites]), on that ground's
   /// first way: its own stations, where it has them.
-  void _moveTo(WalkModel site) {
+  void _moveTo(WalkModel site, [WalkTour? way]) {
     if (site == _m) return;
-    final tour = site.tours.first;
+    final tour = way ?? site.tours.first;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
@@ -361,6 +361,35 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// The first station of the way [tour].
   void _walkWay(int tour) =>
       _goTo(_m.tourStations(_m.tours[tour]).first, tour: tour);
+
+  /// Every way through the work: this ground's, then those of the other
+  /// grounds ([WalkModel.sites]) that this one has not, each once, under
+  /// the ground's name.
+  List<(WalkModel, List<int>)> get _allWays {
+    final seen = {for (final t in _m.tours) t.title};
+    return [
+      (_m, [for (var i = 0; i < _m.tours.length; i++) i]),
+      for (final site in _m.sites)
+        if (site != _m)
+          (
+            site,
+            [
+              for (final (i, t) in site.tours.indexed)
+                if (seen.add(t.title)) i,
+            ],
+          ),
+    ].where((e) => e.$2.isNotEmpty).toList();
+  }
+
+  /// Walks [tour] of [site], moving there first if it is other ground.
+  void _chooseWay((WalkModel, int) way) {
+    final (site, tour) = way;
+    if (site == _m) {
+      _walkWay(tour);
+    } else {
+      _moveTo(site, site.tours[tour]);
+    }
+  }
 
   /// Everything that moves laid back where it was built, as the mesh is
   /// shared with the model's other views.
@@ -499,23 +528,38 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           ],
         ),
         actions: [
-          if (_m.tours.length > 1)
-            PopupMenuButton<int>(
+          if (_m.tours.length > 1 || _m.sites.length > 1)
+            PopupMenuButton<(WalkModel, int)>(
               key: const Key('walk-ways'),
               tooltip: 'Ways through it',
               icon: const Icon(Icons.route_outlined),
-              onSelected: _walkWay,
+              onSelected: _chooseWay,
               itemBuilder: (_) => [
-                for (final (i, t) in _m.tours.indexed)
-                  CheckedPopupMenuItem(
-                    value: i,
-                    checked: i == _tour,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(t.title),
-                      subtitle: t.summary == null ? null : Text(t.summary!),
+                for (final (site, tours) in _allWays) ...[
+                  if (_m.sites.length > 1)
+                    PopupMenuItem(
+                      enabled: false,
+                      height: 36,
+                      child: Text(
+                        site == _m ? 'Here: ${site.siteName}' : site.siteName,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
                     ),
-                  ),
+                  for (final i in tours)
+                    CheckedPopupMenuItem(
+                      value: (site, i),
+                      checked: site == _m && i == _tour,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(site.tours[i].title),
+                        subtitle: site.tours[i].summary == null
+                            ? null
+                            : Text(site.tours[i].summary!),
+                      ),
+                    ),
+                ],
               ],
             ),
           if (_m.sites.length > 1)
