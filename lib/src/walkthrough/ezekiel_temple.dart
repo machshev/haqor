@@ -2421,12 +2421,12 @@ void _carvedWall(
 }
 
 void _temple(MeshBuilder b) {
+  // Not ground, drawn under all: raised over what lies beyond the house,
+  // it must sort with it, or that shows through it past the door.
   b
     ..tex = Tex.wood
-    ..color = 0xFFC69A6A
-    ..ground = true;
+    ..color = 0xFFC69A6A;
   b.rect(V3.up, const V3(-112, _h + .02, -10), const V3(-72, _h + .02, 10));
-  b.ground = false;
   const c = Ezk.ceiling;
   for (final s in [-1.0, 1.0]) {
     _carvedWall(
@@ -2461,12 +2461,12 @@ void _temple(MeshBuilder b) {
 }
 
 void _holiest(MeshBuilder b) {
+  // Not ground, drawn under all: raised over what lies beyond the house,
+  // it must sort with it, or that shows through it past the door.
   b
     ..tex = Tex.wood
-    ..color = 0xFFC69A6A
-    ..ground = true;
+    ..color = 0xFFC69A6A;
   b.rect(V3.up, const V3(-134, _h + .02, -10), const V3(-112, _h + .02, 10));
-  b.ground = false;
   const c = Ezk.ceiling;
   for (final s in [-1.0, 1.0]) {
     _carvedWall(b, V3(0, 0, -s), V3(-134, _h, s * 10), V3(-114, c, s * 10));
