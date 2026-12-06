@@ -587,6 +587,28 @@ void main() {
       expect(ezekielModel.floorAt(2000, 0), lessThan(0));
     });
   });
+  test('what moves has triangles, plays at real stations, and comes to '
+      'rest', () {
+    for (final m in walkModels) {
+      final titles = {for (final s in m.stations) s.title};
+      for (final (i, mo) in m.motions.indexed) {
+        final piece = MovingPiece(m.mesh, i + 1, mo.pivot);
+        expect(piece.isEmpty, isFalse, reason: '${m.id} motion ${i + 1}');
+        for (final title in mo.plays.keys) {
+          expect(titles, contains(title), reason: '${m.id} motion ${i + 1}');
+        }
+        if (mo.period == null) {
+          expect(mo.pose(60).isRest, isTrue, reason: '${m.id} ${i + 1}');
+        } else {
+          // Rests before it begins again.
+          expect(mo.pose(mo.period! - .01).isRest, isTrue);
+        }
+      }
+      for (var t = 0; t < m.mesh.length; t++) {
+        expect(m.mesh.motions[t], lessThanOrEqualTo(m.motions.length));
+      }
+    }
+  });
   group('the visions of Daniel, by the text', () {
     test('seventy sevens: 483 years to Messiah, cut off at the end', () {
       expect(endYear, 490);

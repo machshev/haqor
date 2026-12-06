@@ -40,6 +40,18 @@ enum DanielLayer implements WalkLayer {
   int get bit => 1 << index;
 }
 
+/// What moves, in the order of [DanielModel.motions].
+enum DanielMotion {
+  stone,
+  lion,
+  bear,
+  leopard,
+  fourth;
+
+  /// Its number in the mesh ([MeshBuilder.motion]).
+  int get number => index + 1;
+}
+
 // --- where things are -----------------------------------------------------------
 
 /// The image's height, as the image of Daniel 3:1.
@@ -412,6 +424,31 @@ class DanielModel extends WalkModel {
     ];
   }
 
+  /// The stone flies from the hollow in the hill and smites the feet,
+  /// over again while the eye stays; each beast comes up out of the sea
+  /// and on to the shore, at its own station and one after another over
+  /// the sea.
+  @override
+  List<WalkMotion> get motions => [
+    WalkMotion(
+      plays: const {'The stone cut out without hands': 0},
+      pivot: stoneAt,
+      period: 6,
+      pose: _stoneFlight,
+    ),
+    for (final (beast, at, delay) in [
+      ('Like a lion, with eagle\'s wings', lionAt, 0.0),
+      ('Like a bear, raised up on one side', bearAt, 1.5),
+      ('Like a leopard, with four heads', leopardAt, 3.0),
+      ('The fourth beast', fourthAt, 4.5),
+    ])
+      WalkMotion(
+        plays: {beast: 0, 'The four winds upon the great sea': delay},
+        pivot: at,
+        pose: _comingUp,
+      ),
+  ];
+
   @override
   Mesh buildMesh() {
     final b = MeshBuilder();
@@ -484,18 +521,25 @@ class DanielModel extends WalkModel {
     b.scoped(() {
       b.layer = DanielLayer.beasts.index;
       _placed(b, lionAt, 0, () {
-        b.part = p('lion');
+        b
+          ..part = p('lion')
+          ..motion = DanielMotion.lion.number;
         lion(b);
       });
       _placed(b, bearAt, 0, () {
-        b.part = p('bear');
+        b
+          ..part = p('bear')
+          ..motion = DanielMotion.bear.number;
         bear(b);
       });
       _placed(b, leopardAt, 0, () {
-        b.part = p('leopard');
+        b
+          ..part = p('leopard')
+          ..motion = DanielMotion.leopard.number;
         leopard(b);
       });
       _placed(b, fourthAt, 0, () {
+        b.motion = DanielMotion.fourth.number;
         fourthBeast(
           b,
           body: p('fourth'),
@@ -611,6 +655,44 @@ class DanielModel extends WalkModel {
       'After John Thomas: Elpis Israel, Exposition of Daniel and Eureka.\n\n'
       'Tap a part to see what the text says, what it stands for, and what '
       'the text leaves open.';
+}
+
+/// Where the stone flew from: the hollow in the side of the hill.
+V3 get stoneFrom {
+  final toward = (stoneAt - quarryAt).unit;
+  return quarryAt + toward * 40 + const V3(0, 26, 0);
+}
+
+/// The stone [t] seconds on: still in its hollow, then thrown in an arc,
+/// gathering speed and turning over, to strike the feet and lie there.
+Pose _stoneFlight(double t) {
+  const wait = .6, flight = 1.8;
+  if (t >= wait + flight) return Pose.rest;
+  final u = ((t - wait) / flight).clamp(0.0, 1.0);
+  final s = u * u;
+  return Pose(
+    offset:
+        (stoneFrom - stoneAt) * (1 - s) + V3(0, math.sin(s * math.pi) * 18, 0),
+    pitch: (1 - s) * math.pi * 5,
+  );
+}
+
+/// A beast [t] seconds on: rising out of the sea to the west of the
+/// shore, then going up on to the land to where it stands.
+Pose _comingUp(double t) {
+  const rise = 2.6, walk = 2.4, out = 150.0, edge = 80.0, depth = 50.0;
+  if (t >= rise + walk) return Pose.rest;
+  if (t < rise) {
+    final x = t / rise, u = 1 - (1 - x) * (1 - x);
+    return Pose(
+      offset: V3(-out + (out - edge) * u, -depth * (1 - u), 0),
+      sunkBelow: 0,
+    );
+  }
+  final x = (t - rise) / walk, u = x * x * (3 - 2 * x);
+  return Pose(
+    offset: V3(-edge * (1 - u), (math.sin(u * math.pi * 6)).abs() * .8, 0),
+  );
 }
 
 final danielModel = DanielModel._();
@@ -981,11 +1063,13 @@ void _stone(MeshBuilder b) {
       ..maxSegments = 10;
     b
       ..color = 0xFFB5AA98
+      ..motion = DanielMotion.stone.number
       ..origin = stoneAt
       ..sphere(V3.zero, 4.2, segments: 9, squash: .86)
       ..sphere(const V3(1.6, .8, 1), 2.8, segments: 7, squash: .8)
       ..sphere(const V3(-1.4, -.4, -1.2), 2.6, segments: 7, squash: .8);
     b
+      ..motion = 0
       ..origin = quarryAt
       ..color = 0xFF9E927E;
     loft(b, [

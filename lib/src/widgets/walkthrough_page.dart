@@ -120,6 +120,15 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   Duration? _flightStart;
   static const _flight = Duration(milliseconds: 1400);
 
+  /// What moves in the model, each laid in the mesh where it is now.
+  late final List<MovingPiece> _pieces = [
+    for (final (i, m) in _m.motions.indexed)
+      MovingPiece(_m.mesh, i + 1, m.pivot),
+  ];
+
+  /// When the eye came to rest at the station, for what moves there.
+  Duration? _arrived;
+
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
 
@@ -159,6 +168,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   @override
   void dispose() {
+    _restPieces();
     _ticker.dispose();
     _focus.dispose();
     _frame.dispose();
@@ -187,6 +197,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       if (t >= 1) {
         _from = _to = null;
         _flightStart = null;
+        _arrived = now;
       }
       moved = true;
     }
@@ -233,6 +244,18 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     } else {
       _heldFor = 0;
     }
+    if (_pieces.isNotEmpty) {
+      if (_atStation && _to == null) _arrived ??= now;
+      final arrived = _arrived;
+      final title = _m.stations[_station].title;
+      final t = arrived == null || !_atStation
+          ? null
+          : (now - arrived).inMicroseconds / 1e6;
+      for (final (i, piece) in _pieces.indexed) {
+        final pose = t == null ? Pose.rest : _m.motions[i].at(title, t);
+        if (piece.set(pose)) moved = true;
+      }
+    }
     if (moved) _redraw();
   }
 
@@ -248,6 +271,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   void _cancelFlight() {
     _atStation = false;
+    _arrived = null;
     _from = _to = null;
     _flightStart = null;
   }
@@ -274,10 +298,19 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _night = s.night ?? _chosenNight;
       _atStation = true;
       _from = _camera.copy();
+      _arrived = null;
       _to = s.camera;
       _flightStart = null;
     });
     _redraw();
+  }
+
+  /// Everything that moves laid back where it was built, as the mesh is
+  /// shared with the model's other views.
+  void _restPieces() {
+    for (final p in _pieces) {
+      p.set(Pose.rest);
+    }
   }
 
   void _showAllParts() {

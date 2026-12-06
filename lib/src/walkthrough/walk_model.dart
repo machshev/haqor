@@ -121,6 +121,49 @@ class WalkStation {
   Camera get camera => Camera.looking(eye, target);
 }
 
+/// Something in a model that moves: the triangles built with
+/// [MeshBuilder.motion] set to its number (its place in
+/// [WalkModel.motions], from 1), carried by [pose] about [pivot].
+///
+/// It moves at the stations named in [plays] (title to a delay in
+/// seconds) from the moment the eye arrives, once, or over again every
+/// [period] seconds while the eye stays; anywhere else it rests where it
+/// was built, which is where [pose] must bring it in the end.
+class WalkMotion {
+  const WalkMotion({
+    required this.plays,
+    required this.pivot,
+    required this.pose,
+    this.period,
+  });
+
+  final Map<String, double> plays;
+  final V3 pivot;
+
+  /// Where it is [t] seconds after it starts; [Pose.rest] once done.
+  final Pose Function(double t) pose;
+  final double? period;
+
+  /// Where it is [t] seconds after the eye arrived at [station].
+  Pose at(String station, double t) {
+    final delay = plays[station];
+    if (delay == null) return Pose.rest;
+    var s = t - delay;
+    if (s < 0) return pose(0);
+    final p = period;
+    if (p != null) s %= p;
+    return pose(s);
+  }
+
+  /// Whether it is still to move after [t] seconds at [station].
+  bool movingAt(String station, double t) {
+    final delay = plays[station];
+    if (delay == null) return false;
+    if (period != null || t < delay) return true;
+    return !pose(t - delay).isRest;
+  }
+}
+
 /// A model to walk through.
 abstract class WalkModel {
   /// A short key, stable across releases.
@@ -161,6 +204,9 @@ abstract class WalkModel {
   /// Builds the mesh; [mesh] keeps it.
   Mesh buildMesh();
   late final Mesh mesh = buildMesh();
+
+  /// What moves, numbered from 1 in the mesh ([MeshBuilder.motion]).
+  List<WalkMotion> get motions => const [];
 
   /// What to draw from [eye], given the layers the reader has [hidden].
   RenderOptions view(

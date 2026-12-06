@@ -147,6 +147,7 @@ class Mesh {
     this.parts,
     this.layers,
     this.flags,
+    this.motions,
   );
 
   /// Nine per triangle.
@@ -166,6 +167,10 @@ class Mesh {
   final Uint8List layers;
   final Uint8List flags;
 
+  /// The motion each triangle moves with ([MeshBuilder.motion]), or 0 for
+  /// none.
+  final Uint8List motions;
+
   int get length => colors.length;
 
   /// Only the triangles of [parts]: one thing of a model, to be seen on its
@@ -184,6 +189,7 @@ class Mesh {
       Int16List(n),
       Uint8List(n),
       Uint8List(n),
+      Uint8List(n),
     );
     for (final (i, t) in keep.indexed) {
       out.positions.setRange(i * 9, i * 9 + 9, positions, t * 9);
@@ -192,6 +198,7 @@ class Mesh {
       out.colors[i] = colors[t];
       out.parts[i] = this.parts[t];
       out.layers[i] = layers[t];
+      out.motions[i] = motions[t];
       // Seen on its own, nothing stands on it and it lies on nothing: what
       // was land or ground is sorted with the rest.
       out.flags[i] =
@@ -260,6 +267,7 @@ class Mesh {
       Int16List(n),
       Uint8List(n),
       Uint8List(n),
+      Uint8List(n),
     );
     for (final (i, t) in from.indexed) {
       out.normals.setRange(i * 3, i * 3 + 3, normals, t * 3);
@@ -267,6 +275,7 @@ class Mesh {
       out.parts[i] = parts[t];
       out.layers[i] = layers[t];
       out.flags[i] = flags[t];
+      out.motions[i] = motions[t];
     }
     return out;
   }
@@ -300,8 +309,13 @@ class MeshBuilder {
   final _part = <int>[];
   final _layer = <int>[];
   final _flags = <int>[];
+  final _motion = <int>[];
 
   int part = -1;
+
+  /// The motion the triangles added now move with, 1 and up, as the
+  /// model numbers its motions; 0 for none.
+  int motion = 0;
   int layer = 0;
   int color = 0xFFFFFFFF;
   Tex tex = Tex.solid;
@@ -348,6 +362,7 @@ class MeshBuilder {
       overlay,
       yaw,
       sunk,
+      motion,
     );
     build();
     part = saved.$1;
@@ -365,6 +380,7 @@ class MeshBuilder {
     overlay = saved.$13;
     yaw = saved.$14;
     sunk = saved.$15;
+    motion = saved.$16;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -425,6 +441,7 @@ class MeshBuilder {
     _color.add(color);
     _part.add(part);
     _layer.add(layer);
+    _motion.add(motion);
     _flags.add(
       (doubleSided ? TriFlag.doubleSided : 0) |
           (indoor ? TriFlag.indoor : 0) |
@@ -767,7 +784,99 @@ class MeshBuilder {
     Int16List.fromList(_part),
     Uint8List.fromList(_layer),
     Uint8List.fromList(_flags),
+    Uint8List.fromList(_motion),
   );
+}
+
+/// Where a moving piece is, from where it was built: turned by [yaw] about
+/// the vertical and then [pitch] about the east–west line through its
+/// pivot, and carried by [offset]. Triangles that would lie wholly below
+/// [sunkBelow] are not drawn, as a beast still under the sea.
+class Pose {
+  const Pose({
+    this.offset = V3.zero,
+    this.yaw = 0,
+    this.pitch = 0,
+    this.sunkBelow,
+  });
+
+  /// Where it was built.
+  static const rest = Pose();
+
+  final V3 offset;
+  final double yaw, pitch;
+  final double? sunkBelow;
+
+  bool get isRest =>
+      offset.x == 0 &&
+      offset.y == 0 &&
+      offset.z == 0 &&
+      yaw == 0 &&
+      pitch == 0 &&
+      sunkBelow == null;
+}
+
+/// The triangles of one motion of a mesh, moved in place: [set] lays them
+/// where a [Pose] puts them, from where they were built.
+class MovingPiece {
+  MovingPiece(this.mesh, int motion, this.pivot) {
+    for (var t = 0; t < mesh.length; t++) {
+      if (mesh.motions[t] == motion) _tris.add(t);
+    }
+    _pos = Float32List(_tris.length * 9);
+    _nor = Float32List(_tris.length * 3);
+    for (final (i, t) in _tris.indexed) {
+      _pos.setRange(i * 9, i * 9 + 9, mesh.positions, t * 9);
+      _nor.setRange(i * 3, i * 3 + 3, mesh.normals, t * 3);
+    }
+  }
+
+  final Mesh mesh;
+  final V3 pivot;
+  final _tris = <int>[];
+  late final Float32List _pos, _nor;
+  Pose _pose = Pose.rest;
+
+  bool get isEmpty => _tris.isEmpty;
+
+  /// Lays the piece where [p] puts it; whether that moved it.
+  bool set(Pose p) {
+    if (p.isRest && _pose.isRest) return false;
+    _pose = p;
+    final cy = math.cos(p.yaw), sy = math.sin(p.yaw);
+    final cp = math.cos(p.pitch), sp = math.sin(p.pitch);
+    final pos = mesh.positions, nor = mesh.normals;
+    final sunk = p.sunkBelow;
+    for (final (i, t) in _tris.indexed) {
+      var below = 0;
+      for (var k = 0; k < 3; k++) {
+        final o = i * 9 + k * 3;
+        var x = _pos[o] - pivot.x, y = _pos[o + 1] - pivot.y;
+        var z = _pos[o + 2] - pivot.z;
+        final x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+        final y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+        x = x1 + pivot.x + p.offset.x;
+        y = y2 + pivot.y + p.offset.y;
+        z = z2 + pivot.z + p.offset.z;
+        pos[t * 9 + k * 3] = x;
+        pos[t * 9 + k * 3 + 1] = y;
+        pos[t * 9 + k * 3 + 2] = z;
+        if (sunk != null && y < sunk) below++;
+      }
+      if (below == 3) {
+        // Out of sight: every corner at the first, a triangle of no size.
+        for (var k = 1; k < 3; k++) {
+          pos.setRange(t * 9 + k * 3, t * 9 + k * 3 + 3, pos, t * 9);
+        }
+      }
+      final x = _nor[i * 3], y = _nor[i * 3 + 1], z = _nor[i * 3 + 2];
+      final x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      nor[t * 3] = x1;
+      nor[t * 3 + 1] = y * cp - z1 * sp;
+      nor[t * 3 + 2] = y * sp + z1 * cp;
+    }
+    return true;
+  }
 }
 
 /// Where the eye is and which way it looks.
