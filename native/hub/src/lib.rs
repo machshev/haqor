@@ -2,10 +2,10 @@
 //! entry point of the Rust logic.
 
 mod apologetics;
-mod games;
 mod archaeology;
 mod commentary;
 mod functions;
+mod games;
 mod haqor_lexicon;
 mod idioms;
 mod memorise;
