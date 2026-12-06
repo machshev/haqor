@@ -7,6 +7,9 @@ import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/daniel.dart';
+import 'package:haqor/src/walkthrough/daniel_sea.dart';
+import 'package:haqor/src/walkthrough/daniel_shapes.dart';
+import 'package:haqor/src/walkthrough/daniel_siege.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/aragats.dart';
 import 'package:haqor/src/walkthrough/eden.dart';
@@ -650,16 +653,103 @@ void main() {
       expect(cutOffYear, endYear);
       // From 456 BC to AD 70, with no year nought.
       expect(desolationYear - decreeBC + 1, 70);
-      // The road lies on the land, within the plain.
-      expect(roadX(0), greaterThan(shoreX));
+      // The road lies within the plain.
+      expect(roadX(0), greaterThan(-danielModel.extent));
       expect(roadX(desolationYear) + 60, lessThan(danielModel.extent));
     });
 
-    test('the beasts come up on the shore, east of the sea', () {
+    test('each vision is seen in its own place', () {
+      expect(danielModel.sites, hasLength(4));
+      expect(danielModel.sites.map((s) => s.id).toSet(), hasLength(4));
+      expect(walkModels.where((m) => m.id.startsWith('daniel')), [danielModel]);
+    });
+
+    test('the beasts come up out of the sea on to the land', () {
       for (final at in [lionAt, bearAt, leopardAt, fourthAt]) {
-        expect(at.x, greaterThan(shoreX));
-        expect(at.x, lessThan(shoreX + 120));
+        final shore = shoreAt(at.z);
+        expect(at.x, greaterThan(shore));
+        expect(at.x, lessThan(shore + 120));
+        expect(carmelShore.metres(at.y), greaterThan(0));
       }
+      // The sea lies west of the shore, its face below the beach.
+      expect(seaY, lessThan(0));
+      expect(carmelShore.surface(shoreAt(0) - 200, 0), closeTo(seaY, .01));
+    });
+
+    /// The heights of [m]'s triangles that move with [motion], laid at
+    /// [pose] about [pivot]: the lowest and the highest.
+    (double, double) span(Mesh m, int motion, V3 pivot, Pose pose) {
+      final piece = MovingPiece(m, motion, pivot)..set(pose);
+      var lo = double.infinity, hi = double.negativeInfinity;
+      for (var t = 0; t < m.length; t++) {
+        if (m.motions[t] != motion) continue;
+        for (var k = 0; k < 3; k++) {
+          final y = m.positions[t * 9 + k * 3 + 1];
+          lo = math.min(lo, y);
+          hi = math.max(hi, y);
+        }
+      }
+      piece.set(Pose.rest);
+      return (lo, hi);
+    }
+
+    test('the lion stands as a man, its wings plucked and on the ground', () {
+      final m = danielSeaModel.mesh;
+      final motions = danielSeaModel.motions;
+      // Laid as the vision leaves it: the lion stood up, its head high.
+      final (_, top) = span(m, 3, motions[2].pivot, Pose.rest);
+      expect(top - lionAt.y, greaterThan(26));
+      // Its wings flat on the ground beside it.
+      for (final w in [5, 6]) {
+        final (lo, hi) = span(m, w, motions[w - 1].pivot, Pose.rest);
+        expect(lo, greaterThan(lionAt.y - 2.5), reason: 'wing $w');
+        expect(hi, lessThan(lionAt.y + 8), reason: 'wing $w');
+      }
+      // As it came up on four feet, its head is low, its wings raised.
+      final up = motions[2].pose(_justUp);
+      final (_, low) = span(m, 3, motions[2].pivot, up);
+      expect(low - lionAt.y, lessThan(20));
+      final wing = motions[4].pose(_justUp);
+      final (_, raised) = span(m, 5, motions[4].pivot, wing);
+      expect(raised - lionAt.y, greaterThan(20));
+    });
+
+    test('ten horns, then three plucked up before the little horn', () {
+      final m = danielSeaModel.mesh;
+      final motions = danielSeaModel.motions;
+      final head = fourthAt.y + FourthLaid.head.y * FourthLaid.scale;
+      for (var j = 0; j < 3; j++) {
+        final mo = motions[9 + j];
+        // Standing on the head when the beast has come up.
+        final (lo, _) = span(m, 10 + j, mo.pivot, mo.pose(_justUp));
+        expect(lo, greaterThan(head), reason: 'horn $j');
+        // Lying at its feet in the end.
+        final (_, hi) = span(m, 10 + j, mo.pivot, Pose.rest);
+        expect(hi, lessThan(fourthAt.y + 6), reason: 'horn $j');
+      }
+      // The little horn not yet come up.
+      final little = motions[12];
+      final piece = MovingPiece(m, 13, little.pivot)..set(little.pose(_justUp));
+      var shown = 0;
+      for (var t = 0; t < m.length; t++) {
+        if (m.motions[t] != 13) continue;
+        final p = m.positions;
+        final a = V3(p[t * 9], p[t * 9 + 1], p[t * 9 + 2]);
+        final b = V3(p[t * 9 + 3], p[t * 9 + 4], p[t * 9 + 5]);
+        if ((a - b).length > 1e-6) shown++;
+      }
+      piece.set(Pose.rest);
+      expect(shown, 0);
+    });
+
+    test('Jerusalem thrown down: the house gone, the towers left', () {
+      final m = danielSiegeModel;
+      final ruin = m.stations.last;
+      expect(ruin.hiddenParts, containsAll(['sanctuary', 'city']));
+      expect(ruin.hiddenParts, isNot(contains('towers')));
+      expect(ruin.parts, contains('towers'));
+      // Every part of the temple is gathered into one of the siege's.
+      expect(m.mesh.parts.where((p) => p >= m.parts.length), isEmpty);
     });
 
     test('the image is sixty cubits, standing on the ground', () {
@@ -690,3 +780,6 @@ void main() {
     });
   });
 }
+
+/// Seconds after arriving when a beast has just come up on to the land.
+const _justUp = 5.2;

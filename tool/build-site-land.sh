@@ -3,7 +3,7 @@
 # tabernacle walkthrough's sites (see tool/build_site_land.dart). The Terrain
 # Tiles it reads are kept in a cache outside the repository.
 #
-# Usage: tool/build-site-land.sh <sinai|kadesh|moab|shiloh|gibeon>
+# Usage: tool/build-site-land.sh <sinai|kadesh|moab|shiloh|gibeon|carmel>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 site="${1:?usage: tool/build-site-land.sh <site>}"

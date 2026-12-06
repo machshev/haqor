@@ -1170,10 +1170,38 @@ class HerodTempleModel extends WalkModel {
 
 Mesh buildHerodMesh(WalkModel model) {
   final b = MeshBuilder();
+  addHerodMesh(b, model);
+  return b.build();
+}
+
+/// Where [buildHerodMesh] draws each layer: by default as itself, or as
+/// another model that draws the temple among its own work numbers them.
+int Function(HerodLayer) _layerOf = _ownLayer;
+int _ownLayer(HerodLayer l) => l.index;
+
+/// Adds the temple, the city and the land to [b], each part named by
+/// [model] (its [WalkModel.partIndex] of the temple's ids) and each layer
+/// drawn as [layerOf] says. The ground the city stands on is named [cityGround].
+
+void addHerodMesh(
+  MeshBuilder b,
+  WalkModel model, {
+  int Function(HerodLayer) layerOf = _ownLayer,
+  String cityGround = 'city',
+}) {
+  _layerOf = layerOf;
+  try {
+    b.scoped(() => _addHerodMesh(b, model, cityGround));
+  } finally {
+    _layerOf = _ownLayer;
+  }
+}
+
+void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   void part(String id, HerodLayer layer, void Function() build) {
     b.scoped(() {
       b.part = model.partIndex(id);
-      b.layer = layer.index;
+      b.layer = _layerOf(layer);
       build();
     });
   }
@@ -1185,7 +1213,7 @@ Mesh buildHerodMesh(WalkModel model) {
         build();
       });
 
-  _land(b, model);
+  _land(b, model, cityGround);
   part('olives', HerodLayer.ground, () {
     herodSite.olives(b, const (
       420,
@@ -1240,7 +1268,6 @@ Mesh buildHerodMesh(WalkModel model) {
     HolyVessels.incenseAltar(b, const V3(-66, houseFloor, 0));
   });
   inner('veil', HerodLayer.vessels, () => _veil(b));
-  return b.build();
 }
 
 const _white = 0xFFF7F3EA;
@@ -1351,9 +1378,9 @@ const _cityOutline = [
   (-760.0, -120.0),
 ];
 
-void _land(MeshBuilder b, WalkModel model) {
+void _land(MeshBuilder b, WalkModel model, String cityGround) {
   b.scoped(() {
-    b.layer = HerodLayer.ground.index;
+    b.layer = _layerOf(HerodLayer.ground);
     herodSite.land(
       b,
       (land) => switch (land) {
@@ -1362,24 +1389,27 @@ void _land(MeshBuilder b, WalkModel model) {
         Land.hinnom => model.partIndex('hinnom'),
         Land.cityOfDavid ||
         Land.tyropoeon ||
-        Land.westernHill => model.partIndex('city'),
+        Land.westernHill => model.partIndex(cityGround),
         _ => null,
       },
     );
   });
 }
 
+/// The houses of the city within its walls, as [_city] builds them.
+List<House> get herodCityHouses => herodSite.houses(
+  _cityOutline,
+  spacing: 44,
+  seed: 3,
+  skip: (x, z) =>
+      herodSite.near(x, z, _street, 22) ||
+      herodSite.near(x, z, _streetBranch, 22) ||
+      herodSite.near(x, z, _westStreet, 18),
+);
+
 void _city(MeshBuilder b) {
   b.tex = Tex.herodian;
-  for (final h in herodSite.houses(
-    _cityOutline,
-    spacing: 44,
-    seed: 3,
-    skip: (x, z) =>
-        herodSite.near(x, z, _street, 22) ||
-        herodSite.near(x, z, _streetBranch, 22) ||
-        herodSite.near(x, z, _westStreet, 18),
-  )) {
+  for (final h in herodCityHouses) {
     herodSite.groundedHouse(b, h);
   }
   b.color = 0xFFE6DCC6;
@@ -2494,7 +2524,7 @@ void _antonia(MeshBuilder b) {
   // The rock, fifty cubits (War 5.5.8): from the ground to the court.
   b.scoped(() {
     b
-      ..layer = HerodLayer.below.index
+      ..layer = _layerOf(HerodLayer.below)
       ..tex = Tex.rock
       ..color = 0xFFD8C8A8;
     block(

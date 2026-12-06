@@ -375,7 +375,8 @@ class SiteLand {
   /// Lays the land: the held square, of [ground] in [groundTex] as the
   /// part [plain], then the quadtree's squares beyond it, each triangle
   /// coloured and named by [face]. A triangle is drawn in [groundTex] where
-  /// it is level or [flat] says so, else in rock.
+  /// it is level or [flat] says so, else in rock. Where [water] says the
+  /// height in metres is under water it is drawn plain.
   void build(
     MeshBuilder b, {
     required int layer,
@@ -384,6 +385,7 @@ class SiteLand {
     int ground = 0xFFF2E6D0,
     Tex groundTex = Tex.sand,
     bool Function(V3 c, double steep)? flat,
+    bool Function(double m)? water,
   }) {
     b.scoped(() {
       b
@@ -418,6 +420,15 @@ class SiteLand {
         final c = (p + q + r) * (1 / 3);
         final steep = 1 - nrm.y;
         var (color, part) = face(c, steep, metres(c.y));
+        if (water?.call(metres(c.y)) ?? false) {
+          // Open water: its own colour, untextured, near or far.
+          b
+            ..color = color
+            ..tex = Tex.solid
+            ..part = part
+            ..tri(p, q, r, normal: nrm);
+          return;
+        }
         final held = hold(c.x, c.z);
         color = mix(color, ground, held);
         final shade = .96 + hash(salt, 7) * .08;

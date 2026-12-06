@@ -33,6 +33,7 @@ class Site {
     double? sandZ,
     this.flattest = 0,
     this.places = const {},
+    this.sea = false,
   }) : sandZ = sandZ ?? sand;
 
   /// Where it is, for the header.
@@ -61,6 +62,10 @@ class Site {
   /// Places to mark, each looked for as the highest ground within the
   /// metres given of the coordinates, or (0) taken as given.
   final Map<String, (double, double, double)> places;
+
+  /// Whether the raster reaches the sea: ground at or below sea level is
+  /// laid flat a metre below it, the water's face.
+  final bool sea;
 }
 
 const sites = <String, Site>{
@@ -141,6 +146,25 @@ const sites = <String, Site>{
     sand: 80,
     sandZ: 40,
     places: {'gibeon': (31.8475, 35.1834, 300)},
+  ),
+  // The shore under Carmel south of its headland, where the great sea meets
+  // the land (Daniel 7:2–3): a beach, the coastal plain, and the ridge
+  // rising behind. The middle on the plain three hundred metres inland.
+  'carmel': Site(
+    name: 'the shore under Carmel',
+    lat: 32.7900,
+    lon: 34.9555,
+    step: 60,
+    count: 257,
+    sand: 120,
+    sandZ: 480,
+    sea: true,
+    places: {
+      // The ridge's height over the plain.
+      'carmel': (32.7840, 34.9900, 1200),
+      // Its headland over the bay.
+      'headland': (32.8260, 34.9700, 600),
+    },
   ),
 };
 
@@ -246,16 +270,59 @@ void main(List<String> args) {
   final level = mean(lat0, lon0, 0, 0, site.sand, site.sandZ);
   final count = site.count;
   final data = ByteData(count * count * 2);
-  var top = -1e9, bottom = 1e9;
+  final grid = Float64List(count * count);
   for (var j = 0; j < count; j++) {
     for (var i = 0; i < count; i++) {
-      final m = mean(
+      grid[j * count + i] = mean(
         lat0,
         lon0,
         origin + i * site.step,
         origin + j * site.step,
         site.step / 2,
       );
+    }
+  }
+  if (site.sea) {
+    // The open sea: what lies at its level and is reached from the
+    // raster's edge without crossing dry ground; ponds and lagoons behind
+    // the shore are land.
+    const low = .3;
+    final open = Uint8List(count * count);
+    final todo = <int>[];
+    for (var k = 0; k < count; k++) {
+      for (final c in [
+        k,
+        (count - 1) * count + k,
+        k * count,
+        k * count + count - 1,
+      ]) {
+        if (grid[c] <= low && open[c] == 0) {
+          open[c] = 1;
+          todo.add(c);
+        }
+      }
+    }
+    while (todo.isNotEmpty) {
+      final c = todo.removeLast();
+      final i = c % count, j = c ~/ count;
+      for (final (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= count || nj >= count) continue;
+        final n = nj * count + ni;
+        if (open[n] == 0 && grid[n] <= low) {
+          open[n] = 1;
+          todo.add(n);
+        }
+      }
+    }
+    for (var c = 0; c < grid.length; c++) {
+      grid[c] = open[c] == 1 ? -1 : math.max(grid[c], low + .1);
+    }
+  }
+  var top = -1e9, bottom = 1e9;
+  for (var j = 0; j < count; j++) {
+    for (var i = 0; i < count; i++) {
+      final m = grid[j * count + i];
       top = math.max(top, m);
       bottom = math.min(bottom, m);
       data.setInt16(

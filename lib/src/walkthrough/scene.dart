@@ -788,23 +788,31 @@ class MeshBuilder {
   );
 }
 
-/// Where a moving piece is, from where it was built: turned by [yaw] about
-/// the vertical and then [pitch] about the east–west line through its
-/// pivot, and carried by [offset]. Triangles that would lie wholly below
-/// [sunkBelow] are not drawn, as a beast still under the sea.
+/// Where a moving piece is, from where it was built: turned by [angle]
+/// about [axis] (a unit vector) through its pivot, then by [yaw] about the
+/// vertical and [pitch] about the east–west line through it, and carried
+/// by [offset]. Triangles that would lie wholly below [sunkBelow] are not
+/// drawn, as a beast still under the sea.
 class Pose {
   const Pose({
     this.offset = V3.zero,
     this.yaw = 0,
     this.pitch = 0,
     this.sunkBelow,
+    this.axis = const V3(0, 0, 1),
+    this.angle = 0,
   });
 
   /// Where it was built.
   static const rest = Pose();
 
+  /// Not drawn at all.
+  static const gone = Pose(sunkBelow: double.infinity);
+
   final V3 offset;
   final double yaw, pitch;
+  final V3 axis;
+  final double angle;
   final double? sunkBelow;
 
   bool get isRest =>
@@ -813,6 +821,7 @@ class Pose {
       offset.z == 0 &&
       yaw == 0 &&
       pitch == 0 &&
+      angle == 0 &&
       sunkBelow == null;
 }
 
@@ -845,14 +854,31 @@ class MovingPiece {
     _pose = p;
     final cy = math.cos(p.yaw), sy = math.sin(p.yaw);
     final cp = math.cos(p.pitch), sp = math.sin(p.pitch);
+    final turn = p.angle != 0;
+    final ca = math.cos(p.angle), sa = math.sin(p.angle);
+    final kx = p.axis.x, ky = p.axis.y, kz = p.axis.z;
+    // Turned about the axis, by Rodrigues' formula.
+    (double, double, double) about(double x, double y, double z) {
+      if (!turn) return (x, y, z);
+      final d = (kx * x + ky * y + kz * z) * (1 - ca);
+      return (
+        x * ca + (ky * z - kz * y) * sa + kx * d,
+        y * ca + (kz * x - kx * z) * sa + ky * d,
+        z * ca + (kx * y - ky * x) * sa + kz * d,
+      );
+    }
+
     final pos = mesh.positions, nor = mesh.normals;
     final sunk = p.sunkBelow;
     for (final (i, t) in _tris.indexed) {
       var below = 0;
       for (var k = 0; k < 3; k++) {
         final o = i * 9 + k * 3;
-        var x = _pos[o] - pivot.x, y = _pos[o + 1] - pivot.y;
-        var z = _pos[o + 2] - pivot.z;
+        var (x, y, z) = about(
+          _pos[o] - pivot.x,
+          _pos[o + 1] - pivot.y,
+          _pos[o + 2] - pivot.z,
+        );
         final x1 = x * cy - z * sy, z1 = x * sy + z * cy;
         final y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
         x = x1 + pivot.x + p.offset.x;
@@ -869,7 +895,7 @@ class MovingPiece {
           pos.setRange(t * 9 + k * 3, t * 9 + k * 3 + 3, pos, t * 9);
         }
       }
-      final x = _nor[i * 3], y = _nor[i * 3 + 1], z = _nor[i * 3 + 2];
+      final (x, y, z) = about(_nor[i * 3], _nor[i * 3 + 1], _nor[i * 3 + 2]);
       final x1 = x * cy - z * sy, z1 = x * sy + z * cy;
       nor[t * 3] = x1;
       nor[t * 3 + 1] = y * cp - z1 * sp;

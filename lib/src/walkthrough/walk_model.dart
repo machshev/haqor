@@ -250,6 +250,10 @@ abstract class WalkModel {
   Mesh buildMesh();
   late final Mesh mesh = buildMesh();
 
+  /// The layers the mesh draws in: those the layers menu offers, as the
+  /// sites of one work share one list of layers.
+  late final Set<int> drawnLayers = {...mesh.layers};
+
   /// What moves, numbered from 1 in the mesh ([MeshBuilder.motion]).
   List<WalkMotion> get motions => const [];
 

@@ -228,6 +228,43 @@ const danielParts = <WalkPart>[
 
   // --- Daniel 7: the four beasts and the judgment ---------------------------
   WalkPart(
+    id: 'land',
+    name: 'The land the beasts came up on to',
+    hebrew: 'אַרְעָא',
+    transliteration: 'arʿa',
+    text:
+        '"These great beasts, which are four, are four kings, which shall '
+        'arise out of the earth" (Daniel 7:17); the first "was lifted up '
+        'from the earth" (7:4); the fourth "shall devour the whole earth, '
+        'and shall tread it down, and break it in pieces" (7:23). The word '
+        'is the land as well as the earth.',
+    meaning:
+        'The land of Israel, which the great sea bounds. Many nations and '
+        'empires rose in those days; the four Daniel sees are those that '
+        'had dominion over this land, one after another: Babylon took it '
+        'by war, from 605 to 586 BC; the Medes and Persians gained it '
+        'without invading it, by taking Babylon in 539 BC; Greece took it '
+        'under Alexander in 332 BC; and Rome under Pompey in 63 BC. The '
+        'little horn of the goat waxes great "toward the pleasant land" '
+        '(8:9), and the king of the north "shall stand in the glorious '
+        'land" (11:16).',
+    passages: [
+      ScripturePassage(_dan, 7, 4),
+      ScripturePassage(_dan, 7, 17),
+      ScripturePassage(_dan, 7, 23),
+    ],
+    seeAlso: [
+      ScripturePassage(_dan, 8, 9),
+      ScripturePassage(_dan, 11, 16),
+      ScripturePassage(ScripturePassage.numbers, 34, 6),
+    ],
+    notStated:
+        'Daniel does not say where the beasts came ashore. They are drawn '
+        'coming up on to the shore under Carmel, where the land\'s ridge '
+        'comes down to the sea, from the satellite heights (SRTM, public '
+        'domain): the beach, the coastal plain and the ridge behind.',
+  ),
+  WalkPart(
     id: 'sea',
     name: 'The four winds strove upon the great sea',
     hebrew: 'יַמָּא רַבָּא',
@@ -242,7 +279,8 @@ const danielParts = <WalkPart>[
         'The great sea is the Mediterranean, the sea that bounds the land '
         '(Numbers 34:6; Joshua 1:4), about which all four kingdoms rose. '
         'Waters are peoples (Revelation 17:15): the kingdoms came up out of '
-        'the strife of the nations.',
+        'the strife of the nations, and on to the land of Israel, which each '
+        'held in turn (see the land).',
     passages: [ScripturePassage(_dan, 7, 2, 3), ScripturePassage(_dan, 7, 17)],
     seeAlso: [
       ScripturePassage(ScripturePassage.numbers, 34, 6),
@@ -251,7 +289,8 @@ const danielParts = <WalkPart>[
     ],
     notStated:
         'The winds are not described. They are drawn as four whirlwinds '
-        'coming in from the four quarters upon the sea.',
+        'coming in from the four quarters upon the sea, off the shore under '
+        'Carmel.',
   ),
   WalkPart(
     id: 'lion',
@@ -278,8 +317,10 @@ const danielParts = <WalkPart>[
     ],
     notStated:
         'The beasts\' sizes are not given; they are drawn great, some six '
-        'times a beast\'s size. The lion is shown as it first came up, with '
-        'its wings.',
+        'times a beast\'s size. At its station the lion comes up with its '
+        'wings; they are plucked, and it is lifted up on to its hind feet. '
+        'Elsewhere it stands so, its wings lying beside it. The man\'s heart '
+        'is not drawn.',
   ),
   WalkPart(
     id: 'bear',
@@ -304,6 +345,9 @@ const danielParts = <WalkPart>[
       ScripturePassage(_dan, 8, 3, 4),
       ScripturePassage(_dan, 8, 20),
     ],
+    notStated:
+        'Which side is not said. It is drawn coming up level and then '
+        'raising itself on its right.',
   ),
   WalkPart(
     id: 'leopard',
@@ -373,6 +417,9 @@ const danielParts = <WalkPart>[
         'the little horn and lie at the beast\'s feet.',
     passages: [ScripturePassage(_dan, 7, 7), ScripturePassage(_dan, 7, 24)],
     seeAlso: [ScripturePassage(_dan, 2, 42), ScripturePassage(_rev, 17, 12)],
+    notStated:
+        'The beast comes up with all ten; then the little horn comes up '
+        'among them, and three are plucked up by the roots and fall.',
   ),
   WalkPart(
     id: 'littleHorn',
@@ -862,3 +909,47 @@ const danielParts = <WalkPart>[
     sources: ['Josephus, War 6.4–6.10'],
   ),
 ];
+
+List<WalkPart> _only(Set<String> ids) => [
+  for (final p in danielParts)
+    if (ids.contains(p.id)) p,
+];
+
+/// What is seen in Babylon: the image of Daniel 2 and the road of Daniel 9.
+final danielBabylonParts = _only({
+  'head',
+  'silver',
+  'brass',
+  'iron',
+  'feet',
+  'stone',
+  'chaff',
+  'mountain',
+  'decree',
+  'sevenSevens',
+  'sixtyTwo',
+  'messiah',
+  'cutOff',
+  'lastSeven',
+  'desolation',
+});
+
+/// What is seen by the great sea: Daniel 7.
+final danielSeaParts = _only({
+  'land',
+  'sea',
+  'lion',
+  'bear',
+  'leopard',
+  'fourth',
+  'tenHorns',
+  'littleHorn',
+  'thrones',
+  'ancientOfDays',
+  'fieryStream',
+  'ministers',
+  'sonOfMan',
+});
+
+/// What is seen by the river Ulai: Daniel 8.
+final danielUlaiParts = _only({'ulai', 'ram', 'goat', 'fourHorns', 'goatHorn'});

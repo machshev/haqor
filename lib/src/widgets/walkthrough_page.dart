@@ -591,7 +591,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                   child: Text('Show the finished work'),
                 ),
               for (final layer in _m.layers.skip(1))
-                if (layer.menu)
+                if (layer.menu && _m.drawnLayers.contains(layer.index))
                   CheckedPopupMenuItem(
                     value: layer,
                     checked: _hidden & layer.bit == 0,
