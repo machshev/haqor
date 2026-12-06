@@ -1,7 +1,8 @@
 // What the visions of Daniel name, with their verses, what the text leaves
 // open, and what each stands for as Christadelphians read it: the great
 // image (Daniel 2), the four beasts and the judgment (Daniel 7), the ram and
-// the he-goat (Daniel 8), and the seventy sevens (Daniel 9).
+// the he-goat (Daniel 8), and the seventy sevens (Daniel 9). The readings
+// are John Thomas's (Elpis Israel, Exposition of Daniel, Eureka).
 
 import 'walk_model.dart';
 
@@ -12,7 +13,7 @@ const _luke = ScripturePassage.luke;
 const _acts = ScripturePassage.acts;
 
 // The reader's books are in the Tanakh's order, then the New Testament's.
-const _thess2 = 52;
+const _thess2 = 52, _jude = 64;
 
 const danielParts = <WalkPart>[
   // --- Daniel 2: the great image --------------------------------------------
@@ -118,11 +119,15 @@ const danielParts = <WalkPart>[
         'but they shall not cleave one to another, even as iron is not mixed '
         'with clay" (2:41–43).',
     meaning:
-        'The kingdoms in the lands of Rome after the empire fell: the iron '
-        'of Rome\'s rule mixed with the clay of the peoples, never one '
-        'again. The ten toes are the ten horns of the fourth beast, "ten '
+        'The kingdoms in the lands of Rome in the latter days, partly strong '
+        'and partly broken. The iron is the power of the west, the Holy '
+        'Roman Empire and the kingdoms of the Papacy, the iron leg and its '
+        'toes; the clay is the power of the north and east, Russia with the '
+        'Greek lands, which will mix itself with them but never cleave to '
+        'them. The ten toes are the ten horns of the fourth beast, "ten '
         'kings that shall arise" out of it (7:24; Revelation 17:12). It is '
-        'on these feet, in the latter days, that the stone strikes.',
+        'on these feet, when the Russian power has gathered them under '
+        'itself as Gog (Ezekiel 38), that the stone strikes.',
     passages: [
       ScripturePassage(_dan, 2, 33),
       ScripturePassage(_dan, 2, 41, 43),
@@ -156,8 +161,10 @@ const danielParts = <WalkPart>[
         'the last days, and not the iron legs, so it is not the gospel '
         'spreading under Rome but the kingdom set up suddenly when Christ '
         'comes. The image falls all at once, "broken to pieces together" '
-        '(2:35): the powers of all four kingdoms\' lands stand together '
-        'against him at the end, as Gog\'s host does (Ezekiel 38).',
+        '(2:35): the image stands whole again at the end, one dominion over '
+        'the lands of all four kingdoms, Babylon\'s and Persia\'s with the '
+        'rest, under Gog, the Russian power, whose host comes against the '
+        'land of Israel and is overthrown from above (Ezekiel 38–39).',
     passages: [
       ScripturePassage(_dan, 2, 34),
       ScripturePassage(_dan, 2, 44, 45),
@@ -287,11 +294,16 @@ const danielParts = <WalkPart>[
     meaning:
         'Media and Persia, the arms of silver. Raised on one side because '
         'Persia, the later of the two, rose above Media, as the ram\'s '
-        'higher horn "came up last" (8:3, 20). The three ribs are the three '
-        'kingdoms it devoured: Lydia (546 BC), Babylon (539 BC) and Egypt '
-        '(525 BC).',
+        'higher horn "came up last" (8:3, 20). The three ribs in its mouth '
+        'are the three presidents Darius set over the hundred and twenty '
+        'princes of the kingdom, of whom Daniel was first (6:2–3): the '
+        'three parts the realm was governed in.',
     passages: [ScripturePassage(_dan, 7, 5)],
-    seeAlso: [ScripturePassage(_dan, 8, 3, 4), ScripturePassage(_dan, 8, 20)],
+    seeAlso: [
+      ScripturePassage(_dan, 6, 2, 3),
+      ScripturePassage(_dan, 8, 3, 4),
+      ScripturePassage(_dan, 8, 20),
+    ],
   ),
   WalkPart(
     id: 'leopard',
@@ -306,9 +318,11 @@ const danielParts = <WalkPart>[
         'Greece, the brass. Four wings for the speed of Alexander\'s '
         'conquest, as the goat that "touched not the ground" (8:5). The '
         'four heads are the four kingdoms his empire was parted into after '
-        'his death: Cassander\'s in Macedonia, Lysimachus\'s in Thrace and '
-        'Asia Minor, Seleucus\'s in Syria and the east, and Ptolemy\'s in '
-        'Egypt, as the goat\'s four horns (8:8, 22).',
+        'his death, lying toward the four winds from the land of Israel: '
+        'Ptolemy\'s in Egypt to the south, Seleucus\'s in Syria and Assyria '
+        'to the north-east, Lysimachus\'s in Thrace to the north-west, and '
+        'Cassander\'s in Macedonia and Greece to the west, as the goat\'s '
+        'four horns (8:8, 22).',
     passages: [ScripturePassage(_dan, 7, 6)],
     seeAlso: [ScripturePassage(_dan, 8, 8), ScripturePassage(_dan, 8, 22)],
   ),
@@ -376,18 +390,21 @@ const danielParts = <WalkPart>[
         'think to change times and laws: and they shall be given into his '
         'hand until a time and times and the dividing of time" (7:25).',
     meaning:
-        'The Papacy, as Christadelphians have long read it: a horn diverse '
-        'from the others (7:24), a power both religious and civil, rising '
-        'among the kingdoms of the west. Its eyes of a man are '
-        'an overseer\'s (episkopos), and its mouth speaks great things against '
+        'A twofold power, diverse from the other horns (7:24): the horn is '
+        'the emperor, the Holy Roman Empire that rose in the west when the '
+        'Pope crowned Charlemagne in AD 800; its eyes and mouth are the '
+        'Papacy, which sees and speaks for it. Eyes of a man are an '
+        'overseer\'s (episkopos), and the mouth speaks great things against '
         'God, "the man of sin … who opposeth and exalteth himself above all '
         'that is called God" (2 Thessalonians 2:3–4). The three horns plucked '
-        'before it are the three powers removed for the Pope\'s own '
-        'dominion: the Heruli, the Ostrogoths and the Lombards. A time, '
-        'times and the dividing of time are three and a half years of 360 '
-        'days, 1,260 days, a day for a year (Ezekiel 4:6; Revelation 12:6, '
-        '14; 13:5). "But the judgment shall sit, and they shall take away '
-        'his dominion" (7:26).',
+        'up before it are the Vandals, the Lombards and the Huns, Hungary '
+        'the last. A time, times and the dividing of time are three and a '
+        'half years of 360 days, 1,260 days, a day for a year (Ezekiel 4:6; '
+        'Revelation 12:6, 14; 13:5): from the decree of Phocas that named the '
+        'bishop of Rome universal bishop, AD 604–608, to the end of '
+        'the Pope\'s civil power, 1864–1870. "But the judgment shall sit, and '
+        'they shall take away his dominion" (7:26): the horn remains until '
+        'Christ comes.',
     passages: [
       ScripturePassage(_dan, 7, 8),
       ScripturePassage(_dan, 7, 20, 21),
@@ -405,29 +422,30 @@ const danielParts = <WalkPart>[
   ),
   WalkPart(
     id: 'thrones',
-    name: 'The thrones were placed',
+    name: 'The thrones were cast down',
     hebrew: 'כָרְסָוָן רְמִיו',
     transliteration: 'khorsavan remiv',
     text:
-        '"I beheld till the thrones were cast down (set in place), and the '
-        'Ancient of days did sit" (Daniel 7:9). "Until the Ancient of days '
-        'came, and judgment was given to the saints of the most High; and '
-        'the time came that the saints possessed the kingdom" (7:22).',
+        '"I beheld till the thrones were cast down, and the Ancient of days '
+        'did sit" (Daniel 7:9). "Until the Ancient of days came, and '
+        'judgment was given to the saints of the most High; and the time '
+        'came that the saints possessed the kingdom" (7:22).',
     meaning:
-        'Thrones for the saints, who judge and reign with Christ when he '
-        'comes: "To him that overcometh will I grant to sit with me in my '
-        'throne" (Revelation 3:21); "I saw thrones, and they sat upon them, '
-        'and judgment was given unto them" (Revelation 20:4); "ye also shall '
-        'sit upon twelve thrones" (Matthew 19:28).',
+        'The thrones of the horns, the kingdoms of the beast, thrown down '
+        'when Christ comes and the judgment sits: "he hath put down the '
+        'mighty from their seats" (Luke 1:52); "I will overthrow the throne '
+        'of kingdoms, and I will destroy the strength of the kingdoms of the '
+        'heathen" (Haggai 2:22). Judgment is given to the saints, who take '
+        'the kingdom in their place (7:22, 27; Revelation 20:4).',
     passages: [ScripturePassage(_dan, 7, 9), ScripturePassage(_dan, 7, 22)],
     seeAlso: [
+      ScripturePassage(ScripturePassage.haggai, 2, 22),
+      ScripturePassage(_luke, 1, 52),
       ScripturePassage(_rev, 20, 4),
-      ScripturePassage(_mat, 19, 28),
-      ScripturePassage(_rev, 3, 21),
     ],
     notStated:
-        'Remiv is "were thrown", here of thrones set down in place. Their '
-        'number is not given; twelve are drawn, after Matthew 19:28.',
+        'Remiv is "were thrown". Their number is not given; ten are drawn, '
+        'one for each horn, tipped over on the ground before the throne.',
   ),
   WalkPart(
     id: 'ancientOfDays',
@@ -439,11 +457,14 @@ const danielParts = <WalkPart>[
         'the hair of his head like the pure wool: his throne was like the '
         'fiery flame, and his wheels as burning fire" (Daniel 7:9).',
     meaning:
-        'Yahweh, the Father, on his throne in heaven: the one to whom the '
-        'son of man comes to receive the kingdom (7:13). The risen Christ is '
-        'seen in his Father\'s likeness, "his head and his hairs were white '
-        'like wool, as white as snow" (Revelation 1:14). The wheels are those '
-        'of the throne Ezekiel saw (Ezekiel 1:15–26; 10:2).',
+        'Yahweh, the Father, the one to whom the son of man comes to receive '
+        'the kingdom (7:13). When "the Ancient of days came" to judge (7:22) '
+        'it is the Father in his Son: Christ returns "in the glory of his '
+        'Father" (Matthew 16:27), the Father\'s power and nature in him, and '
+        'is seen in his Father\'s likeness, "his head and his hairs were '
+        'white like wool, as white as snow" (Revelation 1:14). The scene is '
+        'the judgment at his coming. The wheels are those of the throne '
+        'Ezekiel saw (Ezekiel 1:15–26; 10:2).',
     passages: [ScripturePassage(_dan, 7, 9)],
     seeAlso: [
       ScripturePassage(ScripturePassage.ezekiel, 1, 15, 26),
@@ -464,13 +485,16 @@ const danielParts = <WalkPart>[
         '7:10). "I beheld even till the beast was slain, and his body '
         'destroyed, and given to the burning flame" (7:11).',
     meaning:
-        'The judgment that goes out from God upon the kingdoms at Christ\'s '
-        'return, "in flaming fire taking vengeance on them that know not '
-        'God" (2 Thessalonians 1:8); the beast "cast alive into a lake of '
-        'fire" (Revelation 19:20).',
+        'The judgment that goes out upon the kingdoms at Christ\'s return, '
+        '"in flaming fire taking vengeance on them that know not God" (2 '
+        'Thessalonians 1:8), carried out by the saints with him: "to execute '
+        'upon them the judgment written: this honour have all his saints" '
+        '(Psalm 149:9). The beast is "cast alive into a lake of fire" '
+        '(Revelation 19:20).',
     passages: [ScripturePassage(_dan, 7, 10, 11)],
     seeAlso: [
       ScripturePassage(_thess2, 1, 7, 8),
+      ScripturePassage(ScripturePassage.psalms, 149, 6, 9),
       ScripturePassage(_rev, 19, 20),
     ],
     notStated:
@@ -487,14 +511,17 @@ const danielParts = <WalkPart>[
         'thousand stood before him: the judgment was set, and the books were '
         'opened" (Daniel 7:10).',
     meaning:
-        'The angels, "ministering spirits" (Hebrews 1:14), "ten thousand '
-        'times ten thousand, and thousands of thousands" about the throne '
-        '(Revelation 5:11). The books opened are the record by which the '
-        'judgment is given (Revelation 20:12).',
+        'The saints in their multitudes, raised and made equal to the '
+        'angels (Luke 20:36), who come with Christ and serve before him: '
+        '"the Lord cometh with ten thousands of his saints, to execute '
+        'judgment upon all" (Jude 14–15), "ten thousand times ten thousand, '
+        'and thousands of thousands" about the throne (Revelation 5:9–11). '
+        'The books opened are the record by which the judgment is given '
+        '(Revelation 20:12).',
     passages: [ScripturePassage(_dan, 7, 10)],
     seeAlso: [
-      ScripturePassage(ScripturePassage.hebrews, 1, 14),
-      ScripturePassage(_rev, 5, 11),
+      ScripturePassage(_jude, 1, 14, 15),
+      ScripturePassage(_rev, 5, 9, 11),
       ScripturePassage(_rev, 20, 12),
     ],
     notStated:
@@ -513,17 +540,20 @@ const danielParts = <WalkPart>[
         'that all people, nations, and languages, should serve him: his '
         'dominion is an everlasting dominion" (Daniel 7:13–14).',
     meaning:
-        'Jesus, taken up in a cloud (Acts 1:9) to his Father to receive the '
-        'kingdom: his ascension. The generation that crucified him saw it '
-        'shown in the judgment on Jerusalem in AD 70 (Matthew 24:30; '
-        '26:64), and the saints receive the kingdom with him at his return '
+        'Christ with his saints. Jesus went up to his Father "to receive '
+        'for himself a kingdom, and to return" (Luke 19:12; Acts 1:9–11); '
+        'he receives it in fact when he comes with the clouds of heaven, '
+        'and the clouds are the saints, "so great a cloud of witnesses" '
+        '(Hebrews 12:1), raised and made like him. Head and body together '
+        'are the one like a son of man, and so the kingdom given him is the '
+        'kingdom "given to the people of the saints of the most High" '
         '(7:18, 27).',
     passages: [ScripturePassage(_dan, 7, 13, 14)],
     seeAlso: [
+      ScripturePassage(_luke, 19, 12, 15),
       ScripturePassage(_acts, 1, 9, 11),
-      ScripturePassage(_mat, 26, 64),
-      ScripturePassage(_mat, 24, 30),
-      ScripturePassage(_dan, 7, 18),
+      ScripturePassage(ScripturePassage.hebrews, 12, 1),
+      ScripturePassage(_dan, 7, 27),
     ],
     notStated:
         'He is drawn as a man robed, on a cloud, being brought before the '
@@ -624,15 +654,20 @@ const danielParts = <WalkPart>[
         'stand up against the Prince of princes; but he shall be broken '
         'without hand" (8:23–25).',
     meaning:
-        'Rome, rising in the lands of the Greek kingdoms when it took '
-        'Macedonia, the horn of Cassander, in 168 BC, and growing south to '
-        'Egypt, east to Syria, and to the pleasant land, Judea, in 63 BC. It '
-        'stood up against the Prince of princes when it crucified Christ, '
-        'and took away the daily sacrifice and cast down the sanctuary in '
-        'AD 70. "A nation of fierce countenance" is Moses\' own word for the '
-        'eagle nation from far (Deuteronomy 28:49–50). It is "broken without '
-        'hand" (8:25) as the image is by the stone cut out without hands, '
-        'at Christ\'s return.',
+        'The power that holds the goat\'s lands in its dealings with Judah. '
+        'First Rome, which grew up in the northern horn, the Seleucid '
+        'kingdom of Syria, when Pompey made it a province in 64 BC, and '
+        'waxed great toward Egypt in the south, Parthia in the east, and the '
+        'pleasant land, Judea, taken in 63 BC. It stood up against the '
+        'Prince of the host when it crucified Christ, and took away the '
+        'daily sacrifice and cast down the sanctuary in AD 70. "A nation of '
+        'fierce countenance" is Moses\' own word for the eagle nation from '
+        'far (Deuteronomy 28:49–50). "In the latter time of their kingdom" '
+        '(8:23) the horn stands in the same lands again under the king of '
+        'the north, the Russian power, Gog, which "shall also stand up '
+        'against the Prince of princes" at his coming and is "broken '
+        'without hand" (8:25), as the image is by the stone cut out without '
+        'hands.',
     passages: [
       ScripturePassage(_dan, 8, 9, 12),
       ScripturePassage(_dan, 8, 23, 25),
@@ -660,21 +695,25 @@ const danielParts = <WalkPart>[
         'the Prince shall be seven weeks, and threescore and two weeks" '
         '(Daniel 9:24–25).',
     meaning:
-        'The commandment of Artaxerxes to Ezra in the seventh year of his '
-        'reign, 457 BC, giving him leave to set up the law, appoint judges '
-        'and beautify the house of God at Jerusalem (Ezra 7:7–26). The weeks '
-        'are sevens of years, a day for a year (Numbers 14:34; Ezekiel '
-        '4:6): seventy sevens are 490 years, drawn here as a road of years, '
-        'three cubits to a year.',
+        'The commandment of Artaxerxes to Nehemiah, in the month Nisan of '
+        'the twentieth year of his reign, to "build it", the city of his '
+        'fathers\' sepulchres, and its wall and gates (Nehemiah 2:1–8): the '
+        'one commandment "to restore and to build Jerusalem". By John '
+        'Thomas\'s reckoning that year is 456 BC; the common reckoning, from '
+        'Ptolemy\'s canon of kings, makes it 445 BC, which he held some '
+        'years too late. The weeks are sevens of years, a day for a year '
+        '(Numbers 14:34; Ezekiel 4:6): seventy sevens are 490 years, drawn '
+        'here as a road of years, three cubits to a year.',
     passages: [ScripturePassage(_dan, 9, 24, 25)],
     seeAlso: [
-      ScripturePassage(ScripturePassage.ezra, 7, 11, 26),
+      ScripturePassage(ScripturePassage.nehemiah, 2, 1, 8),
       ScripturePassage(ScripturePassage.numbers, 14, 34),
     ],
     notStated:
-        'Which commandment is meant is not stated: Cyrus\'s (538 BC), '
-        'Darius\'s (Ezra 6), Artaxerxes\'s to Ezra (457 BC) and to Nehemiah '
-        '(444 BC) have each been taken for it. The year 457 BC is taken here.',
+        'Which commandment is meant is not stated: Cyrus\'s (Ezra 1), '
+        'Darius\'s (Ezra 6), Artaxerxes\'s to Ezra (Ezra 7) and to Nehemiah '
+        'have each been taken for it. Nehemiah\'s is taken here, as the only '
+        'one to build the city.',
   ),
   WalkPart(
     id: 'sevenSevens',
@@ -685,10 +724,9 @@ const danielParts = <WalkPart>[
         '"Seven weeks … the street shall be built again, and the wall, even '
         'in troublous times" (Daniel 9:25).',
     meaning:
-        'Forty-nine years, from 457 to 408 BC: the work of Ezra and '
-        'Nehemiah, who built the wall with a weapon in one hand (Nehemiah '
-        '4:11), and the restoring of the city to the close of the Old '
-        'Testament.',
+        'Forty-nine years from the commandment: the wall built by Nehemiah '
+        'with a weapon in one hand (Nehemiah 4:11), and the restoring of '
+        'the city and its people to the close of the Old Testament.',
     passages: [ScripturePassage(_dan, 9, 25)],
     seeAlso: [
       ScripturePassage(ScripturePassage.nehemiah, 4, 11, 12),
@@ -702,9 +740,9 @@ const danielParts = <WalkPart>[
     transliteration: 'shavuʿim shishshim ushenayim',
     text: '"And threescore and two weeks" (Daniel 9:25).',
     meaning:
-        'Four hundred and thirty-four years more, from 408 BC, through the '
-        'kingdoms of Persia and Greece and into Rome\'s, to AD 27: in all '
-        '483 years unto Messiah the Prince.',
+        'Four hundred and thirty-four years more, through the kingdoms of '
+        'Persia and Greece and into Rome\'s: in all 483 years unto Messiah '
+        'the Prince.',
     passages: [ScripturePassage(_dan, 9, 25)],
   ),
   WalkPart(
@@ -716,13 +754,18 @@ const danielParts = <WalkPart>[
         '"Unto the Messiah the Prince shall be seven weeks, and threescore '
         'and two weeks" (Daniel 9:25).',
     meaning:
-        'Jesus anointed with the holy spirit at his baptism, "God anointed '
-        'Jesus of Nazareth with the Holy Ghost and with power" (Acts 10:38), '
-        'in the fifteenth year of Tiberius Caesar (Luke 3:1, 21–23), AD 27: '
-        '483 years from 457 BC, there being no year nought.',
+        'The sixty-nine sevens run to the proclamation of Messiah the '
+        'Prince: John the Baptist\'s preaching in the fifteenth year of '
+        'Tiberius Caesar (Luke 3:1–3), "The time is fulfilled, and the '
+        'kingdom of God is at hand" (Mark 1:15), sent "that he should be '
+        'made manifest to Israel" (John 1:31). Jesus was anointed at his '
+        'baptism a little after, some three and a half years before the '
+        'cross, "God anointed Jesus of Nazareth with the Holy Ghost and with '
+        'power" (Acts 10:38).',
     passages: [ScripturePassage(_dan, 9, 25)],
     seeAlso: [
-      ScripturePassage(_luke, 3, 21, 23),
+      ScripturePassage(_luke, 3, 1, 3),
+      ScripturePassage(ScripturePassage.john, 1, 31),
       ScripturePassage(_acts, 10, 38),
       ScripturePassage(ScripturePassage.mark, 1, 15),
     ],
@@ -732,7 +775,7 @@ const danielParts = <WalkPart>[
   ),
   WalkPart(
     id: 'cutOff',
-    name: 'Messiah cut off, in the midst of the seven',
+    name: 'Messiah cut off, at the end of the seventy',
     hebrew: 'יִכָּרֵת מָשִׁיחַ וְאֵין לוֹ',
     transliteration: 'yikkaret mashiaḥ veʾen lo',
     text:
@@ -740,11 +783,13 @@ const danielParts = <WalkPart>[
         'not for himself" (Daniel 9:26). "And in the midst of the week he '
         'shall cause the sacrifice and the oblation to cease" (9:27).',
     meaning:
-        'The crucifixion, three and a half years after his anointing, at '
-        'the Passover of AD 30/31. His one offering made the sacrifices to '
-        'cease as a way to God: the veil was rent (Matthew 27:51), and "this '
-        'man, after he had offered one sacrifice for sins for ever, sat down '
-        'on the right hand of God" (Hebrews 10:12).',
+        'The crucifixion, at the Passover, three and a half years after his '
+        'anointing and 490 years from the commandment given in Nisan: the '
+        'seventy sevens end at the cross. "In the half of the week" is the '
+        'latter half, his ministry, which closed when his one offering made '
+        'the sacrifices to cease as a way to God: the veil was rent (Matthew '
+        '27:51), and "this man, after he had offered one sacrifice for sins '
+        'for ever, sat down on the right hand of God" (Hebrews 10:12).',
     passages: [ScripturePassage(_dan, 9, 26), ScripturePassage(_dan, 9, 27)],
     seeAlso: [
       ScripturePassage(_mat, 27, 50, 51),
@@ -752,8 +797,8 @@ const danielParts = <WalkPart>[
       ScripturePassage(ScripturePassage.isaiah, 53, 8),
     ],
     notStated:
-        'It is drawn as the stake and crossbeam of the Roman cross, halfway '
-        'through the last seven.',
+        'It is drawn as the stake and crossbeam of the Roman cross, at the '
+        'end of the last seven.',
   ),
   WalkPart(
     id: 'lastSeven',
@@ -764,16 +809,18 @@ const danielParts = <WalkPart>[
         '"And he shall confirm the covenant with many for one week" (Daniel '
         '9:27).',
     meaning:
-        'Christ confirmed the covenant first with Israel: three and a half '
-        'years in his own ministry, "a minister of the circumcision … to '
-        'confirm the promises made unto the fathers" (Romans 15:8), and '
-        'three and a half more by his apostles in Jerusalem and Judea, to '
-        'about AD 34, before the gospel went out to Samaria and the Gentiles '
-        '(Acts 8; 10).',
+        'Messiah confirming the covenant made with Abraham, by his own '
+        'blood: "a minister of the circumcision … to confirm the promises '
+        'made unto the fathers" (Romans 15:8); "the covenant, that was '
+        'confirmed before of God in Christ" (Galatians 3:17); "this is my '
+        'blood of the new testament, which is shed for many" (Matthew '
+        '26:28). The last seven is John\'s preaching and then Christ\'s own, '
+        'ending at the cross.',
     passages: [ScripturePassage(_dan, 9, 27)],
     seeAlso: [
       ScripturePassage(ScripturePassage.romans, 15, 8),
-      ScripturePassage(_acts, 3, 25, 26),
+      ScripturePassage(ScripturePassage.galatians, 3, 16, 17),
+      ScripturePassage(_mat, 26, 28),
     ],
   ),
   WalkPart(
@@ -789,7 +836,8 @@ const danielParts = <WalkPart>[
         '9:26–27).',
     meaning:
         'The Romans under Titus, who burned the temple and laid the city '
-        'waste in AD 70, forty years after the cross: "When ye therefore '
+        'waste in AD 70, after the seventy sevens had run out: "When ye '
+        'therefore '
         'shall see the abomination of desolation, spoken of by Daniel the '
         'prophet … then let them which be in Judaea flee into the mountains" '
         '(Matthew 24:15–16); "when ye shall see Jerusalem compassed with '

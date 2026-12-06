@@ -588,13 +588,13 @@ void main() {
     });
   });
   group('the visions of Daniel, by the text', () {
-    test('seventy sevens: 483 years to Messiah, cut off in the midst', () {
+    test('seventy sevens: 483 years to Messiah, cut off at the end', () {
       expect(endYear, 490);
       expect(messiahYear, 483);
-      expect(cutOffYear, 486.5);
-      // 457 BC to AD 27 and AD 70, with no year nought.
-      expect(messiahYear - 457 + 1, 27);
-      expect(desolationYear - 457 + 1, 70);
+      // Cut off at the end of the seventy (John Thomas).
+      expect(cutOffYear, endYear);
+      // From 456 BC to AD 70, with no year nought.
+      expect(desolationYear - decreeBC + 1, 70);
       // The road lies on the land, within the plain.
       expect(roadX(0), greaterThan(shoreX));
       expect(roadX(desolationYear) + 60, lessThan(danielModel.extent));

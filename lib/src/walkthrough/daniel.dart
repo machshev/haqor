@@ -4,7 +4,7 @@
 // Ancient of days and one like the son of man (Daniel 7); the ram and the
 // he-goat by the river Ulai (Daniel 8); and the seventy sevens laid out as a
 // road of years (Daniel 9). Each part carries what it stands for as
-// Christadelphians read it (daniel_parts.dart).
+// John Thomas read it (daniel_parts.dart).
 //
 // World axes, in cubits: x east, y up, z south. The image stands at the
 // middle facing east; the great sea lies to the west, with the beasts on its
@@ -78,17 +78,21 @@ const yearsPerSeven = 7, sevens = 70;
 /// The road at [year] after the commandment.
 double roadX(num year) => roadStart + year * cubitsPerYear;
 
-/// Messiah the Prince: after seven and sixty-two sevens.
+/// Messiah the Prince proclaimed: after seven and sixty-two sevens.
 const messiahYear = (7 + 62) * yearsPerSeven;
 
-/// Cut off in the midst of the last seven.
-const cutOffYear = messiahYear + yearsPerSeven / 2;
+/// Cut off at the end of the last seven, its latter half his ministry.
+const cutOffYear = sevens * yearsPerSeven + 0.0;
 
 /// The end of the seventy.
 const endYear = sevens * yearsPerSeven;
 
-/// AD 70, counted from 457 BC with no year nought.
-const desolationYear = 457 + 70 - 1;
+/// The commandment in the twentieth of Artaxerxes, by John Thomas's
+/// reckoning.
+const decreeBC = 456;
+
+/// AD 70, counted from [decreeBC] with no year nought.
+const desolationYear = decreeBC + 70 - 1;
 
 /// The quarry the stone was cut from.
 const quarryAt = V3(110, 0, -170);
@@ -285,14 +289,14 @@ class DanielModel extends WalkModel {
             'speaking great things" (Daniel 7:8).',
       ),
       WalkStation(
-        title: 'The thrones were placed',
+        title: 'The thrones were cast down',
         parts: const ['thrones', 'ministers', 'ancientOfDays'],
         eye: throneAt + const V3(-78, 38, -62),
         target: throneAt + const V3(-20, 6, 0),
         intro:
-            '"I beheld till the thrones were placed, and the Ancient of days '
-            'did sit … thousand thousands ministered unto him … the judgment '
-            'was set, and the books were opened" (Daniel 7:9–10).',
+            '"I beheld till the thrones were cast down, and the Ancient of '
+            'days did sit … thousand thousands ministered unto him … the '
+            'judgment was set, and the books were opened" (Daniel 7:9–10).',
       ),
       WalkStation(
         title: 'The Ancient of days',
@@ -382,10 +386,11 @@ class DanielModel extends WalkModel {
         target: V3(roadX(messiahYear), 6, roadZ - 10),
         intro:
             '"Unto the Messiah the Prince shall be seven weeks, and threescore '
-            'and two weeks" (Daniel 9:25): 483 years, to AD 27.',
+            'and two weeks" (Daniel 9:25): 483 years, to John\'s proclamation '
+            'of the Messiah.',
       ),
       WalkStation(
-        title: 'Cut off in the midst of the seven',
+        title: 'Cut off at the end of the seventy',
         parts: const ['cutOff', 'lastSeven'],
         eye: V3(roadX(cutOffYear - 12), 9, roadZ + 22),
         target: V3(roadX(cutOffYear + 2), 5, roadZ - 12),
@@ -572,33 +577,38 @@ class DanielModel extends WalkModel {
   String get about =>
       'The visions of Daniel 2, 7, 8 and 9, drawn as Daniel describes them '
       'and set out together on one plain, with what each stands for as '
-      'Christadelphians read them.\n\n'
+      'John Thomas read them.\n\n'
       'The readings taken:\n'
       '• The image and the four beasts are the same four kingdoms: Babylon, '
       'Media and Persia, Greece and Rome. The angel names the second and '
       'third in Daniel 8:20–21.\n'
-      '• The feet and toes and the ten horns are the kingdoms of the lands '
-      'of Rome after the empire fell. The stone strikes the feet, in the '
-      'latter days: it is Christ at his return, and the mountain is the '
-      'kingdom of God filling the earth.\n'
-      '• The little horn of Daniel 7 is the Papacy, its time, times and the '
-      'dividing of time 1,260 years, a day for a year.\n'
-      '• The Ancient of days is Yahweh, the Father; the son of man coming to '
-      'him with the clouds is Christ\'s ascension, to receive the kingdom '
-      'the saints take with him at his return.\n'
-      '• The little horn of the goat (Daniel 8) is Rome, rising in the '
-      'Macedonian quarter of Alexander\'s empire, which crucified the Prince '
-      'of princes and cast down the sanctuary in AD 70.\n'
+      '• The feet and toes and the ten horns are the kingdoms of Rome\'s '
+      'lands in the latter days: the iron the west, the clay the Russian '
+      'power. The image stands whole again under Gog when the stone, '
+      'Christ at his return, strikes it; the mountain is the kingdom of God '
+      'filling the earth.\n'
+      '• The little horn of Daniel 7 is twofold: the horn the Holy Roman '
+      'emperor, its eyes and mouth the Papacy. Its time, times and the '
+      'dividing of time are 1,260 years, a day for a year, from AD 604–608 '
+      'to 1864–1870.\n'
+      '• The judgment of Daniel 7:9–14 is at Christ\'s return: the thrones '
+      'of the kingdoms cast down, the Ancient of days the Father manifest '
+      'in his Son, and the one like a son of man Christ with his saints, '
+      'the clouds, receiving the kingdom.\n'
+      '• The little horn of the goat (Daniel 8) is Rome, grown in the '
+      'northern horn, which crucified the Prince of the host and cast down '
+      'the sanctuary in AD 70; in the latter time the Russian power holds '
+      'the same lands and is broken without hand.\n'
       '• The seventy sevens are 490 years from Artaxerxes\' commandment to '
-      'Ezra in 457 BC: 483 years to Christ\'s anointing in AD 27, cut off in '
-      'the midst of the last seven, and the city and sanctuary destroyed by '
-      'the Romans in AD 70.\n\n'
+      'Nehemiah in his twentieth year: 483 years to John\'s proclamation of '
+      'Messiah the Prince, Christ\'s ministry the latter half of the last '
+      'seven, and the cross at its end. The city and sanctuary fell after, '
+      'in AD 70.\n\n'
       'Sizes the text does not give are chosen to be seen: the image is '
       'sixty cubits high, as the image of Daniel 3:1, and the beasts some '
       'six times a beast\'s size. Royal cubits of about 52.5 cm give the '
       'scale.\n\n'
-      'After John Thomas, Elpis Israel and Exposition of Daniel, and the '
-      'Christadelphian expositors after him.\n\n'
+      'After John Thomas: Elpis Israel, Exposition of Daniel and Eureka.\n\n'
       'Tap a part to see what the text says, what it stands for, and what '
       'the text leaves open.';
 }
@@ -1803,25 +1813,30 @@ void _ministers(MeshBuilder b) {
   }
 }
 
-/// The thrones placed for the saints (Daniel 7:9, 22), twelve in an arc
-/// before the throne, facing it.
+/// The thrones cast down (Daniel 7:9): the thrones of the ten horns, in a
+/// ragged arc before the throne, each tipped over onto its back. A throne
+/// stands with its back to -x; tipped a quarter turn about z it lies along
+/// the ground, so its pieces are still boxes.
 void _thrones(MeshBuilder b) {
-  for (var i = 0; i < 12; i++) {
-    final a = (i - 5.5) / 11 * math.pi * .9;
-    const r = 34.0;
-    final at = V3(math.cos(a) * r + 6, 0, math.sin(a) * r);
+  final r = math.Random(41);
+  for (var i = 0; i < 10; i++) {
+    final a = (i - 4.5) / 9 * math.pi * .85 + (r.nextDouble() - .5) * .12;
+    final rr = 30.0 + r.nextDouble() * 8;
+    final at = V3(math.cos(a) * rr + 6, 0, math.sin(a) * rr);
     b.scoped(() {
       b
         ..origin = b.origin + _turned(b, at)
-        ..yaw = b.yaw + a + math.pi
+        ..yaw = b.yaw + a + math.pi + (r.nextDouble() - .5) * 1.4
         ..maxSegments = 8
-        ..color = 0xFFF0E8D4;
+        ..color = 0xFF6E3F7C;
+      // Seat (x -.9….9, y 0…1.3) and back and arms, turned onto the back:
+      // (x, y) → (-y, x + 1).
       b
-        ..box(const V3(-.9, 0, -.9), const V3(.9, 1.3, .9))
-        ..color = 0xFFE3B649
-        ..box(const V3(-1.0, 1.3, -1.0), const V3(-.7, 3.6, 1.0))
-        ..box(const V3(-1.0, 1.3, -1.05), const V3(.9, 2.0, -.85))
-        ..box(const V3(-1.0, 1.3, .85), const V3(.9, 2.0, 1.05));
+        ..box(const V3(-1.3, .1, -.9), const V3(0, 1.9, .9))
+        ..color = 0xFFC99A3A
+        ..box(const V3(-3.6, 0, -1.0), const V3(-1.3, .3, 1.0))
+        ..box(const V3(-2.0, 0, -1.05), const V3(-1.3, 1.9, -.85))
+        ..box(const V3(-2.0, 0, .85), const V3(-1.3, 1.9, 1.05));
     });
   }
 }
@@ -2239,8 +2254,9 @@ void _roadMarkers(MeshBuilder b, int Function(String) p) {
       b.cylinder(at, at + const V3(0, 1.2, 0), .25, r2: 0, segments: 4);
     }
 
-    // Cut off in the midst of the seven: the stake and its crossbeam.
-    final c = roadX(cutOffYear);
+    // Cut off at the end of the seventy: the stake and its crossbeam, just
+    // short of the boundary stone.
+    final c = roadX(cutOffYear) - 3;
     b
       ..part = p('cutOff')
       ..tex = Tex.wood
@@ -2260,7 +2276,7 @@ void _roadMarkers(MeshBuilder b, int Function(String) p) {
     }
 
     // The end of the seventy sevens: a boundary stone.
-    final e = roadX(endYear.toDouble());
+    final e = roadX(endYear.toDouble()) + 2;
     b
       ..part = p('lastSeven')
       ..color = 0xFFD8CCB4
