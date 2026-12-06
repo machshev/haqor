@@ -472,8 +472,14 @@ const danielParts = <WalkPart>[
       ScripturePassage(_rev, 4, 2, 5),
     ],
     notStated:
-        'No face is described, and none is drawn: the face is drawn as '
-        'light. He is drawn seated, some four times a man\'s size.',
+        'Daniel names the throne and its wheels but not what bears it. A '
+        'throne with wheels is the chariot of the cherubim Ezekiel saw '
+        '(Ezekiel 1; 10), so it is drawn as his: the four living creatures, '
+        'a wheel by each, the fire among them, the firmament over their '
+        'heads and the throne upon it, here burning, as in the Ezekiel '
+        'walkthrough. No face is described, and none is drawn: the face is '
+        'drawn as light. He is drawn seated, some two and a half times a '
+        'man\'s size.',
   ),
   WalkPart(
     id: 'fieryStream',

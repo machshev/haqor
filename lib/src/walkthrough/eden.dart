@@ -871,8 +871,9 @@ const cherubApart = 18.0;
 /// with soles like a calf's foot, sparkling like burnished brass (1:7);
 /// the hands of a man under the wings (1:8); four feathered wings, two
 /// stretched upward and two covering the body (1:11, 23); and a head of
-/// four faces, each carved in the round (1:10).
-void cherub(MeshBuilder b) {
+/// four faces, each carved in the round (1:10). [headPart] and [wingPart],
+/// when given, are the parts the head and the wings are drawn as.
+void cherub(MeshBuilder b, {int? headPart, int? wingPart}) {
   b.scoped(() {
     b
       ..tex = Tex.solid
@@ -947,7 +948,11 @@ void cherub(MeshBuilder b) {
     }
     // The head: a face each way (1:10), the man before, the lion on the
     // right side, the ox on the left, the eagle behind.
-    cherubHead(b, head);
+    b.scoped(() {
+      if (headPart != null) b.part = headPart;
+      cherubHead(b, head);
+    });
+    if (wingPart != null) b.part = wingPart;
     const plumage = (
       bone: 0xFFC99D58,
       coverts: 0xFFCFA660,

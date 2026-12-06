@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import 'cherub.dart';
 import 'daniel_parts.dart';
 import 'fire.dart';
+import 'glory.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 
@@ -313,8 +314,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'The Ancient of days',
         parts: const ['ancientOfDays', 'ministers'],
-        eye: throneAt + const V3(-52, 14, 0),
-        target: throneAt + const V3(0, 10, 0),
+        eye: throneAt + const V3(-34, 25, 7),
+        target: throneAt + const V3(-1, 19.5, 0),
         intro:
             '"Whose garment was white as snow, and the hair of his head like '
             'the pure wool: his throne was like the fiery flame, and his '
@@ -1636,189 +1637,30 @@ void fourthBeast(
 
 // --- Daniel 7: the judgment -------------------------------------------------------
 
-/// A robed figure at a man's size, facing +x, standing or seated, in
-/// [robe], with [hair] and [skin]; [lit] gives the face light of its own
-/// in place of features.
-void _figure(
-  MeshBuilder b, {
-  required int robe,
-  required int hair,
-  required int skin,
-  bool seated = false,
-  bool lit = false,
-  bool beard = true,
-}) {
-  b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..maxSegments = 10;
-    final shoulders = seated ? 2.05 : 2.75;
-    b.color = robe;
-    if (seated) {
-      // Shins down to the feet, the lap forward to the knees, then the
-      // body up from the seat.
-      for (final z in [-.17, .17]) {
-        b.cylinder(V3(.62, 1.0, z), V3(.66, .06, z), .17, r2: .22, segments: 8);
-        b.cylinder(V3(.02, 1.05, z), V3(.64, 1.02, z), .22, segments: 8);
-      }
-      loft(b, [
-        (const V3(-.02, .95, 0), .3, .42),
-        (const V3(0, 1.5, 0), .26, .36),
-        (V3(0, shoulders - .1, 0), .26, .42),
-        (V3(0, shoulders + .15, 0), .1, .14),
-      ], segments: 10);
-    } else {
-      loft(b, [
-        (const V3(0, 0, 0), .4, .48),
-        (const V3(0, 1.2, 0), .3, .38),
-        (const V3(0, 2.3, 0), .24, .36),
-        (V3(0, shoulders - .1, 0), .26, .42),
-        (V3(0, shoulders + .15, 0), .1, .14),
-      ], segments: 10);
-    }
-    // Sleeves, the hands before the body.
-    for (final z in [-1.0, 1.0]) {
-      final shoulder = V3(0, shoulders - .1, z * .4);
-      final hand = seated
-          ? V3(.55, 1.18, z * .3)
-          : V3(.22, shoulders - .9, z * .4);
-      b
-        ..color = robe
-        ..cylinder(shoulder, hand, .1, r2: .13, segments: 6)
-        ..color = lit ? 0xFFFFF6DC : skin
-        ..sphere(hand + const V3(.04, -.02, 0), .07, segments: 6);
-    }
-    final head = V3(.02, shoulders + .42, 0);
-    b.emissive = lit;
-    b
-      ..color = lit ? 0xFFFFF4D6 : skin
-      ..sphere(head, .2, segments: 10, squash: 1.15);
-    b.emissive = false;
-    b
-      ..color = hair
-      ..sphere(head + const V3(-.06, .06, 0), .21, segments: 10, squash: 1.1);
-    if (beard) {
-      b.cylinder(
-        head + const V3(.1, -.1, 0),
-        head + const V3(.12, -.42, 0),
-        .13,
-        r2: .03,
-        segments: 6,
-      );
-    }
-  });
-}
-
 /// The throne like the fiery flame, its wheels as burning fire, and the
 /// Ancient of days upon it, his garment white as snow and his hair like
-/// the pure wool (Daniel 7:9); facing +x, four times a man's size.
+/// the pure wool (Daniel 7:9): the chariot of the cherubim as Ezekiel saw
+/// it (glory.dart), facing +x; and the book opened on a stand before it.
 void throneOfFlame(MeshBuilder b) {
   b.scoped(() {
     b
       ..tex = Tex.solid
       ..maxSegments = 12;
-    const k = 4.0;
-    // A dais of three steps.
-    b.color = 0xFFEDE6D6;
-    for (var i = 0; i < 3; i++) {
-      final r = 12.0 - i * 2.5;
-      b.cylinder(V3(0, i * .7, 0), V3(0, (i + 1) * .7, 0), r, segments: 24);
-    }
-    const top = 2.1;
-    // The throne, glowing like flame.
-    b
-      ..emissive = true
-      ..color = 0xFFFF9A2E;
-    b.box(const V3(-1.6, top, -4.2), const V3(2.6, top + 3.8, 4.2));
-    b.color = 0xFFFFB648;
-    b.box(const V3(-2.6, top, -4.2), const V3(-1.6, top + 12, 4.2));
-    b.color = 0xFFFF8A20;
-    for (final z in [-4.6, 4.6]) {
-      b.box(V3(-2.6, top, z - .5), V3(2.6, top + 6, z + .5));
-    }
-    b.emissive = false;
-    for (var i = 0; i < 14; i++) {
-      final z = -4.4 + i * (8.8 / 13);
-      flameTongue(
-        b,
-        V3(-2.2, top + 11.6, z),
-        height: 2.4 + math.sin(i * 1.7) * .8,
-        width: .7,
-        lean: const V3(-.1, 0, 0),
-        phase: i * 1.3,
-      );
-    }
-    for (final z in [-4.6, 4.6]) {
-      for (var i = 0; i < 4; i++) {
-        flameTongue(
-          b,
-          V3(-1.8 + i * 1.3, top + 5.8, z),
-          height: 1.8,
-          width: .6,
-          phase: i + z,
-        );
-      }
-    }
-    // The wheels, burning, one either side.
-    b.emissive = true;
-    for (final z in [-6.6, 6.6]) {
-      final c = V3(0, top + 4.2, z);
-      const r = 4.6;
-      final ring = [
-        for (var i = 0; i <= 28; i++)
-          c +
-              V3(
-                math.cos(i / 28 * math.pi * 2) * r,
-                math.sin(i / 28 * math.pi * 2) * r,
-                0,
-              ),
-      ];
-      b
-        ..color = 0xFFFF7A1C
-        ..tube(ring, .38, segments: 6)
-        ..tube([for (final p in ring) c + (p - c) * .78], .2, segments: 5);
-      b.color = 0xFFFFC060;
-      for (var i = 0; i < 8; i++) {
-        final a = i / 8 * math.pi * 2;
-        b.cylinder(
-          c,
-          c + V3(math.cos(a) * r, math.sin(a) * r, 0),
-          .14,
-          segments: 4,
-          caps: false,
-        );
-      }
-      b.sphere(c, .7, segments: 8);
-    }
-    b.emissive = false;
-    // The Ancient of days, seated.
-    b.scoped(() {
-      b.origin = b.origin + _turned(b, const V3(-.6, top + .2, 0));
-      _scaled(b, k, (inner) {
-        _figure(
-          inner,
-          robe: 0xFFFFFFFF,
-          hair: 0xFFFFFFFF,
-          skin: 0xFFF4EBDD,
-          seated: true,
-          lit: true,
-        );
-      });
-    });
+    gloryChariot(b, style: GloryStyle.daniel);
     // The book opened, on a stand before the throne.
     b.color = 0xFF8A6A44;
-    b.cylinder(const V3(9, 2.1, 0), const V3(9, 4.4, 0), .25, segments: 6);
+    b.cylinder(const V3(19, 0, 0), const V3(19, 3.4, 0), .25, segments: 6);
     b.color = 0xFF6A4A2A;
-    b.box(const V3(8.5, 4.4, -1.5), const V3(9.5, 4.6, 1.5));
+    b.box(const V3(18.5, 3.4, -1.5), const V3(19.5, 3.6, 1.5));
     b
       ..color = 0xFFF4EEDC
       ..doubleSided = true;
     for (final side in [-1.0, 1.0]) {
       b.quad(
-        const V3(9, 4.75, 0),
-        V3(9, 4.75, side * 1.3),
-        V3(8.6, 5.0, side * 1.3),
-        const V3(8.6, 5.0, 0),
+        const V3(19, 3.75, 0),
+        V3(19, 3.75, side * 1.3),
+        V3(18.6, 4.0, side * 1.3),
+        const V3(18.6, 4.0, 0),
         normal: const V3(.5, .8, 0),
       );
     }
@@ -1832,42 +1674,6 @@ V3 _turned(MeshBuilder b, V3 p) {
   return V3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
 }
 
-/// Runs [build], which draws into the builder it is given at a man's size,
-/// and lays what it drew into [b] at [k] times the size, with [b]'s part,
-/// layer, origin and turn.
-void _scaled(MeshBuilder b, double k, void Function(MeshBuilder) build) {
-  final scratch = MeshBuilder();
-  build(scratch);
-  final m = scratch.build();
-  b.scoped(() {
-    for (var t = 0; t < m.length; t++) {
-      final o = t * 9;
-      V3 at(int i) =>
-          V3(
-            m.positions[o + i * 3],
-            m.positions[o + i * 3 + 1],
-            m.positions[o + i * 3 + 2],
-          ) *
-          k;
-      final f = m.flags[t];
-      b
-        ..color = m.colors[t]
-        ..emissive = f & TriFlag.emissive != 0
-        ..doubleSided = f & TriFlag.doubleSided != 0
-        ..tri(
-          at(0),
-          at(1),
-          at(2),
-          normal: V3(
-            m.normals[t * 3],
-            m.normals[t * 3 + 1],
-            m.normals[t * 3 + 2],
-          ),
-        );
-    }
-  });
-}
-
 /// Ranks of those who minister, either side of and behind the throne.
 void _ministers(MeshBuilder b) {
   final r = math.Random(17);
@@ -1877,7 +1683,7 @@ void _ministers(MeshBuilder b) {
         final at = V3(
           -6 - row * 4.5 + (col.isOdd ? 1 : 0),
           0,
-          side * (14 + col * 3.2),
+          side * (21 + col * 3.2),
         );
         b.scoped(() {
           b
@@ -1957,8 +1763,13 @@ void _sonOfMan(MeshBuilder b) {
     }
     b.scoped(() {
       b.origin = b.origin + _turned(b, const V3(0, .8, 0));
-      _scaled(b, 3.8, (inner) {
-        _figure(inner, robe: 0xFFF6F2E8, hair: 0xFF4A3424, skin: 0xFFC89A74);
+      scaledInto(b, 3.8, (inner) {
+        robedFigure(
+          inner,
+          robe: 0xFFF6F2E8,
+          hair: 0xFF4A3424,
+          skin: 0xFFC89A74,
+        );
       });
     });
   });
@@ -1967,7 +1778,7 @@ void _sonOfMan(MeshBuilder b) {
 /// The fiery stream from before the throne to the fourth beast (Daniel
 /// 7:10–11), lying on the ground, with flames along it.
 void _fieryStream(MeshBuilder b, int part) {
-  final from = throneAt + const V3(-14, 0, 0);
+  final from = throneAt + const V3(-8, 0, 0);
   final to = fourthAt + const V3(26, 0, 4);
   final pts = <V3>[
     for (var i = 0; i <= 30; i++)

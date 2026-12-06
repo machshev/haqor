@@ -4,6 +4,7 @@ import 'daniel.dart';
 import 'david_city.dart';
 import 'eden.dart';
 import 'ezekiel_temple.dart';
+import 'ezekiel_vision.dart';
 import 'herod_temple.dart';
 import 'hezekiah_city.dart';
 import 'nehemiah_city.dart';
@@ -25,5 +26,6 @@ final walkModels = <WalkModel>[
   nehemiahModel,
   herodModel,
   ezekielModel,
+  ezekielVisionModel,
   danielModel,
 ];

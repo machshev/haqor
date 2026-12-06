@@ -25,8 +25,10 @@ the four visions are set out together on one plain, in cubits:
   Messiah the Prince after 483 years, the stake in the midst of the last
   seven, the end of the 490, and a fainter way on to the ruin of AD 70.
 
-Figures drawn at a man's size and scaled up (the Ancient of days, the son
-of man) go through `_scaled`; beasts are built at their natural size with
+The throne of the Ancient of days is the chariot of the cherubim from
+`glory.dart` (see `doc/ezekiel-vision.md`), in `GloryStyle.daniel`: Daniel
+names its wheels, and Ezekiel describes it. Figures drawn at a man's size
+and scaled up (the son of man) go through `scaledInto`; beasts are built at their natural size with
 `_Sc`, which scales and can roll them (the bear raised on one side).
 
 ## What each stands for
@@ -66,3 +68,11 @@ Israel ch. 12–16, Exposition of Daniel, Eureka), stated plainly:
 Verse numbers follow the Hebrew text, as the reader does: Daniel 4:30–31
 and 6:1–3 where English Bibles have 4:33–34 and 5:31–6:2, and Nehemiah 4:11
 for English 4:17.
+
+## What moves
+
+At **The stone cut out without hands** the stone flies from its hollow in
+the hill and strikes the feet, every six seconds while the eye stays. Each
+beast rises out of the sea and comes up the shore at its own station, and
+all four come up one after another at **The four winds upon the great
+sea** (`DanielModel.motions`).
