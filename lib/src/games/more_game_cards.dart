@@ -353,6 +353,9 @@ class _MapCard extends StatelessWidget {
                     latitude: place.latitude,
                     longitude: place.longitude,
                     label: place.answer,
+                    kind: place.kind,
+                    area: place.area,
+                    line: place.line,
                     highlighted: true,
                   ),
               ],
@@ -370,12 +373,14 @@ class _MapCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           FilledButton(
-            onPressed: pin == null ? null : s.confirmPin,
+            onPressed: pin == null ? null : () => _confirm(s, pin),
             child: const Text("That's my answer"),
           ),
         ] else
           _Answer(
-            title: '${_distance(s.distance!)} away · ${_points(s.earned)}',
+            title: s.distance! <= 0
+                ? 'Spot on! ${_points(s.earned)}'
+                : '${_distance(s.distance!)} off · ${_points(s.earned)}',
             good: s.earned > 0,
             answer: place.answer,
             note: place.note,
@@ -390,6 +395,20 @@ class _MapCard extends StatelessWidget {
 }
 
 String _distance(double km) => km < 1 ? 'Under a km' : '${km.round()} km';
+
+/// Settle the pin; for a sea without an outline, first see whether it fell
+/// on water, by the map's coastlines.
+Future<void> _confirm(GameSession s, (double, double) pin) async {
+  final place = s.place;
+  var onWater = false;
+  if (place != null && place.kind == 'body of water' && place.area.isEmpty) {
+    try {
+      final map = await Basemap.load();
+      onWater = !map.land.any((ring) => insideRings([ring], pin.$2, pin.$1));
+    } catch (_) {}
+  }
+  s.confirmPin(onWater: onWater);
+}
 
 /// "Finish the verse": the start of a verse, and its ending among three
 /// others', once their English is in.

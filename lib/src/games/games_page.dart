@@ -298,9 +298,10 @@ class _GamesPageState extends State<GamesPage> {
                 'Put a few events in the order they happened: a point for '
                     'each in its right place.',
               GameKind.map =>
-                'Where did it happen? Tap the place on the map: three '
-                    'points close, fewer further off. The youngest choose '
-                    'from names.',
+                'Where did it happen? Tap the place on the map: five '
+                    'points on it (in a land or sea, or by a river or a '
+                    'town), fewer further off. The youngest choose from '
+                    'names.',
               GameKind.promise =>
                 'A promise of God in the Old Testament: where did it come '
                     'true? Choose the passage from four. Best for teens and '

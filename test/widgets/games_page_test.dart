@@ -57,19 +57,29 @@ RiddleEntry _riddle(
   note: '',
 );
 
-GamePlaceEntry _place(String key, String grade, double lat, double lon) =>
-    GamePlaceEntry(
-      key: key,
-      grade: grade,
-      question: 'Where is $key?',
-      answer: 'Place $key',
-      place: '$key@Gen.1.1',
-      latitude: lat,
-      longitude: lon,
-      wrong: const [],
-      refs: [_span(1, 12, 1)],
-      note: '',
-    );
+GamePlaceEntry _place(
+  String key,
+  String grade,
+  double lat,
+  double lon, {
+  String kind = 'settlement',
+  List<List<double>> area = const [],
+  List<List<double>> line = const [],
+}) => GamePlaceEntry(
+  key: key,
+  grade: grade,
+  question: 'Where is $key?',
+  answer: 'Place $key',
+  place: '$key@Gen.1.1',
+  latitude: lat,
+  longitude: lon,
+  kind: kind,
+  area: area,
+  line: line,
+  wrong: const [],
+  refs: [_span(1, 12, 1)],
+  note: '',
+);
 
 GamePromiseEntry _promise(int id, String theme, int book, int chapter) =>
     GamePromiseEntry(
@@ -578,12 +588,12 @@ void moreGames() {
   });
 
   group('where in the land?', () {
-    test('a tap on the place scores three; far off, none', () {
+    test('a tap on the place scores five; far off, none', () {
       final s = _solo(GameKind.map, grade: 'adult');
       final p = s.place!;
       s.placePin(p.latitude, p.longitude);
       s.confirmPin();
-      expect((s.distance, s.team.score), (0.0, 3));
+      expect((s.distance, s.team.score), (0.0, 5));
       final far = _solo(GameKind.map, grade: 'adult', seed: 21);
       far.placePin(35.0, 40.0);
       far.confirmPin();
@@ -599,10 +609,73 @@ void moreGames() {
 
     test('distances and points', () {
       expect(distanceKm(31.778, 35.235, 31.705, 35.2), closeTo(8.8, 0.5));
-      expect(mapPoints(5, 3), 3);
+      expect(mapPoints(0, 3), 5);
+      expect(mapPoints(4, 3), 4);
+      expect(mapPoints(10, 3), 3);
       expect(mapPoints(50, 3), 1);
-      expect(mapPoints(50, 1), 2);
+      expect(mapPoints(10, 1), 4);
       expect(mapPoints(500, 1), 0);
+    });
+
+    test('a land is scored from its outline, a river from its course', () {
+      final egypt = _place(
+        'egypt',
+        'adult',
+        26.8,
+        30.8,
+        kind: 'region',
+        area: [
+          [25.0, 22.0, 34.0, 22.0, 34.0, 31.5, 25.0, 31.5],
+        ],
+      );
+      // Anywhere in it, however far from its mark.
+      expect(placeDistanceKm(egypt, 30.0, 31.2), 0);
+      expect(placeSlackKm(egypt), 0);
+      // Beyond its border, from the border: 1° of longitude east.
+      expect(placeDistanceKm(egypt, 28.0, 35.0), closeTo(98, 3));
+      final jordan = _place(
+        'jordan',
+        'adult',
+        32.0,
+        35.55,
+        kind: 'river',
+        line: [
+          [35.6, 32.7, 35.55, 32.0, 35.55, 31.8],
+        ],
+      );
+      // On its course far from its mark, and a little off its bank.
+      expect(placeDistanceKm(jordan, 32.35, 35.575), lessThan(0.5));
+      expect(placeDistanceKm(jordan, 32.0, 35.57), closeTo(1.9, 0.2));
+      expect(placeSlackKm(jordan), greaterThan(1.9));
+    });
+
+    test('a sea without an outline takes any water near its mark', () {
+      final store = GamesStore()
+        ..set(
+          Games(
+            requestId: 0,
+            grades: [
+              GameGradeEntry(key: 'little', title: 'Little ones', ages: ''),
+              GameGradeEntry(key: 'adult', title: 'Adults', ages: ''),
+            ],
+            categories: const [],
+            quiz: const [],
+            riddles: const [],
+            verses: const [],
+            events: const [],
+            places: [
+              for (var i = 0; i < 4; i++)
+                _place('sea$i', 'adult', 28.5, 33.5, kind: 'body of water'),
+            ],
+            family: const [],
+            sayings: const [],
+            promises: const [],
+          ),
+        );
+      final s = _solo(GameKind.map, grade: 'adult', store: store);
+      s.placePin(29.4, 32.6);
+      s.confirmPin(onWater: true);
+      expect(s.team.score, 5);
     });
   });
 

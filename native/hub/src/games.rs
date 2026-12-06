@@ -2,6 +2,7 @@
 //! and riddles, sent whole; the app plays them.
 
 use haqor_core::bible::VerseSpan;
+use haqor_core::names::PlaceShape;
 use rinf::{DartSignal, RustSignal, debug_print};
 
 use crate::functions::{SharedBible, lock};
@@ -109,17 +110,30 @@ pub async fn get_games(bible: SharedBible) {
             places: games
                 .places
                 .into_iter()
-                .map(|p| GamePlaceEntry {
-                    key: p.key,
-                    grade: p.grade,
-                    question: p.question,
-                    answer: p.answer,
-                    place: p.place,
-                    latitude: p.latitude,
-                    longitude: p.longitude,
-                    wrong: p.wrong,
-                    refs: passages(p.refs),
-                    note: p.note,
+                .map(|p| {
+                    let flat = |parts: &[Vec<[f64; 2]>]| -> Vec<Vec<f64>> {
+                        parts.iter().map(|part| part.concat()).collect()
+                    };
+                    let (area, line) = match &p.shape {
+                        Some(PlaceShape::Area(parts)) => (flat(parts), Vec::new()),
+                        Some(PlaceShape::Line(parts)) => (Vec::new(), flat(parts)),
+                        None => (Vec::new(), Vec::new()),
+                    };
+                    GamePlaceEntry {
+                        kind: p.kind,
+                        area,
+                        line,
+                        key: p.key,
+                        grade: p.grade,
+                        question: p.question,
+                        answer: p.answer,
+                        place: p.place,
+                        latitude: p.latitude,
+                        longitude: p.longitude,
+                        wrong: p.wrong,
+                        refs: passages(p.refs),
+                        note: p.note,
+                    }
                 })
                 .collect(),
             family: games

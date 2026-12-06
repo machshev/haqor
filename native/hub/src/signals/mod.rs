@@ -2967,6 +2967,13 @@ pub struct GamePlaceEntry {
     pub place: String,
     pub latitude: f64,
     pub longitude: f64,
+    /// `settlement`, `river`, `region`, `body of water`, …
+    pub kind: String,
+    /// Its outline, for a region, a sea or an island: rings of longitude,
+    /// latitude pairs. Empty for a point or a course.
+    pub area: Vec<Vec<f64>>,
+    /// Its course, for a river: lines of longitude, latitude pairs.
+    pub line: Vec<Vec<f64>>,
     pub wrong: Vec<String>,
     pub refs: Vec<PassageSpan>,
     pub note: String,

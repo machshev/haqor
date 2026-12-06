@@ -230,18 +230,94 @@ double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   return 2 * r * math.asin(math.sqrt(a));
 }
 
-/// The points a map guess [km] from the place scores at grade [rank]: three
-/// close, two near, one in the region. The younger have more room.
+/// The most a map guess scores.
+const kMapPointsMost = 5;
+
+/// The points a map guess [km] off the place scores at grade [rank]: five
+/// on it, then fewer out to one at 50 km. The younger have more room.
 int mapPoints(double km, int rank) {
-  final reach = switch (rank) {
-    <= 1 => [25.0, 60.0, 150.0],
-    2 => [15.0, 40.0, 100.0],
-    _ => [10.0, 25.0, 60.0],
-  };
+  final room = rank <= 1 ? 2.5 : (rank == 2 ? 1.5 : 1.0);
+  const reach = [2.0, 5.0, 12.0, 25.0, 50.0];
+  if (km <= 0) return kMapPointsMost;
   for (final (i, d) in reach.indexed) {
-    if (km <= d) return 3 - i;
+    if (km <= d * room) return kMapPointsMost - i;
   }
   return 0;
+}
+
+/// How far from [p] a guess counts as on it: a town's own ground, the banks
+/// of a river and the slopes of a mountain; nothing beyond an outline.
+double placeSlackKm(GamePlaceEntry p) {
+  if (p.area.isNotEmpty) return 0;
+  return switch (p.kind) {
+    'river' || 'stream' || 'wadi' => 3,
+    'mountain' || 'hill' || 'mountain range' => 3,
+    // A sea or a land without an outline, marked by one point in it.
+    'body of water' || 'region' => 25,
+    _ => 1.5,
+  };
+}
+
+/// Kilometres from a guess to [p]: none inside its outline; else to the
+/// nearest point of its outline or course, or to its position.
+double placeDistanceKm(GamePlaceEntry p, double latitude, double longitude) {
+  if (p.area.isNotEmpty) {
+    if (insideRings(p.area, longitude, latitude)) return 0;
+    return _nearestKm(p.area, latitude, longitude, closed: true);
+  }
+  if (p.line.isNotEmpty) {
+    return _nearestKm(p.line, latitude, longitude, closed: false);
+  }
+  return distanceKm(latitude, longitude, p.latitude, p.longitude);
+}
+
+/// Whether a point lies within rings of longitude, latitude pairs, by the
+/// even-odd rule over them all.
+bool insideRings(List<List<double>> rings, double longitude, double latitude) {
+  var inside = false;
+  for (final r in rings) {
+    final n = r.length ~/ 2;
+    for (var i = 0; i < n; i++) {
+      final x0 = r[2 * i], y0 = r[2 * i + 1];
+      final j = (i + 1) % n;
+      final x1 = r[2 * j], y1 = r[2 * j + 1];
+      if ((y0 > latitude) != (y1 > latitude) &&
+          longitude < x0 + (latitude - y0) / (y1 - y0) * (x1 - x0)) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/// Kilometres from a point to the nearest point of [parts]' segments, on a
+/// flat map about the point: near enough over a few hundred kilometres.
+double _nearestKm(
+  List<List<double>> parts,
+  double latitude,
+  double longitude, {
+  required bool closed,
+}) {
+  final kx = 111.32 * math.cos(latitude * math.pi / 180), ky = 110.57;
+  var best = double.infinity;
+  for (final part in parts) {
+    final n = part.length ~/ 2;
+    if (n == 0) continue;
+    final segments = closed ? n : n - 1;
+    for (var i = 0; i < math.max(segments, 1); i++) {
+      final j = (i + 1) % n;
+      final ax = (part[2 * i] - longitude) * kx;
+      final ay = (part[2 * i + 1] - latitude) * ky;
+      final bx = (part[2 * j] - longitude) * kx;
+      final by = (part[2 * j + 1] - latitude) * ky;
+      final dx = bx - ax, dy = by - ay;
+      final len = dx * dx + dy * dy;
+      final t = len == 0 ? 0.0 : ((-ax * dx - ay * dy) / len).clamp(0.0, 1.0);
+      final px = ax + t * dx, py = ay + t * dy;
+      best = math.min(best, math.sqrt(px * px + py * py));
+    }
+  }
+  return best;
 }
 
 /// A verse split in two to finish: the words shown and the rest, about
@@ -579,7 +655,7 @@ class GameSession extends ChangeNotifier {
       : arrangement.isNotEmpty
       ? arrangement.length
       : place != null
-      ? 3
+      ? kMapPointsMost
       : riddle == null
       ? 1
       : riddle!.clues.length - revealed + 1;
@@ -781,10 +857,18 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "Where in the land?": the pin settled on, scored by how near it is.
-  void confirmPin() {
+  /// "Where in the land?": the pin settled on, scored by how far it is off
+  /// the place: a town by the distance from it, a river from its course, a
+  /// land or sea from its outline, none inside it. A sea without an outline
+  /// takes any guess [onWater] near its mark.
+  void confirmPin({bool onWater = false}) {
     if (done || place == null || pin == null) return;
-    distance = distanceKm(pin!.$1, pin!.$2, place!.latitude, place!.longitude);
+    final p = place!;
+    var km = placeDistanceKm(p, pin!.$1, pin!.$2);
+    if (p.kind == 'body of water' && p.area.isEmpty && onWater && km < 150) {
+      km = 0;
+    }
+    distance = math.max(0, km - placeSlackKm(p));
     earned = mapPoints(distance!, _store.gradeRank(grade));
     done = true;
     team.score += earned;
