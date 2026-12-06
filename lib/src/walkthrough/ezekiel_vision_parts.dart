@@ -91,11 +91,16 @@ const ezekielVisionParts = <WalkPart>[
       ScripturePassage(ScripturePassage.jeremiah, 1, 13, 15),
       ScripturePassage(ScripturePassage.jeremiah, 4, 6, 13),
       ScripturePassage(ScripturePassage.psalms, 18, 8, 13),
+      ScripturePassage(ScripturePassage.exodus, 13, 21, 22),
+      ScripturePassage(_ezk, 10, 3, 4),
     ],
     notStated:
-        'The cloud\'s size and shape are not given. It is drawn as a ring of '
-        'cloud about the chariot, open toward Ezekiel, with fire folding in '
-        'and out of it and the whirlwind turning about it.',
+        'The cloud\'s size and shape are not given. It is drawn as a whirlwind '
+        'looks from afar, a pillar of cloud turning about the chariot: '
+        'Yahweh went before Israel in a pillar of cloud (Exodus 13:21), and '
+        'the cloud filled the house in Ezekiel\'s own vision (10:4). It is open low '
+        'toward Ezekiel, so the chariot shows out of its midst, with fire '
+        'folding in and out of it.',
   ),
   WalkPart(
     id: 'creatures',
