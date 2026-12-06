@@ -154,6 +154,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// When the eye came to rest at the station, for what moves there.
   Duration? _arrived;
 
+  /// When the walk opened, for what moves at every moment.
+  Duration? _opened;
+
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
 
@@ -281,8 +284,12 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           : arrived == null
           ? 0.0
           : (now - arrived).inMicroseconds / 1e6;
+      final clock = (now - (_opened ??= now)).inMicroseconds / 1e6;
       for (final (i, piece) in _pieces.indexed) {
-        final pose = t == null ? Pose.rest : _m.motions[i].at(title, t);
+        final m = _m.motions[i];
+        var pose = t == null ? Pose.rest : m.at(title, t);
+        final ever = m.ever;
+        if (ever != null) pose = ever(pose, clock);
         if (piece.set(pose)) moved = true;
       }
     }

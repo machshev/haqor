@@ -19,13 +19,19 @@ void main() {
       for (final m in walkModels) {
         if (only.isNotEmpty && m.id != only) continue;
         final s = m.stations.first;
+        // What moves at every moment, as it is when the walk opens.
+        for (final (i, mo) in m.motions.indexed) {
+          final ever = mo.ever;
+          if (ever == null) continue;
+          MovingPiece(m.mesh, i + 1, mo.pivot).set(ever(Pose.rest, 0));
+        }
         final rec = ui.PictureRecorder();
         SceneRenderer(m.mesh).paint(
           ui.Canvas(rec),
           const ui.Size(width + 0.0, height + 0.0),
           s.camera,
           options: m
-              .view(s.eye, m.hiddenMask(s), night: s.night ?? false)
+              .view(s.eye, m.hiddenMask(s), night: s.night ?? m.night)
               .withHiddenParts(m.hiddenPartsMask(s)),
           atlas: atlas,
         );

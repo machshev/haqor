@@ -149,7 +149,13 @@ class WalkMotion {
     required this.pose,
     this.period,
     this.holds = false,
+    this.ever,
   });
+
+  /// How it moves at every moment, at a station or not, over where the
+  /// station puts it: given that pose and the seconds since the walk
+  /// opened. The whirlwind turns whether or not the eye is at a station.
+  final Pose Function(Pose pose, double clock)? ever;
 
   final Map<String, double> plays;
   final bool holds;

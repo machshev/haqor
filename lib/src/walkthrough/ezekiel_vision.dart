@@ -35,7 +35,8 @@ enum EzekielVisionLayer implements WalkLayer {
 }
 
 /// What moves: the chariot, each of its wheels turning as it comes, and
-/// the whirlwind's bands of wind turning about it.
+/// the whirlwind turning about it always: its upper part as one, and its
+/// foot in [_sectors] sectors after these, numbered from [_footMotion].
 enum EzekielVisionMotion {
   chariot,
   wheel0,
@@ -234,6 +235,7 @@ class EzekielVisionModel extends WalkModel {
   /// The chariot comes down out of the north and stands, its wheels
   /// turning as it comes and still when it stands: "when those went,
   /// these went; and when those stood, these stood" (Ezekiel 1:21).
+  /// The whirlwind comes with it and never stands, turning about it.
   @override
   List<WalkMotion> get motions => [
     const WalkMotion(
@@ -247,11 +249,19 @@ class EzekielVisionModel extends WalkModel {
         pivot: wheelAt(k),
         pose: _rolling,
       ),
-    const WalkMotion(
-      plays: {'A whirlwind out of the north': 1},
+    WalkMotion(
+      plays: const {'A whirlwind out of the north': 1},
       pivot: V3.zero,
       pose: _whirling,
+      ever: (p, clock) => Pose(offset: p.offset, yaw: _turned(p, clock)),
     ),
+    for (var k = 0; k < _sectors; k++)
+      WalkMotion(
+        plays: const {'A whirlwind out of the north': 1},
+        pivot: _sectorPivot(k),
+        pose: _whirling,
+        ever: (p, clock) => _sectorPose(k, p, clock),
+      ),
   ];
 
   @override
@@ -295,7 +305,8 @@ class EzekielVisionModel extends WalkModel {
 
     // The chariot, built standing; it moves as a whole, and its wheels
     // turn as they go.
-    // The cloud by day and by night, each with its bands of wind.
+    // The cloud by day and by night, each with its bands of wind; each
+    // piece of it turns in the motion [_windMotion] gives it.
     for (final (layer, night) in [
       (EzekielVisionLayer.cloud, false),
       (EzekielVisionLayer.fire, true),
@@ -304,7 +315,7 @@ class EzekielVisionModel extends WalkModel {
         b
           ..layer = layer.index
           ..part = p('cloud')
-          ..motion = EzekielVisionMotion.chariot.number;
+          ..motion = EzekielVisionMotion.whirl.number;
         night ? _fire(b) : _cloud(b);
       });
       b.scoped(() {
@@ -572,15 +583,55 @@ const _pillarTop = 58.0;
 /// chariot, broadening as it rises, and spreading out at its head.
 double _pillarRadius(double y) => 12 + y * .1 + math.max(0.0, y - 44) * .55;
 
-/// Whether a point of the cloud at [angle] about the chariot and [y] high
-/// would stand between Ezekiel and the chariot: the cloud is open low on
-/// the south, toward the river, so the chariot shows "out of the midst
-/// thereof" (Ezekiel 1:5).
-bool _beforeTheChariot(double angle, double y) {
-  if (y > 19) return false;
-  final off = (angle - math.pi / 2 + math.pi) % (math.pi * 2) - math.pi;
-  final open = y < 13 ? 1.3 : (19 - y) / 6 * 1.3;
-  return off.abs() < open;
+/// The whirlwind turns about the chariot always, a turn in twelve
+/// seconds, the way it turned as it came.
+const _whirlSpin = -2 * math.pi / 12;
+
+/// Its turn after [clock] seconds, over where [p] puts it.
+double _turned(Pose p, double clock) =>
+    (p.yaw + _whirlSpin * clock) % (math.pi * 2);
+
+/// The whirlwind is open low on the south, toward the river, so the
+/// chariot shows "out of the midst thereof" (Ezekiel 1:5). As it turns
+/// the opening stays where it is: below [_openBelow] it is cut in
+/// [_sectors] sectors about the chariot, each drawn in to nothing as it
+/// turns through the opening and out again beyond it.
+const _openBelow = 16.0, _sectors = 16;
+
+/// The first sector's motion number, after [EzekielVisionMotion]'s.
+final _footMotion = EzekielVisionMotion.values.length + 1;
+
+double _sectorAngle(int k) => (k + .5) * math.pi * 2 / _sectors;
+
+V3 _sectorPivot(int k) =>
+    _around(_sectorAngle(k), _pillarRadius(_openBelow / 2), _openBelow / 2);
+
+/// The motion of the piece of cloud at [at]: its sector, low down, or the
+/// whirlwind's upper part.
+int _windMotion(V3 at) {
+  if (at.y >= _openBelow || at.x * at.x + at.z * at.z < 25) {
+    return EzekielVisionMotion.whirl.number;
+  }
+  final a = math.atan2(at.z, at.x) % (math.pi * 2);
+  return _footMotion + (a / (math.pi * 2) * _sectors).floor() % _sectors;
+}
+
+/// Sector [k] turned about the chariot with the rest, drawn in about its
+/// middle while it passes the opening toward the river.
+Pose _sectorPose(int k, Pose p, double clock) {
+  final turn = _turned(p, clock);
+  final c = _sectorPivot(k);
+  final cs = math.cos(turn), sn = math.sin(turn);
+  final off =
+      (_sectorAngle(k) + turn - math.pi / 2 + math.pi) % (math.pi * 2) -
+      math.pi;
+  final u = ((off.abs() - 1.1) / .4).clamp(0.0, 1.0);
+  return Pose(
+    offset:
+        p.offset + V3(c.x * cs - c.z * sn - c.x, 0, c.x * sn + c.z * cs - c.z),
+    yaw: turn,
+    scale: u * u * (3 - 2 * u),
+  );
 }
 
 V3 _around(double a, double d, double y) =>
@@ -595,7 +646,6 @@ final List<(V3, double, int)> _cloudPuffs = () {
   final r = math.Random(13);
   double jitter(double s) => (r.nextDouble() * 2 - 1) * s;
   void puff(double a, double d, double y, double size, int alpha) {
-    if (_beforeTheChariot(a, y)) return;
     out.add((_around(a, d, y), size, alpha));
   }
 
@@ -659,6 +709,7 @@ void _cloud(MeshBuilder b) {
   b.scoped(() {
     b.tex = Tex.solid;
     for (final (at, size, alpha) in _cloudPuffs) {
+      b.motion = _windMotion(at);
       final v = (0xDE + (at.y / _pillarTop).clamp(0.0, 1.0) * 0x1A).round();
       b
         ..color = alpha << 24 | v << 16 | v << 8 | (v + 6).clamp(0, 255)
@@ -671,13 +722,10 @@ void _cloud(MeshBuilder b) {
     for (var k = 0; k < 16; k++) {
       final y = 2 + r.nextDouble() * 30;
       final a = math.pi * (.95 + r.nextDouble() * 1.1);
-      if (_beforeTheChariot(a, y)) continue;
-      b.sphere(
-        _around(a, _pillarRadius(y) - 3.5, y),
-        3 + r.nextDouble() * 1.5,
-        segments: 10,
-        squash: .7,
-      );
+      final at = _around(a, _pillarRadius(y) - 3.5, y);
+      b
+        ..motion = _windMotion(at)
+        ..sphere(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
     }
   });
 }
@@ -695,6 +743,7 @@ void _fire(MeshBuilder b) {
     // The cloud, lit from within: warmer and brighter low, where the fire
     // is, dimmer toward its head.
     for (final (at, size, alpha) in _cloudPuffs) {
+      b.motion = _windMotion(at);
       final up = (at.y / _pillarTop).clamp(0.0, 1.0);
       final a = (alpha * (.42 - up * .18)).round();
       final g = (0x8C - up * 0x34).round(), bl = (0x4C - up * 0x1C).round();
@@ -708,12 +757,13 @@ void _fire(MeshBuilder b) {
       final d = _pillarRadius(y) - 1.2;
       for (var arm = 0; arm < 3; arm++) {
         final a = arm * math.pi * 2 / 3 - y * .11 + .3 + r.nextDouble() * .2;
-        if (_beforeTheChariot(a, y + 1)) continue;
         final hot = r.nextBool();
+        final at = _around(a, d, y);
         b
+          ..motion = _windMotion(at)
           ..color = hot ? 0xA6FFD25A : 0x8CFF8A2A
           ..sphere(
-            _around(a, d, y),
+            at,
             (hot ? 1.6 : 2.4) + r.nextDouble() * .9,
             segments: 10,
             squash: .55,
@@ -723,6 +773,7 @@ void _fire(MeshBuilder b) {
     // The heart of it, over the chariot and behind it.
     for (var y = 18.0; y < 46; y += 3.2) {
       b
+        ..motion = EzekielVisionMotion.whirl.number
         ..color = y < 30 ? 0xA6FFC24A : 0x80FF8A2A
         ..sphere(
           V3((r.nextDouble() - .5) * 3, y, (r.nextDouble() - .5) * 3),
@@ -734,15 +785,11 @@ void _fire(MeshBuilder b) {
     for (var k = 0; k < 14; k++) {
       final y = 1.5 + r.nextDouble() * 16;
       final a = math.pi * (1.0 + r.nextDouble());
-      if (_beforeTheChariot(a, y)) continue;
+      final at = _around(a, _pillarRadius(y) - 3.5, y);
       b
+        ..motion = _windMotion(at)
         ..color = 0x66FFC060
-        ..sphere(
-          _around(a, _pillarRadius(y) - 3.5, y),
-          3 + r.nextDouble() * 1.5,
-          segments: 10,
-          squash: .7,
-        );
+        ..sphere(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
     }
   });
 }
@@ -777,14 +824,17 @@ void _whirl(MeshBuilder b, {required bool night}) {
 
       for (var i = 0; i < n; i++) {
         final t = (i + .5) / n, a = a0 - t * turn;
-        if (_beforeTheChariot(a, y0 + t * rise)) continue;
-        b.quad(
-          at(i, -1),
-          at(i + 1, -1),
-          at(i + 1, 1),
-          at(i, 1),
-          normal: V3(math.cos(a), 0, math.sin(a)),
-        );
+        b
+          ..motion = _windMotion(
+            _around(a, _pillarRadius(y0 + t * rise), y0 + t * rise),
+          )
+          ..quad(
+            at(i, -1),
+            at(i + 1, -1),
+            at(i + 1, 1),
+            at(i, 1),
+            normal: V3(math.cos(a), 0, math.sin(a)),
+          );
       }
     }
   });
