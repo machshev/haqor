@@ -987,7 +987,7 @@ void _houses(MeshBuilder b) {
   );
   // "The people were few therein, and the houses were not builded" (7:4).
   for (var i = 0; i < houses.length; i++) {
-    if (i % 5 < 2) JerusalemSite.house(b, houses[i]);
+    if (i % 5 < 2) nehemiahSite.groundedHouse(b, houses[i]);
   }
 }
 

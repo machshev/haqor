@@ -615,7 +615,7 @@ Mesh _build(WalkModel model) {
       seed: 2,
       skip: (x, z) => hezekiahSite.metres(x, z).$2 < 240,
     )) {
-      JerusalemSite.house(b, h);
+      hezekiahSite.groundedHouse(b, h);
     }
     b.color = 0xFFDCCDB0;
     hezekiahSite.wall(b, _oldWall, height: 14, noTower: const {0, 7});
@@ -630,7 +630,7 @@ Mesh _build(WalkModel model) {
           hezekiahSite.near(x, z, _oldWall, 20) ||
           hezekiahSite.near(x, z, _outerWall, 20),
     )) {
-      JerusalemSite.house(b, h);
+      hezekiahSite.groundedHouse(b, h);
     }
   });
   part('wall', SolomonLayer.city, () {

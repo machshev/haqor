@@ -869,13 +869,25 @@ void _enRogel(MeshBuilder b) {
   // A well-head of stone, open over the water: the rim a ring round it,
   // the water lower within, so neither lies over the other.
   const rim = 1.6, water = .9, outer = 3.0, inner = 2.2;
-  b.cylinder(
-    V3(x, y - 1, z),
-    V3(x, y + rim, z),
-    outer,
-    segments: 12,
-    caps: false,
-  );
+  // Its outer face rises from the ground as it is drawn.
+  const sides = 12;
+  V3 foot(int i) {
+    final a = 2 * math.pi * i / sides;
+    final px = x + math.cos(a) * outer, pz = z + math.sin(a) * outer;
+    return V3(px, davidSite.surface(px, pz), pz);
+  }
+
+  V3 top(int i) => V3(foot(i).x, y + rim, foot(i).z);
+  for (var i = 0; i < sides; i++) {
+    final a = (i + .5) * 2 * math.pi / sides;
+    b.quad(
+      foot(i + 1),
+      foot(i),
+      top(i),
+      top(i + 1),
+      normal: V3(math.cos(a), 0, math.sin(a)),
+    );
+  }
   b.annulus(V3(x, y + rim, z), inner, outer, segments: 12);
   b.cylinder(
     V3(x, y + water, z),
@@ -895,11 +907,12 @@ void _enRogel(MeshBuilder b) {
   b
     ..tex = Tex.rock
     ..color = 0xFFB8A27E;
-  b.box(
-    V3(x + 10, y - 1, z - 9),
-    V3(x + 18, y + 4, z - 4),
-    cell: 8,
-    open: const {'bottom'},
+  davidSite.groundedBox(
+    b,
+    V3(x + 14, 0, z - 6.5),
+    const V3(4, 0, 0),
+    const V3(0, 0, 2.5),
+    y + 4,
   );
 }
 
@@ -930,11 +943,12 @@ void _threshingFloor(MeshBuilder b) {
   for (var i = 0; i < 28; i++) {
     final a = 2 * math.pi * i / 28;
     final p = c + V3(math.cos(a) * (r + .6), 0, math.sin(a) * (r + .6));
-    b.box(
-      p - const V3(.55, .4, .55),
-      p + const V3(.55, .5, .55),
-      cell: 4,
-      open: const {'bottom'},
+    davidSite.groundedBox(
+      b,
+      p,
+      const V3(.55, 0, 0),
+      const V3(0, 0, .55),
+      p.y + .5,
     );
   }
   // The wheat, in heaps.

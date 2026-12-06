@@ -1439,7 +1439,7 @@ void _city(MeshBuilder b) {
     _cityWall,
     skip: (x, z) => solomonSite.metres(x, z).$2 < 240,
   )) {
-    JerusalemSite.house(b, h);
+    solomonSite.groundedHouse(b, h);
   }
   b.color = 0xFFE4D8BE;
   solomonSite.wall(b, _cityWall, height: 16);
@@ -1457,7 +1457,6 @@ void _stoneAndCedar(
   V3 max,
   double y0, {
   Set<String> open = const {},
-  double below = 0,
 }) {
   b.scoped(() {
     b
@@ -1465,7 +1464,7 @@ void _stoneAndCedar(
       ..color = TempleColor.stone;
     wall(
       b,
-      V3(min.x, y0 - below, min.z),
+      V3(min.x, y0, min.z),
       V3(max.x, y0 + 3 * _course, max.z),
       open: {...open, 'top'},
       cell: 6,
@@ -1620,16 +1619,16 @@ void _greatCourt(
 void _innerCourt(MeshBuilder b) {
   const t = 2.0, gate = 5.0;
   // The walls stand on the edge of the raised court, their outer faces
-  // running down to the great court.
+  // running down to the great court; within, they rise from its paving,
+  // which hides what lies lower.
   for (final z in [-50.0, 50.0 - t]) {
-    _stoneAndCedar(b, V3(-100, 0, z), V3(100, 0, z + t), _f, below: _f);
+    _stoneAndCedar(b, V3(-100, 0, z), V3(100, 0, z + t), _f);
   }
   _stoneAndCedar(
     b,
     const V3(-100, 0, -50 + t),
     const V3(-100 + t, 0, 50 - t),
     _f,
-    below: _f,
     open: {'-z', '+z'},
   );
   _stoneAndCedar(
@@ -1637,7 +1636,6 @@ void _innerCourt(MeshBuilder b) {
     const V3(100 - t, 0, -50 + t),
     const V3(100, 0, -gate - 3),
     _f,
-    below: _f,
     open: {'-z', '+z'},
   );
   _stoneAndCedar(
@@ -1645,9 +1643,22 @@ void _innerCourt(MeshBuilder b) {
     const V3(100 - t, 0, gate + 3),
     const V3(100, 0, 50 - t),
     _f,
-    below: _f,
     open: {'-z', '+z'},
   );
+  b.scoped(() {
+    b
+      ..tex = Tex.ashlar
+      ..color = TempleColor.stone;
+    for (final (n, lo, hi) in [
+      (const V3(0, 0, -1), const V3(-100, 0, -50), const V3(100, _f, -50)),
+      (const V3(0, 0, 1), const V3(-100, 0, 50), const V3(100, _f, 50)),
+      (const V3(-1, 0, 0), const V3(-100, 0, -50), const V3(-100, _f, 50)),
+      (const V3(1, 0, 0), const V3(100, 0, -50), const V3(100, _f, -gate - 3)),
+      (const V3(1, 0, 0), const V3(100, 0, gate + 3), const V3(100, _f, 50)),
+    ]) {
+      b.rect(n, lo, hi, cell: 6);
+    }
+  });
   // Six steps down to the great court.
   b.scoped(() {
     b

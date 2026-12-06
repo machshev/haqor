@@ -1380,7 +1380,7 @@ void _city(MeshBuilder b) {
         herodSite.near(x, z, _streetBranch, 22) ||
         herodSite.near(x, z, _westStreet, 18),
   )) {
-    JerusalemSite.house(b, h);
+    herodSite.groundedHouse(b, h);
   }
   b.color = 0xFFE6DCC6;
   // Hippicus stands at the first wall's bend; it is built with the palace.

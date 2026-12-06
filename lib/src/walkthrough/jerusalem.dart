@@ -497,26 +497,35 @@ class JerusalemSite {
   /// otherwise take as half hidden.
   void groundedHouse(MeshBuilder b, House house) {
     b.color = house.color;
-    final f = house.foot, hx = house.halfX, hz = house.halfZ;
-    final top = f.y + house.height;
-    for (final (a, c, out) in [
-      (V3(f.x + hx, 0, f.z - hz), V3(f.x + hx, 0, f.z + hz), const V3(1, 0, 0)),
-      (
-        V3(f.x - hx, 0, f.z + hz),
-        V3(f.x - hx, 0, f.z - hz),
-        const V3(-1, 0, 0),
-      ),
-      (V3(f.x + hx, 0, f.z + hz), V3(f.x - hx, 0, f.z + hz), const V3(0, 0, 1)),
-      (
-        V3(f.x - hx, 0, f.z - hz),
-        V3(f.x + hx, 0, f.z - hz),
-        const V3(0, 0, -1),
-      ),
-    ]) {
+    groundedBox(
+      b,
+      house.foot,
+      V3(house.halfX, 0, 0),
+      V3(0, 0, house.halfZ),
+      house.foot.y + house.height,
+    );
+  }
+
+  /// A flat-topped block about [mid] (its y ignored), [halfA] and [halfB]
+  /// across (level), up to [top]: its sides rise from the ground as it is
+  /// drawn, so nothing is set into the slope below the land, which the
+  /// land would not hide.
+  void groundedBox(MeshBuilder b, V3 mid, V3 halfA, V3 halfB, double top) {
+    final m = V3(mid.x, 0, mid.z);
+    final corners = [
+      m - halfA - halfB,
+      m + halfA - halfB,
+      m + halfA + halfB,
+      m - halfA + halfB,
+    ];
+    for (var s = 0; s < 4; s++) {
+      final a = corners[s], c = corners[(s + 1) % 4];
+      final side = (a + c) * .5 - m;
+      final out = V3(side.x, 0, side.z).unit;
       final steps = math.max(1, ((c - a).length / 6).ceil());
       V3 foot(int i) {
         final p = a + (c - a) * (i / steps);
-        return V3(p.x, surface(p.x, p.z), p.z);
+        return V3(p.x, math.min(surface(p.x, p.z), top), p.z);
       }
 
       for (var i = 0; i < steps; i++) {
@@ -525,25 +534,11 @@ class JerusalemSite {
       }
     }
     b.quad(
-      V3(f.x - hx, top, f.z + hz),
-      V3(f.x + hx, top, f.z + hz),
-      V3(f.x + hx, top, f.z - hz),
-      V3(f.x - hx, top, f.z - hz),
+      V3(corners[3].x, top, corners[3].z),
+      V3(corners[2].x, top, corners[2].z),
+      V3(corners[1].x, top, corners[1].z),
+      V3(corners[0].x, top, corners[0].z),
       normal: V3.up,
-    );
-  }
-
-  /// Builds [house], flat-roofed.
-  static void house(MeshBuilder b, House house) {
-    b.color = house.color;
-    final half = house.height / 2;
-    b.frameBox(
-      house.foot + V3(0, half, 0),
-      V3(house.halfX, 0, 0),
-      V3(0, half, 0),
-      V3(0, 0, house.halfZ),
-      cell: 200,
-      open: const {'bottom'},
     );
   }
 
@@ -573,27 +568,24 @@ class JerusalemSite {
       for (var k = 0; k < pieces; k++) {
         final p0 = a + step * k.toDouble(), p1 = p0 + step;
         final y0 = surface(p0.x, p0.z), y1 = surface(p1.x, p1.z);
-        final lo = math.min(y0, y1) - 3, hi = math.max(y0, y1) + height;
-        final mid = (p0 + p1) * .5;
-        b.frameBox(
-          V3(mid.x, (lo + hi) / 2, mid.z),
+        groundedBox(
+          b,
+          (p0 + p1) * .5,
           step * .5,
-          V3(0, (hi - lo) / 2, 0),
           across,
-          cell: 200,
-          open: const {'bottom'},
+          math.max(y0, y1) + height,
         );
       }
     }
     if (!towers) return;
     for (final (i, p) in points.indexed) {
       if (noTower.contains(i)) continue;
-      final y = surface(p.x, p.z);
-      b.box(
-        V3(p.x - 11, y - 3, p.z - 11),
-        V3(p.x + 11, y + height + 10, p.z + 11),
-        cell: 200,
-        open: const {'bottom'},
+      groundedBox(
+        b,
+        p,
+        const V3(11, 0, 0),
+        const V3(0, 0, 11),
+        surface(p.x, p.z) + height + 10,
       );
     }
   }
@@ -706,9 +698,17 @@ class JerusalemSite {
       return pts[i] + dirOf(i) * (s - ends[i]);
     }
 
+    // The highest ground across the way, so neither edge is laid under
+    // the land where it slopes across.
     double ground(double s) {
-      final p = at(s.clamp(0.0, total));
-      return surface(p.x, p.z) + .3;
+      final c = s.clamp(0.0, total);
+      final p = at(c);
+      final half = dirOf(segment(c)).cross(V3.up).unit * (width / 2);
+      var y = surface(p.x, p.z);
+      for (final e in [p - half, p + half]) {
+        y = math.max(y, surface(e.x, e.z));
+      }
+      return y + .3;
     }
 
     // A level stretch from [s0] to [s1], cut at the bends.
