@@ -248,6 +248,9 @@ abstract class WalkModel {
   /// How high the reader may rise.
   double get ceiling => 400;
 
+  /// Whether the walk is seen by night until the reader chooses the day.
+  bool get night => false;
+
   /// The lowest the eye may go at ([x], [z]), less its least height: the
   /// ground there.
   double floorAt(double x, double z) => 0;

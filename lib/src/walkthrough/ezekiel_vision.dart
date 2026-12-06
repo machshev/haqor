@@ -90,6 +90,11 @@ class EzekielVisionModel extends WalkModel {
   @override
   double get ceiling => 300;
 
+  /// The vision is seen by night, the fire and the brightness about it
+  /// shining out of the dark.
+  @override
+  bool get night => true;
+
   @override
   late final List<WalkStation> stations = [
     const WalkStation(

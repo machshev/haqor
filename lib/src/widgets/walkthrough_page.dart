@@ -128,7 +128,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _m.stations[_station].hiddenParts.isNotEmpty;
 
   /// The time of day the reader has chosen, kept from station to station.
-  late bool _chosenNight = widget.initialNight ?? false;
+  late bool _chosenNight = widget.initialNight ?? _m.night;
 
   /// The time of day shown: the chosen one, except at a station that is
   /// by day or by night of itself (the cloud, the fire).
