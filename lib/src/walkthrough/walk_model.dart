@@ -272,11 +272,25 @@ abstract class WalkModel {
   /// cherubim on the ark.
   List<String> itemParts(String part) => [part];
 
-  /// A flag for each part [s] leaves out, or null when it shows them all.
-  Uint8List? hiddenPartsMask(WalkStation s) {
-    if (s.hiddenParts.isEmpty) return null;
+  /// Parts drawn only at the stations that name them: those who stand at an
+  /// event, who would crowd every other view.
+  Set<String> get eventParts => const {};
+
+  /// A flag for each part [s] leaves out (its work not yet done, and the
+  /// events it does not name), or null when it shows them all.
+  Uint8List? hiddenPartsMask(WalkStation s) => _partsMask([
+    ...s.hiddenParts,
+    for (final id in eventParts)
+      if (!s.parts.contains(id)) id,
+  ]);
+
+  /// The parts hidden away from the stations: the events'.
+  Uint8List? get restingPartsMask => _partsMask(eventParts);
+
+  Uint8List? _partsMask(Iterable<String> ids) {
+    if (ids.isEmpty) return null;
     final mask = Uint8List(parts.length);
-    for (final id in s.hiddenParts) {
+    for (final id in ids) {
       mask[partIndex(id)] = 1;
     }
     return mask;

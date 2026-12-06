@@ -558,7 +558,9 @@ class _WalkSnapshotState extends State<WalkSnapshot> {
             night: view.night ?? station.night ?? false,
           )
           .withHiddenParts(
-            view.camera == null ? m.hiddenPartsMask(station) : null,
+            view.camera == null
+                ? m.hiddenPartsMask(station)
+                : m.restingPartsMask,
           ),
     );
   }

@@ -156,7 +156,7 @@ void main() {
         // Nothing set up at an earlier step is taken down again.
         expect(s.hiddenParts.toSet().intersection(seen), isEmpty);
         seen.addAll(s.parts);
-        expect(tabernacleModel.hiddenPartsMask(s) == null, s == raising.last);
+        expect(s.hiddenParts.isEmpty, s == raising.last);
       }
     });
 

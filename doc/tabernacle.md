@@ -302,3 +302,16 @@ with its land's own parts and its events as a way of its own.
 The held ground is a rectangle on the raster's lines (`LandData.sand`,
 `sandZ`). Parts a site leaves out stay in its part list, so indices match
 the tabernacle's, and are listed in `WalkModel.absentParts`.
+
+## Events at places not known
+
+`lib/src/walkthrough/wilderness_events.dart`: the way "In the wilderness" on
+the plain model shows events at the tent whose places are not known, with
+figures (`figures.dart`: robe, head-cloth, beard; staff or censer; their
+dress the model's choice): the seventy elders round the tent at
+Kibroth-hattaavah (Numbers 11:24–25), Miriam, Aaron and Moses at the door
+at Hazeroth and Miriam white as snow (12:5, 10), Korah's 250 with censers
+in rows in the court (16:18–19), and the twelve rods before the ark with
+Aaron's budded, blossomed and bearing almonds (17:22–23, Hebrew numbering).
+The figures are `WalkModel.eventParts` (layer `people`): drawn only at the
+stations that name them, and hidden when the eye is not at a station.

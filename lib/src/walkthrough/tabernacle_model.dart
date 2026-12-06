@@ -17,6 +17,7 @@ import 'cherub.dart';
 import 'scene.dart';
 import 'sinai.dart';
 import 'tabernacle_sites.dart';
+import 'wilderness_events.dart';
 import 'temple_common.dart';
 import 'walk_model.dart';
 
@@ -52,7 +53,10 @@ enum TabernacleLayer implements WalkLayer {
 
   /// The tablets within the ark, seen only while the kapporet is not yet
   /// upon it (40:20).
-  testimony('The testimony', menu: false);
+  testimony('The testimony', menu: false),
+
+  /// Those who stand at the events in the wilderness (Numbers 11–17).
+  people('People at the events');
 
   const TabernacleLayer(this.label, {this.menu = true});
   @override
@@ -1246,11 +1250,19 @@ class TabernacleModel extends WalkModel {
       'The mishkan and its court from the measures of Exodus, the cloud and '
       'the fire, and the camp of Israel round about (Numbers 2–3).';
   @override
-  List<WalkPart> get parts => tabernacleParts;
+  late final List<WalkPart> parts = [
+    ...tabernacleParts,
+    ...wildernessEventParts,
+  ];
   @override
-  List<WalkStation> get stations => tabernacleStations;
+  late final List<WalkStation> stations = [
+    ...tabernacleStations,
+    ...wildernessEventStations(TabernacleLayer.presence),
+  ];
   @override
-  List<WalkTour> get tours => tabernacleTours;
+  List<WalkTour> get tours => [...tabernacleTours, wildernessEventTour];
+  @override
+  Set<String> get eventParts => wildernessEventIds;
   @override
   List<WalkModel> get sites => [
     this,
@@ -1270,7 +1282,12 @@ class TabernacleModel extends WalkModel {
   int get defaultHidden =>
       TabernacleLayer.presence.bit | TabernacleLayer.testimony.bit;
   @override
-  Mesh buildMesh() => buildTabernacleMesh();
+  Mesh buildMesh() => buildTabernacleMesh(
+    more: (b, part) => buildWildernessEvents(
+      b,
+      (id, build) => part(id, TabernacleLayer.people, build),
+    ),
+  );
   @override
   RenderOptions view(
     V3 eye,
@@ -1325,6 +1342,11 @@ Mesh buildTabernacleMesh({
   void Function(MeshBuilder b)? ground,
   bool camp = true,
   Set<String> omit = const {},
+  void Function(
+    MeshBuilder b,
+    void Function(String id, TabernacleLayer layer, void Function() build) part,
+  )?
+  more,
 }) {
   final b = MeshBuilder();
   void part(String id, TabernacleLayer layer, void Function() build) {
@@ -1379,6 +1401,7 @@ Mesh buildTabernacleMesh({
   _priests(b, (id, build) => part(id, TabernacleLayer.priests, build));
   part('wagons', TabernacleLayer.camp, () => _wagons(b));
   buildCamp(b, (id, build) => part(id, TabernacleLayer.camp, build));
+  more?.call(b, part);
   return b.build();
 }
 

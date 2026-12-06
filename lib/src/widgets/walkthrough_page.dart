@@ -114,11 +114,18 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   late int _hidden =
       widget.initialHidden ?? _m.hiddenMask(_m.stations[_station]);
 
-  /// The parts the station leaves out, as work not yet done; kept while
-  /// walking on, until another station is chosen or the reader shows all.
+  /// The parts the station leaves out, as work not yet done or another
+  /// event's figures; kept while walking on, until another station is
+  /// chosen or the reader shows the finished work.
   late Uint8List? _hiddenParts = widget.initialCamera == null
       ? _m.hiddenPartsMask(_m.stations[_station])
-      : null;
+      : _m.restingPartsMask;
+
+  /// Whether the station leaves out work not yet done, which the reader can
+  /// show.
+  late bool _unfinished =
+      widget.initialCamera == null &&
+      _m.stations[_station].hiddenParts.isNotEmpty;
 
   /// The time of day the reader has chosen, kept from station to station.
   late bool _chosenNight = widget.initialNight ?? false;
@@ -318,6 +325,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _selected = null;
       _hidden = _m.hiddenMask(s);
       _hiddenParts = _m.hiddenPartsMask(s);
+      _unfinished = s.hiddenParts.isNotEmpty;
       _night = s.night ?? _chosenNight;
       _atStation = true;
       _from = _camera.copy();
@@ -381,7 +389,12 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   void _showAllParts() {
     setState(() {
-      _hiddenParts = null;
+      // The work, and the figures of the station's own event.
+      final shown = _m.stations[_station].parts;
+      _hiddenParts = _m.hiddenPartsMask(
+        WalkStation(title: '', parts: shown, eye: V3.zero, target: V3.zero),
+      );
+      _unfinished = false;
       _atStation = false;
     });
     _redraw();
@@ -511,7 +524,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             onSelected: (v) =>
                 v is WalkLayer ? _toggleLayer(v) : _showAllParts(),
             itemBuilder: (_) => [
-              if (_hiddenParts != null)
+              if (_unfinished)
                 const PopupMenuItem(
                   key: Key('walk-show-all'),
                   value: 'all',
