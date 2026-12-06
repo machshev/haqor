@@ -324,72 +324,80 @@ class _MapCard extends StatelessWidget {
     final place = s.place!;
     final theme = Theme.of(context);
     final pin = s.pin;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(place.question, style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 380,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: PlaceMap(
-              fitPins: false,
-              minSpan: 3,
-              focus: s.done && pin != null
-                  ? [pin.$2, pin.$1, place.longitude, place.latitude]
-                  : s.placeBounds,
-              onMapTap: s.done ? null : s.placePin,
-              pins: [
-                if (pin != null)
-                  MapPin(
-                    latitude: pin.$1,
-                    longitude: pin.$2,
-                    label: 'Your guess',
-                    primary: !s.done,
-                  ),
-                if (s.done)
-                  MapPin(
-                    latitude: place.latitude,
-                    longitude: place.longitude,
-                    label: place.answer,
-                    kind: place.kind,
-                    area: place.area,
-                    line: place.line,
-                    highlighted: true,
-                  ),
-              ],
+    // The map fills what the question and the controls leave; the answer,
+    // once shown, takes at most half and scrolls.
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(place.question, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: PlaceMap(
+                fitPins: false,
+                minSpan: 3,
+                focus: s.done && pin != null
+                    ? [pin.$2, pin.$1, place.longitude, place.latitude]
+                    : s.placeBounds,
+                onMapTap: s.done ? null : s.placePin,
+                pins: [
+                  if (pin != null)
+                    MapPin(
+                      latitude: pin.$1,
+                      longitude: pin.$2,
+                      label: 'Your guess',
+                      primary: !s.done,
+                    ),
+                  if (s.done)
+                    MapPin(
+                      latitude: place.latitude,
+                      longitude: place.longitude,
+                      label: place.answer,
+                      kind: place.kind,
+                      area: place.area,
+                      line: place.line,
+                      highlighted: true,
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        if (!s.done) ...[
-          Text(
-            pin == null
-                ? 'Tap the map where it was. Pinch or use the buttons to zoom.'
-                : 'Tap again to move your guess.',
-            style: theme.textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
           const SizedBox(height: 8),
-          FilledButton(
-            onPressed: pin == null ? null : () => _confirm(s, pin),
-            child: const Text("That's my answer"),
-          ),
-        ] else
-          _Answer(
-            title: s.distance! <= 0
-                ? 'Spot on! ${_points(s.earned)}'
-                : '${_distance(s.distance!)} off · ${_points(s.earned)}',
-            good: s.earned > 0,
-            answer: place.answer,
-            note: place.note,
-            passages: place.refs,
-            verses: verses,
-            useEnglishBookNames: useEnglishBookNames,
-            action: _NextButton(session: s),
-          ),
-      ],
+          if (!s.done) ...[
+            Text(
+              pin == null
+                  ? 'Tap the map where it was. Pinch or use the buttons to zoom.'
+                  : 'Tap again to move your guess.',
+              style: theme.textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: pin == null ? null : () => _confirm(s, pin),
+              child: const Text("That's my answer"),
+            ),
+          ] else
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
+              child: SingleChildScrollView(
+                child: _Answer(
+                  title: s.distance! <= 0
+                      ? 'Spot on! ${_points(s.earned)}'
+                      : '${_distance(s.distance!)} off · ${_points(s.earned)}',
+                  good: s.earned > 0,
+                  answer: place.answer,
+                  note: place.note,
+                  passages: place.refs,
+                  verses: verses,
+                  useEnglishBookNames: useEnglishBookNames,
+                  action: _NextButton(session: s),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

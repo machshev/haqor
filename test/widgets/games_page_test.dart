@@ -8,6 +8,7 @@ import 'package:haqor/src/games/games_page.dart';
 import 'package:haqor/src/games/games_store.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/widgets/verse_text_cache.dart';
+import 'package:haqor/src/widgets/place_map.dart';
 
 /// A cache that never reaches the core.
 VerseTextCache _texts() => VerseTextCache(send: (_) {});
@@ -168,6 +169,7 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
 
 void main() {
   moreGames();
+  mapFills();
   group('GameDeck', () {
     test('draws each item of a grade once before repeating', () {
       final deck = GameDeck(
@@ -782,6 +784,32 @@ void moreGames() {
     await tester.tap(find.text('Check the order'));
     await tester.pump();
     expect(find.text('The order'), findsOneWidget);
+    texts.dispose();
+  });
+}
+
+void mapFills() {
+  testWidgets('where in the land? fills the screen with its map', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final setup = GameSetup(
+      kind: GameKind.map,
+      teams: [GameTeam(name: 'You', grade: 'adult')],
+      rounds: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePlayPage(
+          setup: setup,
+          store: _store(),
+          random: math.Random(24),
+          verseTexts: texts,
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(PlaceMap)).height, greaterThan(1800));
     texts.dispose();
   });
 }

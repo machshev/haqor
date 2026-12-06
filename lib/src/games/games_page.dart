@@ -664,6 +664,29 @@ class _GamePlayPageState extends State<GamePlayPage> {
                   onAgain: _again,
                   onNew: () => Navigator.of(context).pop(),
                 )
+              // The map game fills the screen with its map, unscrolled, so
+              // dragging moves the map rather than the page.
+              : s.place != null
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _TurnHeader(
+                        session: s,
+                        gradeTitle: widget.store.gradeTitle(s.grade),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: _MapCard(
+                          session: s,
+                          verses: _verses,
+                          useEnglishBookNames: widget.useEnglishBookNames,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
@@ -699,12 +722,6 @@ class _GamePlayPageState extends State<GamePlayPage> {
                     else if (s.arrangement.isNotEmpty)
                       _OrderCard(
                         session: s,
-                        useEnglishBookNames: widget.useEnglishBookNames,
-                      )
-                    else if (s.place != null)
-                      _MapCard(
-                        session: s,
-                        verses: _verses,
                         useEnglishBookNames: widget.useEnglishBookNames,
                       )
                     else if (s.finish.isNotEmpty)
