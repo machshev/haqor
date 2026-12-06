@@ -229,7 +229,7 @@ as the mount. Paul sets "mount Sinai in Arabia" (Galatians 4:25); Scripture
 gives no place on a map, so the identification is labelled as not stated.
 
 - The heights are SRTM's, through the Terrain Tiles (public domain), baked
-  by `tool/build-sinai-land.sh` into `sinai_land_data.dart`: a raster every
+  by `tool/build-site-land.sh sinai` into `sinai_land_data.dart`: a raster every
   100 cubits (52.5 m) over about 15 km each way, each point the mean of the
   ground about it. The tiles are cached with the journey trails'.
 - The camp stands about the rock with cattle carved on it that proponents
