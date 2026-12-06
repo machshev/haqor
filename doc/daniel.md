@@ -25,10 +25,14 @@ the four visions are set out together on one plain, in cubits:
   Messiah the Prince after 483 years, the stake in the midst of the last
   seven, the end of the 490, and a fainter way on to the ruin of AD 70.
 
-The throne of the Ancient of days is the chariot of the cherubim from
-`glory.dart` (see `doc/ezekiel-vision.md`), in `GloryStyle.daniel`: Daniel
-names its wheels, and Ezekiel describes it. Figures drawn at a man's size
-and scaled up (the son of man) go through `scaledInto`; beasts are built at their natural size with
+The throne of the Ancient of days comes from `glory.dart` in
+`GloryStyle.daniel`. It is the same throne upon wheels that Ezekiel saw
+(`doc/ezekiel-vision.md`), but drawn only as Daniel describes it: a
+throne like the fiery flame on four wheels of burning fire, with the
+Ancient of days in white. There are no living creatures, firmament, eyes
+or bow, which are Ezekiel's. Figures drawn at a man's size and scaled up
+(the Ancient of days, the son of man, both two and a half times) go
+through `scaledInto`; beasts are built at their natural size with
 `_Sc`, which scales and can roll them (the bear raised on one side).
 
 ## What each stands for

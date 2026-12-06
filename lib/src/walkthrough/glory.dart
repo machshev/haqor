@@ -1,13 +1,18 @@
-// The chariot of the cherubim (1 Chronicles 28:18), as Ezekiel saw it by
-// the river Chebar: four living creatures, a wheel by each, the fire going
-// up and down among them, the firmament over their heads, the throne upon
-// it and the likeness of a man upon the throne, with the brightness round
-// about as the bow in the cloud (Ezekiel 1:4–28). Shared by Ezekiel's
-// vision and by Daniel's, whose Ancient of days sits on a throne with
-// wheels (Daniel 7:9).
+// The throne of God upon its wheels, seen by two prophets, each with his
+// own focus, and drawn as each describes it.
 //
-// Built facing +x about the middle of the four, standing on the ground;
-// in cubits.
+// Ezekiel by the river Chebar saw the chariot of the cherubim (1 Chronicles
+// 28:18): four living creatures, a wheel by each, the fire going up and down
+// among them, the firmament over their heads, the throne upon it and the
+// likeness of a man upon the throne, with the brightness round about as the
+// bow in the cloud (Ezekiel 1:4–28).
+//
+// Daniel saw only the throne like the fiery flame, its wheels as burning
+// fire, and the Ancient of days upon it, his garment white as snow and the
+// hair of his head like the pure wool (Daniel 7:9). In Daniel the throne is
+// drawn so and no more: no creatures, no firmament, no eyes, no bow.
+//
+// Built facing +x about the middle, standing on the ground; in cubits.
 
 import 'dart:math' as math;
 
@@ -30,16 +35,28 @@ const gloryFirmament = 14.6;
 /// How far the firmament reaches from the middle, each way.
 const gloryFirmamentHalf = 13.0;
 
+/// Daniel's throne: its wheels' radius, where they stand (forward and
+/// aside), and the burning floor the throne stands on, over them.
+const danielWheelRadius = 3.6;
+const danielWheelX = 3.0, danielWheelZ = 4.7;
+const danielThroneBase = 6.6;
+
 /// The man upon the throne, at so many times a man's size.
 const gloryManScale = 2.5;
 
-/// The middle of the man's head, in the chariot's frame.
-const gloryManHead = V3(-.35, gloryFirmament + .4 + 2.47 * gloryManScale, 0);
+/// What the throne stands on: the firmament in Ezekiel, the burning floor
+/// over the wheels in Daniel.
+double gloryThroneBase(GloryStyle style) =>
+    style == GloryStyle.ezekiel ? gloryFirmament : danielThroneBase;
 
-/// How the chariot is drawn: as Ezekiel saw it, the man of amber above and
-/// fire below on a throne of sapphire; or as Daniel saw the Ancient of
-/// days, his garment white as snow and his hair like the pure wool, his
-/// throne like the fiery flame and his wheels as burning fire.
+/// The middle of the man's head, in the throne's frame.
+V3 gloryManHead(GloryStyle style) =>
+    V3(-.35, gloryThroneBase(style) + .4 + 2.47 * gloryManScale, 0);
+
+/// Whose vision is drawn: Ezekiel's, the man of amber above and fire below
+/// on a throne of sapphire over the cherubim; or Daniel's, the Ancient of
+/// days in white on a throne like the fiery flame, his wheels as burning
+/// fire.
 enum GloryStyle { ezekiel, daniel }
 
 /// The part each piece is drawn as; null keeps the builder's own.
@@ -61,7 +78,7 @@ class GloryParts {
   final int? throne, man, bow;
 }
 
-/// The middle of wheel [k] (0 to 3), in the chariot's frame.
+/// The middle of Ezekiel's wheel [k] (0 to 3), in the chariot's frame.
 V3 gloryWheelCentre(int k) {
   final a = (k + .5) * math.pi / 2;
   return V3(
@@ -71,10 +88,11 @@ V3 gloryWheelCentre(int k) {
   );
 }
 
-/// The chariot, facing +x in [b]'s frame. Each wheel stands in the
-/// upright plane along [rollAlong], given in the world, so that a pitch
-/// about the east–west line turns it as it rolls; [wheelMotions] are the
-/// motions the four wheels are built with.
+/// The throne upon its wheels, facing +x in [b]'s frame, as [style]'s
+/// prophet saw it. Each of Ezekiel's wheels stands in the upright plane
+/// along [rollAlong], given in the world, so that a pitch about the
+/// east–west line turns it as it rolls; [wheelMotions] are the motions
+/// the four wheels are built with.
 void gloryChariot(
   MeshBuilder b, {
   GloryParts parts = const GloryParts(),
@@ -87,6 +105,10 @@ void gloryChariot(
     b
       ..tex = Tex.solid
       ..maxSegments = 12;
+    if (style == GloryStyle.daniel) {
+      _danielThrone(b, parts, base);
+      return;
+    }
 
     // The four living creatures, a face every way, each going straight
     // forward (Ezekiel 1:9, 12).
@@ -127,7 +149,7 @@ void gloryChariot(
           b,
           gloryWheelCentre(k),
           along,
-          style,
+          gloryWheelRadius,
           rim: parts.wheels ?? base,
           eyes: parts.eyes ?? base,
         );
@@ -140,9 +162,86 @@ void gloryChariot(
     _throne(b, style);
     b.part = parts.man ?? base;
     _man(b, style);
-    if (style == GloryStyle.ezekiel) {
-      b.part = parts.bow ?? base;
-      _bow(b);
+    b.part = parts.bow ?? base;
+    _bow(b);
+  });
+}
+
+/// Daniel's throne, like the fiery flame, upon four wheels as burning
+/// fire, a burning floor over them, and the Ancient of days upon it.
+void _danielThrone(MeshBuilder b, GloryParts parts, int base) {
+  b.part = parts.wheels ?? base;
+  for (final x in [-danielWheelX, danielWheelX]) {
+    for (final z in [-danielWheelZ, danielWheelZ]) {
+      _burningWheel(b, V3(x, danielWheelRadius, z), danielWheelRadius);
+    }
+  }
+  b.part = parts.throne ?? base;
+  b
+    ..emissive = true
+    ..color = 0xFFFF8A20
+    ..box(
+      const V3(-4.6, danielThroneBase - .6, -danielWheelZ + .5),
+      const V3(4.6, danielThroneBase, danielWheelZ - .5),
+    )
+    ..emissive = false;
+  for (var i = 0; i < 12; i++) {
+    final z = -3.6 + i * (7.2 / 11);
+    for (final x in [-4.4, 4.4]) {
+      flameTongue(
+        b,
+        V3(x, danielThroneBase - .3, z),
+        height: 1.2 + math.sin(i * 1.3 + x) * .4,
+        width: .5,
+        phase: i * 1.1 + x,
+      );
+    }
+  }
+  _throne(b, GloryStyle.daniel);
+  b.part = parts.man ?? base;
+  _man(b, GloryStyle.daniel);
+}
+
+/// One of Daniel's wheels, as burning fire (Daniel 7:9), in the upright
+/// plane along the throne's +x: a burning rim and spokes, and flame
+/// licking out of it all round. Daniel gives it no eyes and no second
+/// wheel.
+void _burningWheel(MeshBuilder b, V3 c, double r) {
+  b.scoped(() {
+    b
+      ..maxSegments = 8
+      ..emissive = true
+      ..color = 0xFFFF7A1C;
+    const along = V3(1, 0, 0);
+    b.tube(
+      [
+        for (var i = 0; i <= 32; i++)
+          c +
+              along * (math.cos(i / 32 * math.pi * 2) * (r - .3)) +
+              V3.up * (math.sin(i / 32 * math.pi * 2) * (r - .3)),
+      ],
+      .32,
+      segments: 6,
+    );
+    b.color = 0xFFFFC060;
+    b.sphere(c, .5, segments: 8);
+    for (var i = 0; i < 4; i++) {
+      final a = i / 4 * math.pi;
+      final d = along * math.cos(a) + V3.up * math.sin(a);
+      b.cylinder(c - d * (r - .4), c + d * (r - .4), .1, segments: 4);
+    }
+    b.emissive = false;
+    for (var i = 0; i < 10; i++) {
+      final a = i / 10 * math.pi * 2;
+      final out = along * math.cos(a) + V3.up * math.sin(a);
+      flameTongue(
+        b,
+        c + out * r,
+        height: 1.2,
+        width: .5,
+        lean: out * .4,
+        phase: i * 1.1,
+      );
     }
   });
 }
@@ -236,36 +335,33 @@ void _fireAmong(MeshBuilder b) {
   });
 }
 
-/// One wheel upon the earth about [c], in the upright plane along
-/// [along], like beryl, a wheel in the middle of it crosswise so it goes
-/// upon its four sides; its rings full of eyes round about (Ezekiel
-/// 1:15–18). In Daniel's vision, burning fire (Daniel 7:9).
+/// One of Ezekiel's wheels upon the earth about [c], [r] in radius, in the
+/// upright plane along [along], like beryl, a wheel in the middle of it
+/// crosswise so it goes upon its four sides; its rings full of eyes round
+/// about (Ezekiel 1:15–18).
 void _wheel(
   MeshBuilder b,
   V3 c,
   V3 along,
-  GloryStyle style, {
+  double r, {
   required int rim,
   required int eyes,
 }) {
   b.scoped(() {
     b.maxSegments = 8;
     final across = V3.up.cross(along).unit;
-    final burning = style == GloryStyle.daniel;
     List<V3> ring(V3 u, double r) => [
       for (var i = 0; i <= 40; i++)
         c +
             u * (math.cos(i / 40 * math.pi * 2) * r) +
             V3.up * (math.sin(i / 40 * math.pi * 2) * r),
     ];
-    const r = gloryWheelRadius;
     b
       ..part = rim
-      ..emissive = burning
-      ..color = burning ? 0xFFFF7A1C : 0xFFCDBF5C
+      ..color = 0xFFCDBF5C
       ..tube(ring(along, r - .3), .34, segments: 6)
       ..tube(ring(across, r - .7), .3, segments: 6)
-      ..color = burning ? 0xFFFFC060 : 0xFFE0D488
+      ..color = 0xFFE0D488
       ..sphere(c, .6, segments: 8);
     // The axle, and the two wheels' spokes.
     for (var i = 0; i < 4; i++) {
@@ -276,7 +372,6 @@ void _wheel(
         ..cylinder(c - d * (r - .4), c + d * (r - .4), .1, segments: 4)
         ..cylinder(c - e * (r - .8), c + e * (r - .8), .09, segments: 4);
     }
-    b.emissive = false;
     // The eyes, on both rings, looking out.
     b.part = eyes;
     for (final (u, rr, n) in [(along, r - .3, 22), (across, r - .7, 20)]) {
@@ -292,21 +387,6 @@ void _wheel(
             ..color = 0xFF1C2430
             ..sphere(at + side * (k * .15), .1, segments: 4);
         }
-      }
-    }
-    if (burning) {
-      b.part = rim;
-      for (var i = 0; i < 10; i++) {
-        final a = i / 10 * math.pi * 2;
-        final out = along * math.cos(a) + V3.up * math.sin(a);
-        flameTongue(
-          b,
-          c + out * r,
-          height: 1.4,
-          width: .55,
-          lean: out * .4,
-          phase: i * 1.1,
-        );
       }
     }
   });
@@ -343,16 +423,16 @@ void _firmament(MeshBuilder b) {
 void _throne(MeshBuilder b, GloryStyle style) {
   b.scoped(() {
     final fire = style == GloryStyle.daniel;
-    const f = gloryFirmament;
+    final f = gloryThroneBase(style);
     b
       ..emissive = fire
       ..color = fire ? 0xFFFF9A2E : 0xFF27479E;
     b
-      ..box(const V3(-3.2, f, -3.4), const V3(3.4, f + .4, 3.4))
+      ..box(V3(-3.2, f, -3.4), V3(3.4, f + .4, 3.4))
       ..color = fire ? 0xFFFF8A20 : 0xFF2F55B8
-      ..box(const V3(-1.3, f + .4, -1.9), const V3(1.7, f + 2.9, 1.9))
+      ..box(V3(-1.3, f + .4, -1.9), V3(1.7, f + 2.9, 1.9))
       ..color = fire ? 0xFFFFB648 : 0xFF3A62C8
-      ..box(const V3(-2.1, f + .4, -2.2), const V3(-1.3, f + 9, 2.2));
+      ..box(V3(-2.1, f + .4, -2.2), V3(-1.3, f + 9, 2.2));
     b.color = fire ? 0xFFFF8A20 : 0xFF2A4CAE;
     for (final z in [-2.5, 2.5]) {
       b.box(V3(-2.1, f + .4, z - .35), V3(1.7, f + 4.2, z + .35));
@@ -391,7 +471,7 @@ void _throne(MeshBuilder b, GloryStyle style) {
 /// light (Daniel 7:9).
 void _man(MeshBuilder b, GloryStyle style) {
   b.scoped(() {
-    final at = V3(-.35, gloryFirmament + .4, 0);
+    final at = V3(-.35, gloryThroneBase(style) + .4, 0);
     b.origin = b.origin + turnedIn(b, at);
     const k = gloryManScale;
     if (style == GloryStyle.daniel) {

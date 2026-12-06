@@ -74,7 +74,7 @@ const fourthAt = V3(-650, 0, 320);
 const throneAt = V3(-400, 0, 0);
 
 /// Where the son of man is brought near, on the clouds.
-const sonOfManAt = V3(-470, 16, 46);
+const sonOfManAt = V3(-470, 8, 46);
 
 /// The river Ulai's middle line and half-width.
 const ulaiZ = 600.0, ulaiHalf = 12.0;
@@ -314,8 +314,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'The Ancient of days',
         parts: const ['ancientOfDays', 'ministers'],
-        eye: throneAt + const V3(-34, 25, 7),
-        target: throneAt + const V3(-1, 19.5, 0),
+        eye: throneAt + const V3(-24, 15, 6),
+        target: throneAt + const V3(-1, 11, 0),
         intro:
             '"Whose garment was white as snow, and the hair of his head like '
             'the pure wool: his throne was like the fiery flame, and his '
@@ -1639,8 +1639,8 @@ void fourthBeast(
 
 /// The throne like the fiery flame, its wheels as burning fire, and the
 /// Ancient of days upon it, his garment white as snow and his hair like
-/// the pure wool (Daniel 7:9): the chariot of the cherubim as Ezekiel saw
-/// it (glory.dart), facing +x; and the book opened on a stand before it.
+/// the pure wool (Daniel 7:9), as Daniel describes it and no more
+/// (glory.dart), facing +x; and the book opened on a stand before it.
 void throneOfFlame(MeshBuilder b) {
   b.scoped(() {
     b
@@ -1763,7 +1763,7 @@ void _sonOfMan(MeshBuilder b) {
     }
     b.scoped(() {
       b.origin = b.origin + _turned(b, const V3(0, .8, 0));
-      scaledInto(b, 3.8, (inner) {
+      scaledInto(b, 2.5, (inner) {
         robedFigure(
           inner,
           robe: 0xFFF6F2E8,

@@ -5,8 +5,10 @@ cloud and the stations) and `ezekiel_vision_parts.dart` (the parts and
 their readings) draw what Ezekiel saw by the river Chebar. It is listed
 after Ezekiel's temple under **Bible walkthroughs**.
 
-The chariot of the cherubim itself is in `glory.dart`, shared with the
-visions of Daniel:
+The chariot of the cherubim itself is in `glory.dart`, which also draws
+Daniel's throne. Each prophet's description rules in his own walkthrough,
+since the two visions show the same throne with different focuses and
+symbols. Ezekiel's (`GloryStyle.ezekiel`) has:
 
 - the four living creatures, Eden's `cherub()` (ten cubits, four faces,
   four wings, calf's feet), at `gloryCreatureAt` from the middle, facing
@@ -17,10 +19,11 @@ visions of Daniel:
 - the firmament at `gloryFirmament`, the throne on it, the likeness of a
   man at `gloryManScale`, and the bow round about.
 
-`GloryStyle.ezekiel` draws the throne as sapphire and the man as amber
-above and fire below (Ezekiel 1:26–27). `GloryStyle.daniel` draws the
-throne as fiery flame, the wheels as burning fire, and the Ancient of days
-with his garment white as snow and his hair like wool (Daniel 7:9).
+The throne is sapphire and the man amber above and fire below (Ezekiel
+1:26–27). `GloryStyle.daniel` draws only what Daniel names: the throne as
+fiery flame on four wheels as burning fire (no eyes, no second wheel), and
+the Ancient of days with his garment white as snow and his hair like wool
+(Daniel 7:9).
 
 ## What moves
 
