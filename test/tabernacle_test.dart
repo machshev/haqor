@@ -140,6 +140,62 @@ void main() {
     });
   });
 
+  group('the raising (Exodus 40:17–33)', () {
+    final raising = [
+      for (final s in tabernacleStations)
+        if (s.title.startsWith('Raising: ')) s,
+    ];
+
+    test('each step shows its own parts and hides only later ones', () {
+      expect(raising, hasLength(9));
+      final seen = <String>{};
+      for (final s in raising) {
+        for (final id in s.parts) {
+          expect(s.hiddenParts, isNot(contains(id)), reason: s.title);
+        }
+        // Nothing set up at an earlier step is taken down again.
+        expect(s.hiddenParts.toSet().intersection(seen), isEmpty);
+        seen.addAll(s.parts);
+        expect(tabernacleModel.hiddenPartsMask(s) == null, s == raising.last);
+      }
+    });
+
+    test('the testimony shows only while the ark is open', () {
+      for (final s in tabernacleStations) {
+        final shows =
+            tabernacleModel.hiddenMask(s) & TabernacleLayer.testimony.bit == 0;
+        expect(shows, s.parts.contains('testimony'), reason: s.title);
+        if (shows) expect(s.hiddenParts, contains('kapporet'));
+      }
+    });
+
+    test('a step leaves out what is not yet set up', () {
+      final mesh = buildTabernacleMesh();
+      final s = raising.first;
+      final options = tabernacleView(
+        s.eye,
+        tabernacleModel.hiddenMask(s),
+      ).withHiddenParts(tabernacleModel.hiddenPartsMask(s));
+      final court = tabernacleModel.partIndex('court');
+      final frames = tabernacleModel.partIndex('frames');
+      expect(mesh.parts, contains(court));
+      expect(options.hidesPart(court), isTrue);
+      expect(options.hidesPart(frames), isFalse);
+    });
+  });
+
+  test('within the most holy place, the veil’s pillars are left out', () {
+    final pillars = tabernacleModel.partIndex('veilPillars');
+    expect(
+      tabernacleView(const V3(-25, eyeHeight, 2), 0).hidesPart(pillars),
+      isTrue,
+    );
+    expect(
+      tabernacleView(const V3(-12, eyeHeight, 2), 0).hidesPart(pillars),
+      isFalse,
+    );
+  });
+
   test('a frame of the most holy place draws, and picks the ark', () {
     final renderer = SceneRenderer(buildTabernacleMesh());
     final station = tabernacleStations.firstWhere(

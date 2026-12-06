@@ -27,6 +27,7 @@ void main() {
     WidgetTester tester, {
     void Function(int, int, int)? navigate,
     Size size = const Size(1200, 800),
+    int? station,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -42,6 +43,7 @@ void main() {
                   tabernacleModel,
                   useEnglishBookNames: true,
                   onNavigateToPassage: navigate,
+                  initialStation: station,
                 ),
                 child: const Text('open'),
               ),
@@ -107,13 +109,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Goats’ hair roof'), findsNothing);
     final item = find.widgetWithText(
-      CheckedPopupMenuItem<WalkLayer>,
+      CheckedPopupMenuItem<Object>,
       'Tachash skins',
     );
-    expect(
-      tester.widget<CheckedPopupMenuItem<WalkLayer>>(item).checked,
-      isTrue,
-    );
+    expect(tester.widget<CheckedPopupMenuItem<Object>>(item).checked, isTrue);
     await tester.tap(item);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
@@ -122,11 +121,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(
       tester
-          .widget<CheckedPopupMenuItem<WalkLayer>>(
-            find.widgetWithText(
-              CheckedPopupMenuItem<WalkLayer>,
-              'Tachash skins',
-            ),
+          .widget<CheckedPopupMenuItem<Object>>(
+            find.widgetWithText(CheckedPopupMenuItem<Object>, 'Tachash skins'),
           )
           .checked,
       isFalse,
@@ -186,5 +182,22 @@ void main() {
     expect(find.byTooltip('Night'), findsOneWidget, reason: 'the cloud');
     await goTo('The camp of Israel');
     expect(find.byTooltip('Day'), findsOneWidget, reason: 'night again');
+  });
+
+  testWidgets('a raising step can show the finished work', (tester) async {
+    final step = tabernacleStations.indexWhere(
+      (s) => s.title == 'Raising: the frames',
+    );
+    await pumpPage(tester, station: step);
+    await tester.tap(find.byKey(const Key('walk-layers')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('walk-show-all')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('walk-layers')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('walk-show-all')), findsNothing);
   });
 }

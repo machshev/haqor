@@ -698,7 +698,7 @@ class SinaiTabernacleModel extends WalkModel {
   @override
   List<WalkLayer> get layers => TabernacleLayer.values;
   @override
-  int get defaultHidden => TabernacleLayer.presence.bit;
+  int get defaultHidden => tabernacleModel.defaultHidden;
   @override
   double get extent => 18000;
   @override

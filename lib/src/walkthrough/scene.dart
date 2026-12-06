@@ -841,7 +841,47 @@ class RenderOptions {
     this.fogMost = .65,
     this.landHides = false,
     this.groundHides = false,
+    this.hiddenParts,
   });
+
+  /// These options with the parts [hidden] (a flag per part index) left
+  /// out as well as those they already leave out.
+  RenderOptions withHiddenParts(Uint8List? hidden) => hidden == null
+      ? this
+      : RenderOptions(
+          hiddenLayers: hiddenLayers,
+          highlightPart: highlightPart,
+          lamp: lamp,
+          dark: dark,
+          hideIndoor: hideIndoor,
+          backdropLayers: backdropLayers,
+          glow: glow,
+          biasLayers: biasLayers,
+          fogStart: fogStart,
+          fogRange: fogRange,
+          fogMost: fogMost,
+          landHides: landHides,
+          groundHides: groundHides,
+          hiddenParts: _merge(hiddenParts, hidden),
+        );
+
+  static Uint8List _merge(Uint8List? a, Uint8List b) {
+    if (a == null) return b;
+    final out = Uint8List(math.max(a.length, b.length));
+    for (var i = 0; i < out.length; i++) {
+      out[i] = (i < a.length ? a[i] : 0) | (i < b.length ? b[i] : 0);
+    }
+    return out;
+  }
+
+  /// A flag for each part index left out, as a station that shows the
+  /// work part done: nothing is hidden past its end.
+  final Uint8List? hiddenParts;
+
+  bool hidesPart(int part) {
+    final h = hiddenParts;
+    return h != null && part >= 0 && part < h.length && h[part] != 0;
+  }
 
   /// Whether the land ([TriFlag.terrain]) hides what lies behind it. The
   /// land is drawn before everything built, which would otherwise show
@@ -1009,6 +1049,7 @@ class SceneRenderer {
     for (var t = 0; t < n; t++) {
       _visible[t] = 0;
       if (options.hiddenLayers & (1 << m.layers[t]) != 0) continue;
+      if (options.hidesPart(m.parts[t])) continue;
       if (options.hideIndoor && m.flags[t] & TriFlag.indoor != 0) continue;
       final o = t * 9;
       var cx = 0.0, cy = 0.0, cz = 0.0;
@@ -1361,6 +1402,7 @@ class SceneRenderer {
       if (kind == TriFlag.ground && !options.groundHides) continue;
       if (m.flags[t] & TriFlag.overlay != 0) continue;
       if (options.hiddenLayers & (1 << m.layers[t]) != 0) continue;
+      if (options.hidesPart(m.parts[t])) continue;
       final o = t * 9;
       var behind = 0;
       for (var k = 0; k < 3; k++) {

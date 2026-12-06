@@ -8,9 +8,11 @@
 // x = −20, so the most holy place is the cube x −30…−20.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'camp.dart';
 import 'fire.dart';
+import 'priest.dart';
 import 'cherub.dart';
 import 'scene.dart';
 import 'temple_common.dart';
@@ -41,7 +43,14 @@ enum TabernacleLayer implements WalkLayer {
   /// both together, and the time of day chooses between [cloud] and [fire].
   presence('Cloud and fire'),
   cloud('Cloud', menu: false),
-  fire('Fire', menu: false);
+  fire('Fire', menu: false),
+
+  /// Aaron and his sons in the holy garments (Exodus 28).
+  priests('Aaron and his sons'),
+
+  /// The tablets within the ark, seen only while the kapporet is not yet
+  /// upon it (40:20).
+  testimony('The testimony', menu: false);
 
   const TabernacleLayer(this.label, {this.menu = true});
   @override
@@ -190,6 +199,23 @@ const _sanctuaryParts = <WalkPart>[
       ScripturePassage(1, 26, 36, 37),
       ScripturePassage(1, 36, 37, 38),
     ],
+  ),
+  WalkPart(
+    id: 'doorPillars',
+    name: 'Pillars of the door',
+    hebrew: 'עַמּוּדֵי הַמָּסָךְ',
+    transliteration: 'ʿammudei hammasakh',
+    text:
+        'Five pillars of acacia overlaid with gold, their hooks gold, and '
+        'five sockets of bronze cast for them (26:37); their capitals and '
+        'their fillets overlaid with gold (36:38). Moses reared them up '
+        'with the frames, before the screen was hung on them (40:18, 28).',
+    passages: [
+      ScripturePassage(1, 26, 37),
+      ScripturePassage(1, 36, 38),
+      ScripturePassage(1, 40, 18),
+    ],
+    notStated: 'Their thickness and the capitals’ form.',
   ),
   WalkPart(
     id: 'frames',
@@ -405,6 +431,23 @@ const _sanctuaryParts = <WalkPart>[
     ],
   ),
   WalkPart(
+    id: 'veilPillars',
+    name: 'Pillars of the veil',
+    hebrew: 'עַמּוּדֵי הַפָּרֹכֶת',
+    transliteration: 'ʿammudei happarokhet',
+    text:
+        'Four pillars of acacia overlaid with gold, their hooks gold, upon '
+        'four sockets of silver (26:32; 36:36). Moses reared them up with '
+        'the frames, and the veil was hung on them when the ark had been '
+        'brought in (40:18, 21).',
+    passages: [
+      ScripturePassage(1, 26, 32),
+      ScripturePassage(1, 36, 36),
+      ScripturePassage(1, 40, 18),
+    ],
+    notStated: 'Their thickness, and whether they had capitals.',
+  ),
+  WalkPart(
     id: 'ark',
     name: 'The ark of the testimony',
     hebrew: 'אֲרוֹן הָעֵדֻת',
@@ -462,6 +505,214 @@ const _sanctuaryParts = <WalkPart>[
         '1:10; 10:20), the man’s face toward the other and the kapporet.',
   ),
   WalkPart(
+    id: 'testimony',
+    name: 'The testimony',
+    hebrew: 'הָעֵדֻת',
+    transliteration: 'haʿedut',
+    text:
+        '"Thou shalt put into the ark the testimony which I shall give '
+        'thee" (25:16, 21): the two tablets of the testimony, tablets of '
+        'stone written with the finger of God (31:18), written on both '
+        'their sides (32:15–16). When the mishkan was raised Moses took the '
+        'testimony and put it into the ark, set the poles on the ark and '
+        'put the kapporet above upon it (40:20).',
+    passages: [
+      ScripturePassage(1, 25, 16),
+      ScripturePassage(1, 25, 21),
+      ScripturePassage(1, 31, 18),
+      ScripturePassage(1, 32, 15, 16),
+      ScripturePassage(1, 40, 20),
+    ],
+    seeAlso: [
+      ScripturePassage(1, 34, 1, 4),
+      ScripturePassage(ScripturePassage.deuteronomy, 10, 1, 5),
+      ScripturePassage(ScripturePassage.kings1, 8, 9),
+      ScripturePassage(ScripturePassage.hebrews, 9, 4),
+    ],
+    notStated:
+        'The tablets’ size and shape. Drawn as two slabs of stone lying '
+        'side by side within the ark, seen only before the kapporet is put '
+        'upon it.',
+  ),
+  WalkPart(
+    id: 'aaron',
+    name: 'Aaron the priest',
+    hebrew: 'אַהֲרֹן הַכֹּהֵן',
+    transliteration: 'ʾaharon hakkohen',
+    text:
+        '"Take thou unto thee Aaron thy brother, and his sons with him, '
+        'from among the children of Israel, that he may minister unto me in '
+        'the priest’s office" (28:1). Holy garments for glory and for '
+        'beauty: a breastplate, an ephod, a robe, a tunic of checker work, '
+        'a turban and a sash (28:2–4). Moses brought him to the door of the '
+        'tent of meeting, washed him with water, clothed him and anointed '
+        'him (40:12–13; Leviticus 8:6–12).',
+    passages: [
+      ScripturePassage(1, 28, 1, 5),
+      ScripturePassage(1, 29, 4, 9),
+      ScripturePassage(1, 40, 12, 15),
+    ],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.leviticus, 8, 6, 13),
+      ScripturePassage(ScripturePassage.hebrews, 5, 1, 5),
+    ],
+    notStated:
+        'His likeness. Linen breeches from the loins to the thighs '
+        '(28:42) are worn beneath and not drawn.',
+  ),
+  WalkPart(
+    id: 'tunic',
+    name: 'The tunic of checker work',
+    hebrew: 'כְּתֹנֶת תַּשְׁבֵּץ',
+    transliteration: 'ketonet tashbets',
+    text:
+        'The tunic of fine linen in checker work (28:4, 39), woven work for '
+        'Aaron and for his sons (39:27).',
+    passages: [ScripturePassage(1, 28, 39), ScripturePassage(1, 39, 27)],
+    notStated:
+        'Its length and sleeves. Drawn to the feet, seen below the robe and '
+        'at the arms.',
+  ),
+  WalkPart(
+    id: 'robe',
+    name: 'The robe of the ephod',
+    hebrew: 'מְעִיל הָאֵפוֹד',
+    transliteration: 'meʿil haʾefod',
+    text:
+        'All of blue, with a hole for the head in the middle of it, bound '
+        'round with woven work, that it be not torn. On its hem pomegranates '
+        'of blue, purple and scarlet, and bells of gold between them round '
+        'about, a bell and a pomegranate; "and his sound shall be heard when '
+        'he goeth in unto the holy place before Yahweh … that he die not" '
+        '(28:31–35).',
+    passages: [
+      ScripturePassage(1, 28, 31, 35),
+      ScripturePassage(1, 39, 22, 26),
+    ],
+    notStated:
+        'Its length and the number of bells and pomegranates: drawn to '
+        'below the knee, sixteen of each.',
+  ),
+  WalkPart(
+    id: 'ephod',
+    name: 'The ephod',
+    hebrew: 'אֵפוֹד',
+    transliteration: 'ʾefod',
+    text:
+        'Of gold, blue, purple, scarlet and fine twined linen, skilfully '
+        'worked, with two shoulder pieces joined at its two edges, and its '
+        'band of the same work (28:6–8). On the shoulders two onyx stones '
+        'in settings of gold, graven with the names of the children of '
+        'Israel, six on each, according to their birth: "Aaron shall bear '
+        'their names before Yahweh upon his two shoulders for a memorial" '
+        '(28:9–12). The gold was beaten into thin plates and cut into wires '
+        'to work in with the colours (39:3).',
+    passages: [ScripturePassage(1, 28, 6, 14), ScripturePassage(1, 39, 2, 7)],
+    notStated:
+        'Its cut and length. Drawn as a garment from the shoulders to the '
+        'hips, over the robe.',
+  ),
+  WalkPart(
+    id: 'breastplate',
+    name: 'The breastplate of judgment',
+    hebrew: 'חֹשֶׁן מִשְׁפָּט',
+    transliteration: 'choshen mishpat',
+    text:
+        'Of the ephod’s work, foursquare and doubled, a span long and a '
+        'span broad, set with four rows of stones, three to a row, each '
+        'graven with a name of the twelve tribes (28:15–21); bound to the '
+        'ephod’s shoulder pieces by chains of gold and to its band by a '
+        'lace of blue, "that the breastplate be not loosed from the ephod" '
+        '(28:22–28). Aaron bears the names upon his heart, and in it the '
+        'Urim and the Thummim (28:29–30).',
+    passages: [ScripturePassage(1, 28, 15, 30), ScripturePassage(1, 39, 8, 21)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.leviticus, 8, 8),
+      ScripturePassage(ScripturePassage.numbers, 27, 21),
+    ],
+    notStated:
+        'What several of the stones are, and so their colours, which are the '
+        'model’s choice. The Urim and Thummim are not described and are not '
+        'drawn.',
+  ),
+  WalkPart(
+    id: 'turban',
+    name: 'The turban and the plate',
+    hebrew: 'מִצְנֶפֶת וְצִיץ',
+    transliteration: 'mitsnefet vetsits',
+    text:
+        'A turban of fine linen (28:39), and on its forefront a plate of pure '
+        'gold graven like a signet, "Holiness to Yahweh", on a lace of '
+        'blue: "it shall be always upon his forehead, that they may be '
+        'accepted before Yahweh" (28:36–38; 39:30–31).',
+    passages: [
+      ScripturePassage(1, 28, 36, 39),
+      ScripturePassage(1, 39, 28),
+      ScripturePassage(1, 39, 30, 31),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.zechariah, 14, 20)],
+    notStated: 'The turban’s shape and the plate’s size.',
+  ),
+  WalkPart(
+    id: 'sash',
+    name: 'The sash',
+    hebrew: 'אַבְנֵט',
+    transliteration: 'ʾavnet',
+    text:
+        'Of fine twined linen, blue, purple and scarlet, the embroiderer’s '
+        'work (28:39; 39:29).',
+    passages: [ScripturePassage(1, 28, 39), ScripturePassage(1, 39, 29)],
+    notStated:
+        'How it was tied. Aaron’s is under the ephod: only its ends are '
+        'drawn, hanging below the band.',
+  ),
+  WalkPart(
+    id: 'sons',
+    name: 'Aaron’s sons',
+    hebrew: 'בְּנֵי אַהֲרֹן',
+    transliteration: 'benei ʾaharon',
+    text:
+        'Nadab and Abihu, Eleazar and Ithamar (28:1). For them tunics, '
+        'sashes and caps, "for glory and for beauty" (28:40), and linen '
+        'breeches (28:42–43). Moses brought them to the door of the tent of '
+        'meeting with Aaron, washed them, clothed them and anointed them, '
+        '"an everlasting priesthood throughout their generations" '
+        '(40:12–15).',
+    passages: [
+      ScripturePassage(1, 28, 40, 43),
+      ScripturePassage(1, 39, 27, 29),
+      ScripturePassage(1, 40, 14, 15),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.leviticus, 8, 13)],
+    notStated:
+        'The caps’ (מִגְבָּעֹת) shape: drawn as round linen caps. Where '
+        'the priests stand is the model’s choice.',
+  ),
+  WalkPart(
+    id: 'wagons',
+    name: 'The wagons and the oxen',
+    hebrew: 'עֶגְלֹת צָב',
+    transliteration: 'ʿeglot tsav',
+    text:
+        'On the day Moses had finished setting up the mishkan, the princes '
+        'of Israel brought six covered wagons and twelve oxen, a wagon for '
+        'two princes and an ox for each, before the mishkan (Numbers '
+        '7:1–3). Two wagons and four oxen were given to the sons of Gershon, '
+        'four wagons and eight oxen to the sons of Merari, for their '
+        'service; to the sons of Kohath none, for they bore the holy things '
+        'upon their shoulders (7:6–9).',
+    passages: [ScripturePassage(ScripturePassage.numbers, 7, 1, 9)],
+    seeAlso: [
+      ScripturePassage(ScripturePassage.numbers, 4, 24, 33),
+      ScripturePassage(ScripturePassage.samuel2, 6, 3, 7),
+    ],
+    notStated:
+        'The wagons’ form; צָב is read as covered. Drawn as two-wheeled '
+        'carts with a cloth hood, each drawn by two oxen, standing east of '
+        'the gate: Merari’s four on the north, the side Merari camps on '
+        '(3:35), and Gershon’s two on the south.',
+  ),
+  WalkPart(
     id: 'cloud',
     name: 'The cloud',
     hebrew: 'הֶעָנָן',
@@ -509,7 +760,47 @@ const _sanctuaryParts = <WalkPart>[
 const _coveringsEye = V3(22, 22, 30);
 const _coveringsTarget = V3(-14, 4, 0);
 
-const tabernacleStations = <WalkStation>[
+/// The mishkan as Moses raised it, step by step (Exodus 40:17–33): what
+/// each step set up.
+const _raising = <List<String>>[
+  ['sockets', 'frames', 'bars', 'veilPillars', 'doorPillars'],
+  ['linen', 'goatHair', 'ramSkins', 'tachash'],
+  ['testimony', 'ark'],
+  ['kapporet', 'cherubim', 'veil'],
+  ['table', 'showbread', 'lampstand', 'incenseAltar'],
+  ['door'],
+  ['altar', 'altarVessels'],
+  ['laver'],
+  ['court', 'courtPillars', 'gate', 'pins'],
+];
+
+/// What is not yet set up after [step] of [_raising]: the later steps, and
+/// the wagons brought on the day the work was finished (Numbers 7:1–3).
+List<String> _notYet(int step) => [
+  for (final parts in _raising.skip(step + 1)) ...parts,
+  'wagons',
+];
+
+/// The parts of Aaron in his garments, viewed together.
+const aaronParts = [
+  'aaron',
+  'ephod',
+  'breastplate',
+  'robe',
+  'turban',
+  'tunic',
+  'sash',
+];
+
+/// The coverings, lifted before the tent is spread over the frames.
+const _coverings = {
+  TabernacleLayer.tachash,
+  TabernacleLayer.ramSkins,
+  TabernacleLayer.goatHair,
+  TabernacleLayer.linen,
+};
+
+final tabernacleStations = <WalkStation>[
   WalkStation(
     title: 'The court',
     parts: ['court', 'courtPillars'],
@@ -543,6 +834,16 @@ const tabernacleStations = <WalkStation>[
     parts: ['door'],
     eye: V3(9, eyeHeight, 0),
     target: V3(0, 4.4, 0),
+  ),
+  WalkStation(
+    title: 'Aaron and his sons',
+    parts: [...aaronParts, 'sons'],
+    eye: V3(8.8, 3.3, 1.6),
+    target: V3(5.6, 2.3, 0),
+    intro:
+        '"Thou shalt bring Aaron and his sons unto the door of the tent of '
+        'meeting … and thou shalt put upon Aaron the holy garments" (Exodus '
+        '40:12–13). A man is drawn about 1.75 m tall.',
   ),
   WalkStation(
     title: 'The coverings',
@@ -611,6 +912,110 @@ const tabernacleStations = <WalkStation>[
     target: V3(-25, 1.9, 0),
     intro: 'Within the veil, a cube of ten cubits (26:33).',
   ),
+  // The raising, step by step (Exodus 40:17–33).
+  WalkStation(
+    title: 'Raising: the frames',
+    parts: ['frames', 'sockets', 'bars', 'veilPillars', 'doorPillars'],
+    eye: const V3(16, 15, 24),
+    target: const V3(-14, 3, 0),
+    hidden: {..._coverings, TabernacleLayer.priests},
+    hiddenParts: _notYet(0),
+    intro:
+        '"On the first day of the first month in the second year … Moses '
+        'reared up the mishkan, and fastened its sockets, and set up its '
+        'frames, and put in its bars, and reared up its pillars" (Exodus '
+        '40:17–18).',
+  ),
+  WalkStation(
+    title: 'Raising: the tent spread over',
+    parts: ['goatHair', 'linen', 'ramSkins', 'tachash'],
+    eye: _coveringsEye,
+    target: _coveringsTarget,
+    hidden: {TabernacleLayer.priests},
+    hiddenParts: _notYet(1),
+    intro:
+        '"And he spread abroad the tent over the mishkan, and put the '
+        'covering of the tent above upon it" (40:19).',
+  ),
+  WalkStation(
+    title: 'Raising: the testimony in the ark',
+    parts: ['testimony', 'ark'],
+    eye: const V3(-22.4, 4.4, 1.4),
+    target: const V3(-25, .2, 0),
+    hidden: {TabernacleLayer.priests},
+    shown: {TabernacleLayer.testimony},
+    hiddenParts: _notYet(2),
+    intro:
+        '"And he took and put the testimony into the ark, and set the poles '
+        'on the ark" (40:20).',
+  ),
+  WalkStation(
+    title: 'Raising: the kapporet and the veil',
+    parts: ['kapporet', 'cherubim', 'veil', 'veilPillars'],
+    eye: const V3(-28.6, 4.6, 2.5),
+    target: const V3(-20, 2.5, 0),
+    hidden: {TabernacleLayer.priests},
+    hiddenParts: _notYet(3),
+    intro:
+        '"… and put the kapporet above upon the ark: and he brought the ark '
+        'into the mishkan, and set up the veil of the screen, and screened '
+        'the ark of the testimony" (40:20–21).',
+  ),
+  WalkStation(
+    title: 'Raising: the holy place',
+    parts: ['table', 'showbread', 'lampstand', 'incenseAltar'],
+    eye: const V3(-2.5, 4.6, 0),
+    target: const V3(-15, 1.5, 0),
+    hidden: {TabernacleLayer.priests},
+    hiddenParts: _notYet(4),
+    intro:
+        'The table on the north side, the bread set in order upon it; the '
+        'lampstand over against it on the south, its lamps lit before '
+        'Yahweh; the golden altar before the veil, sweet incense burnt on '
+        'it (40:22–27).',
+  ),
+  WalkStation(
+    title: 'Raising: the screen of the door',
+    parts: ['door', 'doorPillars'],
+    eye: const V3(14, eyeHeight, 3),
+    target: const V3(0, 4.4, 0),
+    hidden: {TabernacleLayer.priests},
+    hiddenParts: _notYet(5),
+    intro: '"And he set up the screen of the door to the mishkan" (40:28).',
+  ),
+  WalkStation(
+    title: 'Raising: the altar',
+    parts: ['altar', 'altarVessels'],
+    eye: const V3(40, 6, 9),
+    target: const V3(15, 2, 0),
+    hidden: {TabernacleLayer.priests},
+    hiddenParts: _notYet(6),
+    intro:
+        '"And he set the altar of burnt offering at the door of the mishkan '
+        'of the tent of meeting, and offered upon it the burnt offering and '
+        'the meal offering" (40:29).',
+  ),
+  WalkStation(
+    title: 'Raising: the laver',
+    parts: ['laver', 'aaron', 'sons'],
+    eye: const V3(18.5, 3.8, 4.5),
+    target: const V3(9, 1.8, 0),
+    hiddenParts: _notYet(7),
+    intro:
+        '"And he set the laver between the tent of meeting and the altar, '
+        'and put water there, to wash withal. And Moses and Aaron and his '
+        'sons washed their hands and their feet thereat" (40:30–31).',
+  ),
+  WalkStation(
+    title: 'Raising: the court',
+    parts: ['court', 'courtPillars', 'gate'],
+    eye: const V3(88, 46, 72),
+    target: const V3(-6, 0, 0),
+    intro:
+        '"And he reared up the court round about the mishkan and the altar, '
+        'and set up the screen of the gate of the court. So Moses finished '
+        'the work" (40:33).',
+  ),
   WalkStation(
     title: 'The cloud by day',
     parts: ['cloud'],
@@ -651,6 +1056,16 @@ const tabernacleStations = <WalkStation>[
     intro:
         '"The Levites shall pitch round about the mishkan of the testimony, '
         'that there be no wrath upon the congregation" (Numbers 1:53).',
+  ),
+  WalkStation(
+    title: 'The wagons and the oxen',
+    parts: ['wagons'],
+    eye: const V3(68, 10, 3),
+    target: const V3(90, .8, 0),
+    intro:
+        '"And they brought their offering before Yahweh, six covered wagons, '
+        'and twelve oxen … and they brought them before the mishkan" '
+        '(Numbers 7:3).',
   ),
   WalkStation(
     title: 'The four faces',
@@ -732,6 +1147,7 @@ RenderOptions tabernacleView(
         TabernacleLayer.tachash.bit |
         TabernacleLayer.court.bit |
         TabernacleLayer.camp.bit |
+        TabernacleLayer.priests.bit |
         TabernacleLayer.cloud.bit |
         TabernacleLayer.fire.bit;
     backdrop = TabernacleLayer.linen.bit;
@@ -760,8 +1176,14 @@ RenderOptions tabernacleView(
     fogStart: fogStart,
     fogRange: fogRange,
     fogMost: fogMost,
-  );
+  ).withHiddenParts(inside && eye.x < -20.3 ? _behindVeil : null);
 }
+
+/// Within the most holy place, the veil's pillars stand behind it on the
+/// holy place's side, where its near-flat cells would sort wrongly against
+/// them.
+final _behindVeil = Uint8List(tabernacleParts.length)
+  ..[tabernacleModel.partIndex('veilPillars')] = 1;
 
 /// What is seen with each part when it is viewed on its own: the kapporet
 /// and the cherubim beaten out of one piece with it (25:18–19) on the ark,
@@ -771,6 +1193,15 @@ List<String> tabernacleItemParts(String part) => switch (part) {
   'kapporet' || 'cherubim' => const ['kapporet', 'cherubim'],
   'table' => const ['table', 'showbread'],
   'altar' => const ['altar', 'altarVessels'],
+  'door' || 'doorPillars' => const ['door', 'doorPillars'],
+  'veil' || 'veilPillars' => const ['veil', 'veilPillars'],
+  'aaron' ||
+  'ephod' ||
+  'breastplate' ||
+  'robe' ||
+  'turban' ||
+  'tunic' ||
+  'sash' => aaronParts,
   _ => [part],
 };
 
@@ -799,7 +1230,8 @@ class TabernacleModel extends WalkModel {
   @override
   List<WalkLayer> get layers => TabernacleLayer.values;
   @override
-  int get defaultHidden => TabernacleLayer.presence.bit;
+  int get defaultHidden =>
+      TabernacleLayer.presence.bit | TabernacleLayer.testimony.bit;
   @override
   Mesh buildMesh() => buildTabernacleMesh();
   @override
@@ -828,7 +1260,14 @@ class TabernacleModel extends WalkModel {
       '• The priests wash "from" the laver (30:19), so water is poured '
       'from a ewer, and its base is a low dish to stand at.\n'
       '• Where the tent, altar and laver stand in the court, the height '
-      'of the lampstand, and the cherubim’s form are not given.\n\n'
+      'of the lampstand, and the cherubim’s form are not given.\n'
+      '• Aaron and his sons stand at the door in the holy garments '
+      '(Exodus 28; 40:12–15). The garments’ cut, the stones’ colours '
+      'and the caps’ shape are the model’s choice.\n'
+      '• The "Raising" stations follow the order in which Moses set the '
+      'mishkan up (40:17–33). The layers menu shows the finished work.\n'
+      '• The six wagons of Numbers 7 are drawn as covered carts east of '
+      'the gate; their form is not given.\n\n'
       'Tap a part to see what the text says and what it leaves open.';
 }
 
@@ -862,12 +1301,14 @@ Mesh buildTabernacleMesh({void Function(MeshBuilder b)? ground}) {
   part('altar', TabernacleLayer.furniture, () => _altar(b));
   part('altarVessels', TabernacleLayer.furniture, () => _altarVessels(b));
   part('laver', TabernacleLayer.furniture, () => _laver(b));
-  part('door', TabernacleLayer.structure, () => _door(b));
+  part('door', TabernacleLayer.structure, () => _door(b, pillars: false));
+  part('doorPillars', TabernacleLayer.structure, () => _door(b, screen: false));
   b.indoor = true;
   part('frames', TabernacleLayer.structure, () => _frames(b));
   part('sockets', TabernacleLayer.structure, () => _sockets(b));
   part('bars', TabernacleLayer.structure, () => _bars(b));
-  part('veil', TabernacleLayer.structure, () => _veil(b));
+  part('veil', TabernacleLayer.structure, () => _veil(b, pillars: false));
+  part('veilPillars', TabernacleLayer.structure, () => _veil(b, screen: false));
   part('linen', TabernacleLayer.linen, () => _linen(b));
   part('table', TabernacleLayer.furniture, () => _table(b));
   part('showbread', TabernacleLayer.furniture, () => _showbread(b));
@@ -876,6 +1317,7 @@ Mesh buildTabernacleMesh({void Function(MeshBuilder b)? ground}) {
   part('ark', TabernacleLayer.furniture, () => _ark(b));
   part('kapporet', TabernacleLayer.furniture, () => _kapporet(b));
   part('cherubim', TabernacleLayer.furniture, () => _cherubim(b));
+  part('testimony', TabernacleLayer.testimony, () => _testimony(b));
   b.indoor = false;
   part('goatHair', TabernacleLayer.goatHair, () => _goatHair(b));
   part(
@@ -890,6 +1332,8 @@ Mesh buildTabernacleMesh({void Function(MeshBuilder b)? ground}) {
   );
   part('cloud', TabernacleLayer.cloud, () => _cloud(b));
   part('fire', TabernacleLayer.fire, () => _fire(b));
+  _priests(b, (id, build) => part(id, TabernacleLayer.priests, build));
+  part('wagons', TabernacleLayer.camp, () => _wagons(b));
   buildCamp(b, (id, build) => part(id, TabernacleLayer.camp, build));
   return b.build();
 }
@@ -1382,14 +1826,17 @@ void _bars(MeshBuilder b) {
 const doorPillarZ = [-5.0, -2.5, 0.0, 2.5, 5.0];
 const veilPillarZ = [-3.75, -1.25, 1.25, 3.75];
 
-void _door(MeshBuilder b) {
-  for (final z in doorPillarZ) {
-    b.color = _C.bronze;
-    b.box(V3(.1 - .2, 0, z - .2), V3(.1 + .2, .3, z + .2));
-    b.color = _C.gold;
-    b.cylinder(V3(.1, .3, z), V3(.1, 9.6, z), .16, segments: 8, piece: 1);
-    b.cylinder(V3(.1, 9.6, z), V3(.1, 10, z), .18, r2: .26, segments: 8);
+void _door(MeshBuilder b, {bool pillars = true, bool screen = true}) {
+  if (pillars) {
+    for (final z in doorPillarZ) {
+      b.color = _C.bronze;
+      b.box(V3(.1 - .2, 0, z - .2), V3(.1 + .2, .3, z + .2));
+      b.color = _C.gold;
+      b.cylinder(V3(.1, .3, z), V3(.1, 9.6, z), .16, segments: 8, piece: 1);
+      b.cylinder(V3(.1, 9.6, z), V3(.1, 10, z), .18, r2: .26, segments: 8);
+    }
   }
+  if (!screen) return;
   b.cylinder(const V3(.1, 9.85, -5), const V3(.1, 9.85, 5), .04, segments: 5);
   b
     ..tex = Tex.screen
@@ -1404,11 +1851,14 @@ void _door(MeshBuilder b) {
   );
 }
 
-void _veil(MeshBuilder b) {
-  for (final z in veilPillarZ) {
-    b.color = _C.gold;
-    b.cylinder(V3(-20, .32, z), V3(-20, 10, z), .16, segments: 8);
+void _veil(MeshBuilder b, {bool pillars = true, bool screen = true}) {
+  if (pillars) {
+    for (final z in veilPillarZ) {
+      b.color = _C.gold;
+      b.cylinder(V3(-20, .32, z), V3(-20, 10, z), .16, segments: 8);
+    }
   }
+  if (!screen) return;
   b
     ..tex = Tex.veil
     ..color = _C.white
@@ -1818,6 +2268,18 @@ void _ark(MeshBuilder b) {
     }
   }
   b.box(V3(min.x, .15, min.z), V3(max.x, _arkTop, max.z), open: {'top'});
+  // Within: its floor and walls, seen before the kapporet is put on (40:20).
+  {
+    final lo = V3(min.x + .04, .19, min.z + .04);
+    final hi = V3(max.x - .04, _arkTop - .01, max.z - .04);
+    final d = hi - lo;
+    final dx = V3(d.x, 0, 0), dy = V3(0, d.y, 0), dz = V3(0, 0, d.z);
+    b.panel(lo, dz, dx, cell: 1, normal: V3.up);
+    b.panel(lo, dx, dy, cell: 1, normal: const V3(0, 0, 1));
+    b.panel(lo + dz, dx, dy, cell: 1, normal: const V3(0, 0, -1));
+    b.panel(lo, dz, dy, cell: 1, normal: const V3(1, 0, 0));
+    b.panel(lo + dx, dz, dy, cell: 1, normal: const V3(-1, 0, 0));
+  }
   _crown(b, min, max, _arkTop - .14, .14, .05);
   // Two rings on each side, in its feet, and the poles.
   for (final z in [min.z - .11, max.z + .11]) {
@@ -1996,6 +2458,114 @@ void _fire(MeshBuilder b) {
         segments: 6,
       );
     }
+  }
+}
+
+// --- The testimony, the priests and the wagons -----------------------------
+
+/// The two tablets lying side by side on the ark's floor (40:20).
+void _testimony(MeshBuilder b) {
+  b.color = 0xFFB9B1A3;
+  for (final x in [-1.12, .06]) {
+    b.box(_arkAt + V3(x, .2, -.33), _arkAt + V3(x + 1.06, .32, .33), cell: 1);
+  }
+}
+
+/// Where Aaron stands, at the door of the tent (40:12), facing east.
+const aaronAt = V3(5.6, 0, 0);
+
+/// Aaron and, either side of him, his four sons.
+void _priests(MeshBuilder b, void Function(String id, void Function()) part) {
+  b.scoped(() {
+    b.origin = aaronAt;
+    highPriest(b, part);
+  });
+  part('sons', () {
+    for (final z in [-2.6, -1.3, 1.3, 2.6]) {
+      b.scoped(() {
+        b.origin = aaronAt + V3(-.8, 0, z);
+        priestSon(b);
+      });
+    }
+  });
+}
+
+/// The six wagons and twelve oxen before the mishkan (Numbers 7:3), east of
+/// the gate, facing it: Merari's four to the north, Gershon's two to the
+/// south.
+void _wagons(MeshBuilder b) {
+  for (var i = 0; i < 6; i++) {
+    b.scoped(() {
+      b.origin = V3(90, 0, -18 + i * 7.2);
+      _wagon(b);
+    });
+  }
+}
+
+/// A two-wheeled cart with a cloth hood, its pole forward (west) to a yoke
+/// on two oxen.
+void _wagon(MeshBuilder b) {
+  const bed = 1.0, half = 1.05, front = -1.8, back = 1.8;
+  b.color = _C.wood;
+  // The bed and its low sides.
+  b.box(const V3(front, bed, -half), const V3(back, bed + .12, half), cell: 1);
+  for (final z in [-half, half - .1]) {
+    b.box(V3(front, bed + .12, z), V3(back, bed + .6, z + .1), cell: 1);
+  }
+  for (final x in [front, back - .1]) {
+    b.box(
+      V3(x, bed + .12, -half + .1),
+      V3(x + .1, bed + .6, half - .1),
+      cell: 1,
+    );
+  }
+  // The axle and two wheels.
+  const axle = .78;
+  b.cylinder(
+    const V3(0, axle, -half - .3),
+    const V3(0, axle, half + .3),
+    .07,
+    segments: 6,
+  );
+  b.color = 0xFF7E5A36;
+  for (final z in [-half - .22, half + .1]) {
+    b.cylinder(V3(0, axle, z), V3(0, axle, z + .12), axle - .02, segments: 14);
+  }
+  // The pole and the yoke.
+  b.color = _C.wood;
+  b.cylinder(
+    const V3(front, bed + .05, 0),
+    const V3(front - 3.1, 1.25, 0),
+    .06,
+    segments: 6,
+  );
+  b.cylinder(
+    const V3(front - 3.1, 1.3, -1.15),
+    const V3(front - 3.1, 1.3, 1.15),
+    .07,
+    segments: 6,
+  );
+  // The hood: a cloth arched over the bed, open at the ends.
+  b.scoped(() {
+    b
+      ..tex = Tex.tent
+      ..color = 0xFFE6DCC6
+      ..doubleSided = true;
+    const n = 6, rise = .95;
+    for (var k = 0; k < n; k++) {
+      final a0 = math.pi * k / n, a1 = math.pi * (k + 1) / n;
+      V3 at(double a, double x) =>
+          V3(x, bed + .6 + math.sin(a) * rise, -math.cos(a) * half);
+      for (var s = 0; s < 3; s++) {
+        final x0 = front + .25 + s * 1.1, x1 = x0 + 1.1;
+        b.quad(at(a0, x0), at(a1, x0), at(a1, x1), at(a0, x1));
+      }
+    }
+  });
+  // The oxen, side by side under the yoke.
+  b.color = 0xFF8A6A4E;
+  for (final z in [-.62, .62]) {
+    ox(b, V3(front - 3.1 + .95, 0, z), const V3(-1, 0, 0), length: 2.2);
   }
 }
 

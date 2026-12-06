@@ -3,6 +3,8 @@
 // the layers the reader can lift away; and the model itself, which builds
 // its mesh and decides what the eye can see from where it stands.
 
+import 'dart:typed_data';
+
 import 'scene.dart';
 
 /// A royal cubit in metres: the measure chosen for drawing, for scale only.
@@ -87,9 +89,15 @@ class WalkStation {
     this.shown = const {},
     this.intro,
     this.night,
+    this.hiddenParts = const [],
   });
 
   final String title;
+
+  /// Parts not drawn at this station, as the work not yet done when it
+  /// shows a building being raised; walking on keeps them hidden until
+  /// another station is chosen.
+  final List<String> hiddenParts;
 
   /// Whether the station is seen by night, by day, or (null) at the time
   /// the reader has chosen.
@@ -167,6 +175,16 @@ abstract class WalkModel {
   /// made of one piece with it or set upon it, as the kapporet and its
   /// cherubim on the ark.
   List<String> itemParts(String part) => [part];
+
+  /// A flag for each part [s] leaves out, or null when it shows them all.
+  Uint8List? hiddenPartsMask(WalkStation s) {
+    if (s.hiddenParts.isEmpty) return null;
+    final mask = Uint8List(parts.length);
+    for (final id in s.hiddenParts) {
+      mask[partIndex(id)] = 1;
+    }
+    return mask;
+  }
 
   /// The layers lifted away on arriving at [s].
   int hiddenMask(WalkStation s) {

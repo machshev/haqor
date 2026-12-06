@@ -86,7 +86,9 @@ class _Result {
 _Result _check(WalkModel model, int index) {
   final s = model.stations[index];
   final m = model.mesh, pos = m.positions, nor = m.normals;
-  final o = model.view(s.eye, model.hiddenMask(s));
+  final o = model
+      .view(s.eye, model.hiddenMask(s))
+      .withHiddenParts(model.hiddenPartsMask(s));
   final cam = s.camera;
   final f = cam.forward, r = cam.right, u = r.cross(f);
   final eye = cam.position;
@@ -102,6 +104,7 @@ _Result _check(WalkModel model, int index) {
   // Into camera space in [c]; false when the renderer would not draw it.
   bool prepare(int t) {
     if (o.hiddenLayers & (1 << m.layers[t]) != 0) return false;
+    if (o.hidesPart(m.parts[t])) return false;
     if (o.hideIndoor && m.flags[t] & TriFlag.indoor != 0) return false;
     var behind = 0;
     var cx = 0.0, cy = 0.0, cz = 0.0;
@@ -255,7 +258,9 @@ Future<void> _save(WalkModel model, int i, Uint8List mask, String path) async {
     canvas,
     const ui.Size(_w * scale + .0, _h * scale + .0),
     s.camera,
-    options: model.view(s.eye, model.hiddenMask(s)),
+    options: model
+        .view(s.eye, model.hiddenMask(s))
+        .withHiddenParts(model.hiddenPartsMask(s)),
   );
   final shows = ui.Paint()..color = const ui.Color(0x88FF0000);
   final lost = ui.Paint()..color = const ui.Color(0x880000FF);

@@ -551,11 +551,15 @@ class _WalkSnapshotState extends State<WalkSnapshot> {
     return (
       renderer: SceneRenderer(m.mesh),
       camera: camera,
-      options: m.view(
-        camera.position,
-        view.hidden ?? m.hiddenMask(station),
-        night: view.night ?? station.night ?? false,
-      ),
+      options: m
+          .view(
+            camera.position,
+            view.hidden ?? m.hiddenMask(station),
+            night: view.night ?? station.night ?? false,
+          )
+          .withHiddenParts(
+            view.camera == null ? m.hiddenPartsMask(station) : null,
+          ),
     );
   }
 

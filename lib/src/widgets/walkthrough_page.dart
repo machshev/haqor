@@ -96,6 +96,12 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   late int _hidden =
       widget.initialHidden ?? _m.hiddenMask(_m.stations[_station]);
 
+  /// The parts the station leaves out, as work not yet done; kept while
+  /// walking on, until another station is chosen or the reader shows all.
+  late Uint8List? _hiddenParts = widget.initialCamera == null
+      ? _m.hiddenPartsMask(_m.stations[_station])
+      : null;
+
   /// The time of day the reader has chosen, kept from station to station.
   late bool _chosenNight = widget.initialNight ?? false;
 
@@ -264,11 +270,20 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _station = station;
       _selected = null;
       _hidden = _m.hiddenMask(s);
+      _hiddenParts = _m.hiddenPartsMask(s);
       _night = s.night ?? _chosenNight;
       _atStation = true;
       _from = _camera.copy();
       _to = s.camera;
       _flightStart = null;
+    });
+    _redraw();
+  }
+
+  void _showAllParts() {
+    setState(() {
+      _hiddenParts = null;
+      _atStation = false;
     });
     _redraw();
   }
@@ -375,12 +390,19 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       appBar: AppBar(
         title: Text(_m.title),
         actions: [
-          PopupMenuButton<WalkLayer>(
+          PopupMenuButton<Object>(
             key: const Key('walk-layers'),
             tooltip: 'Show and hide',
             icon: const Icon(Icons.layers_outlined),
-            onSelected: _toggleLayer,
+            onSelected: (v) =>
+                v is WalkLayer ? _toggleLayer(v) : _showAllParts(),
             itemBuilder: (_) => [
+              if (_hiddenParts != null)
+                const PopupMenuItem(
+                  key: Key('walk-show-all'),
+                  value: 'all',
+                  child: Text('Show the finished work'),
+                ),
               for (final layer in _m.layers.skip(1))
                 if (layer.menu)
                   CheckedPopupMenuItem(
@@ -464,12 +486,14 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                   painter: WalkScenePainter(
                     renderer: _renderer,
                     camera: () => _camera,
-                    options: () => _m.view(
-                      _camera.position,
-                      _hidden,
-                      highlightPart: _highlight,
-                      night: _night,
-                    ),
+                    options: () => _m
+                        .view(
+                          _camera.position,
+                          _hidden,
+                          highlightPart: _highlight,
+                          night: _night,
+                        )
+                        .withHiddenParts(_hiddenParts),
                     atlas: _atlas,
                     repaint: _frame,
                   ),
@@ -1060,7 +1084,9 @@ class _ThumbnailState extends State<_Thumbnail> {
         painter: WalkScenePainter(
           renderer: renderer,
           camera: () => first.camera,
-          options: () => m.view(first.eye, m.hiddenMask(first)),
+          options: () => m
+              .view(first.eye, m.hiddenMask(first))
+              .withHiddenParts(m.hiddenPartsMask(first)),
           atlas: widget.textured ? walkAtlas() : null,
           repaint: const AlwaysStoppedAnimation(0),
         ),

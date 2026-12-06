@@ -18,6 +18,48 @@ from the gate to the ark, with free walking at any point:
 Tapping any part shows what the text says of it, what the text leaves open
 and its verses; a verse opens the reader.
 
+## The raising, the priests and the wagons
+
+- **The raising.** After the most holy place, nine "Raising" stations follow
+  Exodus 40:17–33 in its order. Each draws only what Moses had set up by
+  then:
+    1. the sockets, frames, bars and pillars (40:18);
+    2. the tent spread over and its covering (40:19);
+    3. the testimony put in the ark (40:20), with the kapporet not yet on;
+    4. the kapporet and the veil (40:20–21);
+    5. the table, the lampstand and the golden altar (40:22–27);
+    6. the screen of the door (40:28);
+    7. the altar of burnt offering (40:29);
+    8. the laver, where Moses, Aaron and his sons washed (40:30–32);
+    9. the court and its gate (40:33).
+
+  A station's `hiddenParts` lists the parts not yet set up. Walking on keeps
+  them hidden until another station is chosen. "Show the finished work" in
+  the layers menu brings them all back.
+- **The testimony.** The two tablets lie in the ark. Their layer is hidden
+  except at step 3, since the kapporet covers them. The ark has an inside
+  lining, so it shows open at that step. Their size is not given.
+- **Aaron and his sons** stand before the door, facing east (40:12–15), on
+  their own layer, "Aaron and his sons". Each of Aaron's garments is a part
+  of its own: tunic, robe, ephod, breastplate, turban and plate, and sash
+  (Exodus 28; 39:1–31). Viewing any one of them shows him whole. A man is
+  drawn about 1.75 m tall, which gives the scale.
+    - The robe has sixteen bells and sixteen pomegranates on its hem. Its
+      length and the number of bells are not given.
+    - The breastplate's stones are in their four rows. Their colours are the
+      model's choice, since several stones are not known.
+    - The Urim and Thummim and the linen breeches are not drawn.
+    - The sons' caps (מִגְבָּעֹת) are drawn as round linen caps.
+- **The wagons** (Numbers 7:1–9) are six covered carts, each with two oxen,
+  east of the gate facing the mishkan: Merari's four on the north, Gershon's
+  two on the south. They are drawn with two wheels and a cloth hood, reading
+  צָב as "covered"; the text gives no form. Kohath had none, for they carried
+  on their shoulders.
+- **Drawing.** Only what shows is built: the tunic below the robe, the robe
+  below the ephod. This keeps near layers from sorting wrongly. From within
+  the most holy place, the veil's pillars, which stand on the holy place's
+  side, are left out for the same reason.
+
 ## How it is drawn
 
 `lib/src/walkthrough/scene.dart` is a small renderer in plain Dart over
