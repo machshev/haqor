@@ -1,0 +1,1052 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../bindings/bindings.dart';
+import '../widgets/verse_text_cache.dart';
+import 'game_verses.dart';
+import 'games_store.dart';
+
+/// The most teams a game keeps score for.
+const _maxTeams = 6;
+
+/// The team names a new game starts with.
+const _teamNames = ['Reds', 'Blues', 'Greens', 'Yellows', 'Purples', 'Oranges'];
+
+/// Each team's colour, in the order of [_teamNames].
+const _teamColors = [
+  Colors.red,
+  Colors.blue,
+  Colors.green,
+  Colors.amber,
+  Colors.purple,
+  Colors.orange,
+];
+
+Color teamColor(int i) => _teamColors[i % _teamColors.length];
+
+/// The setup a new game starts from: the last one played this session.
+GameSetup? _lastSetup;
+
+/// The games: a Bible quiz and "who am I?", graded by age, played alone or
+/// with teams keeping score. Every answer shows the verses that give it.
+class GamesPage extends StatefulWidget {
+  const GamesPage({
+    super.key,
+    this.store,
+    this.useEnglishBookNames = true,
+    this.random,
+    this.verseTexts,
+  });
+
+  /// The games, by default the app's.
+  final GamesStore? store;
+  final bool useEnglishBookNames;
+
+  /// For tests, a seeded source of the shuffles.
+  final math.Random? random;
+
+  /// For tests, where the answers' verses come from.
+  final VerseTextCache? verseTexts;
+
+  static Future<void> open(
+    BuildContext context, {
+    bool useEnglishBookNames = true,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => GamesPage(useEnglishBookNames: useEnglishBookNames),
+    ),
+  );
+
+  @override
+  State<GamesPage> createState() => _GamesPageState();
+}
+
+class _GamesPageState extends State<GamesPage> {
+  late final GamesStore _store = widget.store ?? GamesStore.instance;
+
+  GameKind _kind = GameKind.quiz;
+  bool _teamsMode = false;
+  RiddleStyle _style = RiddleStyle.turns;
+  String? _soloGrade;
+  String? _openGrade;
+  final List<GameTeam> _teams = [];
+  Set<String> _categories = {};
+  int _rounds = 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_changed);
+    _store.load();
+    final last = _lastSetup;
+    if (last != null) {
+      _kind = last.kind;
+      _teamsMode = !last.solo;
+      _style = last.style;
+      _rounds = last.rounds;
+      _categories = last.categories.toSet();
+      _openGrade = last.openGrade;
+      if (last.solo) {
+        _soloGrade = last.teams.first.grade;
+      } else {
+        _teams.addAll([
+          for (final t in last.teams) GameTeam(name: t.name, grade: t.grade),
+        ]);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  /// The grade new players start at: the last chosen, or the youngest.
+  String get _defaultGrade =>
+      _soloGrade ?? _store.grades.firstOrNull?.key ?? 'little';
+
+  void _ensureTeams() {
+    while (_teams.length < 2) {
+      _teams.add(
+        GameTeam(name: _teamNames[_teams.length], grade: _defaultGrade),
+      );
+    }
+  }
+
+  int _available(String grade) {
+    bool within(String c) => _categories.isEmpty || _categories.contains(c);
+    return _kind == GameKind.quiz
+        ? _store.quiz
+              .where((q) => q.grade == grade && within(q.category))
+              .length
+        : _store.riddles
+              .where((r) => r.grade == grade && within(r.category))
+              .length;
+  }
+
+  void _start() {
+    final open =
+        _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
+    final setup = GameSetup(
+      kind: _kind,
+      teams: _teamsMode
+          ? [for (final t in _teams) GameTeam(name: t.name, grade: t.grade)]
+          : [GameTeam(name: 'You', grade: _defaultGrade)],
+      rounds: _rounds,
+      style: _style,
+      openGrade: open ? (_openGrade ?? _defaultGrade) : null,
+      categories: _categories.toSet(),
+    );
+    _lastSetup = setup;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GamePlayPage(
+          setup: setup,
+          store: _store,
+          useEnglishBookNames: widget.useEnglishBookNames,
+          random: widget.random,
+          verseTexts: widget.verseTexts,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!_store.loaded) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Games')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_store.grades.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Games')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'The games are not in this copy of the Bible data. '
+              'Update the app to play them.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+    if (_teamsMode) _ensureTeams();
+    final open =
+        _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
+
+    Widget gradePicker(
+      String value,
+      ValueChanged<String> onChanged, {
+      Key? key,
+    }) => DropdownButton<String>(
+      key: key,
+      value: _store.grades.any((g) => g.key == value)
+          ? value
+          : _store.grades.first.key,
+      onChanged: (v) => v == null ? null : onChanged(v),
+      items: [
+        for (final g in _store.grades)
+          DropdownMenuItem(value: g.key, child: Text('${g.title} (${g.ages})')),
+      ],
+    );
+
+    Widget section(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    );
+
+    final grades = _teamsMode
+        ? (open
+              ? {_openGrade ?? _defaultGrade}
+              : {for (final t in _teams) t.grade})
+        : {_defaultGrade};
+    final short = [
+      for (final g in grades)
+        if (_available(g) == 0) _store.gradeTitle(g),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Games')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          section('Game', [
+            SegmentedButton<GameKind>(
+              segments: const [
+                ButtonSegment(
+                  value: GameKind.quiz,
+                  icon: Icon(Icons.quiz_outlined),
+                  label: Text('Bible quiz'),
+                ),
+                ButtonSegment(
+                  value: GameKind.riddle,
+                  icon: Icon(Icons.psychology_alt_outlined),
+                  label: Text('Who am I?'),
+                ),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _kind == GameKind.quiz
+                  ? 'Choose the right answer from four. Each answer shows '
+                        'the verses that give it.'
+                  : 'Clues are shown one at a time, hardest first. The '
+                        'sooner you know who, what or where, the more '
+                        'points you score.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ]),
+          section('Players', [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.person_outline),
+                  label: Text('Solo'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.groups_outlined),
+                  label: Text('Teams'),
+                ),
+              ],
+              selected: {_teamsMode},
+              onSelectionChanged: (s) => setState(() => _teamsMode = s.first),
+            ),
+            const SizedBox(height: 8),
+            if (!_teamsMode)
+              Row(
+                children: [
+                  const Text('Grade  '),
+                  gradePicker(
+                    _defaultGrade,
+                    (g) => setState(() => _soloGrade = g),
+                    key: const Key('solo-grade'),
+                  ),
+                ],
+              )
+            else ...[
+              if (_kind == GameKind.riddle) ...[
+                SegmentedButton<RiddleStyle>(
+                  segments: const [
+                    ButtonSegment(
+                      value: RiddleStyle.turns,
+                      label: Text('Take turns'),
+                    ),
+                    ButtonSegment(
+                      value: RiddleStyle.open,
+                      label: Text('Everyone guesses'),
+                    ),
+                  ],
+                  selected: {_style},
+                  onSelectionChanged: (s) => setState(() => _style = s.first),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _style == RiddleStyle.turns
+                      ? 'Each team has its own riddles at its own grade, '
+                            'and chooses its answer from four.'
+                      : 'One riddle for everyone. Teams call out their '
+                            'guesses; then reveal the answer and tap the '
+                            'teams that had it.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (open)
+                  Row(
+                    children: [
+                      const Text('Grade  '),
+                      gradePicker(
+                        _openGrade ?? _defaultGrade,
+                        (g) => setState(() => _openGrade = g),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+              ],
+              for (final (i, team) in _teams.indexed)
+                _TeamRow(
+                  key: ObjectKey(team),
+                  team: team,
+                  color: teamColor(i),
+                  gradePicker: open
+                      ? null
+                      : gradePicker(
+                          team.grade,
+                          (g) => setState(() => team.grade = g),
+                        ),
+                  onRemove: _teams.length > 2
+                      ? () => setState(() => _teams.removeAt(i))
+                      : null,
+                ),
+              if (_teams.length < _maxTeams)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add a team'),
+                    onPressed: () => setState(
+                      () => _teams.add(
+                        GameTeam(
+                          name: _teamNames[_teams.length],
+                          grade: _teams.last.grade,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ]),
+          section(open ? 'Riddles' : 'Questions each', [
+            SegmentedButton<int>(
+              segments: [
+                for (final n in const [5, 10, 15, 20])
+                  ButtonSegment(value: n, label: Text('$n')),
+              ],
+              selected: {_rounds},
+              onSelectionChanged: (s) => setState(() => _rounds = s.first),
+            ),
+          ]),
+          section('Drawn from', [
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                FilterChip(
+                  label: const Text('Everything'),
+                  selected: _categories.isEmpty,
+                  onSelected: (_) => setState(() => _categories = {}),
+                ),
+                for (final c in _store.categories)
+                  FilterChip(
+                    label: Text(c.title),
+                    selected: _categories.contains(c.key),
+                    onSelected: (on) => setState(() {
+                      _categories = _categories.toSet();
+                      on ? _categories.add(c.key) : _categories.remove(c.key);
+                    }),
+                  ),
+              ],
+            ),
+            if (short.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Nothing here yet for ${short.join(', ')}: they will be '
+                  'asked from every category.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+          ]),
+          const SizedBox(height: 28),
+          FilledButton.icon(
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Start'),
+            onPressed: _start,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TeamRow extends StatelessWidget {
+  const _TeamRow({
+    super.key,
+    required this.team,
+    required this.color,
+    required this.gradePicker,
+    required this.onRemove,
+  });
+
+  final GameTeam team;
+  final Color color;
+  final Widget? gradePicker;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        CircleAvatar(radius: 8, backgroundColor: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextFormField(
+            initialValue: team.name,
+            decoration: const InputDecoration(isDense: true),
+            onChanged: (v) => team.name = v.trim().isEmpty ? 'Team' : v.trim(),
+          ),
+        ),
+        if (gradePicker != null) ...[const SizedBox(width: 8), gradePicker!],
+        IconButton(
+          tooltip: 'Remove team',
+          icon: const Icon(Icons.close),
+          onPressed: onRemove,
+        ),
+      ],
+    ),
+  );
+}
+
+/// A game in play, then its scores.
+class GamePlayPage extends StatefulWidget {
+  const GamePlayPage({
+    super.key,
+    required this.setup,
+    required this.store,
+    this.useEnglishBookNames = true,
+    this.random,
+    this.verseTexts,
+  });
+
+  final GameSetup setup;
+  final GamesStore store;
+  final bool useEnglishBookNames;
+  final math.Random? random;
+
+  /// For tests, where the answers' verses come from; by default the core.
+  final VerseTextCache? verseTexts;
+
+  @override
+  State<GamePlayPage> createState() => _GamePlayPageState();
+}
+
+class _GamePlayPageState extends State<GamePlayPage> {
+  late GameSession _session = _newSession();
+  late final VerseTextCache _verses = widget.verseTexts ?? VerseTextCache();
+
+  GameSession _newSession() {
+    for (final t in widget.setup.teams) {
+      t.score = 0;
+    }
+    return GameSession(widget.setup, widget.store, random: widget.random)
+      ..addListener(_changed);
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  void dispose() {
+    _session.removeListener(_changed);
+    if (widget.verseTexts == null) _verses.dispose();
+    super.dispose();
+  }
+
+  void _again() => setState(() {
+    _session.removeListener(_changed);
+    _session = _newSession();
+  });
+
+  Future<bool> _confirmQuit() async =>
+      _session.finished ||
+      (await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('End this game?'),
+              content: const Text('The scores so far will be lost.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Keep playing'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('End game'),
+                ),
+              ],
+            ),
+          ) ??
+          false);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _session;
+    return PopScope(
+      canPop: s.finished,
+      onPopInvokedWithResult: (popped, _) async {
+        if (popped) return;
+        final navigator = Navigator.of(context);
+        if (await _confirmQuit() && mounted) navigator.pop();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.setup.kind.title),
+          bottom: s.finished
+              ? null
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(44),
+                  child: _Scoreboard(session: s),
+                ),
+        ),
+        body: SafeArea(
+          child: s.finished
+              ? _Results(
+                  session: s,
+                  onAgain: _again,
+                  onNew: () => Navigator.of(context).pop(),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    _TurnHeader(
+                      session: s,
+                      gradeTitle: widget.store.gradeTitle(s.grade),
+                    ),
+                    const SizedBox(height: 12),
+                    if (s.question != null)
+                      _QuizCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.riddle != null)
+                      _RiddleCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Scoreboard extends StatelessWidget {
+  const _Scoreboard({required this.session});
+
+  final GameSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final teams = session.setup.teams;
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(
+        children: [
+          for (final (i, t) in teams.indexed)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                avatar: teams.length > 1
+                    ? CircleAvatar(backgroundColor: teamColor(i))
+                    : null,
+                side:
+                    !session.setup.open && session.turn == i && teams.length > 1
+                    ? BorderSide(color: teamColor(i), width: 2)
+                    : null,
+                label: Text(
+                  '${t.name}  ${t.score}',
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TurnHeader extends StatelessWidget {
+  const _TurnHeader({required this.session, required this.gradeTitle});
+
+  final GameSession session;
+  final String gradeTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final theme = Theme.of(context);
+    final teams = s.setup.teams;
+    final count = '${s.played} of ${s.total}';
+    final who = s.setup.solo || s.setup.open
+        ? null
+        : Text(
+            "${s.team.name}'s turn",
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: teamColor(s.turn),
+            ),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ?who,
+        Text(
+          teams.length > 1 && !s.setup.open ? '$count · $gradeTitle' : count,
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+/// One answer to choose: its colour once the item is over.
+class _ChoiceButton extends StatelessWidget {
+  const _ChoiceButton({
+    required this.text,
+    required this.onTap,
+    this.right = false,
+    this.wrong = false,
+    this.struck = false,
+  });
+
+  final String text;
+  final VoidCallback? onTap;
+  final bool right;
+  final bool wrong;
+  final bool struck;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = right
+        ? Colors.green
+        : wrong
+        ? scheme.error
+        : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          backgroundColor: color?.withValues(alpha: 0.15),
+          side: color == null ? null : BorderSide(color: color, width: 2),
+        ),
+        onPressed: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 17,
+                  decoration: struck ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+            if (right) const Icon(Icons.check_circle, color: Colors.green),
+            if (wrong) Icon(Icons.cancel, color: scheme.error),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the answer was and the verses that give it, with the way on.
+class _Answer extends StatelessWidget {
+  const _Answer({
+    required this.title,
+    required this.answer,
+    required this.note,
+    required this.passages,
+    required this.verses,
+    required this.useEnglishBookNames,
+    required this.action,
+    this.good,
+  });
+
+  final String title;
+  final String answer;
+  final String note;
+  final List<PassageSpan> passages;
+  final VerseTextCache verses;
+  final bool useEnglishBookNames;
+  final Widget action;
+
+  /// Whether it was got right: colours the title; null for neither.
+  final bool? good;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(top: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: good == null
+                    ? null
+                    : good!
+                    ? Colors.green.shade700
+                    : theme.colorScheme.error,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(answer, style: theme.textTheme.headlineSmall),
+            if (note.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(note, style: theme.textTheme.bodyMedium),
+            ],
+            GameVerses(
+              passages: passages,
+              cache: verses,
+              useEnglishBookNames: useEnglishBookNames,
+            ),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight, child: action),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuizCard extends StatelessWidget {
+  const _QuizCard({
+    required this.session,
+    required this.verses,
+    required this.useEnglishBookNames,
+  });
+
+  final GameSession session;
+  final VerseTextCache verses;
+  final bool useEnglishBookNames;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final q = s.question!;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(q.question, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        for (final c in s.choices)
+          _ChoiceButton(
+            text: c,
+            onTap: s.done ? null : () => s.choose(c),
+            right: s.done && c == q.answer,
+            wrong: s.done && c == s.chosen && c != q.answer,
+          ),
+        if (s.done)
+          _Answer(
+            title: s.right ? 'Right!' : 'Not quite',
+            good: s.right,
+            answer: q.answer,
+            note: q.note,
+            passages: q.refs,
+            verses: verses,
+            useEnglishBookNames: useEnglishBookNames,
+            action: FilledButton(
+              onPressed: s.advance,
+              child: Text(s.played >= s.total ? 'See the scores' : 'Next'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RiddleCard extends StatefulWidget {
+  const _RiddleCard({
+    required this.session,
+    required this.verses,
+    required this.useEnglishBookNames,
+  });
+
+  final GameSession session;
+  final VerseTextCache verses;
+  final bool useEnglishBookNames;
+
+  @override
+  State<_RiddleCard> createState() => _RiddleCardState();
+}
+
+class _RiddleCardState extends State<_RiddleCard> {
+  /// An open game: the teams marked as having known the answer.
+  final Set<int> _winners = {};
+  RiddleEntry? _for;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.session;
+    final r = s.riddle!;
+    if (_for != r) {
+      _for = r;
+      _winners.clear();
+    }
+    final theme = Theme.of(context);
+    final open = s.setup.open;
+    final last = s.played >= s.total;
+
+    final clues = [
+      for (final (i, c) in r.clues.take(s.revealed).indexed)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: CircleAvatar(child: Text('${i + 1}')),
+            title: Text(c.text, style: theme.textTheme.titleMedium),
+            subtitle: s.done
+                ? GameVerses(
+                    passages: c.refs,
+                    cache: widget.verses,
+                    useEnglishBookNames: widget.useEnglishBookNames,
+                  )
+                : null,
+          ),
+        ),
+    ];
+
+    final Widget controls;
+    if (s.done) {
+      final points = s.worth;
+      controls = open
+          ? _Answer(
+              title: 'The answer',
+              answer: r.answer,
+              note: r.note,
+              passages: const [],
+              verses: widget.verses,
+              useEnglishBookNames: widget.useEnglishBookNames,
+              action: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Who had it? ($points '
+                      '${points == 1 ? 'point' : 'points'} each)',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final (i, t) in s.setup.teams.indexed)
+                        FilterChip(
+                          avatar: CircleAvatar(backgroundColor: teamColor(i)),
+                          label: Text(t.name),
+                          selected: _winners.contains(i),
+                          onSelected: (on) => setState(
+                            () => on ? _winners.add(i) : _winners.remove(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: () => s.award(_winners.toSet()),
+                    child: Text(
+                      _winners.isEmpty
+                          ? (last ? 'No one · see the scores' : 'No one · next')
+                          : (last ? 'Award · see the scores' : 'Award · next'),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : _Answer(
+              title: s.right
+                  ? 'Right! ${s.earned} ${s.earned == 1 ? 'point' : 'points'}'
+                  : 'The answer was',
+              good: s.right,
+              answer: r.answer,
+              note: r.note,
+              passages: const [],
+              verses: widget.verses,
+              useEnglishBookNames: widget.useEnglishBookNames,
+              action: FilledButton(
+                onPressed: s.advance,
+                child: Text(last ? 'See the scores' : 'Next'),
+              ),
+            );
+    } else {
+      final more = s.revealed < r.clues.length;
+      controls = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Worth ${s.worth} ${s.worth == 1 ? 'point' : 'points'} now',
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          if (!open && s.guessing)
+            for (final c in s.choices)
+              _ChoiceButton(
+                text: c,
+                struck: s.eliminated.contains(c),
+                wrong: s.eliminated.contains(c),
+                onTap: s.eliminated.contains(c) ? null : () => s.tryAnswer(c),
+              ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.lightbulb_outline),
+                label: const Text('Next clue'),
+                onPressed: more ? s.nextClue : null,
+              ),
+              if (open)
+                FilledButton.icon(
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('Reveal the answer'),
+                  onPressed: s.reveal,
+                )
+              else if (!s.guessing)
+                FilledButton.icon(
+                  icon: const Icon(Icons.front_hand_outlined),
+                  label: const Text('I know!'),
+                  onPressed: s.guess,
+                )
+              else
+                TextButton(onPressed: s.reveal, child: const Text('Give up')),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          riddleQuestion(r.kind),
+          style: theme.textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        ...clues,
+        controls,
+      ],
+    );
+  }
+}
+
+class _Results extends StatelessWidget {
+  const _Results({
+    required this.session,
+    required this.onAgain,
+    required this.onNew,
+  });
+
+  final GameSession session;
+  final VoidCallback onAgain;
+  final VoidCallback onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final teams = session.setup.teams;
+    final standings = session.standings;
+    final best = standings.first.score;
+    final winners = standings.where((t) => t.score == best).toList();
+    final String headline;
+    if (session.setup.solo) {
+      headline = 'You scored ${teams.first.score}';
+    } else if (winners.length > 1) {
+      headline = "It's a draw!";
+    } else {
+      headline = '${winners.first.name} win!';
+    }
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(
+          Icons.emoji_events_outlined,
+          size: 64,
+          color: Colors.amber.shade700,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          headline,
+          style: theme.textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        if (!session.setup.solo)
+          for (final t in standings)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: teamColor(teams.indexOf(t)),
+              ),
+              title: Text(t.name),
+              trailing: Text('${t.score}', style: theme.textTheme.titleLarge),
+            ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          icon: const Icon(Icons.replay),
+          label: const Text('Play again'),
+          onPressed: onAgain,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: onNew, child: const Text('New game')),
+      ],
+    );
+  }
+}

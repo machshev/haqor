@@ -2,6 +2,7 @@
 //! entry point of the Rust logic.
 
 mod apologetics;
+mod games;
 mod archaeology;
 mod commentary;
 mod functions;
@@ -241,6 +242,7 @@ async fn main() {
         prophecy::get_prophecies,
         idioms::get_idioms,
         apologetics::get_apologetics,
+        games::get_games,
         haqor_lexicon::get_haqor_lexicon,
         haqor_lexicon::save_haqor_lexicon_entry,
         outlines::get_outlines,

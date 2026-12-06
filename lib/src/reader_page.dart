@@ -23,6 +23,7 @@ import 'gospel_parallels.dart';
 import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
 import 'prefs_read.dart';
+import 'games/games_page.dart';
 import 'memorise/memorise_page.dart';
 import 'passage_selection.dart';
 import 'surface.dart';
@@ -293,6 +294,7 @@ enum _ReaderMenuAction {
   archaeology,
   walkthroughs,
   apologetics,
+  games,
   lexiconReview,
   reference,
   tutor,
@@ -1577,6 +1579,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.apologetics,
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
+    _ReaderMenuAction.games,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
     _ReaderMenuAction.about,
     ..._pinnedWorkspaceActions,
@@ -1622,6 +1625,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.reference => (Icons.local_library_outlined, 'Reference'),
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
+    _ReaderMenuAction.games => (Icons.extension_outlined, 'Games'),
     _ReaderMenuAction.reportIssue => (Icons.flag_outlined, 'Report an issue'),
     _ReaderMenuAction.settings => (Icons.settings_outlined, 'Settings'),
     _ReaderMenuAction.about => (Icons.info_outline, 'About'),
@@ -7392,6 +7396,8 @@ class _ReaderSessionState extends State<_ReaderSession>
           onNavigateToPassage: (book, chapter, verse) =>
               _navigateTo(book, chapter, verse: verse),
         );
+      case _ReaderMenuAction.games:
+        GamesPage.open(context, useEnglishBookNames: _englishBookNames);
       case _ReaderMenuAction.lexiconReview:
         HaqorLexiconReviewPage.open(
           context,

@@ -2890,3 +2890,69 @@ pub struct HaqorLexiconSaveStatus {
     pub success: bool,
     pub message: String,
 }
+
+/// An age grade of Haqor's games (see `haqor_core::games::GameGrade`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GameGradeEntry {
+    pub key: String,
+    pub title: String,
+    pub ages: String,
+}
+
+/// A category of Haqor's games (see `haqor_core::games::GameCategory`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GameCategoryEntry {
+    pub key: String,
+    pub title: String,
+}
+
+/// A quiz question (see `haqor_core::games::QuizQuestion`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct QuizQuestionEntry {
+    pub key: String,
+    pub grade: String,
+    pub category: String,
+    pub question: String,
+    pub answer: String,
+    pub wrong: Vec<String>,
+    pub refs: Vec<PassageSpan>,
+    pub note: String,
+}
+
+/// One clue of a [`RiddleEntry`].
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct RiddleClueEntry {
+    pub text: String,
+    pub refs: Vec<PassageSpan>,
+}
+
+/// A "who/what/where am I?" riddle (see `haqor_core::games::Riddle`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct RiddleEntry {
+    pub key: String,
+    pub grade: String,
+    pub category: String,
+    /// `person`, `thing` or `place`.
+    pub kind: String,
+    pub answer: String,
+    pub wrong: Vec<String>,
+    pub clues: Vec<RiddleClueEntry>,
+    pub note: String,
+}
+
+/// Ask for all of Haqor's games: few enough to send whole.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetGames {
+    pub request_id: u32,
+}
+
+/// Reply to [`GetGames`]: the grades and categories in order, and every quiz
+/// question and riddle.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct Games {
+    pub request_id: u32,
+    pub grades: Vec<GameGradeEntry>,
+    pub categories: Vec<GameCategoryEntry>,
+    pub quiz: Vec<QuizQuestionEntry>,
+    pub riddles: Vec<RiddleEntry>,
+}
