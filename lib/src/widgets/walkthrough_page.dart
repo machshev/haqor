@@ -273,8 +273,13 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       if (_atStation && _to == null) _arrived ??= now;
       final arrived = _arrived;
       final title = _m.stations[_station].title;
-      final t = arrived == null || !_atStation
+      // On the way to a station what moves there waits where it begins,
+      // not where it rests: much is built as it is left at the end, as a
+      // stone that has struck or a beast come up on the land.
+      final t = !_atStation
           ? null
+          : arrived == null
+          ? 0.0
           : (now - arrived).inMicroseconds / 1e6;
       for (final (i, piece) in _pieces.indexed) {
         final pose = t == null ? Pose.rest : _m.motions[i].at(title, t);
