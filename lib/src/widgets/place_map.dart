@@ -421,6 +421,8 @@ class PlaceMap extends StatefulWidget {
     required this.pins,
     this.legs = const [],
     this.onPinTap,
+    this.onMapTap,
+    this.fitPins = true,
     this.basemap,
     this.relief,
     this.roads,
@@ -437,6 +439,14 @@ class PlaceMap extends StatefulWidget {
   /// A journey's legs, in order, each drawn with an arrow along it.
   final List<MapLeg> legs;
   final ValueChanged<MapPin>? onPinTap;
+
+  /// Reports a tap off the pins with its latitude and longitude: a guess
+  /// of where a place is.
+  final void Function(double latitude, double longitude)? onMapTap;
+
+  /// Fit the view to the pins when they change; when false, the view stays
+  /// where the reader has it and only [focus] moves it, from the start.
+  final bool fitPins;
 
   /// The basemap to draw; the bundled one, with the bundled [relief], when
   /// null. A test passes its own.
@@ -522,6 +532,7 @@ class _PlaceMapState extends State<PlaceMap> {
     _relief = widget.relief;
     _roads = widget.roads;
     _seaRoutes = widget.seaRoutes;
+    if (!widget.fitPins && widget.focus != null) _focusPending = true;
     if (_basemap == null && _seaRoutes == null) {
       SeaNetwork.load().then((sea) {
         if (mounted) {
@@ -647,8 +658,9 @@ class _PlaceMapState extends State<PlaceMap> {
       _seaRoutes = widget.seaRoutes;
       _fitted = false;
     }
-    if (!_samePins(old.pins, widget.pins) ||
-        !_sameLegs(old.legs, widget.legs)) {
+    if (widget.fitPins &&
+        (!_samePins(old.pins, widget.pins) ||
+            !_sameLegs(old.legs, widget.legs))) {
       _fitted = false;
     }
     if (widget.focus != null && !listEquals(old.focus, widget.focus)) {
@@ -738,6 +750,7 @@ class _PlaceMapState extends State<PlaceMap> {
   /// to show them all, with a margin.
   void _fit(Size size) {
     _fitted = true;
+    if (!widget.fitPins) return;
     final pins = widget.pins;
     if (pins.isEmpty || size.isEmpty) return;
     var west = double.infinity, east = -double.infinity;
@@ -929,11 +942,23 @@ class _PlaceMapState extends State<PlaceMap> {
                         );
                       });
                     },
-                    onTapUp: widget.onPinTap == null
+                    onTapUp: widget.onPinTap == null && widget.onMapTap == null
                         ? null
                         : (details) {
-                            final pin = _pinAt(details.localPosition, size);
-                            if (pin != null) widget.onPinTap!(pin);
+                            final at = details.localPosition;
+                            final pin = widget.onPinTap == null
+                                ? null
+                                : _pinAt(at, size);
+                            if (pin != null) {
+                              widget.onPinTap!(pin);
+                            } else if (widget.onMapTap != null) {
+                              final dx = at.dx - size.width / 2;
+                              final dy = at.dy - size.height / 2;
+                              widget.onMapTap!(
+                                _center.dy - dy / _scale,
+                                _center.dx + dx / (_xScale * _scale),
+                              );
+                            }
                           },
                     onDoubleTapDown: (details) =>
                         _zoom(2, details.localPosition, size),

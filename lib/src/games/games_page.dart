@@ -9,6 +9,9 @@ import '../widgets/verse_text_cache.dart';
 import 'game_verses.dart';
 import '../widgets/apologetics_page.dart' show apologeticPassageLabel;
 import 'games_store.dart';
+import '../widgets/place_map.dart';
+
+part 'more_game_cards.dart';
 
 /// The most teams a game keeps score for.
 const _maxTeams = 6;
@@ -27,6 +30,18 @@ const _teamColors = [
 ];
 
 Color teamColor(int i) => _teamColors[i % _teamColors.length];
+
+IconData gameIcon(GameKind k) => switch (k) {
+  GameKind.quiz => Icons.quiz_outlined,
+  GameKind.riddle => Icons.psychology_alt_outlined,
+  GameKind.verse => Icons.format_quote_outlined,
+  GameKind.order => Icons.sort,
+  GameKind.map => Icons.place_outlined,
+  GameKind.promise => Icons.handshake_outlined,
+  GameKind.finish => Icons.short_text,
+  GameKind.family => Icons.family_restroom,
+  GameKind.saying => Icons.record_voice_over_outlined,
+};
 
 /// The setup a new game starts from: the last one played this session.
 GameSetup? _lastSetup;
@@ -126,14 +141,24 @@ class _GamesPageState extends State<GamesPage> {
 
   int _available(String grade) {
     bool within(String c) => _categories.isEmpty || _categories.contains(c);
-    if (_kind == GameKind.verse) return 1;
-    return _kind == GameKind.quiz
-        ? _store.quiz
-              .where((q) => q.grade == grade && within(q.category))
-              .length
-        : _store.riddles
-              .where((r) => r.grade == grade && within(r.category))
-              .length;
+    return switch (_kind) {
+      GameKind.verse => 1,
+      GameKind.quiz =>
+        _store.quiz.where((q) => q.grade == grade && within(q.category)).length,
+      GameKind.riddle =>
+        _store.riddles
+            .where((r) => r.grade == grade && within(r.category))
+            .length,
+      GameKind.saying =>
+        _store.sayings
+            .where((s) => s.grade == grade && within(s.category))
+            .length,
+      GameKind.order => _store.events.where((e) => e.grade == grade).length,
+      GameKind.map => _store.places.where((p) => p.grade == grade).length,
+      GameKind.family => _store.family.where((f) => f.grade == grade).length,
+      GameKind.promise => _store.promises.length,
+      GameKind.finish => _store.verses.length,
+    };
   }
 
   void _start() {
@@ -241,42 +266,53 @@ class _GamesPageState extends State<GamesPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           section('Game', [
-            SegmentedButton<GameKind>(
-              segments: const [
-                ButtonSegment(
-                  value: GameKind.quiz,
-                  icon: Icon(Icons.quiz_outlined),
-                  label: Text('Bible quiz'),
-                ),
-                ButtonSegment(
-                  value: GameKind.riddle,
-                  icon: Icon(Icons.psychology_alt_outlined),
-                  label: Text('Who am I?'),
-                ),
-                ButtonSegment(
-                  value: GameKind.verse,
-                  icon: Icon(Icons.format_quote_outlined),
-                  label: Text('Where is it from?'),
-                ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final k in GameKind.values)
+                  ChoiceChip(
+                    key: Key('game-${k.name}'),
+                    avatar: Icon(gameIcon(k), size: 18),
+                    label: Text(k.title),
+                    selected: _kind == k,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _kind = k),
+                  ),
               ],
-              selected: {_kind},
-              onSelectionChanged: (s) => setState(() => _kind = s.first),
             ),
             const SizedBox(height: 6),
-            Text(
-              _kind == GameKind.quiz
-                  ? 'Choose the right answer from four. Each answer shows '
-                        'the verses that give it.'
-                  : _kind == GameKind.verse
-                  ? 'A verse is shown without its reference: which book is '
-                        'it from? Two points, or one if you need the next '
-                        'verse too. Harder, guess the chapter as well, and '
-                        'then the verse: two more for each, one if one off.'
-                  : 'Clues are shown one at a time, hardest first. The '
-                        'sooner you know who, what or where, the more '
-                        'points you score.',
-              style: theme.textTheme.bodySmall,
-            ),
+            Text(switch (_kind) {
+              GameKind.quiz =>
+                'Choose the right answer from four. Each answer shows the '
+                    'verses that give it.',
+              GameKind.riddle =>
+                'Clues are shown one at a time, hardest first. The sooner '
+                    'you know who, what or where, the more points you score.',
+              GameKind.verse =>
+                'A verse is shown without its reference: which book is it '
+                    'from? Two points, or one if you need the next verse '
+                    'too. Harder, guess the chapter as well, and then the '
+                    'verse: two more for each, one if one off.',
+              GameKind.order =>
+                'Put a few events in the order they happened: a point for '
+                    'each in its right place.',
+              GameKind.map =>
+                'Where did it happen? Tap the place on the map: three '
+                    'points close, fewer further off. The youngest choose '
+                    'from names.',
+              GameKind.promise =>
+                'A promise of God in the Old Testament: where did it come '
+                    'true? Choose the passage from four. Best for teens and '
+                    'adults.',
+              GameKind.finish =>
+                'A well-known verse is begun: choose how it ends.',
+              GameKind.family =>
+                "Whose father, mother, wife or brother? Choose from four.",
+              GameKind.saying =>
+                'Words someone said in the Bible: who said them? Choose '
+                    'from four.',
+            }, style: theme.textTheme.bodySmall),
           ]),
           section('Players', [
             SegmentedButton<bool>(
@@ -436,8 +472,18 @@ class _GamesPageState extends State<GamesPage> {
                 VerseLevel.verse =>
                   'Very hard: the book, the chapter, then the verse.',
               }, style: theme.textTheme.bodySmall),
-            ])
-          else
+            ]),
+          if (!_kind.categorised && _kind != GameKind.verse && short.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'Nothing here yet for ${short.join(', ')}.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          if (_kind.categorised)
             section('Drawn from', [
               Wrap(
                 spacing: 6,
@@ -639,6 +685,29 @@ class _GamePlayPageState extends State<GamePlayPage> {
                       )
                     else if (s.passage != null)
                       _VerseCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.item != null)
+                      _ChoiceItemCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.arrangement.isNotEmpty)
+                      _OrderCard(
+                        session: s,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.place != null)
+                      _MapCard(
+                        session: s,
+                        verses: _verses,
+                        useEnglishBookNames: widget.useEnglishBookNames,
+                      )
+                    else if (s.finish.isNotEmpty)
+                      _FinishCard(
                         session: s,
                         verses: _verses,
                         useEnglishBookNames: widget.useEnglishBookNames,

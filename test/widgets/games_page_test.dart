@@ -57,7 +57,31 @@ RiddleEntry _riddle(
   note: '',
 );
 
-GamesStore _store() => GamesStore()
+GamePlaceEntry _place(String key, String grade, double lat, double lon) =>
+    GamePlaceEntry(
+      key: key,
+      grade: grade,
+      question: 'Where is $key?',
+      answer: 'Place $key',
+      place: '$key@Gen.1.1',
+      latitude: lat,
+      longitude: lon,
+      wrong: const [],
+      refs: [_span(1, 12, 1)],
+      note: '',
+    );
+
+GamePromiseEntry _promise(int id, String theme, int book, int chapter) =>
+    GamePromiseEntry(
+      prophecy: id,
+      title: 'Promise $id',
+      theme: theme,
+      passage: _span(1, id, 1),
+      fulfilment: _span(book, chapter, 1),
+      kind: 'quotation',
+    );
+
+GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
   ..set(
     Games(
       requestId: 0,
@@ -78,11 +102,62 @@ GamesStore _store() => GamesStore()
         for (var i = 0; i < 4; i++) _riddle('l$i', 'little'),
         _riddle('a0', 'adult', wrong: ['X', 'Y', 'Z']),
       ],
-      verses: [GameVerseEntry(grade: 'little', passage: _span(43, 3, 16))],
+      verses:
+          verses ??
+          [GameVerseEntry(grade: 'little', passage: _span(43, 3, 16))],
+      events: [
+        for (var i = 0; i < 8; i++)
+          GameEventEntry(
+            key: 'e$i',
+            grade: 'little',
+            text: 'Event $i',
+            refs: [_span(1, i + 1, 1)],
+          ),
+      ],
+      places: [
+        _place('jerusalem', 'adult', 31.778, 35.235),
+        _place('bethlehem', 'adult', 31.705, 35.200),
+        _place('nazareth', 'little', 32.702, 35.297),
+        _place('jericho', 'little', 31.871, 35.444),
+        _place('hebron', 'little', 31.524, 35.110),
+        _place('dan', 'little', 33.249, 35.652),
+      ],
+      family: [
+        FamilyQuestionEntry(
+          key: 'f',
+          grade: 'little',
+          person: 'Isaac',
+          relation: 'father',
+          answer: 'Abraham',
+          wrong: ['Noah', 'Moses', 'David'],
+          refs: [_span(1, 21, 3)],
+          note: '',
+        ),
+      ],
+      sayings: [
+        SayingEntry(
+          key: 's',
+          grade: 'little',
+          category: 'a',
+          quote: 'Here I am.',
+          speaker: 'Samuel',
+          wrong: ['Eli', 'Saul', 'David'],
+          refs: [_span(8, 3, 4)],
+          note: '',
+        ),
+      ],
+      promises: [
+        _promise(1, 'davidic', 40, 1),
+        _promise(1, 'davidic', 40, 2),
+        _promise(2, 'davidic', 41, 1),
+        _promise(3, 'servant', 42, 1),
+        _promise(4, 'kingdom', 43, 1),
+      ],
     ),
   );
 
 void main() {
+  moreGames();
   group('GameDeck', () {
     test('draws each item of a grade once before repeating', () {
       final deck = GameDeck(
@@ -463,6 +538,177 @@ void main() {
     await tester.pump();
     expect(find.text('Right! 6 points'), findsOneWidget);
     expect(find.text('John 3:16'), findsOneWidget);
+    texts.dispose();
+  });
+}
+
+GameSession _solo(
+  GameKind kind, {
+  String grade = 'little',
+  int seed = 20,
+  GamesStore? store,
+}) => GameSession(
+  GameSetup(
+    kind: kind,
+    teams: [GameTeam(name: 'You', grade: grade)],
+    rounds: 1,
+  ),
+  store ?? _store(),
+  random: math.Random(seed),
+);
+
+void moreGames() {
+  group('put it in order', () {
+    test('a few events, shuffled, a point for each put in place', () {
+      final s = _solo(GameKind.order);
+      expect(s.arrangement, hasLength(3));
+      final keys = [for (final e in s.arrangement) e.key];
+      final sorted = [for (final e in s.eventsInOrder) e.key];
+      expect(keys, isNot(sorted));
+      // Put them in order by moves, as the buttons do.
+      for (var target = 0; target < sorted.length; target++) {
+        final at = s.arrangement.indexWhere((e) => e.key == sorted[target]);
+        while (s.arrangement[target].key != sorted[target]) {
+          s.moveEvent(at, target);
+        }
+      }
+      s.checkOrder();
+      expect(s.team.score, 3);
+    });
+  });
+
+  group('where in the land?', () {
+    test('a tap on the place scores three; far off, none', () {
+      final s = _solo(GameKind.map, grade: 'adult');
+      final p = s.place!;
+      s.placePin(p.latitude, p.longitude);
+      s.confirmPin();
+      expect((s.distance, s.team.score), (0.0, 3));
+      final far = _solo(GameKind.map, grade: 'adult', seed: 21);
+      far.placePin(35.0, 40.0);
+      far.confirmPin();
+      expect(far.team.score, 0);
+    });
+
+    test('the youngest choose from the names of the grade\'s places', () {
+      final s = _solo(GameKind.map);
+      expect(s.place, isNull);
+      expect(s.item!.choices, hasLength(4));
+      expect(s.item!.choices, contains(s.item!.answer));
+    });
+
+    test('distances and points', () {
+      expect(distanceKm(31.778, 35.235, 31.705, 35.2), closeTo(8.8, 0.5));
+      expect(mapPoints(5, 3), 3);
+      expect(mapPoints(50, 3), 1);
+      expect(mapPoints(50, 1), 2);
+      expect(mapPoints(500, 1), 0);
+    });
+  });
+
+  test('who was whose? asks of the person', () {
+    final s = _solo(GameKind.family);
+    expect(s.item!.prompt, "Who was Isaac's father?");
+    s.choose('Abraham');
+    expect(s.team.score, 1);
+    expect(
+      familyQuestion(
+        FamilyQuestionEntry(
+          key: 'm',
+          grade: 'little',
+          person: 'Moses',
+          relation: 'sister',
+          answer: 'Miriam',
+          wrong: const [],
+          refs: const [],
+          note: '',
+        ),
+      ),
+      "Who was Moses' sister?",
+    );
+  });
+
+  test('promise and fulfilment offers four passages, none its own twice', () {
+    final s = _solo(GameKind.promise, grade: 'adult');
+    final item = s.item!;
+    expect(item.choices, hasLength(4));
+    expect(item.choices.toSet(), hasLength(4));
+    expect(item.choices, contains(item.answer));
+    expect(item.choicePassages.keys.toSet(), item.choices.toSet());
+  });
+
+  test('finish the verse draws a verse and three others', () {
+    final s = _solo(
+      GameKind.finish,
+      store: _store(
+        verses: [
+          for (var i = 1; i <= 5; i++)
+            GameVerseEntry(grade: 'little', passage: _span(43, i, 1)),
+        ],
+      ),
+    );
+    expect(s.finish, hasLength(4));
+    expect(s.finish.map(passageKey).toSet(), hasLength(4));
+    final (start, end) = splitVerse(
+      'For God so loved the world, that he gave his only Son',
+    )!;
+    expect(start, 'For God so loved the world,');
+    expect(end, 'that he gave his only Son');
+    expect(splitVerse('Jesus wept.'), isNull);
+  });
+
+  testWidgets('who said it? shows the words, not the speaker', (tester) async {
+    _tall(tester);
+    final texts = _texts();
+    final setup = GameSetup(
+      kind: GameKind.saying,
+      teams: [GameTeam(name: 'You', grade: 'little')],
+      rounds: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePlayPage(
+          setup: setup,
+          store: _store(),
+          random: math.Random(22),
+          verseTexts: texts,
+        ),
+      ),
+    );
+    expect(find.text('“Here I am.”'), findsOneWidget);
+    expect(find.text('Right!'), findsNothing);
+    await tester.tap(find.text('Samuel'));
+    await tester.pump();
+    expect(find.text('Right!'), findsOneWidget);
+    expect(find.text('1 Samuel 3:4'), findsOneWidget);
+    texts.dispose();
+  });
+
+  testWidgets('put it in order: moved, checked, the order shown', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final setup = GameSetup(
+      kind: GameKind.order,
+      teams: [GameTeam(name: 'You', grade: 'little')],
+      rounds: 1,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePlayPage(
+          setup: setup,
+          store: _store(),
+          random: math.Random(23),
+          verseTexts: texts,
+        ),
+      ),
+    );
+    expect(find.text('Put them in order'), findsOneWidget);
+    expect(find.text('The order'), findsNothing);
+    await tester.tap(find.text('Check the order'));
+    await tester.pump();
+    expect(find.text('The order'), findsOneWidget);
     texts.dispose();
   });
 }

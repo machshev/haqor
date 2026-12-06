@@ -6,8 +6,9 @@ use rinf::{DartSignal, RustSignal, debug_print};
 
 use crate::functions::{SharedBible, lock};
 use crate::signals::{
-    GameCategoryEntry, GameGradeEntry, GameVerseEntry, Games, GetGames, PassageSpan, QuizQuestionEntry,
-    RiddleClueEntry, RiddleEntry,
+    FamilyQuestionEntry, GameCategoryEntry, GameEventEntry, GameGradeEntry, GamePlaceEntry,
+    GamePromiseEntry, GameVerseEntry, Games, GetGames, PassageSpan, QuizQuestionEntry,
+    RiddleClueEntry, RiddleEntry, SayingEntry,
 };
 
 fn passage(span: VerseSpan) -> PassageSpan {
@@ -93,6 +94,72 @@ pub async fn get_games(bible: SharedBible) {
                 .map(|v| GameVerseEntry {
                     grade: v.grade,
                     passage: passage(v.passage),
+                })
+                .collect(),
+            events: games
+                .events
+                .into_iter()
+                .map(|e| GameEventEntry {
+                    key: e.key,
+                    grade: e.grade,
+                    text: e.text,
+                    refs: passages(e.refs),
+                })
+                .collect(),
+            places: games
+                .places
+                .into_iter()
+                .map(|p| GamePlaceEntry {
+                    key: p.key,
+                    grade: p.grade,
+                    question: p.question,
+                    answer: p.answer,
+                    place: p.place,
+                    latitude: p.latitude,
+                    longitude: p.longitude,
+                    wrong: p.wrong,
+                    refs: passages(p.refs),
+                    note: p.note,
+                })
+                .collect(),
+            family: games
+                .family
+                .into_iter()
+                .map(|f| FamilyQuestionEntry {
+                    key: f.key,
+                    grade: f.grade,
+                    person: f.person,
+                    relation: f.relation,
+                    answer: f.answer,
+                    wrong: f.wrong,
+                    refs: passages(f.refs),
+                    note: f.note,
+                })
+                .collect(),
+            sayings: games
+                .sayings
+                .into_iter()
+                .map(|s| SayingEntry {
+                    key: s.key,
+                    grade: s.grade,
+                    category: s.category,
+                    quote: s.quote,
+                    speaker: s.speaker,
+                    wrong: s.wrong,
+                    refs: passages(s.refs),
+                    note: s.note,
+                })
+                .collect(),
+            promises: games
+                .promises
+                .into_iter()
+                .map(|p| GamePromiseEntry {
+                    prophecy: p.prophecy,
+                    title: p.title,
+                    theme: p.theme,
+                    passage: passage(p.passage),
+                    fulfilment: passage(p.fulfilment),
+                    kind: p.kind,
                 })
                 .collect(),
         }

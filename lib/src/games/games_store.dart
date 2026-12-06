@@ -26,6 +26,11 @@ class GamesStore extends ChangeNotifier {
   List<QuizQuestionEntry> get quiz => _games?.quiz ?? const [];
   List<RiddleEntry> get riddles => _games?.riddles ?? const [];
   List<GameVerseEntry> get verses => _games?.verses ?? const [];
+  List<GameEventEntry> get events => _games?.events ?? const [];
+  List<GamePlaceEntry> get places => _games?.places ?? const [];
+  List<FamilyQuestionEntry> get family => _games?.family ?? const [];
+  List<SayingEntry> get sayings => _games?.sayings ?? const [];
+  List<GamePromiseEntry> get promises => _games?.promises ?? const [];
 
   /// Where [grade] stands among the grades, youngest 0.
   int gradeRank(String grade) =>
@@ -65,10 +70,54 @@ class GamesStore extends ChangeNotifier {
 enum GameKind {
   quiz('Bible quiz'),
   riddle('Who am I?'),
-  verse('Where is it from?');
+  verse('Where is it from?'),
+  order('Put it in order'),
+  map('Where in the land?'),
+  promise('Promise and fulfilment'),
+  finish('Finish the verse'),
+  family('Who was whose?'),
+  saying('Who said it?');
 
   const GameKind(this.title);
   final String title;
+
+  /// Whether its items are drawn from the categories.
+  bool get categorised => this == quiz || this == riddle || this == saying;
+}
+
+/// A question answered by choosing from a few: "who said it?", "who was
+/// whose?", "promise and fulfilment", and the youngest's places.
+class ChoiceItem {
+  const ChoiceItem({
+    required this.prompt,
+    required this.answer,
+    required this.choices,
+    this.quote = '',
+    this.passage,
+    this.refs = const [],
+    this.note = '',
+    this.choicePassages = const {},
+  });
+
+  /// The question: "Who said it?", "Who was Isaac's father?", a promise.
+  final String prompt;
+
+  /// Words shown large under the question: what was said.
+  final String quote;
+
+  /// Verses shown under the question: the promise's.
+  final PassageSpan? passage;
+
+  final String answer;
+  final List<String> choices;
+
+  /// The verses that give the answer, shown with it.
+  final List<PassageSpan> refs;
+  final String note;
+
+  /// The choices that are passages, each with its verses: shown by its
+  /// reference and the start of its English.
+  final Map<String, PassageSpan> choicePassages;
 }
 
 /// How teams play "who am I?": each its own riddle in turn, choosing from
@@ -142,6 +191,85 @@ class GameSetup {
   /// Whether every team calls out answers to the same riddle.
   bool get open => kind == GameKind.riddle && style == RiddleStyle.open;
 }
+
+/// "Who was Isaac's father?"
+String familyQuestion(FamilyQuestionEntry f) {
+  final whose = f.person.endsWith('s') ? "${f.person}'" : "${f.person}'s";
+  return 'Who was $whose ${f.relation}?';
+}
+
+/// A place's names to choose between: its own wrong ones, or else the
+/// grade's other answers.
+List<String> placeChoices(
+  GamePlaceEntry p,
+  List<GamePlaceEntry> all,
+  math.Random random,
+) {
+  final wrong = p.wrong.isNotEmpty
+      ? p.wrong.toList()
+      : {
+          for (final o in all)
+            if (o.grade == p.grade &&
+                o.answer.toLowerCase() != p.answer.toLowerCase())
+              o.answer,
+        }.toList();
+  wrong.shuffle(random);
+  return [p.answer, ...wrong.take(3)]..shuffle(random);
+}
+
+/// Kilometres between two points on the earth, along its surface.
+double distanceKm(double lat1, double lon1, double lat2, double lon2) {
+  const r = 6371.0;
+  double rad(double d) => d * math.pi / 180;
+  final dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+  final a =
+      math.pow(math.sin(dLat / 2), 2) +
+      math.cos(rad(lat1)) *
+          math.cos(rad(lat2)) *
+          math.pow(math.sin(dLon / 2), 2);
+  return 2 * r * math.asin(math.sqrt(a));
+}
+
+/// The points a map guess [km] from the place scores at grade [rank]: three
+/// close, two near, one in the region. The younger have more room.
+int mapPoints(double km, int rank) {
+  final reach = switch (rank) {
+    <= 1 => [25.0, 60.0, 150.0],
+    2 => [15.0, 40.0, 100.0],
+    _ => [10.0, 25.0, 60.0],
+  };
+  for (final (i, d) in reach.indexed) {
+    if (km <= d) return 3 - i;
+  }
+  return 0;
+}
+
+/// A verse split in two to finish: the words shown and the rest, about
+/// half way, at a pause if there is one near. Null for a verse too short.
+(String, String)? splitVerse(String text) {
+  final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.length < 6) return null;
+  final middle = words.length ~/ 2;
+  var at = middle;
+  // The pause nearest the middle, within a third of the verse either way.
+  final reach = math.max(1, words.length ~/ 3);
+  for (var d = 0; d <= reach; d++) {
+    for (final i in [middle - d, middle + d]) {
+      if (i >= 2 &&
+          i <= words.length - 2 &&
+          RegExp(r'[,;:]$').hasMatch(words[i - 1])) {
+        at = i;
+        d = reach + 1;
+        break;
+      }
+    }
+  }
+  return (words.take(at).join(' '), words.skip(at).join(' '));
+}
+
+/// A key for [p], as a choice between passages.
+String passageKey(PassageSpan p) =>
+    '${p.book}.${p.chapter}.${p.verse}-${p.lastChapter}.${p.lastVerse}';
 
 /// Draws items of each grade at random without repeating one until the
 /// grade's are used up.
@@ -300,6 +428,26 @@ class GameSession extends ChangeNotifier {
     : _random = random ?? math.Random(),
       _riddles = store.riddles,
       _store = store,
+      _placeDeck = GameDeck(
+        store.places,
+        (p) => p.grade,
+        random ?? math.Random(),
+      ),
+      _familyDeck = GameDeck(
+        store.family,
+        (f) => f.grade,
+        random ?? math.Random(),
+      ),
+      _sayingDeck = GameDeck(
+        _within(store.sayings, setup.categories, (s) => s.category),
+        (s) => s.grade,
+        random ?? math.Random(),
+      ),
+      _promiseDeck = GameDeck(
+        {for (final p in store.promises) p.prophecy}.toList(),
+        (_) => '',
+        random ?? math.Random(),
+      ),
       _verseDeck = GameDeck(
         store.verses,
         (v) => v.grade,
@@ -338,6 +486,27 @@ class GameSession extends ChangeNotifier {
   final GameDeck<RiddleEntry> _riddleDeck;
   final GamesStore _store;
   final GameDeck<GameVerseEntry> _verseDeck;
+  final GameDeck<GamePlaceEntry> _placeDeck;
+  final GameDeck<FamilyQuestionEntry> _familyDeck;
+  final GameDeck<SayingEntry> _sayingDeck;
+  final GameDeck<int> _promiseDeck;
+
+  /// A question answered from a few choices; see [ChoiceItem].
+  ChoiceItem? item;
+
+  /// "Put it in order": the events drawn, as the player has them; and each
+  /// one's place in the grade's order, to check them by.
+  List<GameEventEntry> arrangement = const [];
+  final Map<String, int> _eventOrder = {};
+
+  /// "Where in the land?" on the map: the place, and where it was guessed.
+  GamePlaceEntry? place;
+  (double, double)? pin;
+  double? distance;
+
+  /// "Finish the verse": the verse, then three others whose endings are
+  /// offered with its own.
+  List<PassageSpan> finish = const [];
 
   /// How many items have been played, this one included.
   int played = 0;
@@ -389,7 +558,14 @@ class GameSession extends ChangeNotifier {
   int get total =>
       setup.open ? setup.rounds : setup.rounds * setup.teams.length;
   bool get finished =>
-      played > total || (question == null && riddle == null && passage == null);
+      played > total ||
+      (question == null &&
+          riddle == null &&
+          passage == null &&
+          item == null &&
+          arrangement.isEmpty &&
+          place == null &&
+          finish.isEmpty);
   GameTeam get team => setup.teams[turn];
 
   /// The grade the item is drawn from.
@@ -400,8 +576,12 @@ class GameSession extends ChangeNotifier {
   /// point less for the hint.
   int get worth => passage != null
       ? _verseWorth
+      : arrangement.isNotEmpty
+      ? arrangement.length
+      : place != null
+      ? 3
       : riddle == null
-      ? 0
+      ? 1
       : riddle!.clues.length - revealed + 1;
 
   bool get right => done && earned > 0;
@@ -425,7 +605,66 @@ class GameSession extends ChangeNotifier {
     chosenVerse = null;
     verseNearness = null;
     _placed = 0;
+    item = null;
+    arrangement = const [];
+    place = null;
+    pin = null;
+    distance = null;
+    finish = const [];
     if (played > total) return;
+    final rank = _store.gradeRank(grade);
+    switch (setup.kind) {
+      case GameKind.order:
+        _drawEvents(rank);
+        return;
+      case GameKind.map:
+        final p = _placeDeck.draw(grade);
+        if (p == null) return;
+        if (rank == 0) {
+          item = ChoiceItem(
+            prompt: p.question,
+            answer: p.answer,
+            choices: placeChoices(p, _store.places, _random),
+            refs: p.refs,
+            note: p.note,
+          );
+        } else {
+          place = p;
+        }
+        return;
+      case GameKind.family:
+        final f = _familyDeck.draw(grade);
+        if (f == null) return;
+        item = ChoiceItem(
+          prompt: familyQuestion(f),
+          answer: f.answer,
+          choices: [f.answer, ...(f.wrong.toList()..shuffle(_random)).take(3)]
+            ..shuffle(_random),
+          refs: f.refs,
+          note: f.note,
+        );
+        return;
+      case GameKind.saying:
+        final s = _sayingDeck.draw(grade);
+        if (s == null) return;
+        item = ChoiceItem(
+          prompt: 'Who said it?',
+          quote: s.quote,
+          answer: s.speaker,
+          choices: [s.speaker, ...(s.wrong.toList()..shuffle(_random)).take(3)]
+            ..shuffle(_random),
+          refs: s.refs,
+          note: s.note,
+        );
+        return;
+      case GameKind.promise:
+        item = _drawPromise(rank);
+        return;
+      case GameKind.finish:
+        _drawFinish();
+        return;
+      case GameKind.quiz || GameKind.riddle || GameKind.verse:
+    }
     if (setup.kind == GameKind.verse) {
       final known =
           setup.verseSource == VerseSource.known && _verseDeck.has(grade)
@@ -444,14 +683,172 @@ class GameSession extends ChangeNotifier {
     }
   }
 
-  /// The quiz: [answer] chosen. A right one scores a point.
+  /// The quiz or a [ChoiceItem]: [answer] chosen. A right one scores a point.
   void choose(String answer) {
-    if (done || question == null) return;
+    final right = question?.answer ?? item?.answer;
+    if (done || right == null) return;
+    settle(answer, answer == right);
+  }
+
+  /// [answer] chosen, [right] or not: a right one scores a point.
+  void settle(String answer, bool right) {
+    if (done) return;
     chosen = answer;
     done = true;
-    earned = answer == question!.answer ? 1 : 0;
+    earned = right ? 1 : 0;
     team.score += earned;
     notifyListeners();
+  }
+
+  void _drawEvents(int rank) {
+    final all = _store.events.where((e) => e.grade == grade).toList();
+    final count = math.min(all.length, rank == 0 ? 3 : (rank == 1 ? 4 : 5));
+    if (count < 2) return;
+    // The older choose from events nearer together, harder to tell apart.
+    final window = math.min(
+      all.length,
+      rank >= 3 ? 12 : (rank == 2 ? 25 : all.length),
+    );
+    final start = _random.nextInt(all.length - window + 1);
+    final drawn = (all.sublist(
+      start,
+      start + window,
+    )..shuffle(_random)).take(count).toList();
+    _eventOrder
+      ..clear()
+      ..addAll({for (final e in drawn) e.key: all.indexOf(e)});
+    do {
+      drawn.shuffle(_random);
+    } while (_inOrder(drawn));
+    arrangement = drawn;
+  }
+
+  bool _inOrder(List<GameEventEntry> events) {
+    for (var i = 1; i < events.length; i++) {
+      if (_eventOrder[events[i - 1].key]! > _eventOrder[events[i].key]!) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// "Put it in order": the events in the order they happened.
+  List<GameEventEntry> get eventsInOrder =>
+      arrangement.toList()
+        ..sort((a, b) => _eventOrder[a.key]!.compareTo(_eventOrder[b.key]!));
+
+  /// "Put it in order": the event at [from] moved to [to], as a reorderable
+  /// list reports it.
+  void moveEvent(int from, int to) {
+    if (done) return;
+    final list = arrangement.toList();
+    final e = list.removeAt(from);
+    list.insert(to > from ? to - 1 : to, e);
+    arrangement = list;
+    notifyListeners();
+  }
+
+  /// "Put it in order": checked, a point for each event in its place.
+  void checkOrder() {
+    if (done || arrangement.isEmpty) return;
+    final right = eventsInOrder;
+    earned = [
+      for (var i = 0; i < arrangement.length; i++)
+        if (arrangement[i].key == right[i].key) 1,
+    ].length;
+    done = true;
+    team.score += earned;
+    notifyListeners();
+  }
+
+  /// "Where in the land?": longitude, latitude corners round all the
+  /// grade's places, for a first view of the map that gives none away.
+  List<double> get placeBounds {
+    final ps = _store.places.where((p) => p.grade == grade);
+    if (ps.isEmpty) return const [34.2, 29.5, 36.4, 33.5];
+    return [
+      ps.map((p) => p.longitude).reduce(math.min),
+      ps.map((p) => p.latitude).reduce(math.min),
+      ps.map((p) => p.longitude).reduce(math.max),
+      ps.map((p) => p.latitude).reduce(math.max),
+    ];
+  }
+
+  /// "Where in the land?": the map tapped at [latitude], [longitude].
+  void placePin(double latitude, double longitude) {
+    if (done || place == null) return;
+    pin = (latitude, longitude);
+    notifyListeners();
+  }
+
+  /// "Where in the land?": the pin settled on, scored by how near it is.
+  void confirmPin() {
+    if (done || place == null || pin == null) return;
+    distance = distanceKm(pin!.$1, pin!.$2, place!.latitude, place!.longitude);
+    earned = mapPoints(distance!, _store.gradeRank(grade));
+    done = true;
+    team.score += earned;
+    notifyListeners();
+  }
+
+  ChoiceItem? _drawPromise(int rank) {
+    final id = _promiseDeck.draw('');
+    if (id == null) return null;
+    final rows = _store.promises.where((p) => p.prophecy == id).toList();
+    final p = rows[_random.nextInt(rows.length)];
+    final right = passageKey(p.fulfilment);
+    // The oldest choose between fulfilments of promises of the same theme.
+    final others = _store.promises
+        .where((o) => o.prophecy != id && passageKey(o.fulfilment) != right)
+        .toList();
+    final kin = others
+        .where((o) => o.theme.isNotEmpty && o.theme == p.theme)
+        .toList();
+    final pool =
+        rank >= 3 && {for (final o in kin) passageKey(o.fulfilment)}.length >= 3
+        ? kin
+        : others;
+    pool.shuffle(_random);
+    final wrong = <String, PassageSpan>{};
+    final fulfilsThis = {for (final r in rows) passageKey(r.fulfilment)};
+    for (final o in pool) {
+      final k = passageKey(o.fulfilment);
+      if (fulfilsThis.contains(k) || wrong.containsKey(k)) continue;
+      wrong[k] = o.fulfilment;
+      if (wrong.length == 3) break;
+    }
+    return ChoiceItem(
+      prompt: p.title,
+      passage: p.passage,
+      answer: right,
+      choices: [right, ...wrong.keys]..shuffle(_random),
+      refs: [p.fulfilment],
+      choicePassages: {right: p.fulfilment, ...wrong},
+    );
+  }
+
+  void _drawFinish() {
+    // A grade without well-known verses finishes everyone's.
+    final own = _store.verses.where((v) => v.grade == grade).toList();
+    final from = own.isNotEmpty ? own : _store.verses.toList();
+    if (from.length < 4) return;
+    final v = _verseDeck.draw(own.isNotEmpty ? grade : from.first.grade);
+    final pick = own.isNotEmpty || v == null
+        ? v
+        : from[_random.nextInt(from.length)];
+    if (pick == null) return;
+    final others = from.where((o) => o != pick).toList()..shuffle(_random);
+    PassageSpan first(PassageSpan p) => PassageSpan(
+      book: p.book,
+      chapter: p.chapter,
+      verse: p.verse,
+      lastChapter: p.chapter,
+      lastVerse: p.verse,
+    );
+    finish = [
+      first(pick.passage),
+      for (final o in others.take(3)) first(o.passage),
+    ];
   }
 
   /// "Where is it from?": [book] (0-based) chosen. The right one scores two

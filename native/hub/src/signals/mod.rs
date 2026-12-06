@@ -2948,6 +2948,68 @@ pub struct GameVerseEntry {
     pub passage: PassageSpan,
 }
 
+/// An event for "put it in order" (see `haqor_core::games::GameEvent`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GameEventEntry {
+    pub key: String,
+    pub grade: String,
+    pub text: String,
+    pub refs: Vec<PassageSpan>,
+}
+
+/// A place to find on the map (see `haqor_core::games::GamePlace`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GamePlaceEntry {
+    pub key: String,
+    pub grade: String,
+    pub question: String,
+    pub answer: String,
+    pub place: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub wrong: Vec<String>,
+    pub refs: Vec<PassageSpan>,
+    pub note: String,
+}
+
+/// "Who was Isaac's father?" (see `haqor_core::games::FamilyQuestion`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct FamilyQuestionEntry {
+    pub key: String,
+    pub grade: String,
+    pub person: String,
+    pub relation: String,
+    pub answer: String,
+    pub wrong: Vec<String>,
+    pub refs: Vec<PassageSpan>,
+    pub note: String,
+}
+
+/// "Who said it?" (see `haqor_core::games::Saying`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct SayingEntry {
+    pub key: String,
+    pub grade: String,
+    pub category: String,
+    pub quote: String,
+    pub speaker: String,
+    pub wrong: Vec<String>,
+    pub refs: Vec<PassageSpan>,
+    pub note: String,
+}
+
+/// A prophecy and a passage fulfilling it (see
+/// `haqor_core::games::GamePromise`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct GamePromiseEntry {
+    pub prophecy: u32,
+    pub title: String,
+    pub theme: String,
+    pub passage: PassageSpan,
+    pub fulfilment: PassageSpan,
+    pub kind: String,
+}
+
 /// Ask for all of Haqor's games: few enough to send whole.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetGames {
@@ -2965,4 +3027,10 @@ pub struct Games {
     pub riddles: Vec<RiddleEntry>,
     /// Empty for a grade that plays verses from anywhere.
     pub verses: Vec<GameVerseEntry>,
+    /// Each grade's events in the order they happened.
+    pub events: Vec<GameEventEntry>,
+    pub places: Vec<GamePlaceEntry>,
+    pub family: Vec<FamilyQuestionEntry>,
+    pub sayings: Vec<SayingEntry>,
+    pub promises: Vec<GamePromiseEntry>,
 }
