@@ -1158,7 +1158,7 @@ class WalkthroughIndexPage extends StatelessWidget {
                     final picture = SizedBox(
                       width: wide ? 240 : double.infinity,
                       height: wide ? 150 : 170,
-                      child: _Thumbnail(model: model, textured: textured),
+                      child: _Thumbnail(model: model),
                     );
                     final words = Padding(
                       padding: const EdgeInsets.all(14),
@@ -1199,52 +1199,21 @@ class WalkthroughIndexPage extends StatelessWidget {
   }
 }
 
-/// A model seen from its first station, painted once.
-class _Thumbnail extends StatefulWidget {
-  const _Thumbnail({required this.model, required this.textured});
+/// A model seen from its first station: an image rendered ahead of time by
+/// tool/build-walk-thumbnails.sh, so the index builds no model to show it.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({required this.model});
   final WalkModel model;
-  final bool textured;
+
+  /// Where [model]'s thumbnail is kept.
+  static String asset(WalkModel model) => 'assets/walkthroughs/${model.id}.png';
 
   @override
-  State<_Thumbnail> createState() => _ThumbnailState();
-}
-
-class _ThumbnailState extends State<_Thumbnail> {
-  SceneRenderer? _renderer;
-
-  @override
-  void initState() {
-    super.initState();
-    // Built after the first frame, so the index shows at once.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        setState(() => _renderer = SceneRenderer(widget.model.mesh));
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final renderer = _renderer;
-    if (renderer == null) {
-      return ColoredBox(color: Theme.of(context).colorScheme.surfaceContainer);
-    }
-    final m = widget.model;
-    final first = m.stations.first;
-    // The scene paints past its box (sky, ground, near faces); keep it
-    // off the words beside or below.
-    return ClipRect(
-      child: CustomPaint(
-        painter: WalkScenePainter(
-          renderer: renderer,
-          camera: () => first.camera,
-          options: () => m
-              .view(first.eye, m.hiddenMask(first))
-              .withHiddenParts(m.hiddenPartsMask(first)),
-          atlas: widget.textured ? walkAtlas() : null,
-          repaint: const AlwaysStoppedAnimation(0),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Image.asset(
+    asset(model),
+    fit: BoxFit.cover,
+    gaplessPlayback: true,
+    errorBuilder: (context, _, _) =>
+        ColoredBox(color: Theme.of(context).colorScheme.surfaceContainer),
+  );
 }

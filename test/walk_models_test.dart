@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -21,6 +22,19 @@ import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
 
 void main() {
+  test(
+    'every model in the index has its thumbnail (tool/build-walk-thumbnails.sh)',
+    () {
+      for (final m in walkModels) {
+        expect(
+          File('assets/walkthroughs/${m.id}.png').existsSync(),
+          isTrue,
+          reason: m.id,
+        );
+      }
+    },
+  );
+
   for (final m in allWalkModels) {
     group(m.indexTitle, () {
       test('every station is on a way, and the sites share the layers', () {

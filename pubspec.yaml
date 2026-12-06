@@ -91,6 +91,7 @@ flutter:
     - assets/map/
     - assets/map/relief/
     - assets/audio/ipa/
+    - assets/walkthroughs/
 
   fonts:
     - family: Cardo

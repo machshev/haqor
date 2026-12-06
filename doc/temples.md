@@ -467,3 +467,10 @@ studies and commentary hold them and links share them. "Reference this
 view" names the station while the eye is where it put it, else the eye as
 it stands, with its layers and the time of day. Station ids are their
 titles as slugs: renaming a station breaks links to it.
+
+## Index thumbnails
+
+The index shows images rendered ahead of time, `assets/walkthroughs/<id>.png`
+(800 x 400, quantised by pngquant), so it builds no model. After changing a
+model or its first station run `tool/build-walk-thumbnails.sh [id]`; a test
+checks that every model in the index has one.
