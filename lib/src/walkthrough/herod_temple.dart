@@ -1118,6 +1118,9 @@ class HerodTempleModel extends WalkModel {
         HerodLayer.courts,
         HerodLayer.altar,
         HerodLayer.house,
+        HerodLayer.below,
+        HerodLayer.city,
+        HerodLayer.causeway,
       ]) {
         mask |= l.bit;
       }

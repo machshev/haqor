@@ -1198,7 +1198,10 @@ class SolomonTempleModel extends WalkModel {
           SolomonLayer.pillars.bit |
           SolomonLayer.vessels.bit |
           SolomonLayer.chambersWithin.bit |
-          SolomonLayer.glory.bit;
+          SolomonLayer.glory.bit |
+          SolomonLayer.city.bit |
+          SolomonLayer.assyrians.bit |
+          SolomonLayer.tunnel.bit;
       mask |= inHekhal
           ? SolomonLayer.oracle.bit |
                 SolomonLayer.ark.bit |
