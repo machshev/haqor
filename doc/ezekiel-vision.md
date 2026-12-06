@@ -10,14 +10,19 @@ Daniel's throne. Each prophet's description rules in his own walkthrough,
 since the two visions show the same throne with different focuses and
 symbols. Ezekiel's (`GloryStyle.ezekiel`) has:
 
-- the four living creatures, Eden's `cherub()` (ten cubits, four faces,
-  four wings, calf's feet), at `gloryCreatureAt` from the middle, facing
-  out;
+- the four living creatures, Eden's `cherub()` (four faces, four wings,
+  calf's feet), at `gloryCreatureAt` from the middle, facing out;
 - the fire among them: coals, four lamps, and lightning to each creature;
 - a wheel by each, between two creatures, `gloryWheelRadius` 5.5, a
   second wheel crosswise in it, the rings full of eyes;
 - the firmament at `gloryFirmament`, the throne on it, the likeness of a
   man at `gloryManScale`, and the bow round about.
+
+Everything is built at `gloryManScale` and laid in at `gloryScale` (0.4).
+That makes the man life-size and the creatures four cubits high: those
+seen in visions are of a man's size, as Jesus was, and as the angels
+were who were taken for men. Daniel's throne and its figure are laid in
+the same way.
 
 The throne is sapphire and the man amber above and fire below (Ezekiel
 1:26–27). `GloryStyle.daniel` draws only what Daniel names: the throne as

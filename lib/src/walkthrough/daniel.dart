@@ -74,7 +74,7 @@ const fourthAt = V3(-650, 0, 320);
 const throneAt = V3(-400, 0, 0);
 
 /// Where the son of man is brought near, on the clouds.
-const sonOfManAt = V3(-470, 8, 46);
+const sonOfManAt = V3(-418, 2.2, 6);
 
 /// The river Ulai's middle line and half-width.
 const ulaiZ = 600.0, ulaiHalf = 12.0;
@@ -304,8 +304,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'The thrones were cast down',
         parts: const ['thrones', 'ministers', 'ancientOfDays'],
-        eye: throneAt + const V3(-78, 38, -62),
-        target: throneAt + const V3(-20, 6, 0),
+        eye: throneAt + const V3(-48, 18, -36),
+        target: throneAt + const V3(-14, 2, 0),
         intro:
             '"I beheld till the thrones were cast down, and the Ancient of '
             'days did sit … thousand thousands ministered unto him … the '
@@ -314,8 +314,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'The Ancient of days',
         parts: const ['ancientOfDays', 'ministers'],
-        eye: throneAt + const V3(-24, 15, 6),
-        target: throneAt + const V3(-1, 11, 0),
+        eye: throneAt + const V3(-10, 6.2, 3),
+        target: throneAt + const V3(-.4, 4.4, 0),
         intro:
             '"Whose garment was white as snow, and the hair of his head like '
             'the pure wool: his throne was like the fiery flame, and his '
@@ -334,8 +334,8 @@ class DanielModel extends WalkModel {
       WalkStation(
         title: 'One like the son of man',
         parts: const ['sonOfMan', 'ancientOfDays'],
-        eye: sonOfManAt + const V3(8, 6, 62),
-        target: sonOfManAt + const V3(24, 2, -16),
+        eye: sonOfManAt + const V3(-5, 3, 13),
+        target: sonOfManAt + const V3(9, 2, -5),
         intro:
             '"Behold, one like the Son of man came with the clouds of heaven, '
             'and came to the Ancient of days, and they brought him near before '
@@ -561,7 +561,8 @@ class DanielModel extends WalkModel {
       });
       _placed(b, sonOfManAt, 0, () {
         b.part = p('sonOfMan');
-        _sonOfMan(b);
+        // Built about a figure of two and a half times, laid in life-size.
+        scaledInto(b, .4, _sonOfMan);
       });
     });
 
@@ -602,7 +603,7 @@ class DanielModel extends WalkModel {
     highlightPart: highlightPart,
     dark: night,
     glow: night && hidden & DanielLayer.judgment.bit == 0
-        ? throneAt + const V3(0, 14, 0)
+        ? throneAt + const V3(0, 4, 0)
         : null,
     fogStart: 500,
     fogRange: 4000,
@@ -1649,18 +1650,18 @@ void throneOfFlame(MeshBuilder b) {
     gloryChariot(b, style: GloryStyle.daniel);
     // The book opened, on a stand before the throne.
     b.color = 0xFF8A6A44;
-    b.cylinder(const V3(19, 0, 0), const V3(19, 3.4, 0), .25, segments: 6);
+    b.cylinder(const V3(7, 0, 0), const V3(7, 1.9, 0), .12, segments: 6);
     b.color = 0xFF6A4A2A;
-    b.box(const V3(18.5, 3.4, -1.5), const V3(19.5, 3.6, 1.5));
+    b.box(const V3(6.6, 1.9, -.7), const V3(7.4, 2.0, .7));
     b
       ..color = 0xFFF4EEDC
       ..doubleSided = true;
     for (final side in [-1.0, 1.0]) {
       b.quad(
-        const V3(19, 3.75, 0),
-        V3(19, 3.75, side * 1.3),
-        V3(18.6, 4.0, side * 1.3),
-        const V3(18.6, 4.0, 0),
+        const V3(7, 2.1, 0),
+        V3(7, 2.1, side * .6),
+        V3(6.6, 2.3, side * .6),
+        const V3(6.6, 2.3, 0),
         normal: const V3(.5, .8, 0),
       );
     }
@@ -1732,8 +1733,8 @@ void _thrones(MeshBuilder b) {
 }
 
 /// One like the son of man, on the clouds of heaven, brought near before
-/// the Ancient of days (Daniel 7:13), facing the throne; three times a
-/// man's size.
+/// the Ancient of days (Daniel 7:13), facing the throne; built at two and
+/// a half times a man's size, and laid in life-size.
 void _sonOfMan(MeshBuilder b) {
   b.scoped(() {
     b
@@ -1778,7 +1779,7 @@ void _sonOfMan(MeshBuilder b) {
 /// The fiery stream from before the throne to the fourth beast (Daniel
 /// 7:10–11), lying on the ground, with flames along it.
 void _fieryStream(MeshBuilder b, int part) {
-  final from = throneAt + const V3(-8, 0, 0);
+  final from = throneAt + const V3(-3, 0, 0);
   final to = fourthAt + const V3(26, 0, 4);
   final pts = <V3>[
     for (var i = 0; i <= 30; i++)

@@ -43,10 +43,10 @@ enum EzekielVisionMotion {
 }
 
 /// The river Chebar's middle and half its width, south of the chariot.
-const chebarZ = 44.0, chebarHalf = 6.0;
+const chebarZ = 24.0, chebarHalf = 5.0;
 
 /// Where Ezekiel stands, on the south bank, looking north.
-const ezekielAt = V3(0, 0, 58);
+const ezekielAt = V3(0, 0, 34);
 
 /// The chariot faces south: its own +x is the world's +z.
 const chariotYaw = math.pi / 2;
@@ -90,8 +90,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'By the river Chebar',
       parts: ['chebar', 'ezekiel'],
-      eye: V3(16, 3.4, 76),
-      target: V3(0, 7, 20),
+      eye: V3(16, 3.4, 52),
+      target: V3(0, 3, 8),
       intro:
           '"As I was among the captives by the river of Chebar, that the '
           'heavens were opened, and I saw visions of God" (Ezekiel 1:1).',
@@ -99,8 +99,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'A whirlwind out of the north',
       parts: ['cloud'],
-      eye: V3(9, 4.5, 64),
-      target: V3(0, 22, -60),
+      eye: V3(9, 4.5, 40),
+      target: V3(0, 12, -60),
       intro:
           '"And I looked, and, behold, a whirlwind came out of the north, a '
           'great cloud, and a fire infolding itself, and a brightness was '
@@ -109,8 +109,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'Four living creatures',
       parts: ['creatures'],
-      eye: V3(24, 9, 30),
-      target: V3(0, 7, 0),
+      eye: V3(9.6, 3.6, 12.0),
+      target: V3(0.0, 2.8, 0.0),
       intro:
           '"Also out of the midst thereof came the likeness of four living '
           'creatures. And this was their appearance; they had the likeness '
@@ -119,8 +119,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'Four faces',
       parts: ['faces'],
-      eye: V3(1.6, 9.4, 12.2),
-      target: V3(0, 8.8, 6),
+      eye: V3(0.64, 3.76, 4.88),
+      target: V3(0.0, 3.52, 2.4),
       intro:
           '"They four had the face of a man, and the face of a lion, on the '
           'right side: and they four had the face of an ox on the left side; '
@@ -129,8 +129,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'Their wings joined one to another',
       parts: ['wings'],
-      eye: V3(-17, 15, 17),
-      target: V3(0, 11, 0),
+      eye: V3(-6.8, 6.0, 6.8),
+      target: V3(0.0, 4.4, 0.0),
       intro:
           '"Their wings were stretched upward; two wings of every one were '
           'joined one to another, and two covered their bodies" (Ezekiel '
@@ -139,8 +139,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'Coals of fire, and lightning',
       parts: ['fire'],
-      eye: V3(0, 12.5, 3.4),
-      target: V3(0, 2.5, 0),
+      eye: V3(0.0, 5.0, 1.36),
+      target: V3(0.0, 1.0, 0.0),
       intro:
           '"Their appearance was like burning coals of fire, and like the '
           'appearance of lamps: it went up and down among the living '
@@ -150,7 +150,7 @@ class EzekielVisionModel extends WalkModel {
     WalkStation(
       title: 'A wheel upon the earth',
       parts: const ['wheels'],
-      eye: wheelAt(0) + const V3(-13, 1.5, 14),
+      eye: wheelAt(0) + const V3(-5.2, 0.6, 5.6),
       target: wheelAt(0),
       intro:
           '"Behold one wheel upon the earth by the living creatures … and '
@@ -160,8 +160,8 @@ class EzekielVisionModel extends WalkModel {
     WalkStation(
       title: 'Their rings full of eyes',
       parts: const ['eyes'],
-      eye: wheelAt(0) + const V3(-5, -1, 6),
-      target: wheelAt(0) + const V3(0, -1, 0),
+      eye: wheelAt(0) + const V3(-2.0, -0.4, 2.4),
+      target: wheelAt(0) + const V3(0.0, -0.4, 0.0),
       intro:
           '"As for their rings, they were so high that they were dreadful; '
           'and their rings were full of eyes round about them four" (Ezekiel '
@@ -170,8 +170,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'The firmament',
       parts: ['firmament'],
-      eye: V3(24, 11, 28),
-      target: V3(0, 14, 0),
+      eye: V3(9.6, 4.4, 11.2),
+      target: V3(0.0, 5.6, 0.0),
       intro:
           '"And the likeness of the firmament upon the heads of the living '
           'creature was as the colour of the terrible crystal, stretched '
@@ -180,8 +180,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'The likeness of a throne',
       parts: ['throne'],
-      eye: V3(9, 24, 22),
-      target: V3(0, 18, 0),
+      eye: V3(3.6, 9.6, 8.8),
+      target: V3(0.0, 7.2, 0.0),
       intro:
           '"And above the firmament that was over their heads was the '
           'likeness of a throne, as the appearance of a sapphire stone" '
@@ -190,8 +190,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'The appearance of a man',
       parts: ['man'],
-      eye: V3(3, 22, 12),
-      target: V3(0, 19.5, 0),
+      eye: V3(1.2, 8.8, 4.8),
+      target: V3(0.0, 7.8, 0.0),
       intro:
           '"And upon the likeness of the throne was the likeness as the '
           'appearance of a man above upon it … as the colour of amber … and '
@@ -201,8 +201,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'As the bow in the cloud',
       parts: ['bow'],
-      eye: V3(0, 6, 54),
-      target: V3(0, 18, 0),
+      eye: V3(0, 4, 30),
+      target: V3(0, 7.2, 0),
       intro:
           '"As the appearance of the bow that is in the cloud in the day of '
           'rain, so was the appearance of the brightness round about. This '
@@ -212,8 +212,8 @@ class EzekielVisionModel extends WalkModel {
     const WalkStation(
       title: 'I fell upon my face',
       parts: ['man', 'bow'],
-      eye: V3(.5, .9, 56.5),
-      target: V3(0, 17, 0),
+      eye: V3(.5, .9, 32.5),
+      target: V3(0, 6.8, 0),
       intro:
           '"And when I saw it, I fell upon my face, and I heard a voice of '
           'one that spake" (Ezekiel 1:28).',
@@ -360,10 +360,11 @@ class EzekielVisionModel extends WalkModel {
       'Daniel saw the same throne upon its wheels with another focus, '
       'its throne like the fiery flame and its wheels as burning fire '
       '(Daniel 7:9); each is drawn as its prophet describes it.\n\n'
-      'Sizes the text does not give are chosen to be seen: the living '
-      'creatures are ten cubits high, as the cherubim of Solomon\'s oracle, '
-      'and the wheels eleven cubits across. Royal cubits of about 52.5 cm '
-      'give the scale.\n\n'
+      'Those seen in the vision are of a man\'s size, as the Lord Jesus '
+      'was and as the angels were who were taken for men: the man upon the '
+      'throne is life-size, the living creatures four cubits high, and the '
+      'wheels higher than they, some four and a half cubits across. Royal '
+      'cubits of about 52.5 cm give the scale.\n\n'
       'After John Thomas, Elpis Israel ch. 5 and Eureka vol. 2 ch. 4.\n\n'
       'Tap a part to see what the text says, what it stands for, and what '
       'the text leaves open.';
@@ -391,7 +392,7 @@ Pose _rolling(double t) {
   final left = 1 - _come(t);
   return Pose(
     offset: chariotFrom * left,
-    pitch: -chariotFrom.z.abs() * left / gloryWheelRadius,
+    pitch: -chariotFrom.z.abs() * left / (gloryWheelRadius * gloryScale),
   );
 }
 
@@ -459,12 +460,12 @@ void _captives(MeshBuilder b) {
   });
   final r = math.Random(9);
   for (final (x, z) in [
-    (-14.0, 74.0),
-    (-9.0, 80.0),
-    (8.0, 77.0),
-    (15.0, 84.0),
-    (-20.0, 88.0),
-    (22.0, 72.0),
+    (-14.0, 50.0),
+    (-9.0, 56.0),
+    (8.0, 53.0),
+    (15.0, 60.0),
+    (-20.0, 64.0),
+    (22.0, 48.0),
   ]) {
     b.scoped(() {
       b
@@ -483,11 +484,11 @@ void _captives(MeshBuilder b) {
       ..tex = Tex.solid
       ..doubleSided = true;
     for (final (x, z) in [
-      (-30.0, 96.0),
-      (-12.0, 102.0),
-      (6.0, 98.0),
-      (24.0, 104.0),
-      (40.0, 94.0),
+      (-30.0, 72.0),
+      (-12.0, 78.0),
+      (6.0, 74.0),
+      (24.0, 80.0),
+      (40.0, 70.0),
     ]) {
       final c = V3(x, 0, z);
       b.color = 0xFF5A4636;
@@ -533,23 +534,23 @@ void _cloud(MeshBuilder b) {
     double around() => math.pi * (.85 + r.nextDouble() * 1.3);
     for (var k = 0; k < 70; k++) {
       final a = around();
-      final d = 36 + r.nextDouble() * 12;
-      final at = V3(math.cos(a) * d, 2 + r.nextDouble() * 30, math.sin(a) * d);
+      final d = 15 + r.nextDouble() * 6;
+      final at = V3(math.cos(a) * d, 1 + r.nextDouble() * 13, math.sin(a) * d);
       final grey = 0xFF000000 | (0xD0 + r.nextInt(0x20)) * 0x010101;
       b
         ..color = grey
-        ..sphere(at, 2.5 + r.nextDouble() * 3, segments: 7, squash: .7);
+        ..sphere(at, 1.3 + r.nextDouble() * 1.6, segments: 7, squash: .7);
     }
     for (var k = 0; k < 26; k++) {
       final a = around();
-      final d = 33 + r.nextDouble() * 8;
-      final at = V3(math.cos(a) * d, 1 + r.nextDouble() * 26, math.sin(a) * d);
+      final d = 13.5 + r.nextDouble() * 4;
+      final at = V3(math.cos(a) * d, .5 + r.nextDouble() * 12, math.sin(a) * d);
       final inward = V3(-math.cos(a), 0, -math.sin(a));
       flameTongue(
         b,
         at,
-        height: 3 + r.nextDouble() * 3,
-        width: 1.2,
+        height: 1.5 + r.nextDouble() * 1.5,
+        width: .7,
         lean: inward * .5 + const V3(0, .2, 0),
         phase: k * 1.3,
       );
@@ -561,12 +562,12 @@ void _cloud(MeshBuilder b) {
         [
           for (var i = 0; i <= 40; i++)
             V3(
-              math.cos(math.pi * (.9 + i / 40 * 1.2)) * (50 - w * 2),
-              3 + w * 8 + i * .25,
-              math.sin(math.pi * (.9 + i / 40 * 1.2)) * (50 - w * 2),
+              math.cos(math.pi * (.9 + i / 40 * 1.2)) * (23 - w * 1.0),
+              1.5 + w * 3.5 + i * .12,
+              math.sin(math.pi * (.9 + i / 40 * 1.2)) * (23 - w * 1.0),
             ),
         ],
-        .45,
+        .3,
         segments: 5,
       );
     }

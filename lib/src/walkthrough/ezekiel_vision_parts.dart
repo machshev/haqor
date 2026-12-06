@@ -128,9 +128,10 @@ const ezekielVisionParts = <WalkPart>[
     ],
     sources: ['John Thomas, Elpis Israel ch. 5', 'Eureka vol. 2 ch. 4'],
     notStated:
-        'Their height is not given. They are drawn ten cubits high, as the '
-        'cherubim of Solomon\'s oracle (1 Kings 6:23), each facing out, the '
-        'man\'s face before.',
+        'Their height is not given. They "had the likeness of a man", and '
+        'those seen in visions are of a man\'s size, as the angels who '
+        'were taken for men: they are drawn four cubits high, each facing '
+        'out, the man\'s face before.',
   ),
   WalkPart(
     id: 'faces',
@@ -249,7 +250,8 @@ const ezekielVisionParts = <WalkPart>[
     sources: ['John Thomas, Eureka vol. 2 ch. 4'],
     notStated:
         'Their size is not given beyond "so high that they were dreadful". '
-        'They are drawn eleven cubits across, one between each two '
+        'They are drawn some four and a half cubits across, higher than '
+        'the creatures, one between each two '
         'creatures, of a beryl\'s yellow-green, the second wheel set '
         'crosswise in the first so the pair can go every way.',
   ),
@@ -305,7 +307,7 @@ const ezekielVisionParts = <WalkPart>[
     ],
     notStated:
         'Qeraḥ is ice or crystal. It is drawn as a pale clear floor, '
-        'twenty-six cubits square, over the wings.',
+        'some ten cubits square, over the wings.',
   ),
   WalkPart(
     id: 'throne',
@@ -358,9 +360,9 @@ const ezekielVisionParts = <WalkPart>[
     ],
     sources: ['John Thomas, Eureka vol. 2 ch. 4; Elpis Israel ch. 5'],
     notStated:
-        'Ḥashmal, amber, is a glowing metal. He is drawn seated, two and a '
-        'half times a man\'s size, glowing amber above, the legs as fire, '
-        'the face as light with no features.',
+        'Ḥashmal, amber, is a glowing metal. He is drawn seated, life-size, '
+        'as the Lord Jesus was a man of ordinary stature: glowing amber '
+        'above, the legs as fire, the face as light with no features.',
   ),
   WalkPart(
     id: 'bow',

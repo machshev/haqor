@@ -41,7 +41,9 @@ const danielWheelRadius = 3.6;
 const danielWheelX = 3.0, danielWheelZ = 4.7;
 const danielThroneBase = 6.6;
 
-/// The man upon the throne, at so many times a man's size.
+/// The size the throne and all about it are built at: a man of so many
+/// times a man's size, with living creatures of ten cubits (Eden's
+/// cherub); then laid in at [gloryScale], a man's own size.
 const gloryManScale = 2.5;
 
 /// What the throne stands on: the firmament in Ezekiel, the burning floor
@@ -50,8 +52,10 @@ double gloryThroneBase(GloryStyle style) =>
     style == GloryStyle.ezekiel ? gloryFirmament : danielThroneBase;
 
 /// The middle of the man's head, in the throne's frame.
-V3 gloryManHead(GloryStyle style) =>
-    V3(-.35, gloryThroneBase(style) + .4 + 2.47 * gloryManScale, 0);
+V3 gloryManHead(GloryStyle style) {
+  final head = V3(-.35, gloryThroneBase(style) + .4 + 2.47 * gloryManScale, 0);
+  return head * gloryScale;
+}
 
 /// Whose vision is drawn: Ezekiel's, the man of amber above and fire below
 /// on a throne of sapphire over the cherubim; or Daniel's, the Ancient of
@@ -78,8 +82,12 @@ class GloryParts {
   final int? throne, man, bow;
 }
 
-/// The middle of Ezekiel's wheel [k] (0 to 3), in the chariot's frame.
-V3 gloryWheelCentre(int k) {
+/// The middle of Ezekiel's wheel [k] (0 to 3), in the chariot's frame as
+/// laid in.
+V3 gloryWheelCentre(int k) => _wheelCentre(k) * gloryScale;
+
+/// The same, as built.
+V3 _wheelCentre(int k) {
   final a = (k + .5) * math.pi / 2;
   return V3(
     math.cos(a) * gloryWheelAt,
@@ -93,6 +101,12 @@ V3 gloryWheelCentre(int k) {
 /// along [rollAlong], given in the world, so that a pitch about the
 /// east–west line turns it as it rolls; [wheelMotions] are the motions
 /// the four wheels are built with.
+///
+/// It is built about a man of [gloryManScale] and laid in at [gloryScale]:
+/// those seen in a vision are of a man's own size, as the Lord Jesus was,
+/// and the angels who were taken for men. So the man upon the throne and
+/// the Ancient of days are life-size, and Ezekiel's living creatures, who
+/// "had the likeness of a man" (Ezekiel 1:5), a little over.
 void gloryChariot(
   MeshBuilder b, {
   GloryParts parts = const GloryParts(),
@@ -100,71 +114,81 @@ void gloryChariot(
   V3 rollAlong = const V3(0, 0, 1),
   List<int> wheelMotions = const [0, 0, 0, 0],
 }) {
-  final base = b.part;
-  b.scoped(() {
-    b
+  final outerYaw = b.yaw;
+  scaledInto(b, gloryScale, keepTags: true, (inner) {
+    final base = inner.part;
+    inner
       ..tex = Tex.solid
       ..maxSegments = 12;
     if (style == GloryStyle.daniel) {
-      _danielThrone(b, parts, base);
-      return;
+      _danielThrone(inner, parts, base);
+    } else {
+      _ezekielChariot(inner, parts, base, rollAlong, wheelMotions, outerYaw);
     }
-
-    // The four living creatures, a face every way, each going straight
-    // forward (Ezekiel 1:9, 12).
-    for (var k = 0; k < 4; k++) {
-      final a = k * math.pi / 2;
-      b.scoped(() {
-        b
-          ..part = parts.creatures ?? base
-          ..origin =
-              b.origin +
-              turnedIn(
-                b,
-                V3(
-                  math.cos(a) * gloryCreatureAt,
-                  0,
-                  math.sin(a) * gloryCreatureAt,
-                ),
-              )
-          ..yaw = b.yaw + a;
-        cherub(b, headPart: parts.faces, wingPart: parts.wings);
-      });
-    }
-
-    b.part = parts.fire ?? base;
-    _fireAmong(b);
-
-    // The wheels, in the world's upright plane along [rollAlong].
-    final c = math.cos(-b.yaw), s = math.sin(-b.yaw);
-    final along = V3(
-      rollAlong.x * c - rollAlong.z * s,
-      0,
-      rollAlong.x * s + rollAlong.z * c,
-    ).unit;
-    for (var k = 0; k < 4; k++) {
-      b.scoped(() {
-        b.motion = wheelMotions[k];
-        _wheel(
-          b,
-          gloryWheelCentre(k),
-          along,
-          gloryWheelRadius,
-          rim: parts.wheels ?? base,
-          eyes: parts.eyes ?? base,
-        );
-      });
-    }
-
-    b.part = parts.firmament ?? base;
-    _firmament(b);
-    b.part = parts.throne ?? base;
-    _throne(b, style);
-    b.part = parts.man ?? base;
-    _man(b, style);
-    b.part = parts.bow ?? base;
-    _bow(b);
   });
+}
+
+/// How much smaller the throne and all about it are laid in than built.
+const gloryScale = 1 / gloryManScale;
+
+/// The chariot of the cherubim as Ezekiel saw it, built at [gloryManScale].
+void _ezekielChariot(
+  MeshBuilder b,
+  GloryParts parts,
+  int base,
+  V3 rollAlong,
+  List<int> wheelMotions,
+  double outerYaw,
+) {
+  // The four living creatures, a face every way, each going straight
+  // forward (Ezekiel 1:9, 12).
+  for (var k = 0; k < 4; k++) {
+    final a = k * math.pi / 2;
+    b.scoped(() {
+      b
+        ..part = parts.creatures ?? base
+        ..origin = V3(
+          math.cos(a) * gloryCreatureAt,
+          0,
+          math.sin(a) * gloryCreatureAt,
+        )
+        ..yaw = a;
+      cherub(b, headPart: parts.faces, wingPart: parts.wings);
+    });
+  }
+
+  b.part = parts.fire ?? base;
+  _fireAmong(b);
+
+  // The wheels, in the world's upright plane along [rollAlong].
+  final c = math.cos(-outerYaw), s = math.sin(-outerYaw);
+  final along = V3(
+    rollAlong.x * c - rollAlong.z * s,
+    0,
+    rollAlong.x * s + rollAlong.z * c,
+  ).unit;
+  for (var k = 0; k < 4; k++) {
+    b.scoped(() {
+      b.motion = wheelMotions[k];
+      _wheel(
+        b,
+        _wheelCentre(k),
+        along,
+        gloryWheelRadius,
+        rim: parts.wheels ?? base,
+        eyes: parts.eyes ?? base,
+      );
+    });
+  }
+
+  b.part = parts.firmament ?? base;
+  _firmament(b);
+  b.part = parts.throne ?? base;
+  _throne(b, GloryStyle.ezekiel);
+  b.part = parts.man ?? base;
+  _man(b, GloryStyle.ezekiel);
+  b.part = parts.bow ?? base;
+  _bow(b);
 }
 
 /// Daniel's throne, like the fiery flame, upon four wheels as burning
@@ -635,13 +659,22 @@ void robedFigure(
 /// Runs [build], which draws into the builder it is given at a man's size,
 /// and lays what it drew into [b] at [k] times the size, with [b]'s part,
 /// layer, motion, origin and turn; [glow] gives it all light of its own.
+/// With [keepTags] the parts and motions [build] gives its triangles are
+/// kept, starting from [b]'s.
 void scaledInto(
   MeshBuilder b,
   double k,
   void Function(MeshBuilder) build, {
   bool glow = false,
+  bool keepTags = false,
 }) {
   final scratch = MeshBuilder();
+  if (keepTags) {
+    scratch
+      ..part = b.part
+      ..layer = b.layer
+      ..motion = b.motion;
+  }
   build(scratch);
   final m = scratch.build();
   b.scoped(() {
@@ -659,6 +692,8 @@ void scaledInto(
         ..color = m.colors[t]
         ..emissive = glow || f & TriFlag.emissive != 0
         ..doubleSided = f & TriFlag.doubleSided != 0
+        ..part = keepTags ? m.parts[t] : b.part
+        ..motion = keepTags ? m.motions[t] : b.motion
         ..tri(
           at(0),
           at(1),

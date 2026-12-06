@@ -477,7 +477,7 @@ const danielParts = <WalkPart>[
         'firmament, which are Ezekiel\'s). The throne is drawn on four '
         'burning wheels with a burning floor over them. No face is '
         'described, and none is drawn: the face is drawn as light. He is '
-        'drawn seated, some two and a half times a man\'s size.',
+        'drawn seated, life-size, his throne and wheels to match.',
   ),
   WalkPart(
     id: 'fieryStream',

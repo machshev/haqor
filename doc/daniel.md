@@ -31,7 +31,7 @@ The throne of the Ancient of days comes from `glory.dart` in
 throne like the fiery flame on four wheels of burning fire, with the
 Ancient of days in white. There are no living creatures, firmament, eyes
 or bow, which are Ezekiel's. Figures drawn at a man's size and scaled up
-(the Ancient of days, the son of man, both two and a half times) go
+(the Ancient of days and the son of man, both life-size) go
 through `scaledInto`; beasts are built at their natural size with
 `_Sc`, which scales and can roll them (the bear raised on one side).
 
