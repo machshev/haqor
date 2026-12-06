@@ -9,7 +9,6 @@ import 'herod_temple.dart';
 import 'hezekiah_city.dart';
 import 'nehemiah_city.dart';
 import 'noah_ark.dart';
-import 'sinai.dart';
 import 'solomon_temple.dart';
 import 'tabernacle_model.dart';
 
@@ -19,7 +18,6 @@ final walkModels = <WalkModel>[
   edenModel,
   arkModel,
   tabernacleModel,
-  sinaiModel,
   davidModel,
   solomonModel,
   hezekiahModel,
@@ -29,3 +27,7 @@ final walkModels = <WalkModel>[
   ezekielVisionModel,
   danielModel,
 ];
+
+/// Every model, with the other sites of each ([WalkModel.sites]), which the
+/// index does not list.
+final allWalkModels = <WalkModel>[for (final m in walkModels) ...m.sites];

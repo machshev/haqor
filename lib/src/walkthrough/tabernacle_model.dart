@@ -15,6 +15,7 @@ import 'fire.dart';
 import 'priest.dart';
 import 'cherub.dart';
 import 'scene.dart';
+import 'sinai.dart';
 import 'temple_common.dart';
 import 'walk_model.dart';
 
@@ -1103,6 +1104,28 @@ final tabernacleStations = <WalkStation>[
   ),
 ];
 
+/// The ways through the tabernacle's stations: the finished work, its
+/// raising, and the camp round it.
+final tabernacleTours = <WalkTour>[
+  WalkTour('The finished work', [
+    for (final s in tabernacleStations)
+      if (!s.title.startsWith('Raising:') && !_inCamp(s)) s.title,
+  ], summary: 'The court, the tent and all that is in it (Exodus 25–30).'),
+  WalkTour('The raising', [
+    for (final s in tabernacleStations)
+      if (s.title.startsWith('Raising:')) s.title,
+  ], summary: 'Moses sets the mishkan up, in the order of Exodus 40:17–33.'),
+  WalkTour('The camp', [
+    for (final s in tabernacleStations)
+      if (_inCamp(s)) s.title,
+  ], summary: 'The tribes and the Levites round about (Numbers 2–3; 7).'),
+];
+
+/// Whether [s] is one of the camp's stations, which close the list.
+bool _inCamp(WalkStation s) =>
+    tabernacleStations.indexOf(s) >=
+    tabernacleStations.indexWhere((s) => s.title == 'The camp of Israel');
+
 /// Where the lampstand’s flames are, for lighting the inside.
 const lampLight = V3(-10, 3.3, 3);
 
@@ -1225,6 +1248,12 @@ class TabernacleModel extends WalkModel {
   List<WalkPart> get parts => tabernacleParts;
   @override
   List<WalkStation> get stations => tabernacleStations;
+  @override
+  List<WalkTour> get tours => tabernacleTours;
+  @override
+  List<WalkModel> get sites => [this, sinaiModel];
+  @override
+  String get siteName => 'On the sand';
   @override
   List<String> itemParts(String part) => tabernacleItemParts(part);
   @override

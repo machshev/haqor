@@ -208,9 +208,20 @@ What the text leaves open, and the model's choices:
   the other way, upright to one looking out from the tent, so the faces of
   Yahweh and the "faces" of the tribes meet.
 
+## Sites and ways
+
+The index lists one tabernacle. Its other grounds are `WalkModel.sites`:
+the page's terrain menu moves the same mishkan from the plain sand
+(`tabernacle`) to Sinai (`tabernacle-sinai`), at the same station and way
+where the other site has them, else where the eye stands. Each site keeps
+its own id, so links to either still open. The stations are divided into
+ways (`WalkModel.tours`): the finished work, the raising (Exodus 40), the
+camp (Numbers 2–3; 7), and at Sinai the site's own stations. The station
+menu lists each way under its title, and the arrows walk within a way.
+
 ## At Sinai
 
-"The tabernacle at Sinai" (`lib/src/walkthrough/sinai.dart`) is the same
+The Sinai site (`lib/src/walkthrough/sinai.dart`) is the same
 mishkan and camp pitched "before the mount" (Exodus 19:2) on real ground:
 the land about Jabal al-Lawz in the north-west of Arabia, old Midian
 (Exodus 3:1), which some take for Horeb, with its blackened peak Jabal Maqla

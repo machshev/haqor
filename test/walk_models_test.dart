@@ -21,8 +21,22 @@ import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
 
 void main() {
-  for (final m in walkModels) {
+  for (final m in allWalkModels) {
     group(m.indexTitle, () {
+      test('every station is on a way, and the sites share the layers', () {
+        final onWay = <int>{};
+        for (final t in m.tours) {
+          expect(t.stations, isNotEmpty, reason: t.title);
+          onWay.addAll(m.tourStations(t));
+        }
+        expect(onWay, hasLength(m.stations.length));
+        expect(m.tours.map((t) => t.title).toSet(), hasLength(m.tours.length));
+        expect(m.sites, contains(m));
+        for (final s in m.sites) {
+          expect(s.sites, m.sites, reason: s.id);
+          expect(s.layers, m.layers, reason: s.id);
+        }
+      });
       test('every passage is a real verse range', () {
         for (final part in m.parts) {
           for (final p in [...part.passages, ...part.seeAlso]) {
@@ -589,7 +603,7 @@ void main() {
   });
   test('what moves has triangles, plays at real stations, and comes to '
       'rest', () {
-    for (final m in walkModels) {
+    for (final m in allWalkModels) {
       final titles = {for (final s in m.stations) s.title};
       for (final (i, mo) in m.motions.indexed) {
         final piece = MovingPiece(m.mesh, i + 1, mo.pivot);

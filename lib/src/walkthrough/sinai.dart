@@ -694,6 +694,20 @@ class SinaiTabernacleModel extends WalkModel {
   @override
   List<WalkStation> get stations => sinaiStations;
   @override
+  late final List<WalkTour> tours = [
+    WalkTour('At Sinai', [
+      for (final s in sinaiStations.take(
+        sinaiStations.length - tabernacleStations.length,
+      ))
+        s.title,
+    ], summary: 'The mount, the range and the rock by the camp.'),
+    ...tabernacleTours,
+  ];
+  @override
+  List<WalkModel> get sites => tabernacleModel.sites;
+  @override
+  String get siteName => 'At Sinai (Jabal al-Lawz)';
+  @override
   List<String> itemParts(String part) => tabernacleItemParts(part);
   @override
   List<WalkLayer> get layers => TabernacleLayer.values;

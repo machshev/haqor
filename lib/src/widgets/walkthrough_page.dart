@@ -29,9 +29,14 @@ class WalkthroughPage extends StatefulWidget {
     this.initialCamera,
     this.initialHidden,
     this.initialNight,
+    this.initialTour,
   });
 
   final WalkModel model;
+
+  /// The way to walk ([WalkModel.tours]), by title; else the first that
+  /// passes the station begun at.
+  final String? initialTour;
 
   /// Where the walk begins: at [initialStation], or at [initialCamera] (with
   /// the layers [initialHidden] lifted away and the time of day
@@ -55,6 +60,7 @@ class WalkthroughPage extends StatefulWidget {
     Camera? initialCamera,
     int? initialHidden,
     bool? initialNight,
+    String? initialTour,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WalkthroughPage(
@@ -63,6 +69,7 @@ class WalkthroughPage extends StatefulWidget {
         initialCamera: initialCamera,
         initialHidden: initialHidden,
         initialNight: initialNight,
+        initialTour: initialTour,
         useEnglishBookNames: useEnglishBookNames,
         onNavigateToPassage: onNavigateToPassage,
       ),
@@ -90,6 +97,17 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     0,
     _m.stations.length - 1,
   );
+
+  /// The way being walked, an index into [WalkModel.tours].
+  late int _tour = () {
+    final i = _m.tours.indexWhere((t) => t.title == widget.initialTour);
+    if (i >= 0 && _m.tourStations(_m.tours[i]).contains(_station)) return i;
+    return _m.tourOf(_station);
+  }();
+
+  /// The stations of the way, as indices into [WalkModel.stations].
+  List<int> get _stops => _m.tourStations(_m.tours[_tour]);
+
   late Camera _camera =
       widget.initialCamera?.copy() ?? _m.stations[_station].camera;
   int? _selected;
@@ -288,10 +306,15 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   double _lowest(double x, double z) =>
       math.min(_m.floorAt(x, z) + .6, _m.ceiling);
 
-  void _goTo(int station) {
+  void _goTo(int station, {int? tour}) {
     final s = _m.stations[station];
     setState(() {
       _station = station;
+      if (tour != null) {
+        _tour = tour;
+      } else if (!_stops.contains(station)) {
+        _tour = _m.tourOf(station);
+      }
       _selected = null;
       _hidden = _m.hiddenMask(s);
       _hiddenParts = _m.hiddenPartsMask(s);
@@ -303,6 +326,49 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       _flightStart = null;
     });
     _redraw();
+  }
+
+  /// The same work on other ground ([WalkModel.sites]): at the same station
+  /// on the same way where it has them, else where the eye stands, as high
+  /// above the ground there as it is here.
+  void _moveTo(WalkModel site) {
+    if (site == _m) return;
+    final title = _m.stations[_station].title;
+    final station = site.stations.indexWhere((s) => s.title == title);
+    final tour = _m.tours[_tour].title;
+    Camera? camera;
+    if (!_atStation || station < 0) {
+      final p = _camera.position;
+      final x = p.x.clamp(-site.extent, site.extent);
+      final z = p.z.clamp(-site.extent, site.extent);
+      final above = p.y - _m.floorAt(p.x, p.z);
+      camera = _camera.copy()
+        ..position = V3(
+          x,
+          (site.floorAt(x, z) + above).clamp(
+            site.floorAt(x, z) + .6,
+            site.ceiling,
+          ),
+          z,
+        );
+    }
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => WalkthroughPage(
+          model: site,
+          useEnglishBookNames: widget.useEnglishBookNames,
+          onNavigateToPassage: widget.onNavigateToPassage,
+          textured: widget.textured,
+          initialStation: station < 0 ? null : station,
+          initialCamera: camera,
+          initialHidden: camera == null ? null : _hidden,
+          initialNight: _chosenNight,
+          initialTour: tour,
+        ),
+      ),
+    );
   }
 
   /// Everything that moves laid back where it was built, as the mesh is
@@ -423,6 +489,21 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       appBar: AppBar(
         title: Text(_m.title),
         actions: [
+          if (_m.sites.length > 1)
+            PopupMenuButton<WalkModel>(
+              key: const Key('walk-sites'),
+              tooltip: 'Where it stands',
+              icon: const Icon(Icons.terrain_outlined),
+              onSelected: _moveTo,
+              itemBuilder: (_) => [
+                for (final site in _m.sites)
+                  CheckedPopupMenuItem(
+                    value: site,
+                    checked: site == _m,
+                    child: Text(site.siteName),
+                  ),
+              ],
+            ),
           PopupMenuButton<Object>(
             key: const Key('walk-layers'),
             tooltip: 'Show and hide',
@@ -500,6 +581,8 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   Widget _viewport(ThemeData theme) {
     final station = _m.stations[_station];
+    final stops = _stops;
+    final stop = stops.indexOf(_station);
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -549,21 +632,37 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                       key: const Key('walk-previous'),
                       tooltip: 'Previous',
                       icon: const Icon(Icons.chevron_left),
-                      onPressed: _station == 0
+                      onPressed: stop <= 0
                           ? null
-                          : () => _goTo(_station - 1),
+                          : () => _goTo(stops[stop - 1], tour: _tour),
                     ),
                     Flexible(
-                      child: PopupMenuButton<int>(
+                      child: PopupMenuButton<(int, int)>(
                         key: const Key('walk-stations'),
                         tooltip: 'Go to',
-                        onSelected: _goTo,
+                        onSelected: (v) => _goTo(v.$2, tour: v.$1),
+                        // Each way under its title; one alone needs none.
                         itemBuilder: (_) => [
-                          for (var i = 0; i < _m.stations.length; i++)
-                            PopupMenuItem(
-                              value: i,
-                              child: Text('${i + 1}. ${_m.stations[i].title}'),
-                            ),
+                          for (final (t, tour) in _m.tours.indexed) ...[
+                            if (_m.tours.length > 1)
+                              PopupMenuItem(
+                                enabled: false,
+                                height: 36,
+                                child: Text(
+                                  tour.title,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            for (final (n, i) in _m.tourStations(tour).indexed)
+                              PopupMenuItem(
+                                value: (t, i),
+                                child: Text(
+                                  '${n + 1}. ${_m.stations[i].title}',
+                                ),
+                              ),
+                          ],
                         ],
                         // Every title is laid out, only the current one
                         // shown, so the label is as wide as the longest and
@@ -579,8 +678,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                                     child: Opacity(
                                       opacity: 0,
                                       child: Text(
-                                        '${i + 1}/${_m.stations.length} '
-                                        '${_m.stations[i].title}',
+                                        '00/00 ${_m.stations[i].title}',
                                         style: theme.textTheme.titleSmall,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -588,7 +686,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                                     ),
                                   ),
                               Text(
-                                '${_station + 1}/${_m.stations.length} '
+                                '${stop + 1}/${stops.length} '
                                 '${station.title}',
                                 style: theme.textTheme.titleSmall,
                                 maxLines: 1,
@@ -603,9 +701,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                       key: const Key('walk-next'),
                       tooltip: 'Next',
                       icon: const Icon(Icons.chevron_right),
-                      onPressed: _station == _m.stations.length - 1
+                      onPressed: stop >= stops.length - 1
                           ? null
-                          : () => _goTo(_station + 1),
+                          : () => _goTo(stops[stop + 1], tour: _tour),
                     ),
                   ],
                 ),

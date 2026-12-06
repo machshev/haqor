@@ -121,6 +121,15 @@ class WalkStation {
   Camera get camera => Camera.looking(eye, target);
 }
 
+/// A way through some of a model's stations, as the raising of the
+/// tabernacle or the camp round it: the stations by title, in order.
+class WalkTour {
+  const WalkTour(this.title, this.stations, {this.summary});
+  final String title;
+  final List<String> stations;
+  final String? summary;
+}
+
 /// Something in a model that moves: the triangles built with
 /// [MeshBuilder.motion] set to its number (its place in
 /// [WalkModel.motions], from 1), carried by [pose] about [pivot].
@@ -183,6 +192,37 @@ abstract class WalkModel {
 
   List<WalkPart> get parts;
   List<WalkStation> get stations;
+
+  /// The ways through the stations; every station is on one at least. One
+  /// way through them all unless a model divides them.
+  List<WalkTour> get tours => [
+    WalkTour('The guided way', [for (final s in stations) s.title]),
+  ];
+
+  /// The same work set on other ground, this model among them: the first is
+  /// the one the index lists, and the reader can move between them.
+  List<WalkModel> get sites => [this];
+
+  /// The ground, as the sites menu names it.
+  String get siteName => indexTitle;
+
+  /// The stations of [tour], as indices into [stations].
+  List<int> tourStations(WalkTour tour) => [
+    for (final title in tour.stations) stationIndex(title),
+  ];
+
+  /// The first way that passes [station] (an index into [stations]).
+  int tourOf(int station) {
+    final title = stations[station].title;
+    final i = tours.indexWhere((t) => t.stations.contains(title));
+    return i < 0 ? 0 : i;
+  }
+
+  int stationIndex(String title) {
+    final i = stations.indexWhere((s) => s.title == title);
+    if (i < 0) throw ArgumentError('No station $title in $indexTitle');
+    return i;
+  }
 
   /// Every layer, in index order; those with [WalkLayer.menu] are listed
   /// for the reader.

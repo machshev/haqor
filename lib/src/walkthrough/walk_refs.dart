@@ -23,7 +23,7 @@ import 'models.dart';
 import 'scene.dart';
 
 WalkModel? walkModelById(String id) =>
-    walkModels.where((m) => m.id == id).firstOrNull;
+    allWalkModels.where((m) => m.id == id).firstOrNull;
 
 /// A station's id within its model: its title as a slug.
 String walkStationSlug(WalkStation s) => elementSlug(s.title);
@@ -206,7 +206,7 @@ List<WalkItemAt> walkItemsAt(int book, int chapter, int verse) =>
 final Map<(int, int, int), List<WalkItemAt>> _walkItemIndex = () {
   final index = <(int, int, int), List<WalkItemAt>>{};
   final seen = <String>{};
-  for (final model in walkModels) {
+  for (final model in allWalkModels) {
     for (final part in model.parts) {
       String key(ScripturePassage p) => '${p.book}:${p.chapter}:${p.verse}';
       final same = '${part.id}|${part.name}|${part.passages.map(key).join()}';

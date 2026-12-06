@@ -15,7 +15,7 @@ import 'package:haqor/src/widgets/walkthrough_page.dart';
 ElementRef? viaLink(ElementRef e) => elementFromLink(elementLink(e));
 
 void main() {
-  for (final m in walkModels) {
+  for (final m in allWalkModels) {
     group(m.indexTitle, () {
       test('the walkthrough and every station open from a link', () {
         expect(walkViewOf(viaLink(walkthroughElement(m))!)!.model, m);

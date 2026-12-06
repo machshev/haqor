@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/walkthrough/models.dart';
+import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/tabernacle_model.dart';
 import 'package:haqor/src/widgets/walkthrough_page.dart';
 
@@ -58,11 +59,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  testWidgets('the tabernacle moves to Sinai at the same station, and the '
+      'ways list Sinai’s own', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('walk-next')));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.tap(find.byKey(const Key('walk-sites')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<WalkModel>, sinaiModel.siteName),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('The mishkan at Sinai'), findsOneWidget);
+    expect(
+      find.text('2/${tabernacleTours.first.stations.length} The gate'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('walk-stations')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('At Sinai'), findsOneWidget);
+    expect(find.text('The raising'), findsOneWidget);
+    await tester.tap(find.text('1. Before the mount'));
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(find.text('1/5 Before the mount'), findsOneWidget);
+  });
+
   testWidgets('opens on the court with its parts and verses', (tester) async {
     await pumpPage(tester);
     expect(find.text('The mishkan'), findsOneWidget);
     expect(
-      find.text('1/${tabernacleModel.stations.length} The court'),
+      find.text('1/${tabernacleTours.first.stations.length} The court'),
       findsOneWidget,
     );
     expect(find.text('חֲצַר הַמִּשְׁכָּן'), findsOneWidget);
@@ -77,7 +108,7 @@ void main() {
     await tester.tap(find.byKey(const Key('walk-next')));
     await tester.pump(const Duration(milliseconds: 1600));
     expect(
-      find.text('2/${tabernacleModel.stations.length} The gate'),
+      find.text('2/${tabernacleTours.first.stations.length} The gate'),
       findsOneWidget,
     );
     await tester.tap(find.text('Exodus 27:13–16'));
@@ -166,13 +197,15 @@ void main() {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key('walk-night')));
     await tester.pump(const Duration(milliseconds: 100));
-    var at = 0;
     Future<void> goTo(String title) async {
-      final i = tabernacleModel.stations.indexWhere((s) => s.title == title);
-      for (; at < i; at++) {
-        await tester.tap(find.byKey(const Key('walk-next')));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await tester.tap(find.byKey(const Key('walk-stations')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
+      final item = find.textContaining(RegExp('^\\d+\\. $title\$'));
+      await tester.ensureVisible(item);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(item);
       await tester.pump(const Duration(milliseconds: 1600));
     }
 
