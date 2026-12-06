@@ -30,9 +30,14 @@ class WalkthroughPage extends StatefulWidget {
     this.initialHidden,
     this.initialNight,
     this.initialTour,
+    this.models,
   });
 
   final WalkModel model;
+
+  /// The walkthroughs walked on into past the end of a way, and back into
+  /// before its start ([walkWays]); [walkModels] when null.
+  final List<WalkModel>? models;
 
   /// The way to walk ([WalkModel.tours]), by title; else the first that
   /// passes the station begun at.
@@ -61,10 +66,12 @@ class WalkthroughPage extends StatefulWidget {
     int? initialHidden,
     bool? initialNight,
     String? initialTour,
+    List<WalkModel>? models,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WalkthroughPage(
         model: model,
+        models: models,
         initialStation: initialStation,
         initialCamera: initialCamera,
         initialHidden: initialHidden,
@@ -79,6 +86,32 @@ class WalkthroughPage extends StatefulWidget {
   @override
   State<WalkthroughPage> createState() => _WalkthroughPageState();
 }
+
+/// Every way through [model]: its own, then those of its other grounds
+/// ([WalkModel.sites]) that it has not, each once, under the ground.
+List<(WalkModel, List<int>)> waysOf(WalkModel model) {
+  final seen = {for (final t in model.tours) t.title};
+  return [
+    (model, [for (var i = 0; i < model.tours.length; i++) i]),
+    for (final site in model.sites)
+      if (site != model)
+        (
+          site,
+          [
+            for (final (i, t) in site.tours.indexed)
+              if (seen.add(t.title)) i,
+          ],
+        ),
+  ].where((e) => e.$2.isNotEmpty).toList();
+}
+
+/// Every way through every walkthrough of [models], in order, as (ground,
+/// way): what the station arrows walk on into past the end of a way.
+List<(WalkModel, int)> walkWays(List<WalkModel> models) => [
+  for (final m in models)
+    for (final (site, tours) in waysOf(m))
+      for (final t in tours) (site, t),
+];
 
 String scripturePassageLabel(ScripturePassage p, {required bool useEnglish}) {
   final book = bookDisplayName(p.book, useEnglish: useEnglish);
@@ -350,19 +383,21 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   /// The same work on other ground ([WalkModel.sites]), on that ground's
   /// first way: its own stations, where it has them.
-  void _moveTo(WalkModel site, [WalkTour? way]) {
+  void _moveTo(WalkModel site, [WalkTour? way, bool atEnd = false]) {
     if (site == _m) return;
     final tour = way ?? site.tours.first;
+    final stations = site.tourStations(tour);
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) => WalkthroughPage(
           model: site,
+          models: widget.models,
           useEnglishBookNames: widget.useEnglishBookNames,
           onNavigateToPassage: widget.onNavigateToPassage,
           textured: widget.textured,
-          initialStation: site.tourStations(tour).first,
+          initialStation: atEnd ? stations.last : stations.first,
           initialNight: _chosenNight,
           initialTour: tour.title,
         ),
@@ -377,20 +412,45 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// Every way through the work: this ground's, then those of the other
   /// grounds ([WalkModel.sites]) that this one has not, each once, under
   /// the ground's name.
-  List<(WalkModel, List<int>)> get _allWays {
-    final seen = {for (final t in _m.tours) t.title};
-    return [
-      (_m, [for (var i = 0; i < _m.tours.length; i++) i]),
-      for (final site in _m.sites)
-        if (site != _m)
-          (
-            site,
-            [
-              for (final (i, t) in site.tours.indexed)
-                if (seen.add(t.title)) i,
-            ],
-          ),
-    ].where((e) => e.$2.isNotEmpty).toList();
+  List<(WalkModel, List<int>)> get _allWays => waysOf(_m);
+
+  /// The way [step] on from this one through every walkthrough
+  /// ([walkWays]): the next (1) or the one before (-1); null at either end,
+  /// or where this way is not among them.
+  (WalkModel, int)? _wayBeside(int step) {
+    final ways = walkWays(widget.models ?? walkModels);
+    var i = ways.indexWhere((w) => w.$1 == _m && w.$2 == _tour);
+    if (i < 0) {
+      // A way another ground shares, listed under the first.
+      final title = _m.tours[_tour].title;
+      i = ways.indexWhere(
+        (w) => _m.sites.contains(w.$1) && w.$1.tours[w.$2].title == title,
+      );
+    }
+    if (i < 0) return null;
+    final j = i + step;
+    return j < 0 || j >= ways.length ? null : ways[j];
+  }
+
+  /// What the arrow onto [way] names it: the way, if on this same work;
+  /// else the walkthrough.
+  String _wayName((WalkModel, int) way) {
+    final (site, tour) = way;
+    return _m.sites.contains(site)
+        ? site.tours[tour].title
+        : site.sites.first.indexTitle;
+  }
+
+  /// Walks [way] from its first station, or from its last if [atEnd],
+  /// moving to its ground first if it is another.
+  void _walkInto((WalkModel, int) way, {bool atEnd = false}) {
+    final (site, tour) = way;
+    if (site == _m) {
+      final stations = _m.tourStations(_m.tours[tour]);
+      _goTo(atEnd ? stations.last : stations.first, tour: tour);
+    } else {
+      _moveTo(site, site.tours[tour], atEnd);
+    }
   }
 
   /// Walks [tour] of [site], moving there first if it is other ground.
@@ -668,6 +728,11 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final station = _m.stations[_station];
     final stops = _stops;
     final stop = stops.indexOf(_station);
+    // The ways either side, which the arrows go on into at either end, in
+    // their own colour.
+    final before = stop <= 0 ? _wayBeside(-1) : null;
+    final after = stop >= stops.length - 1 ? _wayBeside(1) : null;
+    final crossing = theme.colorScheme.tertiary;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -713,14 +778,24 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      key: const Key('walk-previous'),
-                      tooltip: 'Previous',
-                      icon: const Icon(Icons.chevron_left),
-                      onPressed: stop <= 0
-                          ? null
-                          : () => _goTo(stops[stop - 1], tour: _tour),
-                    ),
+                    if (stop <= 0 && before != null)
+                      // At the first station: back into the way before,
+                      // at its end.
+                      IconButton(
+                        key: const Key('walk-previous'),
+                        tooltip: 'Back to ${_wayName(before)}',
+                        icon: Icon(Icons.chevron_left, color: crossing),
+                        onPressed: () => _walkInto(before, atEnd: true),
+                      )
+                    else
+                      IconButton(
+                        key: const Key('walk-previous'),
+                        tooltip: 'Previous',
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: stop <= 0
+                            ? null
+                            : () => _goTo(stops[stop - 1], tour: _tour),
+                      ),
                     Flexible(
                       child: PopupMenuButton<(int, int)>(
                         key: const Key('walk-stations'),
@@ -782,14 +857,23 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                         ),
                       ),
                     ),
-                    IconButton(
-                      key: const Key('walk-next'),
-                      tooltip: 'Next',
-                      icon: const Icon(Icons.chevron_right),
-                      onPressed: stop >= stops.length - 1
-                          ? null
-                          : () => _goTo(stops[stop + 1], tour: _tour),
-                    ),
+                    if (stop >= stops.length - 1 && after != null)
+                      // At the last station: on into the next way.
+                      IconButton(
+                        key: const Key('walk-next'),
+                        tooltip: 'On to ${_wayName(after)}',
+                        icon: Icon(Icons.chevron_right, color: crossing),
+                        onPressed: () => _walkInto(after),
+                      )
+                    else
+                      IconButton(
+                        key: const Key('walk-next'),
+                        tooltip: 'Next',
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: stop >= stops.length - 1
+                            ? null
+                            : () => _goTo(stops[stop + 1], tour: _tour),
+                      ),
                   ],
                 ),
               ),
@@ -1194,6 +1278,7 @@ class WalkthroughIndexPage extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => WalkthroughPage(
           model: model,
+          models: models,
           useEnglishBookNames: useEnglishBookNames,
           textured: textured,
           // A verse leaves the model and the index for the reader.

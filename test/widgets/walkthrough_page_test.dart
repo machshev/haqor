@@ -29,6 +29,7 @@ void main() {
     void Function(int, int, int)? navigate,
     Size size = const Size(1200, 800),
     int? station,
+    List<WalkModel>? models,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -45,6 +46,7 @@ void main() {
                   useEnglishBookNames: true,
                   onNavigateToPassage: navigate,
                   initialStation: station,
+                  models: models,
                 ),
                 child: const Text('open'),
               ),
@@ -158,10 +160,48 @@ void main() {
     expect(find.byType(WalkthroughPage), findsNothing);
   });
 
+  testWidgets('the arrows go on into the next way and back into the last', (
+    tester,
+  ) async {
+    final ways = walkWays(walkModels);
+    final here = ways.indexWhere((w) => w.$1 == tabernacleModel);
+    final (prevSite, prevTour) = ways[here - 1];
+    final first = tabernacleModel.tourStations(tabernacleModel.tours.first);
+    await pumpPage(tester, station: first.first);
+    final prev = find.byKey(const Key('walk-previous'));
+    final icon = find.descendant(of: prev, matching: find.byType(Icon));
+    expect(
+      tester.widget<Icon>(icon).color,
+      Theme.of(tester.element(prev)).colorScheme.tertiary,
+    );
+    await tester.tap(prev);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1600));
+    final back = prevSite.tourStations(prevSite.tours[prevTour]);
+    expect(
+      find.text(
+        '${back.length}/${back.length} '
+        '${prevSite.stations[back.last].title}',
+      ),
+      findsOneWidget,
+    );
+    // And on again from that last station, to where it began.
+    await tester.tap(find.byKey(const Key('walk-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(
+      find.text(
+        '1/${first.length} '
+        '${tabernacleModel.stations[first.first].title}',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the station arrows stay put as the title changes', (
     tester,
   ) async {
-    await pumpPage(tester);
+    await pumpPage(tester, models: const []);
     final prev = find.byKey(const Key('walk-previous'));
     final next = find.byKey(const Key('walk-next'));
     final before = (tester.getCenter(prev), tester.getCenter(next));
