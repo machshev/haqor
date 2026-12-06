@@ -760,7 +760,7 @@ void main() {
 
     test('the image falls and is gone; the stone grows to the mountain', () {
       final m = danielModel;
-      const broken = 'Broken to pieces together';
+      const broken = 'The stone cut out without hands';
       for (var i = 1; i <= 6; i++) {
         final mo = m.motions[i];
         if (i < 6) {
@@ -774,6 +774,22 @@ void main() {
       const mountain = 'A great mountain that filled the earth';
       expect(grow.at(mountain, 0).scale, lessThan(.01));
       expect(grow.at(mountain, 30).isRest, isTrue);
+    });
+
+    test('the stone is not seen till it is cut out, and is cast once', () {
+      final m = danielModel;
+      const strikes = 'The stone cut out without hands';
+      final stone = m.partIndex('stone');
+      final at = m.stations.indexWhere((s) => s.title == strikes);
+      for (final (i, s) in m.stations.indexed) {
+        expect(m.hiddenPartsMask(s)?[stone] == 1, i < at, reason: s.title);
+      }
+      expect(m.restingPartsMask![stone], 1);
+      final cast = m.motions[0];
+      expect(cast.period, isNull);
+      expect(cast.plays.keys, [strikes]);
+      // The hill it was cut from stands at every station.
+      expect(m.hiddenPartsMask(m.stations.first)![m.partIndex('quarry')], 0);
     });
 
     test('the image is sixty cubits, standing on the ground', () {

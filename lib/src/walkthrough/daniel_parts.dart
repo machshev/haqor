@@ -175,10 +175,23 @@ const danielParts = <WalkPart>[
       ScripturePassage(ScripturePassage.isaiah, 28, 16),
     ],
     notStated:
-        'The stone\'s size and the mountain it was cut from are not '
-        'described. The stone is drawn some ten cubits across, at the feet, '
-        'and the mountain as a rocky hill to the north with the hollow it '
-        'was cut from.',
+        'The stone\'s size is not described. It is drawn some ten cubits '
+        'across, not seen till it is cut out of the mountain, leaving a '
+        'hollow, and cast once at the feet.',
+  ),
+  WalkPart(
+    id: 'quarry',
+    name: 'The mountain the stone was cut out of',
+    hebrew: 'טוּרָא',
+    transliteration: 'tura',
+    text:
+        '"Forasmuch as thou sawest that the stone was cut out of the '
+        'mountain without hands, and that it brake in pieces the iron, the '
+        'brass, the clay, the silver, and the gold" (Daniel 2:45).',
+    passages: [ScripturePassage(_dan, 2, 45)],
+    notStated:
+        'The mountain is named but not described, nor what it stands for. '
+        'It is drawn as a rocky hill to the north-east of the image.',
   ),
   WalkPart(
     id: 'chaff',
@@ -929,6 +942,7 @@ final danielImageParts = _only({
   'iron',
   'feet',
   'stone',
+  'quarry',
   'chaff',
   'mountain',
 });

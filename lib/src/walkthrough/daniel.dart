@@ -14,6 +14,7 @@
 
 import 'dart:math' as math;
 
+import 'aragats.dart';
 import 'cherub.dart';
 import 'daniel_parts.dart';
 import 'daniel_sea.dart';
@@ -126,7 +127,6 @@ const moundRadius = 36.0, moundHeight = 15.0;
 const _plain = 1300.0;
 
 const _strikes = 'The stone cut out without hands';
-const _broken = 'Broken to pieces together';
 const _mountainStation = 'A great mountain that filled the earth';
 
 // --- Daniel 2 ---------------------------------------------------------------------
@@ -157,6 +157,10 @@ class DanielModel extends WalkModel {
   List<WalkLayer> get layers => DanielLayer.values;
   @override
   int get defaultHidden => DanielLayer.chaff.bit | DanielLayer.mountain.bit;
+
+  /// The stone is not seen till it is cut out.
+  @override
+  Set<String> get eventParts => const {'stone'};
   @override
   double get extent => 1250;
   @override
@@ -231,25 +235,18 @@ class DanielModel extends WalkModel {
       ),
       WalkStation(
         title: _strikes,
-        parts: ['stone', 'feet'],
-        eye: V3(70, 22, 62),
-        target: V3(20, 6, -30),
-        intro:
-            '"A stone was cut out without hands, which smote the image upon '
-            'his feet that were of iron and clay" (Daniel 2:34). The mountain '
-            'it was cut from stands to the north.',
-      ),
-      WalkStation(
-        title: _broken,
-        parts: ['chaff', 'stone', 'feet'],
-        eye: V3(78, 34, 64),
-        target: V3(-8, 14, -16),
+        parts: ['stone', 'quarry', 'chaff', 'feet'],
+        eye: V3(118, 36, 84),
+        target: V3(28, 22, -58),
         shown: {DanielLayer.chaff},
         intro:
-            '"Then was the iron, the clay, the brass, the silver, and the '
-            'gold, broken to pieces together, and became like the chaff of '
-            'the summer threshingfloors; and the wind carried them away, that '
-            'no place was found for them" (Daniel 2:35). Struck on its feet, '
+            '"Thou sawest till that a stone was cut out without hands, which '
+            'smote the image upon his feet that were of iron and clay, and '
+            'brake them to pieces. Then was the iron, the clay, the brass, the '
+            'silver, and the gold, broken to pieces together, and became like '
+            'the chaff of the summer threshingfloors; and the wind carried them '
+            'away, that no place was found for them" (Daniel 2:34–35). Cut out '
+            'of the mountain to the north-east, the stone strikes the feet once, and '
             'the image falls under its own weight.',
       ),
       WalkStation(
@@ -282,33 +279,29 @@ class DanielModel extends WalkModel {
   /// away; the stone grows to the mountain.
   @override
   late final List<WalkMotion> motions = [
-    WalkMotion(
-      plays: const {_strikes: 0, _broken: 0},
-      pivot: stoneAt,
-      pose: _stoneFlight,
-    ),
+    WalkMotion(plays: const {_strikes: 0}, pivot: stoneAt, pose: _stoneFlight),
     // The gold, the silver and the brass.
     for (var k = 0; k < 3; k++)
       WalkMotion(
-        plays: const {_broken: 0},
+        plays: const {_strikes: 0},
         pivot: imageHips,
         holds: true,
         pose: (t) => _toppling(t, 2 - k),
       ),
     WalkMotion(
-      plays: const {_broken: 0},
+      plays: const {_strikes: 0},
       pivot: const V3(0, 2.5, 0),
       holds: true,
       pose: _legsBuckling,
     ),
     WalkMotion(
-      plays: const {_broken: 0},
+      plays: const {_strikes: 0},
       pivot: V3.zero,
       holds: true,
       pose: _feetShattered,
     ),
     WalkMotion(
-      plays: const {_broken: 0},
+      plays: const {_strikes: 0},
       pivot: moundAt,
       holds: true,
       pose: _dustBlownAway,
@@ -335,7 +328,7 @@ class DanielModel extends WalkModel {
       b
         ..layer = DanielLayer.stone.index
         ..part = p('stone');
-      _stone(b);
+      _stone(b, hill: p('quarry'));
     });
     b.scoped(() {
       b
@@ -380,7 +373,7 @@ class DanielModel extends WalkModel {
       'power. The image stands whole again under Gog when the stone, '
       'Christ at his return, strikes it; the mountain is the kingdom of God '
       'filling the earth.\n\n'
-      'What moves: the stone flies from the hill and strikes the feet; the '
+      'What moves: the stone is cut out of the hill, not seen till then, and flies once and strikes the feet; the '
       'feet shatter, the legs give way and the image, heavy above, topples '
       'and is broken to a mound of dust, which the wind carries away; then '
       'the stone grows into the mountain that fills the earth.\n\n'
@@ -566,20 +559,29 @@ V3 get stoneFrom {
   return quarryAt + toward * 40 + const V3(0, 26, 0);
 }
 
-/// When the stone strikes the feet.
-const _struck = 2.4;
+/// When the stone is clear of the hill, and when it strikes the feet.
+const _cut = 1.6, _struck = 3.4;
 
-/// The stone [t] seconds on: still in its hollow, then thrown in an arc,
-/// gathering speed and turning over, to strike the feet and lie there.
+/// The stone [t] seconds on: cut out of the hill, coming forth from its
+/// hollow; then cast once in an arc, gathering speed and turning over, to
+/// strike the feet and lie there.
 Pose _stoneFlight(double t) {
-  const wait = .6, flight = _struck - wait;
   if (t >= _struck) return Pose.rest;
-  final u = ((t - wait) / flight).clamp(0.0, 1.0);
+  final toward = (stoneAt - quarryAt).unit;
+  if (t < _cut) {
+    // Coming forth, a little shaken, from deep in its hollow.
+    final u = _ease(t, .4, _cut - .4);
+    final shake = math.sin(t * 50) * .25 * (1 - u);
+    return Pose(
+      offset: stoneFrom - stoneAt + toward * (-3 + 8 * u) + V3(shake, 0, 0),
+    );
+  }
+  final u = (t - _cut) / (_struck - _cut);
   final s = u * u;
+  final from = stoneFrom + toward * 5;
   return Pose(
-    offset:
-        (stoneFrom - stoneAt) * (1 - s) + V3(0, math.sin(s * math.pi) * 18, 0),
-    pitch: (1 - s) * math.pi * 5,
+    offset: (from - stoneAt) * (1 - s) + V3(0, math.sin(s * math.pi) * 18, 0),
+    pitch: (1 - s) * math.pi * 4,
   );
 }
 
@@ -647,12 +649,12 @@ Pose _dustBlownAway(double t) {
   const blow = (from: 9.5, len: 4.0);
   if (t >= blow.from + blow.len) return Pose.gone;
   final u = _ease(t, rise.from, rise.len);
-  if (u == 0) return const Pose(offset: V3(0, -20, 0), sunkBelow: 0);
+  if (u == 0) return const Pose(offset: V3(0, -30, 0), sunkBelow: 0);
   final w = ((t - blow.from) / blow.len).clamp(0.0, 1.0);
   if (u == 1 && w == 0) return Pose.rest;
   return Pose(
     offset:
-        V3(0, -moundHeight * 1.6 * (1 - u), 0) +
+        V3(0, -30 * (1 - u), 0) +
         V3(320 * w * w, 70 * w * w, -40 * w),
     sunkBelow: u < 1 ? 0 : null,
   );
@@ -828,7 +830,7 @@ void greatImage(
 
 /// The stone, striking the feet, and the rocky hill it was cut from with
 /// the hollow it left.
-void _stone(MeshBuilder b) {
+void _stone(MeshBuilder b, {required int hill}) {
   b.scoped(() {
     b
       ..tex = Tex.rock
@@ -840,9 +842,11 @@ void _stone(MeshBuilder b) {
       ..sphere(V3.zero, 4.2, segments: 9, squash: .86)
       ..sphere(const V3(1.6, .8, 1), 2.8, segments: 7, squash: .8)
       ..sphere(const V3(-1.4, -.4, -1.2), 2.6, segments: 7, squash: .8);
+    final stone = b.part;
     b
       ..motion = 0
       ..origin = quarryAt
+      ..part = hill
       ..color = 0xFF9E927E;
     loft(b, [
       (const V3(0, 0, 0), 80, 70),
@@ -855,6 +859,8 @@ void _stone(MeshBuilder b) {
     final toward = (stoneAt - quarryAt).unit;
     final side = V3.up.cross(toward).unit;
     final face = toward * 40 + const V3(0, 26, 0);
+    // Cut out with the stone, and seen with it.
+    b.part = stone;
     b
       ..color = 0xFFD2C6B0
       ..doubleSided = true;
@@ -914,30 +920,51 @@ void _chaff(MeshBuilder b) {
 /// spreading over the plain (Daniel 2:35): green slopes, lesser heights
 /// about it, and a high summit.
 void _greatMountain(MeshBuilder b) {
+  // Drawn after the shape of Aragats about its summit, the mountain of the
+  // Eden walkthrough (eden.dart), made small and raised, and spread over the
+  // plain.
+  const crop = 26000.0, reach = 1250.0, across = reach / crop;
+  const base = 2000.0, up = .117, cells = 84;
+  final land = AragatsLand(centre: 'summit');
+  final r = math.Random(3);
+  (double, double) at(double x, double z) {
+    final d = math.sqrt(x * x + z * z) / reach;
+    if (d >= 1) return (0, base);
+    final m = land.metres(land.surface(x / across, z / across));
+    final edge = d < .8 ? 1.0 : 1 - _ease(d, .8, .2);
+    return (math.max(0.0, m - base) / cubitMetres * up * edge, m);
+  }
+
+  const step = reach * 2 / cells;
+  final ys = <V3>[];
+  final ms = <double>[];
+  for (var j = 0; j <= cells; j++) {
+    for (var i = 0; i <= cells; i++) {
+      final x = -reach + i * step, z = -reach + j * step;
+      final (y, m) = at(x, z);
+      ys.add(V3(x, y, z));
+      ms.add(m);
+    }
+  }
   b.scoped(() {
-    b
-      ..tex = Tex.rock
-      ..maxSegments = 32;
-    void mount(V3 at, double r, double h, {int green = 0xFF6A8C4E}) {
-      b.color = green;
-      loft(b, [
-        (at, r, r * .94),
-        (at + V3(0, h * .18, 0), r * .8, r * .76),
-        (at + V3(-r * .03, h * .45, r * .02), r * .52, r * .5),
-        (at + V3(-r * .05, h * .7, r * .03), r * .3, r * .28),
-      ], segments: 32);
-      b.color = 0xFF9C927A;
-      loft(b, [
-        (at + V3(-r * .05, h * .7, r * .03), r * .3, r * .28),
-        (at + V3(-r * .06, h * .9, r * .04), r * .12, r * .11),
-        (at + V3(-r * .06, h, r * .04), r * .02, r * .02),
-      ], segments: 20);
+    b.tex = Tex.solid;
+    void face(int a, int c, int d) {
+      final p = ys[a], q = ys[c], s = ys[d];
+      if (p.y < .3 && q.y < .3 && s.y < .3) return;
+      var n = (q - p).cross(s - p).unit;
+      if (n.y < 0) n = -n;
+      final m = (ms[a] + ms[c] + ms[d]) / 3;
+      b.color = land.groundColor(m, (1 - n.y) * .5, r.nextInt(1 << 20));
+      b.tri(p, q, s, normal: n);
     }
 
-    mount(V3.zero, 820, 430);
-    mount(const V3(420, 0, -380), 380, 230, green: 0xFF739452);
-    mount(const V3(-380, 0, 420), 420, 250, green: 0xFF648849);
-    mount(const V3(460, 0, 360), 300, 170, green: 0xFF77985A);
+    for (var j = 0; j < cells; j++) {
+      for (var i = 0; i < cells; i++) {
+        final k = j * (cells + 1) + i;
+        face(k, k + 1, k + cells + 2);
+        face(k, k + cells + 2, k + cells + 1);
+      }
+    }
   });
 }
 
