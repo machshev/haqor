@@ -129,6 +129,12 @@ abstract final class TriFlag {
   /// it.
   static const overlay = 32;
   static const overlayLead = 220.0;
+
+  /// Set into the land where the land is not cut away for it, as a pool
+  /// or a tunnel: never hidden by the land or the ground
+  /// ([RenderOptions.landHides], [RenderOptions.groundHides]), which would
+  /// otherwise take it as lying behind them.
+  static const sunk = 64;
 }
 
 /// The triangles of a scene, flat in typed arrays.
@@ -305,6 +311,7 @@ class MeshBuilder {
   bool emissive = false;
   bool terrain = false;
   bool overlay = false;
+  bool sunk = false;
 
   /// Added to every point: builds a shape somewhere else.
   V3 origin = V3.zero;
@@ -340,6 +347,7 @@ class MeshBuilder {
       terrain,
       overlay,
       yaw,
+      sunk,
     );
     build();
     part = saved.$1;
@@ -356,6 +364,7 @@ class MeshBuilder {
     terrain = saved.$12;
     overlay = saved.$13;
     yaw = saved.$14;
+    sunk = saved.$15;
   }
 
   (double, double) _atlas(double u, double v) {
@@ -422,7 +431,8 @@ class MeshBuilder {
           (ground ? TriFlag.ground : 0) |
           (emissive ? TriFlag.emissive : 0) |
           (terrain ? TriFlag.terrain : 0) |
-          (overlay ? TriFlag.terrain | TriFlag.overlay : 0),
+          (overlay ? TriFlag.terrain | TriFlag.overlay : 0) |
+          (sunk ? TriFlag.sunk : 0),
     );
   }
 
@@ -1047,7 +1057,7 @@ class SceneRenderer {
         if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
       }
       // Wholly behind the land, left out; partly, sorted in among it.
-      final hiddenCorners = landHides && flags & hides == 0
+      final hiddenCorners = landHides && flags & (hides | TriFlag.sunk) == 0
           ? _cornersBehindLand(o)
           : 0;
       if (hiddenCorners == 3) {

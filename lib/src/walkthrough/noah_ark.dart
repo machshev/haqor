@@ -953,6 +953,8 @@ class ArkModel extends WalkModel {
       fogStart: 600,
       fogRange: 90000,
       fogMost: .5,
+      // The land hides the ark and the altar from beyond a ridge.
+      landHides: hidden & ArkLayer.ground.bit == 0,
     );
   }
 

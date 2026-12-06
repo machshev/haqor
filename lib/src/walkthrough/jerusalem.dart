@@ -781,6 +781,9 @@ class JerusalemSite {
     double rise = .8,
     int water = 0xFF7FA9D4,
   }) {
+    // Below the land, which is not cut away for it.
+    final sunk = b.sunk;
+    b.sunk = true;
     for (var k = 0; k < steps; k++) {
       final o = k * run, i = (k + 1) * run, h = y - k * rise;
       // The tread round, as four strips.
@@ -830,6 +833,7 @@ class JerusalemSite {
         cell: 60,
       );
     });
+    b.sunk = sunk;
   }
 
   /// A four-sided pool with its rim at [y]: [corners] going round (north-
@@ -850,6 +854,8 @@ class JerusalemSite {
     double landing = 4,
     int water = 0xFF7FA9D4,
   }) {
+    final sunk = b.sunk;
+    b.sunk = true;
     V3 inward(int i) {
       final d = corners[(i + 1) % 4] - corners[i];
       return V3(-d.z, 0, d.x).unit;
@@ -937,5 +943,6 @@ class JerusalemSite {
         normal: V3.up,
       );
     });
+    b.sunk = sunk;
   }
 }

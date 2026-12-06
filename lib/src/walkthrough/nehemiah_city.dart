@@ -712,6 +712,8 @@ class NehemiahCityModel extends WalkModel {
       hideIndoor: !inside && mask & NehemiahLayer.house.bit == 0,
       backdropLayers: inside ? NehemiahLayer.hekhal.bit : 0,
       landHides: mask & NehemiahLayer.ground.bit == 0,
+      // From the courts their paving hides what lies lower beyond them.
+      groundHides: _inCourts(eye) && mask & NehemiahLayer.ground.bit == 0,
     );
   }
 

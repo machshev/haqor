@@ -1138,6 +1138,7 @@ class HerodTempleModel extends WalkModel {
       // From on the mount, the city below it beyond the walls would show
       // through the paving.
       groundHides: onMount(eye) && mask & HerodLayer.ground.bit == 0,
+      landHides: mask & HerodLayer.ground.bit == 0,
     );
   }
 

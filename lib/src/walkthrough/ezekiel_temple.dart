@@ -1200,6 +1200,10 @@ class EzekielTempleModel extends WalkModel {
       fogRange: far ? 160000 : 2400,
       fogMost: far ? .5 : .65,
       landHides: shown(EzekielLayer.ground),
+      // Within the wall the courts stand over the ground about them: their
+      // paving hides what lies lower beyond their edges.
+      groundHides:
+          shown(EzekielLayer.ground) && eye.x.abs() < 250 && eye.z.abs() < 250,
     );
   }
 

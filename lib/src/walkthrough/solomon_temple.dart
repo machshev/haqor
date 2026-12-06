@@ -1221,6 +1221,10 @@ class SolomonTempleModel extends WalkModel {
       dark: night,
       hideIndoor: hideIndoor,
       backdropLayers: backdrop,
+      // The land hides what lies behind a ridge; from the courts their
+      // paving hides what lies below them beyond their edges.
+      landHides: shown(SolomonLayer.ground),
+      groundHides: inCourts(eye) && shown(SolomonLayer.ground),
     );
   }
 

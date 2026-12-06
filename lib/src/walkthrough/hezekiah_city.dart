@@ -651,7 +651,7 @@ Mesh _build(WalkModel model) {
   part('pool', SolomonLayer.city, () => _pool(b, _poolM, 4));
   part('lowerPool', SolomonLayer.city, () => _pool(b, _lowerPoolM, 3));
   part('upperPool', SolomonLayer.city, () => _upper(b));
-  part('tunnel', SolomonLayer.tunnel, () => _conduit(b));
+  part('tunnel', SolomonLayer.tunnel, () => _conduit(b..sunk = true));
   part('assyrianCamp', SolomonLayer.assyrians, () => _camp(b));
   buildSolomonTemple(b, model, partFor: (_) => 'temple');
   return b.build();
