@@ -59,8 +59,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('the tabernacle moves to Sinai at the same station, and the '
-      'ways list Sinai’s own', (tester) async {
+  testWidgets('moving to Sinai opens on Sinai’s own way, and the ways menu '
+      'walks another', (tester) async {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key('walk-next')));
     await tester.pump(const Duration(milliseconds: 1600));
@@ -74,19 +74,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('The mishkan at Sinai'), findsOneWidget);
+    final own = sinaiModel.tours.first;
     expect(
-      find.text('2/${tabernacleTours.first.stations.length} The gate'),
+      find.text('1/${own.stations.length} ${own.stations.first}'),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key('walk-stations')));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('walk-way-title'))).data,
+      own.title,
+    );
+    await tester.tap(find.byKey(const Key('walk-ways')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('At Sinai'), findsOneWidget);
-    expect(find.text('The raising'), findsOneWidget);
-    await tester.tap(find.text('1. Before the mount'));
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<int>, 'The raising'),
+    );
     await tester.pump(const Duration(milliseconds: 1600));
-    expect(find.text('1/5 Before the mount'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('walk-way-title'))).data,
+      'The raising',
+    );
+    expect(find.textContaining('1/9 Raising:'), findsOneWidget);
   });
 
   testWidgets('opens on the court with its parts and verses', (tester) async {

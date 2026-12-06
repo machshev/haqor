@@ -336,30 +336,11 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     _redraw();
   }
 
-  /// The same work on other ground ([WalkModel.sites]): at the same station
-  /// on the same way where it has them, else where the eye stands, as high
-  /// above the ground there as it is here.
+  /// The same work on other ground ([WalkModel.sites]), on that ground's
+  /// first way: its own stations, where it has them.
   void _moveTo(WalkModel site) {
     if (site == _m) return;
-    final title = _m.stations[_station].title;
-    final station = site.stations.indexWhere((s) => s.title == title);
-    final tour = _m.tours[_tour].title;
-    Camera? camera;
-    if (!_atStation || station < 0) {
-      final p = _camera.position;
-      final x = p.x.clamp(-site.extent, site.extent);
-      final z = p.z.clamp(-site.extent, site.extent);
-      final above = p.y - _m.floorAt(p.x, p.z);
-      camera = _camera.copy()
-        ..position = V3(
-          x,
-          (site.floorAt(x, z) + above).clamp(
-            site.floorAt(x, z) + .6,
-            site.ceiling,
-          ),
-          z,
-        );
-    }
+    final tour = site.tours.first;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
@@ -369,15 +350,17 @@ class _WalkthroughPageState extends State<WalkthroughPage>
           useEnglishBookNames: widget.useEnglishBookNames,
           onNavigateToPassage: widget.onNavigateToPassage,
           textured: widget.textured,
-          initialStation: station < 0 ? null : station,
-          initialCamera: camera,
-          initialHidden: camera == null ? null : _hidden,
+          initialStation: site.tourStations(tour).first,
           initialNight: _chosenNight,
-          initialTour: tour,
+          initialTour: tour.title,
         ),
       ),
     );
   }
+
+  /// The first station of the way [tour].
+  void _walkWay(int tour) =>
+      _goTo(_m.tourStations(_m.tours[tour]).first, tour: tour);
 
   /// Everything that moves laid back where it was built, as the mesh is
   /// shared with the model's other views.
@@ -500,8 +483,41 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_m.title),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (_m.tours.length > 1)
+              Text(
+                _m.tours[_tour].title,
+                key: const Key('walk-way-title'),
+                style: theme.textTheme.labelMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
         actions: [
+          if (_m.tours.length > 1)
+            PopupMenuButton<int>(
+              key: const Key('walk-ways'),
+              tooltip: 'Ways through it',
+              icon: const Icon(Icons.route_outlined),
+              onSelected: _walkWay,
+              itemBuilder: (_) => [
+                for (final (i, t) in _m.tours.indexed)
+                  CheckedPopupMenuItem(
+                    value: i,
+                    checked: i == _tour,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(t.title),
+                      subtitle: t.summary == null ? null : Text(t.summary!),
+                    ),
+                  ),
+              ],
+            ),
           if (_m.sites.length > 1)
             PopupMenuButton<WalkModel>(
               key: const Key('walk-sites'),
