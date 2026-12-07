@@ -216,6 +216,51 @@ enum _SortOrder {
   final String label;
 }
 
+/// The most name marks a root's row in the list shows one by one; more are
+/// summed up in one [_NameMarksSummary].
+const _maxNameMarks = 4;
+
+/// A root's names' sign-off, summed up in its list row: how many of them are
+/// signed off, behind the mark of the furthest from it (a draft before a
+/// changed one), with the counts of each in the tooltip.
+class _NameMarksSummary extends StatelessWidget {
+  const _NameMarksSummary({super.key, required this.names});
+
+  final List<LexiconEntryDraft> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    int count(LexiconSignOff s) => names.where((n) => n.signOff == s).length;
+    final signed = count(LexiconSignOff.signedOff);
+    final changed = count(LexiconSignOff.changed);
+    final draft = count(LexiconSignOff.draft);
+    final (icon, color) = draft > 0
+        ? (Icons.radio_button_unchecked, scheme.outline)
+        : changed > 0
+        ? (Icons.history, scheme.tertiary)
+        : (Icons.verified, scheme.primary);
+    return Tooltip(
+      message:
+          '${names.length} names: $signed signed off'
+          '${changed == 0 ? '' : ', $changed changed since'}'
+          '${draft == 0 ? '' : ', $draft draft'}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 2),
+          Text(
+            '$signed/${names.length}',
+            style: theme.textTheme.labelSmall?.copyWith(color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   late final HaqorLexiconStore _store = widget.store ?? HaqorLexiconStore();
   LexiconReview? _review;
@@ -1391,12 +1436,20 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final name in names)
-                  LexiconSignOffIcon(
-                    key: ValueKey('lexicon-name-mark-${entry.id}-${name.id}'),
-                    entry: name,
-                    size: 14,
-                    label: _title(name),
+                // A root with many names (בית has forty) would push its row
+                // past the list's width; past a few, one summary mark.
+                if (names.length <= _maxNameMarks)
+                  for (final name in names)
+                    LexiconSignOffIcon(
+                      key: ValueKey('lexicon-name-mark-${entry.id}-${name.id}'),
+                      entry: name,
+                      size: 14,
+                      label: _title(name),
+                    )
+                else
+                  _NameMarksSummary(
+                    key: ValueKey('lexicon-name-marks-${entry.id}'),
+                    names: names,
                   ),
                 const SizedBox(width: 6),
                 LexiconSignOffIcon(entry: entry),

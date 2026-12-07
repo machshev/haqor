@@ -61,10 +61,15 @@ class _FakeStore extends HaqorLexiconStore {
     this.accept = true,
     this.includeName = false,
     this.includeSharedName = false,
+    this.extraNames = 0,
   });
 
   final bool accept;
   final bool includeName;
+
+  /// How many more names `changed` has, besides Shiphrah; every other one
+  /// signed off.
+  final int extraNames;
 
   /// Adds a name entry with the same id as the `amar` root entry.
   final bool includeSharedName;
@@ -90,6 +95,26 @@ class _FakeStore extends HaqorLexiconStore {
     verses: const {},
   );
 
+  /// One of the [extraNames], also formed from the root of `changed`.
+  LexiconEntryDraft _extraName(int i) => LexiconEntryDraft(
+    id: 'name$i',
+    data: {
+      'id': 'name$i',
+      'name': 'שֵׁם',
+      'english': 'Name $i',
+      'root': 'דבר',
+      'entry': 'changed',
+      'people': <String>[],
+      'status': i.isEven ? 'reviewed' : 'draft',
+      if (i.isEven) 'reviewed': '2026-11-03',
+      'created': '2026-11-01',
+      'updated': '2026-11-02',
+      'gloss': 'a name',
+      'summary': 'A summary.',
+    },
+    verses: const {},
+  );
+
   @override
   Future<LexiconReview> load() async => LexiconReview(
     entries: [
@@ -110,9 +135,13 @@ class _FakeStore extends HaqorLexiconStore {
           verses: const {},
           uses: const {'amar': 5000, 'changed': 1000}[id] ?? 100,
           support: _support[id]!,
-          names: includeName && id == 'changed' ? [_shifrah()] : const [],
+          names: includeName && id == 'changed'
+              ? [_shifrah(), for (var i = 0; i < extraNames; i++) _extraName(i)]
+              : const [],
         ),
       if (includeName) _shifrah(),
+      if (includeName)
+        for (var i = 0; i < extraNames; i++) _extraName(i),
       if (includeSharedName)
         LexiconEntryDraft(
           id: 'amar',
@@ -734,5 +763,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Draft'), findsOneWidget);
     expect(find.text('To review 2'), findsOneWidget);
+  });
+
+  testWidgets('a root with many names sums up their marks in its row', (
+    tester,
+  ) async {
+    // Forty name marks overflowed the 280-wide list (בית has forty names).
+    await _pump(tester, _FakeStore(includeName: true, extraNames: 39));
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('lexicon-name-marks-changed')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('lexicon-name-mark-changed-shifrah')),
+      findsNothing,
+    );
+    // Shiphrah and the odd ones are drafts: 20 of the 40 signed off.
+    expect(find.text('20/40'), findsOneWidget);
+    expect(find.byTooltip('40 names: 20 signed off, 20 draft'), findsOneWidget);
   });
 }
