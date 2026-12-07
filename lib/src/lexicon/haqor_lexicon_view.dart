@@ -32,6 +32,18 @@ String _str(Map<String, dynamic> node, String key) {
   return value is String ? value : '';
 }
 
+/// A word's languages besides Hebrew, by their names: `lang` is one code,
+/// or a list where Biblical Aramaic and the Peshitta write the word alike.
+String _wordLanguage(Map<String, dynamic> word) {
+  final value = word['lang'];
+  final codes = value is String
+      ? [value]
+      : value is List
+      ? value.whereType<String>().toList()
+      : const <String>[];
+  return codes.map((c) => wordLanguages[c] ?? c).join(' and ');
+}
+
 List<Map<String, dynamic>> _list(Map<String, dynamic> node, String key) {
   final value = node[key];
   if (value is! List) return const [];
@@ -1219,7 +1231,7 @@ class _WordSummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final lemma = _str(word, 'lemma');
-    final lang = _str(word, 'lang');
+    final lang = _wordLanguage(word);
     return InkWell(
       borderRadius: BorderRadius.circular(4),
       onTap: onTap,
@@ -1245,10 +1257,7 @@ class _WordSummaryRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                [
-                  _str(word, 'gloss'),
-                  if (lang.isNotEmpty) '(${wordLanguages[lang] ?? lang})',
-                ].join(' '),
+                [_str(word, 'gloss'), if (lang.isNotEmpty) '($lang)'].join(' '),
                 style: theme.textTheme.bodyLarge,
               ),
             ),
@@ -1288,7 +1297,7 @@ class _WordCard extends StatelessWidget {
     final usage = word['usage'] is Map<String, dynamic>
         ? word['usage'] as Map<String, dynamic>
         : const <String, dynamic>{};
-    final lang = _str(word, 'lang');
+    final lang = _wordLanguage(word);
     final ownRoot = _str(word, 'root');
     final outline = _wordOutline(word);
     return Card(
@@ -1341,8 +1350,7 @@ class _WordCard extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               [
-                                if (lang.isNotEmpty)
-                                  wordLanguages[lang] ?? lang,
+                                if (lang.isNotEmpty) lang,
                                 if (ownRoot.isNotEmpty) 'root $ownRoot',
                               ].join(' · '),
                               style: theme.textTheme.labelMedium?.copyWith(

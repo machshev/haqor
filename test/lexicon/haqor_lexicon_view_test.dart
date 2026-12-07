@@ -304,6 +304,43 @@ void main() {
     expect(find.text('ע = ġ'), findsOneWidget);
   });
 
+  testWidgets('names both languages of a word Daniel and the Peshitta share', (
+    tester,
+  ) async {
+    final data = jsonDecode(_entry) as Map<String, dynamic>;
+    (data['words'] as List).add({
+      'lemma': 'אֲמַר',
+      'lang': ['arc', 'syc'],
+      'root': 'אמר',
+      'pos': 'verb',
+      'gloss': 'say',
+      'stems': [
+        {
+          'stem': 'peal',
+          'gloss': 'say',
+          'senses': [
+            {'gloss': 'say', 'definition': 'Speak.', 'evidence': []},
+          ],
+        },
+      ],
+    });
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _host(
+        HaqorLexiconEntryView(
+          entry: LexiconEntryDraft(id: 'amar', data: data, verses: const {}),
+        ),
+      ),
+    );
+    await _openTab(tester, 'Words');
+    expect(
+      find.text('Biblical Aramaic and Peshitta Syriac · root אמר'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('marks a Greek loan', (tester) async {
     final data = jsonDecode(_entry) as Map<String, dynamic>;
     ((data['words'] as List).first as Map<String, dynamic>)['greek'] = [
