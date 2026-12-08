@@ -1680,6 +1680,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                         onOpen: () => HaqorLexiconNamePage.open(
                           context,
                           name: haqorName,
+                          rootBehind: entry.id,
                           onNavigateToPassage: widget.onNavigateToPassage,
                         ),
                       ),
@@ -1761,7 +1762,6 @@ class _WordInfoSheetState extends State<WordInfoSheet>
               context,
               name: haqorName,
               onNavigateToPassage: widget.onNavigateToPassage,
-              rootBehind: false,
             ),
           ),
           const SizedBox(height: 8),

@@ -341,7 +341,7 @@ void main() {
         verses: [verse],
         uses: 0,
         roots: [
-          HaqorLexiconNameRoot(root: "שלם", entryId: "shlm", gloss: "whole"),
+          HaqorLexiconNameRoot(root: "שלם", entryId: "shalam", gloss: "whole"),
           HaqorLexiconNameRoot(root: "בית", entryId: "byt", gloss: "house"),
         ],
       );

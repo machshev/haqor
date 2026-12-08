@@ -669,6 +669,56 @@ void main() {
     expect(find.textContaining('brother'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a compound name opened from its second root links its first to its own entry',
+    (tester) async {
+      // Ahiram opened from אחה's entry: only the אחה link goes back; the רומ
+      // link must open רומ, not return to אחה.
+      final name = LexiconEntryDraft(
+        id: '2ea7iyraam',
+        data: {
+          'id': '2ea7iyraam',
+          'name': 'אֲחִירָם',
+          'english': 'Ahiram',
+          'root': 'רומ',
+          'entry': 'rwm',
+          'additional_roots': ['אחה'],
+          'people': <String>[],
+          'status': 'draft',
+          'updated': '2026-12-01',
+          'gloss': 'my brother is exalted',
+          'summary': 'A son of Benjamin.',
+          'evidence': [
+            {'ref': 'Num.26.38', 'role': 'defining'},
+          ],
+        },
+        verses: const {},
+        nameRoots: const [
+          HaqorLexiconNameRoot(root: 'רומ', entryId: 'rwm', gloss: 'be high'),
+          HaqorLexiconNameRoot(root: 'אחה', entryId: '27h', gloss: 'brother'),
+        ],
+      );
+      var back = 0;
+      final opened = <String>[];
+      await tester.pumpWidget(
+        _host(
+          HaqorLexiconEntryView(
+            entry: name,
+            onOpenRoot: () => back++,
+            rootBehind: '27h',
+            onOpenRootEntry: opened.add,
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('haqor-name-root')));
+      expect(opened, ['rwm']);
+      expect(back, 0);
+      await tester.tap(find.byKey(const ValueKey('haqor-name-root-1')));
+      expect(opened, ['rwm']);
+      expect(back, 1);
+    },
+  );
 }
 
 /// Answers a listed name's detail fetch with its resolved roots.

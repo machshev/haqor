@@ -231,6 +231,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.onExtraTabChanged,
     this.initialWord,
     this.onOpenRoot,
+    this.rootBehind,
     this.onOpenRootEntry,
     this.onOpenName,
     this.currentName,
@@ -268,9 +269,14 @@ class HaqorLexiconEntryView extends StatefulWidget {
   /// Words tab: in the word sheet, the lexeme the review assigned the word.
   final int? initialWord;
 
-  /// For a name entry, open the entry of the root it is formed from; the root
-  /// is shown without a link when null.
+  /// For a name entry, return to the root entry [rootBehind] it was opened
+  /// from (pop the page, or reselect it in review). Only the name's root that
+  /// leads to that entry takes it: a compound name opened from its second
+  /// root's entry still links its first root to that root's own entry.
   final VoidCallback? onOpenRoot;
+
+  /// The id of the root entry [onOpenRoot] returns to.
+  final String? rootBehind;
 
   /// For a name entry, open the root entry (by id) one of its roots leads to:
   /// a compound name links each element's root. The review page selects
@@ -592,11 +598,15 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     );
   }
 
-  /// What tapping the name entry's root at [index] does: its own root goes
-  /// where [HaqorLexiconEntryView.onOpenRoot] says, and any root with an
-  /// entry opens that entry. Null for a root with no entry yet.
+  /// What tapping the name entry's root at [index] does: the root leading to
+  /// the entry behind the page goes where [HaqorLexiconEntryView.onOpenRoot]
+  /// says, and any other root with an entry opens that entry. Null for a root with no entry yet.
   VoidCallback? _rootLink(int index, HaqorLexiconNameRoot root) {
-    if (index == 0 && widget.onOpenRoot != null) return widget.onOpenRoot;
+    if (widget.onOpenRoot != null &&
+        root.entryId.isNotEmpty &&
+        root.entryId == widget.rootBehind) {
+      return widget.onOpenRoot;
+    }
     if (root.entryId.isEmpty) return null;
     final onOpenRootEntry = widget.onOpenRootEntry;
     if (onOpenRootEntry != null) return () => onOpenRootEntry(root.entryId);
@@ -617,6 +627,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
       HaqorLexiconNamePage.open(
         context,
         name: name,
+        rootBehind: widget.entry.id,
         onNavigateToPassage: widget.onNavigateToPassage,
       ),
     );
@@ -2795,6 +2806,7 @@ class HaqorLexiconNamePage extends StatefulWidget {
     required this.name,
     this.onNavigateToPassage,
     this.onOpenRoot,
+    this.rootBehind,
     this.store,
   });
 
@@ -2802,16 +2814,20 @@ class HaqorLexiconNamePage extends StatefulWidget {
   final LexiconNavigate? onNavigateToPassage;
   final VoidCallback? onOpenRoot;
 
+  /// The id of the root entry [onOpenRoot] returns to.
+  final String? rootBehind;
+
   /// Where a name only listed under a root fetches its verses and roots;
   /// the hub's by default.
   final HaqorLexiconStore? store;
 
-  /// Push the page for [name]. From a root's entry, the root link goes back.
+  /// Push the page for [name]. Opened from the root entry [rootBehind], the
+  /// name's root that leads to it goes back; its other roots open their own.
   static Future<void> open(
     BuildContext context, {
     required LexiconEntryDraft name,
     LexiconNavigate? onNavigateToPassage,
-    bool rootBehind = true,
+    String? rootBehind,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (context) => HaqorLexiconNamePage(
@@ -2822,7 +2838,10 @@ class HaqorLexiconNamePage extends StatefulWidget {
                 Navigator.of(context).pop();
                 onNavigateToPassage(book, chapter, verse);
               },
-        onOpenRoot: rootBehind ? () => Navigator.of(context).pop() : null,
+        onOpenRoot: rootBehind == null
+            ? null
+            : () => Navigator.of(context).pop(),
+        rootBehind: rootBehind,
       ),
     ),
   );
@@ -2862,6 +2881,7 @@ class _HaqorLexiconNamePageState extends State<HaqorLexiconNamePage> {
           entry: _name,
           onNavigateToPassage: widget.onNavigateToPassage,
           onOpenRoot: widget.onOpenRoot,
+          rootBehind: widget.rootBehind,
         ),
       ),
     ),

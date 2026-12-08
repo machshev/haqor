@@ -822,6 +822,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
         HaqorLexiconNamePage.open(
           context,
           name: name,
+          rootBehind: entries[_selected].id,
           onNavigateToPassage: navigate,
         ),
       );
@@ -992,6 +993,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       onOpenRoot: entry.isName && nameFrom != null
           ? () => unawaited(_select(nameFrom))
           : null,
+      rootBehind: nameFrom == null ? null : review.entries[nameFrom].id,
       // A compound name's every root selects its entry, to review it.
       onOpenRootEntry: (id) {
         final index = review.entries.indexWhere((e) => !e.isName && e.id == id);

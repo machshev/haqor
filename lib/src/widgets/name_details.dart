@@ -818,7 +818,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
                 context,
                 name: draft,
                 onNavigateToPassage: _navigate,
-                rootBehind: false,
               ),
             );
           },
