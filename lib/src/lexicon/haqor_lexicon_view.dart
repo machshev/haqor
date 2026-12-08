@@ -32,8 +32,8 @@ String _str(Map<String, dynamic> node, String key) {
   return value is String ? value : '';
 }
 
-/// A word's languages besides Hebrew, by their names: `lang` is one code,
-/// or a list where Biblical Aramaic and the Peshitta write the word alike.
+/// A word's languages besides Hebrew alone, by their names: `lang` is one
+/// code, or a list where scripture's languages write the word alike.
 String _wordLanguage(Map<String, dynamic> word) {
   final value = word['lang'];
   final codes = value is String
@@ -188,8 +188,10 @@ const Map<String, String> _stemNames = {
   'ithpolel': 'Ithpolel',
 };
 
-/// The languages of scripture's words besides Hebrew, by the schema's codes.
+/// The languages of scripture's words, by the schema's codes: Hebrew's `he`
+/// appears only in a list beside an Aramaic, for a word both write alike.
 const Map<String, String> wordLanguages = {
+  'he': 'Hebrew',
   'arc': 'Biblical Aramaic',
   'syc': 'Peshitta Syriac',
 };
