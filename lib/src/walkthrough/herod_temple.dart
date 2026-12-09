@@ -2571,15 +2571,18 @@ class _Passage {
       }
     });
 
-    // The roof over the steps, to the stairwell.
+    // The roof over the steps, to the stairwell: rising with them, its
+    // underside faces down and back down the passage, as is seen from
+    // below it farther down.
     for (var s = flat; s < open - 1e-6; s += 4) {
       final s1 = math.min(s + 4, open);
+      final r0 = _roof(s), r1 = _roof(s1);
       b.quad(
-        V3(-half, _roof(s), -s),
-        V3(half, _roof(s), -s),
-        V3(half, _roof(s1), -s1),
-        V3(-half, _roof(s1), -s1),
-        normal: const V3(0, -1, 0),
+        V3(-half, r0, -s),
+        V3(half, r0, -s),
+        V3(half, r1, -s1),
+        V3(-half, r1, -s1),
+        normal: V3(0, -(s1 - s), -(r1 - r0)).unit,
       );
     }
     // Rows of piers between the aisles, under the roof.

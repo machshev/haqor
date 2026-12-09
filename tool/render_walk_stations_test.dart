@@ -5,6 +5,8 @@
 //
 // WALK_STATIONS (optional) is a comma-separated list of station titles;
 // WALK_EYE and WALK_TARGET ("x,y,z") render one view of their own.
+// WALK_NO_LAND and WALK_NO_GROUND (set to anything) turn off the land's and
+// the ground's hiding, to see which hides what.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -51,9 +53,11 @@ void main() {
           ui.Canvas(rec),
           const ui.Size(width + 0.0, height + 0.0),
           s.camera,
-          options: m
-              .view(s.eye, m.hiddenMask(s), night: s.night ?? m.night)
-              .withHiddenParts(m.hiddenPartsMask(s)),
+          options: _debug(
+            m
+                .view(s.eye, m.hiddenMask(s), night: s.night ?? m.night)
+                .withHiddenParts(m.hiddenPartsMask(s)),
+          ),
           atlas: atlas,
         );
         final image = await rec.endRecording().toImage(width, height);
@@ -65,4 +69,27 @@ void main() {
       }
     });
   });
+}
+
+RenderOptions _debug(RenderOptions o) {
+  final env = Platform.environment;
+  final noLand = env.containsKey('WALK_NO_LAND');
+  final noGround = env.containsKey('WALK_NO_GROUND');
+  if (!noLand && !noGround) return o;
+  return RenderOptions(
+    hiddenLayers: o.hiddenLayers,
+    highlightPart: o.highlightPart,
+    lamp: o.lamp,
+    dark: o.dark,
+    hideIndoor: o.hideIndoor,
+    backdropLayers: o.backdropLayers,
+    glow: o.glow,
+    biasLayers: o.biasLayers,
+    fogStart: o.fogStart,
+    fogRange: o.fogRange,
+    fogMost: o.fogMost,
+    landHides: o.landHides && !noLand,
+    groundHides: o.groundHides && !noGround,
+    hiddenParts: o.hiddenParts,
+  );
 }

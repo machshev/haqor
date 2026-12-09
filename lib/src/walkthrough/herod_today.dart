@@ -1557,29 +1557,61 @@ void _aqsa(MeshBuilder b) {
     }
   }
 
-  // The porch of seven arches on the north.
+  // The porch of seven arches on the north: its walls two thick, the
+  // arches open through them, its inner faces and its ceiling.
   b
     ..tex = Tex.ashlar
     ..color = 0xFFE9E1D1;
+  const px0 = x0 + 10, px1 = x1 - 10, pz = z0 - 12, pt = 2.0;
+  final arches = [
+    for (final (d0, d1) in doorways) (V3(d0, 0, pz), V3(d1, 10, pz)),
+  ];
   block(
     b,
-    const V3(x0 + 10, 0, z0 - 12),
-    const V3(x1 - 10, 15, z0),
-    open: {'+z'},
-    holes: {
-      '-z': [
-        for (final (d0, d1) in doorways)
-          (V3(d0, 0, z0 - 12), V3(d1, 10, z0 - 12)),
-      ],
-    },
-    back: (a, du, dv) => b.scoped(() {
-      b
-        ..tex = Tex.solid
-        ..color = 0xFF5D5446;
-      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, -1));
-    }),
+    const V3(px0, 0, pz),
+    const V3(px1, 15, z0),
+    open: {'+z', '-z'},
     cell: 6,
   );
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(px0, 0, pz),
+    const V3(px1, 15, pz),
+    cell: 6,
+    holes: arches,
+    depth: pt,
+    through: true,
+  );
+  b
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(px0 + pt, 0, pz + pt),
+      const V3(px1 - pt, 13, pz + pt),
+      cell: 6,
+      holes: [
+        for (final (a, c) in arches)
+          (V3(a.x, 0, pz + pt), V3(c.x, c.y, pz + pt)),
+      ],
+      depth: 0,
+    )
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(px0 + pt, 0, pz + pt),
+      const V3(px0 + pt, 13, z0),
+      cell: 6,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(px1 - pt, 0, pz + pt),
+      const V3(px1 - pt, 13, z0),
+      cell: 6,
+    )
+    ..rect(
+      const V3(0, -1, 0),
+      const V3(px0 + pt, 13, pz + pt),
+      const V3(px1 - pt, 13, z0),
+      cell: 6,
+    );
 
   // Within: the walls' inner faces, whitewashed, their windows and the
   // mihrab set in openings left in them.
