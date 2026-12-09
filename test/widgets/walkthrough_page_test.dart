@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/walkthrough/herod_temple.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/tabernacle_model.dart';
@@ -102,6 +103,45 @@ void main() {
       'The raising',
     );
     expect(find.textContaining('1/9 Raising:'), findsOneWidget);
+  });
+
+  testWidgets('moving from Herod’s temple to the mount today keeps the eye '
+      'where it is', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final steps = herodModel.stationIndex('The south gates');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => WalkthroughPage.open(
+                context,
+                herodModel,
+                initialStation: steps,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('walk-sites')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<WalkModel>, 'Today'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('The temple mount today'), findsWidgets);
+    // At the station nearest the eye: the same steps, as they are now.
+    expect(find.textContaining('The southern steps'), findsWidgets);
   });
 
   testWidgets('the ways menu lists every site’s ways, and one elsewhere '

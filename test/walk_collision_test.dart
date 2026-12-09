@@ -37,12 +37,32 @@ void main() {
   test('the walker climbs the steps of the inner court', () {
     // Herod's court of the women, west up the steps to the court of Israel.
     final h = _model('herod');
-    final end = _walk(Walker(h), const V3(151, 12.74, -94), [
-      const V3(10, 0, -94),
-    ]);
-    expect(end.x, lessThan(12));
+    final end = _walk(Walker(h), const V3(208, 12.74, 4), [const V3(67, 0, 4)]);
+    expect(end.x, lessThan(69));
     expect(_feet(end), closeTo(17, .05));
   });
+
+  test('the walker goes in at the double gate and up into the court', () {
+    // From the street before the gate, north up the passage's west aisle.
+    final h = _model('herod');
+    final end = _walk(Walker(h), const V3(-48, -34 + 3.24, 472), [
+      const V3(-48, 0, 300),
+    ]);
+    expect(end.z, lessThan(306));
+    expect(_feet(end), closeTo(0, .05));
+  });
+
+  test(
+    'the walker goes in at the Dome of the Rock’s south door to the rock',
+    () {
+      final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+      final end = _walk(Walker(m), const V3(-78, 7.6 + 3.24, 62), [
+        const V3(-78, 0, 18),
+      ]);
+      expect(end.z, lessThan(20));
+      expect(_feet(end), closeTo(7.6, .05));
+    },
+  );
 
   test('the walker goes in at the door and through the veil', () {
     final m = _model('tabernacle');

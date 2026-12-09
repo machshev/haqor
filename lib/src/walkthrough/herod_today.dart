@@ -1,0 +1,1483 @@
+// The temple mount as it is today, on the same ground and in the same
+// cubits as Herod's temple, so the reader can move between them and see
+// what was where: the walls Herod built, still standing; the Dome of the
+// Rock over the rock where the holy of holies stood; the al-Aqsa mosque
+// over the passage of the double gate; the golden gate walled up on the
+// east; the Western Wall's plaza; the excavations at the south-west corner
+// and the steps before the south gates; and the old city in Suleiman's
+// walls. Places are from OpenStreetMap's outline of the Haram, each set on
+// the drawn mount by its fraction along the walls (see doc/temples.md).
+
+import 'dart:math' as math;
+
+import 'herod_temple.dart';
+import 'jerusalem.dart';
+import 'scene.dart';
+import 'temple_common.dart';
+import 'walk_model.dart';
+
+const _top = 0.0, _foot = mountFoot;
+const _px = mountX, _pzN = mountNorth, _pzS = mountSouth, _pw = mountWall;
+
+/// The middle of the Dome of the Rock, over the rock, and the top of the
+/// raised platform it stands on, four metres up.
+const rockAt = V3(-78, 0, -2);
+const _platform = 7.6;
+
+/// The raised platform: x −188…88, z −192…120.
+const _upperW = -188.0, _upperE = 88.0, _upperN = -192.0, _upperS = 120.0;
+
+/// The al-Aqsa mosque: its hall from the north front to the south wall.
+const _aqsaW = -134.7, _aqsaE = -25.1, _aqsaN = 309.0;
+
+/// The golden gate's hall, against the east wall.
+const _goldenX0 = 239.0, _goldenZ0 = -174.4, _goldenZ1 = -142.0;
+
+/// The prayer plaza before the Western Wall, eight metres over the street
+/// of Herod's day, and the plaza's south end.
+const _plazaY = -30.0, _plazaW = -451.0, _plazaN = 196.0, _plazaS = 325.0;
+
+const _mt = ScripturePassage.matthew;
+
+const herodTodayParts = <WalkPart>[
+  WalkPart(
+    id: 'haram',
+    name: 'The mount today',
+    hebrew: 'הַר הַבַּיִת',
+    transliteration: 'har habbayit',
+    text:
+        'The walls round the mount are Herod’s, standing on the rock: their '
+        'great drafted stones still show at the foot, with later building '
+        'on top. Within, the platform he built is open, paved and planted, '
+        'the Haram al-Sharif. "There shall not be left here one stone upon '
+        'another" was said of the buildings of the temple (Matthew 24:1–2); '
+        'the walls of the court round it stand.',
+    passages: [ScripturePassage(_mt, 24, 1, 2)],
+    sources: ['OpenStreetMap'],
+    notStated:
+        'The mount is drawn square-cornered, as in Herod’s day; its walls '
+        'are not quite. What stands within is set at its fraction along '
+        'them.',
+  ),
+  WalkPart(
+    id: 'domeOfTheRock',
+    name: 'The Dome of the Rock',
+    hebrew: 'قبة الصخرة',
+    transliteration: 'qubbat aṣ-ṣakhrah',
+    text:
+        'An eight-sided shrine built over the rock by the caliph Abd '
+        'al-Malik, finished in AD 691, its dome about twenty metres across, '
+        'gilded. Within, two rings of piers and columns go round the rock, '
+        'the top of the hill. Haqor’s model of Herod’s temple stands its '
+        'holy of holies on the rock’s western part.',
+    passages: [ScripturePassage(ScripturePassage.chronicles2, 3, 1)],
+    sources: ['OpenStreetMap', 'Ritmeyer, The Quest (2006)'],
+    notStated:
+        'Whether the holy of holies stood on the rock: others put the '
+        'altar on it, or the temple north or south of it. Its tiles and '
+        'windows are drawn plainly.',
+  ),
+  WalkPart(
+    id: 'rock',
+    name: 'The rock',
+    hebrew: 'אֶבֶן הַשְּׁתִיָּה',
+    transliteration: 'ʾeven hashshetiyyah',
+    text:
+        'The top of mount Moriah, bare rock, with a cave beneath it. '
+        'Solomon built "in mount Moriah, where Yahweh appeared unto David '
+        'his father, in the place that David had prepared in the '
+        'threshingfloor of Ornan" (2 Chronicles 3:1). The Mishnah names a '
+        'stone in the holy of holies, three fingers high, the foundation '
+        'stone (Yoma 5:2).',
+    passages: [
+      ScripturePassage(ScripturePassage.chronicles2, 3, 1),
+      ScripturePassage(ScripturePassage.samuel2, 24, 18, 25),
+    ],
+    sources: ['Mishnah, Yoma 5:2'],
+    notStated: 'Its shape: drawn as a low mound; the cave is not drawn.',
+  ),
+  WalkPart(
+    id: 'domeOfTheChain',
+    name: 'The Dome of the Chain',
+    hebrew: 'قبة السلسلة',
+    transliteration: 'qubbat as-silsilah',
+    text:
+        'A small open dome on columns, east of the Dome of the Rock, of the '
+        'same age.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+  ),
+  WalkPart(
+    id: 'upperPlatform',
+    name: 'The raised platform',
+    hebrew: 'صحن الصخرة',
+    transliteration: 'ṣaḥn aṣ-ṣakhrah',
+    text:
+        'The Dome of the Rock stands on a platform about four metres above '
+        'the rest of the mount, gone up to by stairs with arcades at their '
+        'heads.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated:
+        'Its stairs and arcades: drawn two on the south, west and north and '
+        'one on the east.',
+  ),
+  WalkPart(
+    id: 'aqsa',
+    name: 'The al-Aqsa mosque',
+    hebrew: 'المسجد الأقصى',
+    transliteration: 'al-masjid al-aqṣā',
+    text:
+        'The mosque on the south of the mount, first built about AD 705 and '
+        'rebuilt after earthquakes, its present form mostly of 1035, with a '
+        'dome over its south end. It stands where the royal cloister stood; '
+        'under it, the double gate’s hall with its four domes and the '
+        'passage up from it remain.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated: 'Its aisles and roofs: drawn plainly.',
+  ),
+  WalkPart(
+    id: 'goldenGate',
+    name: 'The golden gate',
+    hebrew: 'باب الرحمة',
+    transliteration: 'bab ar-raḥmah',
+    text:
+        'The one gate in the east wall: a hall of two bays with a dome over '
+        'each, built after the temple fell, its two doorways walled up '
+        'outside, as they have been since about 1541. Within the mount it '
+        'is seen whole. In 1969 an older arched gate was seen beneath it, '
+        'thought to be the east gate the Mishnah names (Middot 1:3).',
+    passages: [ScripturePassage(ScripturePassage.ezekiel, 44, 1, 2)],
+    sources: ['OpenStreetMap', 'Mishnah, Middot 1:3'],
+    notStated: 'When it was built: in the sixth or seventh century.',
+  ),
+  WalkPart(
+    id: 'westernWall',
+    name: 'The Western Wall',
+    hebrew: 'הַכֹּתֶל הַמַּעֲרָבִי',
+    transliteration: 'hakkotel hammaʿaravi',
+    text:
+        'The open stretch of the mount’s west wall, about sixty metres, and '
+        'the plaza before it, cleared in 1967. Seven courses of Herod’s '
+        'stones show above the plaza, seventeen more below it, down to the '
+        'street of his day.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated: 'The plaza is drawn level.',
+  ),
+  WalkPart(
+    id: 'wilsonsArchToday',
+    name: 'Wilson’s arch',
+    hebrew: 'קֶשֶׁת וִילְסוֹן',
+    transliteration: 'qeshet vilson',
+    text:
+        'The first arch of the bridge on the west, whole, at the north end '
+        'of the plaza, under the street of the chain; within it a hall of '
+        'prayer.',
+    passages: [],
+    sources: ['OpenStreetMap', 'Wilson 1864'],
+  ),
+  WalkPart(
+    id: 'mughrabiBridge',
+    name: 'The Mughrabi bridge',
+    hebrew: 'גֶּשֶׁר הַמּוּגְרַבִּים',
+    transliteration: 'gesher hammugrabim',
+    text:
+        'A wooden way up from the plaza to the Mughrabi gate, the gate into '
+        'the mount for those who are not Muslims; below it, Barclay’s gate.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+  ),
+  WalkPart(
+    id: 'archaeologicalPark',
+    name: 'The excavations at the south-west corner',
+    hebrew: 'הַגַּן הָאַרְכֵאוֹלוֹגִי',
+    transliteration: 'haggan haʾarkheʾologi',
+    text:
+        'Dug down to the street of Herod’s day since 1968, by the Davidson '
+        'centre: the springing of Robinson’s arch on the wall, the foot of '
+        'its pier, and on the street the great stones thrown down from the '
+        'walls when the city fell in AD 70, where they landed (Matthew '
+        '24:2). One of them, from the corner above, is cut "to the place of '
+        'trumpeting".',
+    passages: [ScripturePassage(_mt, 24, 1, 2)],
+    sources: ['OpenStreetMap', 'The excavations (Mazar; Reich and Shukron)'],
+    notStated: 'The fallen stones are drawn as a heap; their number is not.',
+  ),
+  WalkPart(
+    id: 'southernSteps',
+    name: 'The southern steps',
+    hebrew: 'מַעֲלוֹת הַחֻלְדָּה',
+    transliteration: 'maʿalot hachuldah',
+    text:
+        'The broad steps up to the double gate, part found and part '
+        'restored, and the double and triple gates walled up in the south '
+        'wall, the double gate half hidden by a tower built against it. '
+        'Under al-Aqsa the double gate’s hall and passage remain.',
+    passages: [],
+    sources: ['The south wall and the steps (Mazar’s excavations)'],
+  ),
+  WalkPart(
+    id: 'minarets',
+    name: 'The minarets',
+    hebrew: 'مآذن',
+    transliteration: 'maʾādhin',
+    text:
+        'Four towers on the mount’s west and north sides, of the thirteenth '
+        'and fourteenth centuries.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated: 'Their heights and shapes: drawn alike.',
+  ),
+  WalkPart(
+    id: 'arcades',
+    name: 'The arcades',
+    hebrew: 'أروقة',
+    transliteration: 'arwiqah',
+    text:
+        'Arcades along the mount’s west and north walls, where Herod’s '
+        'cloisters stood.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated: 'Drawn as one plain run along each wall.',
+  ),
+  WalkPart(
+    id: 'oldCity',
+    name: 'The old city',
+    hebrew: 'הָעִיר הָעַתִּיקָה',
+    transliteration: 'haʿir haʿattiqah',
+    text:
+        'The old city in the walls Suleiman built in 1537–41, which meet the '
+        'mount at its south and north-east, with its houses; on the hill '
+        'of the city of David to the south, Silwan.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+    notStated: 'The houses are a scatter, not a plan.',
+  ),
+  WalkPart(
+    id: 'cemetery',
+    name: 'The graves before the east wall',
+    hebrew: 'مقبرة باب الرحمة',
+    transliteration: 'maqbarat bab ar-raḥmah',
+    text: 'Graves along the outside of the east wall, before the golden gate.',
+    passages: [],
+    sources: ['OpenStreetMap'],
+  ),
+  WalkPart(
+    id: 'olives',
+    name: 'The mount of Olives',
+    hebrew: 'הַר הַזֵּיתִים',
+    transliteration: 'har hazzeitim',
+    text:
+        'East of the mount across the Kidron, its slope toward the city '
+        'covered with graves.',
+    passages: [ScripturePassage(ScripturePassage.zechariah, 14, 4)],
+  ),
+  WalkPart(
+    id: 'kidron',
+    name: 'The Kidron',
+    hebrew: 'נַחַל קִדְרוֹן',
+    transliteration: 'nachal qidron',
+    text: 'The valley between the mount and the mount of Olives.',
+    passages: [ScripturePassage(_jn, 18, 1)],
+  ),
+  WalkPart(
+    id: 'hinnom',
+    name: 'The valley of the son of Hinnom',
+    hebrew: 'גֵּי בֶן־הִנֹּם',
+    transliteration: 'gei ven-hinnom',
+    text: 'The valley west and south of the old city.',
+    passages: [ScripturePassage(ScripturePassage.joshua, 15, 8)],
+  ),
+  WalkPart(
+    id: 'cityGround',
+    name: 'The ground of the city',
+    hebrew: 'הָעִיר',
+    transliteration: 'haʿir',
+    text: 'The hills the old city stands on.',
+    passages: [],
+    sources: ['The ground as it is today'],
+  ),
+];
+
+const _jn = ScripturePassage.john;
+
+const herodTodayStations = <WalkStation>[
+  WalkStation(
+    title: 'The temple mount today',
+    parts: ['haram', 'domeOfTheRock'],
+    eye: V3(430, 330, 640),
+    target: V3(-40, 0, -40),
+    intro:
+        'The same walls, the same place: move to "In the days of Christ" to '
+        'see what stood here, from where you stand.',
+  ),
+  WalkStation(
+    title: 'The southern steps',
+    parts: ['southernSteps', 'aqsa'],
+    eye: V3(-10, mountFoot + 14, 600),
+    target: V3(-10, -26, 465),
+  ),
+  WalkStation(
+    title: 'The excavations at the corner',
+    parts: ['archaeologicalPark'],
+    eye: V3(-296, mountFoot + 6, 345),
+    target: V3(-300, -22, 440),
+  ),
+  WalkStation(
+    title: 'The Western Wall',
+    parts: ['westernWall', 'wilsonsArchToday', 'mughrabiBridge'],
+    eye: V3(-400, _plazaY + 20, 290),
+    target: V3(-285, -18, 230),
+  ),
+  WalkStation(
+    title: 'The al-Aqsa mosque',
+    parts: ['aqsa'],
+    eye: V3(-80, 26, 200),
+    target: V3(-80, 12, 330),
+  ),
+  WalkStation(
+    title: 'The Dome of the Rock',
+    parts: ['domeOfTheRock', 'upperPlatform', 'domeOfTheChain'],
+    eye: V3(110, 40, 150),
+    target: V3(-70, 30, -2),
+  ),
+  WalkStation(
+    title: 'The rock',
+    parts: ['rock'],
+    eye: V3(-78, _platform + eyeHeight, 30),
+    target: V3(-78, _platform + 2, -2),
+    intro:
+        'Here, in Herod’s day, the holy of holies: "Nothing at all was in '
+        'it" (Josephus, War 5.5.5).',
+  ),
+  WalkStation(
+    title: 'The golden gate',
+    parts: ['goldenGate', 'arcades'],
+    eye: V3(180, eyeHeight + 2, -120),
+    target: V3(262, 8, -158),
+    intro: 'Walled up, but seen whole from within the mount.',
+  ),
+  WalkStation(
+    title: 'The golden gate from without',
+    parts: ['goldenGate', 'cemetery'],
+    eye: V3(380, 10, -110),
+    target: V3(285, 0, -158),
+  ),
+  WalkStation(
+    title: 'The minarets and the arcades',
+    parts: ['minarets', 'arcades'],
+    eye: V3(-150, 30, -300),
+    target: V3(-280, 30, -440),
+  ),
+  WalkStation(
+    title: 'The old city',
+    parts: ['oldCity', 'cityGround', 'hinnom'],
+    eye: V3(-1714, 200, 2095),
+    target: V3(-250, -40, 300),
+  ),
+  WalkStation(
+    title: 'From the mount of Olives',
+    parts: ['olives', 'kidron'],
+    eye: V3(1238, 62, -343),
+    target: V3(-75, 10, -100),
+  ),
+];
+
+final herodTodayModel = HerodTodayModel._();
+
+class HerodTodayModel extends WalkModel {
+  HerodTodayModel._();
+
+  @override
+  String get id => 'herodToday';
+  @override
+  String get title => 'The temple mount today';
+  @override
+  String get indexTitle => 'The temple mount today';
+  @override
+  String get siteName => 'Today';
+  @override
+  String? get frame => 'herodMount';
+  @override
+  List<WalkModel> get sites => [herodModel, this];
+  @override
+  String get summary =>
+      'The mount as it stands: Herod’s walls, the Dome of the Rock over '
+      'the rock, al-Aqsa, the golden gate, the Western Wall, the '
+      'excavations and the steps.';
+  @override
+  List<WalkPart> get parts => herodTodayParts;
+  @override
+  List<WalkStation> get stations => herodTodayStations;
+  @override
+  List<WalkLayer> get layers => HerodLayer.values;
+  @override
+  double get extent => 2800;
+  @override
+  double get ceiling => 900;
+  @override
+  double floorAt(double x, double z) {
+    if (x.abs() <= _px && z >= _pzN && z <= _pzS) {
+      if (x >= _upperW && x <= _upperE && z >= _upperN && z <= _upperS) {
+        return _platform;
+      }
+      return _top;
+    }
+    if (x >= _plazaW && x < -_px && z >= _plazaN && z <= _plazaS) {
+      return _plazaY;
+    }
+    return todaySite.surface(x, z);
+  }
+
+  @override
+  Mesh buildMesh() => _build(this);
+
+  @override
+  RenderOptions view(
+    V3 eye,
+    int hidden, {
+    int? highlightPart,
+    bool night = false,
+  }) {
+    var mask = hidden;
+    final onTop =
+        eye.y > -1 && eye.x.abs() < _px && eye.z > _pzN && eye.z < _pzS;
+    if (onTop) mask |= HerodLayer.below.bit;
+    return RenderOptions(
+      hiddenLayers: mask,
+      highlightPart: highlightPart,
+      dark: night,
+      groundHides: (onTop || eye.y > 0) && mask & HerodLayer.ground.bit == 0,
+      landHides: mask & HerodLayer.ground.bit == 0,
+    );
+  }
+
+  @override
+  String get about =>
+      'The temple mount as it is today, drawn on the same ground and in '
+      'the same cubits as the temple of Herod: move between them with '
+      '"Where it stands", and the eye stays where it is.\n\n'
+      'What remains of Herod’s work is drawn where it is seen: the walls of '
+      'the mount, the steps and gates on the south, the arches and gates '
+      'on the west, the street at the south-west corner with the stones '
+      'thrown down in AD 70. The buildings on the mount are placed from '
+      'OpenStreetMap and drawn plainly.\n\n'
+      'Tap a part to see what it is.';
+}
+
+/// The ground about the mount today, as Herod's model has it.
+final todaySite = JerusalemSite(
+  dx: 0,
+  dz: 0,
+  level: 737,
+  flats: const [Flat(-_px, -545, _px, _pzS, y: _foot)],
+);
+
+// --- Building ---------------------------------------------------------------
+
+/// Suleiman's walls, in metres: from the mount's north-east corner round by
+/// the north, the west and the south to the mount's south wall.
+const _cityWalls = [
+  [
+    (150.0, -234.0),
+    (149.0, -281.0),
+    (148.0, -296.0),
+    (149.0, -357.0),
+    (156.0, -373.0),
+    (152.0, -393.0),
+    (155.0, -423.0),
+    (157.0, -456.0),
+    (154.0, -524.0),
+    (155.0, -559.0),
+    (152.0, -613.0),
+    (122.0, -613.0),
+    (88.0, -607.0),
+    (50.0, -599.0),
+    (24.0, -593.0),
+    (7.0, -588.0),
+    (-14.0, -576.0),
+    (-29.0, -571.0),
+    (-95.0, -558.0),
+    (-153.0, -544.0),
+    (-202.0, -534.0),
+    (-206.0, -518.0),
+    (-231.0, -515.0),
+    (-257.0, -519.0),
+    (-274.0, -526.0),
+    (-303.0, -521.0),
+    (-327.0, -503.0),
+    (-338.0, -490.0),
+    (-360.0, -470.0),
+    (-380.0, -451.0),
+    (-400.0, -440.0),
+    (-420.0, -432.0),
+    (-447.0, -404.0),
+    (-463.0, -404.0),
+    (-483.0, -395.0),
+    (-490.0, -379.0),
+    (-587.0, -310.0),
+    (-602.0, -304.0),
+    (-634.0, -280.0),
+    (-675.0, -253.0),
+    (-690.0, -286.0),
+    (-751.0, -255.0),
+    (-798.0, -239.0),
+    (-817.0, -232.0),
+    (-834.0, -225.0),
+    (-853.0, -225.0),
+    (-839.0, -192.0),
+    (-867.0, -169.0),
+    (-897.0, -147.0),
+    (-887.0, -135.0),
+    (-887.0, -118.0),
+    (-802.0, 32.0),
+    (-792.0, 47.0),
+  ],
+  [
+    (-782.0, 64.0),
+    (-794.0, 75.0),
+    (-783.0, 87.0),
+    (-805.0, 127.0),
+    (-827.0, 150.0),
+    (-812.0, 155.0),
+    (-817.0, 173.0),
+    (-835.0, 212.0),
+    (-844.0, 231.0),
+    (-856.0, 259.0),
+    (-871.0, 270.0),
+    (-886.0, 318.0),
+    (-893.0, 361.0),
+    (-906.0, 373.0),
+    (-912.0, 400.0),
+    (-925.0, 416.0),
+    (-837.0, 431.0),
+    (-748.0, 446.0),
+    (-727.0, 457.0),
+    (-629.0, 460.0),
+    (-623.0, 463.0),
+    (-589.0, 458.0),
+    (-534.0, 454.0),
+    (-444.0, 442.0),
+    (-418.0, 401.0),
+    (-401.0, 384.0),
+    (-321.0, 368.0),
+    (-277.0, 325.0),
+    (-262.0, 325.0),
+    (-219.0, 326.0),
+    (-68.0, 329.0),
+    (-47.0, 329.0),
+    (-47.0, 299.0),
+    (-47.0, 269.0),
+    (-28.0, 261.0),
+    (-30.0, 243.0),
+  ],
+];
+
+/// The old city's outline, for its houses: the walls, and the mount's south
+/// and east walls between their ends.
+final _cityOutline = [..._cityWalls[0], ..._cityWalls[1], (150.0, 244.0)];
+
+/// Silwan, on the ridge south of the mount and the Kidron's west slope, in
+/// metres.
+const _silwan = [
+  (-20.0, 330.0),
+  (120.0, 300.0),
+  (260.0, 520.0),
+  (240.0, 900.0),
+  (60.0, 1000.0),
+  (-60.0, 700.0),
+];
+
+Mesh _build(WalkModel model) {
+  final b = MeshBuilder();
+  void part(String id, HerodLayer layer, void Function() build) {
+    b.scoped(() {
+      b.part = model.partIndex(id);
+      b.layer = layer.index;
+      build();
+    });
+  }
+
+  b.scoped(() {
+    b.layer = HerodLayer.ground.index;
+    todaySite.land(
+      b,
+      (land) => switch (land) {
+        Land.olives => model.partIndex('olives'),
+        Land.kidron => model.partIndex('kidron'),
+        Land.hinnom => model.partIndex('hinnom'),
+        _ => model.partIndex('cityGround'),
+      },
+    );
+  });
+  part('olives', HerodLayer.ground, () {
+    todaySite.olives(
+      b,
+      const (500, -1500, 1150, 900),
+      spacing: 90,
+      keep: .3,
+      where: (l) => l == Land.olives,
+    );
+    _graves(
+      b,
+      const (330.0, -700.0, 720.0, 300.0),
+      seed: 3,
+      spacing: 14,
+      where: (l) => l == Land.olives,
+    );
+  });
+  part('cemetery', HerodLayer.ground, () {
+    _graves(b, const (155.0, -230.0, 175.0, 240.0), seed: 5, spacing: 8);
+  });
+  part('haram', HerodLayer.ground, () => _paving(b));
+  part('haram', HerodLayer.mount, () => _walls(b));
+  part('southernSteps', HerodLayer.below, () => _south(b));
+  part('archaeologicalPark', HerodLayer.below, () => _park(b));
+  part('westernWall', HerodLayer.excavations, () => _plaza(b));
+  part('wilsonsArchToday', HerodLayer.excavations, () => _wilson(b));
+  part('mughrabiBridge', HerodLayer.excavations, () => _bridge(b));
+  part('upperPlatform', HerodLayer.esplanade, () => _upper(b));
+  part('arcades', HerodLayer.esplanade, () => _arcades(b));
+  part('haram', HerodLayer.esplanade, () => _trees(b));
+  part('domeOfTheRock', HerodLayer.shrines, () => _domeOfTheRock(b));
+  part('rock', HerodLayer.shrines, () => _rock(b));
+  part('domeOfTheChain', HerodLayer.shrines, () => _domeOfTheChain(b));
+  part('aqsa', HerodLayer.shrines, () => _aqsa(b));
+  part('goldenGate', HerodLayer.mount, () => _goldenGate(b));
+  part('minarets', HerodLayer.shrines, () => _minarets(b));
+  part('oldCity', HerodLayer.oldCity, () => _city(b));
+  return b.build();
+}
+
+/// Graves, small white slabs, over [within] (metres X0, Z0, X1, Z1) about
+/// [spacing] metres apart, where [where] says.
+void _graves(
+  MeshBuilder b,
+  (double, double, double, double) within, {
+  required int seed,
+  double spacing = 10,
+  bool Function(Land)? where,
+}) {
+  final (x0, z0, x1, z1) = within;
+  final rnd = math.Random(seed);
+  b
+    ..tex = Tex.solid
+    ..color = 0xFFEDE9E0;
+  for (var mx = x0; mx < x1; mx += spacing) {
+    for (var mz = z0; mz < z1; mz += spacing) {
+      final jx = mx + rnd.nextDouble() * spacing * .6;
+      final jz = mz + rnd.nextDouble() * spacing * .6;
+      final (x, z) = todaySite.model(jx, jz);
+      if (where != null && !where(todaySite.landOf(x, z))) continue;
+      if (todaySite.held(x, z) && where != null) continue;
+      final y = todaySite.surface(x, z);
+      b.box(
+        V3(x - 1.8, y - .5, z - .9),
+        V3(x + 1.8, y + 1.2, z + .9),
+        open: {'bottom'},
+        cell: 6,
+      );
+    }
+  }
+}
+
+void _paving(MeshBuilder b) {
+  b
+    ..ground = true
+    ..tex = Tex.paving
+    ..color = 0xFFEDE6D6;
+  b.rect(
+    V3.up,
+    const V3(-_px + _pw, _top, _pzN + _pw),
+    const V3(_px - _pw, _top, _pzS - _pw),
+    cell: 22,
+  );
+}
+
+/// The walls of the mount: Herod's great stones to about the court's
+/// level, later building above, to a parapet six cubits over the platform.
+void _walls(MeshBuilder b) {
+  const top = 6.0, herodTop = -14.0;
+  void face(V3 n, V3 lo, V3 hi, {List<(V3, V3)> blocked = const []}) {
+    b.scoped(() {
+      b
+        ..tex = Tex.herodian
+        ..color = 0xFFE9E0CC;
+      b.rect(n, lo, V3(hi.x, herodTop, hi.z), cell: 10);
+      b
+        ..tex = Tex.ashlar
+        ..color = 0xFFDCD2BE;
+      b.rect(n, V3(lo.x, herodTop, lo.z), hi, cell: 6);
+      // Gates walled up: their stones a shade apart.
+      b
+        ..tex = Tex.ashlar
+        ..color = 0xFFCFC3AA;
+      for (final (a, c) in blocked) {
+        final o = n * .1;
+        b.rect(n, a + o, c + o, cell: 4);
+      }
+    });
+  }
+
+  face(
+    const V3(0, 0, 1),
+    const V3(-_px, _foot, _pzS),
+    const V3(_px, top, _pzS),
+    blocked: southDoorways,
+  );
+  face(
+    const V3(0, 0, -1),
+    const V3(-_px, _foot, _pzN),
+    const V3(_px, top, _pzN),
+  );
+  face(
+    const V3(-1, 0, 0),
+    const V3(-_px, _foot, _pzN),
+    const V3(-_px, top, _pzS),
+    blocked: [
+      // Barclay's gate, under the Mughrabi gate.
+      (const V3(-_px, -45, 294.6), const V3(-_px, -22.5, 305.3)),
+    ],
+  );
+  face(const V3(1, 0, 0), const V3(_px, _foot, _pzN), const V3(_px, top, _pzS));
+  // The parapet's inner faces and its top.
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFDCD2BE;
+  for (final (n, lo, hi) in const [
+    (V3(0, 0, -1), V3(-_px, 0, _pzS - _pw), V3(_px, top, _pzS - _pw)),
+    (V3(0, 0, 1), V3(-_px, 0, _pzN + _pw), V3(_px, top, _pzN + _pw)),
+    (V3(1, 0, 0), V3(-_px + _pw, 0, _pzN), V3(-_px + _pw, top, _pzS)),
+    (V3(-1, 0, 0), V3(_px - _pw, 0, _pzN), V3(_px - _pw, top, _pzS)),
+  ]) {
+    b.rect(n, lo, hi, cell: 6);
+  }
+  for (final (lo, hi) in const [
+    (V3(-_px, top, _pzS - _pw), V3(_px, top, _pzS)),
+    (V3(-_px, top, _pzN), V3(_px, top, _pzN + _pw)),
+    (V3(-_px, top, _pzN + _pw), V3(-_px + _pw, top, _pzS - _pw)),
+    (V3(_px - _pw, top, _pzN + _pw), V3(_px, top, _pzS - _pw)),
+  ]) {
+    b.rect(V3.up, lo, hi, cell: 10);
+  }
+}
+
+/// The steps before the south gates, and the tower built against the
+/// double gate's western half.
+void _south(MeshBuilder b) {
+  addSouthSteps(b);
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFD8CCB2;
+  block(
+    b,
+    const V3(-66, _foot, _pzS),
+    const V3(-41, 2, _pzS + 14),
+    open: {'-z'},
+    cell: 6,
+  );
+}
+
+/// The excavated corner: Herod's street at the foot of the walls, the
+/// springing of Robinson's arch and the foot of its pier, the stones thrown
+/// down in AD 70, and the Davidson centre.
+void _park(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFE3DAC6
+    ..ground = true;
+  const y = _foot + .05;
+  b.rect(V3.up, const V3(-305, y, 300), const V3(-_px, y, 525), cell: 6);
+  b.rect(V3.up, const V3(-305, y, 512), const V3(-60, y, 525), cell: 6);
+  b.ground = false;
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE9E0CC;
+  // The springing: three courses standing out from the wall.
+  block(
+    b,
+    const V3(-_px - 2.5, -27, robinsonZ0),
+    const V3(-_px, -20, robinsonZ1),
+    open: {'+x'},
+    cell: 6,
+  );
+  // The pier's foot.
+  block(
+    b,
+    const V3(-320.5, _foot, robinsonZ0),
+    const V3(-313.6, _foot + 5, robinsonZ1),
+    cell: 6,
+  );
+  // The fallen stones, in a heap along the street.
+  final rnd = math.Random(70);
+  for (var i = 0; i < 90; i++) {
+    final z = 360 + rnd.nextDouble() * 110;
+    final x = -_px - 2 - rnd.nextDouble() * 16 * rnd.nextDouble();
+    final l = 3 + rnd.nextDouble() * 6, h = 1.6 + rnd.nextDouble() * 1.4;
+    final w = 2 + rnd.nextDouble() * 2;
+    final yy = _foot + (rnd.nextDouble() < .3 ? h : 0);
+    b.scoped(() {
+      b.yaw = rnd.nextDouble() * math.pi;
+      b.origin = V3(x, yy, z);
+      b.box(V3(-l / 2, 0, -w / 2), V3(l / 2, h, w / 2), cell: 6);
+    });
+  }
+  // The Davidson centre.
+  b
+    ..tex = Tex.solid
+    ..color = 0xFFB9B4AA;
+  todaySite.groundedBox(
+    b,
+    const V3(-335, 0, 594),
+    const V3(38, 0, 0),
+    const V3(0, 0, 23),
+    _foot + 10,
+  );
+}
+
+/// The prayer plaza before the Western Wall.
+void _plaza(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFF1EBDD;
+  block(
+    b,
+    const V3(_plazaW, _foot, _plazaN),
+    const V3(-_px, _plazaY, _plazaS),
+    open: {'+x'},
+    cell: 8,
+  );
+  // The partition between the men's part and the women's.
+  b.color = 0xFFC9BFA8;
+  block(
+    b,
+    const V3(-312, _plazaY, 250),
+    const V3(-_px, _plazaY + 2.5, 251),
+    cell: 4,
+  );
+  // The part before the wall, set off by a low wall.
+  block(
+    b,
+    const V3(-313, _plazaY, _plazaN),
+    const V3(-312, _plazaY + 1.6, 292),
+    cell: 4,
+  );
+}
+
+/// Wilson's arch at the plaza's north end, under the street of the chain.
+void _wilson(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFDCD2BE;
+  const z0 = 144.0, z1 = _plazaN;
+  block(
+    b,
+    const V3(-460, _foot, z0),
+    const V3(-_px, 4, z1),
+    open: {'+x'},
+    holes: {
+      '+z': [(const V3(-310, _plazaY, z1), const V3(-_px - .5, -6, z1))],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF3A332A;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
+    }),
+    cell: 8,
+  );
+}
+
+/// The wooden way from the plaza's south end up to the Mughrabi gate.
+void _bridge(MeshBuilder b) {
+  const path = [
+    (-391.0, 425.0),
+    (-374.6, 329.3),
+    (-370.1, 313.0),
+    (-343.3, 298.5),
+    (-332.0, 293.4),
+    (-311.3, 292.8),
+    (-294.4, 292.2),
+    (-293.9, 312.7),
+    (-285.0, 313.5),
+  ];
+  var total = 0.0;
+  final lengths = <double>[0];
+  for (var i = 1; i < path.length; i++) {
+    final dx = path[i].$1 - path[i - 1].$1, dz = path[i].$2 - path[i - 1].$2;
+    total += math.sqrt(dx * dx + dz * dz);
+    lengths.add(total);
+  }
+  double yAt(double s) => -34 + 34 * s / total;
+  b
+    ..tex = Tex.wood
+    ..color = 0xFF8A6A4A
+    ..doubleSided = true;
+  for (var i = 1; i < path.length; i++) {
+    final a = V3(path[i - 1].$1, yAt(lengths[i - 1]), path[i - 1].$2);
+    final c = V3(path[i].$1, yAt(lengths[i]), path[i].$2);
+    final d = c - a;
+    final side = V3(-d.z, 0, d.x).unit * 3;
+    // The deck, the sides, and the roof.
+    b.quad(a - side, a + side, c + side, c - side, normal: V3.up);
+    for (final s in [-1.0, 1.0]) {
+      final o = side * s;
+      b.quad(
+        a + o,
+        c + o,
+        c + o + const V3(0, 6, 0),
+        a + o + const V3(0, 6, 0),
+        normal: o.unit,
+      );
+    }
+    b.quad(
+      a - side + const V3(0, 6.5, 0),
+      a + side + const V3(0, 6.5, 0),
+      c + side + const V3(0, 6.5, 0),
+      c - side + const V3(0, 6.5, 0),
+      normal: V3.up,
+    );
+    // Its posts.
+    final ground = a.z > _plazaN && a.z < _plazaS && a.x < -_px
+        ? _plazaY
+        : _foot;
+    for (final s in [-1.0, 1.0]) {
+      final p = a + side * s;
+      b.box(
+        V3(p.x - .4, ground, p.z - .4),
+        V3(p.x + .4, p.y, p.z + .4),
+        open: {'top', 'bottom'},
+        cell: 6,
+      );
+    }
+  }
+}
+
+/// The raised platform round the Dome of the Rock, its stairs, and the
+/// arcades at their heads.
+void _upper(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE4DCCB;
+  block(
+    b,
+    const V3(_upperW, 0, _upperN),
+    const V3(_upperE, _platform, _upperS),
+    open: {'top'},
+    cell: 8,
+  );
+  b
+    ..ground = true
+    ..tex = Tex.paving
+    ..color = 0xFFF3EEE2;
+  b.rect(
+    V3.up,
+    const V3(_upperW, _platform, _upperN),
+    const V3(_upperE, _platform, _upperS),
+    cell: 16,
+  );
+  b.ground = false;
+  final steps = (_platform / .5).round();
+  // (foot's middle, the way up, breadth)
+  const flights = [
+    (V3(-120, 0, _upperS + 15.2), V3(0, 0, -1), 24.0),
+    (V3(-30, 0, _upperS + 15.2), V3(0, 0, -1), 24.0),
+    (V3(_upperW - 15.2, 0, -100), V3(1, 0, 0), 20.0),
+    (V3(_upperW - 15.2, 0, 60), V3(1, 0, 0), 20.0),
+    (V3(-120, 0, _upperN - 15.2), V3(0, 0, 1), 20.0),
+    (V3(-10, 0, _upperN - 15.2), V3(0, 0, 1), 20.0),
+    (V3(_upperE + 15.2, 0, -60), V3(-1, 0, 0), 20.0),
+  ];
+  for (final (foot, dir, width) in flights) {
+    b
+      ..tex = Tex.ashlar
+      ..color = 0xFFE4DCCB;
+    stairs(b, foot, dir, width, steps, run: 15.2 / steps);
+    // The arcade at its head: four arches on slender piers.
+    final head = foot + dir * 15.2 + const V3(0, _platform, 0);
+    final across = dir.cross(V3.up).unit;
+    b.color = 0xFFF0EADC;
+    for (var i = 0; i <= 4; i++) {
+      final p = head + across * (-width / 2 + width * i / 4) + dir * 1;
+      b.cylinder(p, p + const V3(0, 9, 0), .55, segments: 8);
+    }
+    final a = head + across * (-width / 2) + dir * .4;
+    final c = head + across * (width / 2) + dir * 1.6;
+    b.box(
+      V3(math.min(a.x, c.x), _platform + 9, math.min(a.z, c.z)),
+      V3(math.max(a.x, c.x), _platform + 11.5, math.max(a.z, c.z)),
+      cell: 4,
+    );
+  }
+}
+
+/// The arcades along the west and north walls.
+void _arcades(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE0D7C4;
+  const depth = 10.0, height = 12.0;
+  // West, from the north wall to the Mughrabi gate.
+  for (var z = _pzN + _pw; z < 290; z += 8) {
+    final x = -_px + _pw + depth;
+    b.box(V3(x - 1.2, 0, z), V3(x, height - 2, z + 1.2), open: {'bottom'});
+  }
+  b.box(
+    const V3(-_px + _pw, height - 2, _pzN + _pw),
+    const V3(-_px + _pw + depth, height, 290),
+    cell: 8,
+  );
+  // North, the whole breadth.
+  for (var x = -_px + _pw + depth; x < _px - _pw; x += 8) {
+    final z = _pzN + _pw + depth;
+    b.box(V3(x, 0, z - 1.2), V3(x + 1.2, height - 2, z), open: {'bottom'});
+  }
+  b.box(
+    const V3(-_px + _pw, height - 2, _pzN + _pw),
+    const V3(_px - _pw, height, _pzN + _pw + depth),
+    cell: 8,
+  );
+}
+
+/// Trees over the open ground of the mount: olives and cypresses, most of
+/// them in the north and east.
+void _trees(MeshBuilder b) {
+  final rnd = math.Random(19);
+  b.scoped(() {
+    // [todaySite.olive] stands a tree on the ground at the walls' foot; it
+    // is raised to the platform.
+    b.origin = const V3(0, -_foot, 0);
+    for (var i = 0; i < 260; i++) {
+      final x = -250 + rnd.nextDouble() * 520;
+      final z = -420 + rnd.nextDouble() * 860;
+      final upper =
+          x > _upperW - 25 &&
+          x < _upperE + 25 &&
+          z > _upperN - 25 &&
+          z < _upperS + 25;
+      final aqsa = x > _aqsaW - 12 && x < _aqsaE + 12 && z > _aqsaN - 25;
+      final north = z < -250, east = x > 120;
+      if (upper || aqsa) continue;
+      if (!north && !east && rnd.nextDouble() < .75) continue;
+      todaySite.olive(b, x, z, size: 9 + rnd.nextDouble() * 5);
+    }
+  });
+}
+
+/// The Dome of the Rock: eight sides, two rings within about the rock, the
+/// drum and the gilded dome.
+void _domeOfTheRock(MeshBuilder b) => b.scoped(() {
+  b.origin = const V3(-78, _platform, -2);
+  const r = 51.3, wallTop = 21.0, drumR = 21.0, drumTop = 38.0;
+  final corners = [
+    for (var i = 0; i < 8; i++)
+      V3(
+        r * math.cos((i + .5) * math.pi / 4),
+        0,
+        r * math.sin((i + .5) * math.pi / 4),
+      ),
+  ];
+  // The outer walls: marble below, tiles above, a door in the middle of
+  // the four facing the quarters.
+  b.doubleSided = true;
+  for (var i = 0; i < 8; i++) {
+    final a = corners[i], c = corners[(i + 1) % 8];
+    final mid = (a + c) * .5;
+    final n = V3(mid.x, 0, mid.z).unit;
+    // The faces toward the quarters are the odd ones.
+    final door = i.isOdd;
+    // Below the windows, marble; the door's gap in it.
+    b
+      ..tex = Tex.marble
+      ..color = 0xFFEDEAE3;
+    final along = c - a;
+    final len = along.length;
+    final u = along * (1 / len);
+    void panel(double s0, double s1, double y0, double y1) {
+      final p = a + u * s0, q = a + u * s1;
+      b.quad(
+        p + V3(0, y0, 0),
+        q + V3(0, y0, 0),
+        q + V3(0, y1, 0),
+        p + V3(0, y1, 0),
+        normal: n,
+      );
+    }
+
+    if (door) {
+      panel(0, len / 2 - 4, 0, 10);
+      panel(len / 2 + 4, len, 0, 10);
+      panel(len / 2 - 4, len / 2 + 4, 8, 10);
+    } else {
+      panel(0, len, 0, 10);
+    }
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF2F64A8;
+    panel(0, len, 10, wallTop);
+    // Its windows.
+    b.color = 0xFF1B2F4E;
+    for (var k = 0; k < 5; k++) {
+      final s = len * (k + .5) / 5;
+      final p = a + u * (s - 1.4) + n * .1, q = a + u * (s + 1.4) + n * .1;
+      b.quad(
+        p + const V3(0, 13, 0),
+        q + const V3(0, 13, 0),
+        q + const V3(0, 18, 0),
+        p + const V3(0, 18, 0),
+        normal: n,
+      );
+    }
+    // The parapet.
+    b.color = 0xFF2F64A8;
+    panel(0, len, wallTop, wallTop + 1.5);
+    // The sloping roof to the drum.
+    b.color = 0xFF8C929B;
+    final da = V3(a.x, 0, a.z).unit * drumR, dc = V3(c.x, 0, c.z).unit * drumR;
+    b.quad(
+      a + const V3(0, wallTop, 0),
+      c + const V3(0, wallTop, 0),
+      dc + const V3(0, wallTop + 4, 0),
+      da + const V3(0, wallTop + 4, 0),
+      normal: (n + V3.up * 2).unit,
+    );
+  }
+  // The porches before the four doors.
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFEDEAE3;
+  for (var i = 1; i < 8; i += 2) {
+    final mid = (corners[i] + corners[(i + 1) % 8]) * .5;
+    final n = V3(mid.x, 0, mid.z).unit, s = n.cross(V3.up);
+    for (final k in [-1.0, 1.0]) {
+      final p = mid + n * 5 + s * (k * 5);
+      b.cylinder(p, p + const V3(0, 11, 0), .6, segments: 8);
+    }
+    final lo = mid + s * -6, hi = mid + n * 6 + s * 6;
+    b.box(
+      V3(math.min(lo.x, hi.x), 11, math.min(lo.z, hi.z)),
+      V3(math.max(lo.x, hi.x), 12.5, math.max(lo.z, hi.z)),
+      cell: 4,
+    );
+  }
+  // Within: the octagonal arcade and the round one about the rock.
+  b.color = 0xFFE6E0D4;
+  for (var i = 0; i < 24; i++) {
+    final t = (i + .5) * math.pi * 2 / 24;
+    final p = V3(math.cos(t), 0, math.sin(t)) * 35;
+    b.cylinder(p, p + const V3(0, 14, 0), .9, segments: 8);
+  }
+  for (var i = 0; i < 16; i++) {
+    final t = (i + .5) * math.pi * 2 / 16;
+    final p = V3(math.cos(t), 0, math.sin(t)) * drumR;
+    b.cylinder(
+      p,
+      p + const V3(0, wallTop + 4, 0),
+      i % 4 == 0 ? 2 : 1,
+      segments: 8,
+    );
+  }
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFE8E2D4;
+  b.annulus(const V3(0, .02, 0), drumR, r, segments: 8);
+  // The drum, its windows, and the dome.
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF2F64A8;
+  b.cylinder(
+    const V3(0, wallTop + 4, 0),
+    const V3(0, drumTop, 0),
+    drumR,
+    segments: 32,
+    caps: false,
+  );
+  b.color = 0xFF1B2F4E;
+  for (var k = 0; k < 16; k++) {
+    final t = (k + .5) * math.pi * 2 / 16;
+    final n = V3(math.cos(t), 0, math.sin(t));
+    final p = n * (drumR + .1), s = n.cross(V3.up) * 1.6;
+    b.quad(
+      p - s + const V3(0, 29, 0),
+      p + s + const V3(0, 29, 0),
+      p + s + const V3(0, 35, 0),
+      p - s + const V3(0, 35, 0),
+      normal: n,
+    );
+  }
+  b
+    ..tex = Tex.goldPlates
+    ..color = 0xFFF2C24A;
+  const rings = 10, segs = 32;
+  V3 dome(int i, int j) {
+    final phi = math.pi / 2 * j / rings;
+    final t = math.pi * 2 * i / segs;
+    // Pointed a little toward its top.
+    final rr = drumR * math.cos(phi) * (1 - .06 * math.sin(phi));
+    return V3(
+      rr * math.cos(t),
+      drumTop + drumR * 1.15 * math.sin(phi),
+      rr * math.sin(t),
+    );
+  }
+
+  for (var i = 0; i < segs; i++) {
+    for (var j = 0; j < rings; j++) {
+      final a = dome(i, j), c = dome(i + 1, j + 1);
+      final n = ((a + c) * .5 - const V3(0, drumTop, 0)).unit;
+      b.quad(a, dome(i + 1, j), c, dome(i, j + 1), normal: n);
+    }
+  }
+  b.cylinder(
+    V3(0, drumTop + drumR * 1.15, 0),
+    V3(0, drumTop + drumR * 1.15 + 5, 0),
+    .5,
+    segments: 6,
+  );
+});
+
+/// The rock within the dome, the hill's top.
+void _rock(MeshBuilder b) {
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFC8BCA4;
+  b.sphere(const V3(-78, _platform - 3, -2), 15, segments: 14, squash: .4);
+  // The rail round it.
+  b
+    ..tex = Tex.wood
+    ..color = 0xFF6B4E32;
+  for (var i = 0; i < 24; i++) {
+    final t0 = i * math.pi * 2 / 24, t1 = (i + 1) * math.pi * 2 / 24;
+    final a = V3(-78 + 17 * math.cos(t0), _platform, -2 + 17 * math.sin(t0));
+    final c = V3(-78 + 17 * math.cos(t1), _platform, -2 + 17 * math.sin(t1));
+    b.scoped(() {
+      b.doubleSided = true;
+      b.quad(a, c, c + const V3(0, 1.4, 0), a + const V3(0, 1.4, 0));
+    });
+  }
+}
+
+/// The Dome of the Chain: an open dome on columns, east of the Dome of the
+/// Rock.
+void _domeOfTheChain(MeshBuilder b) => b.scoped(() {
+  b.origin = const V3(2.6, _platform, -4.3);
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFECE7DC;
+  for (var i = 0; i < 11; i++) {
+    final t = i * math.pi * 2 / 11;
+    final p = V3(math.cos(t), 0, math.sin(t)) * 12;
+    b.cylinder(p, p + const V3(0, 9, 0), .55, segments: 8);
+  }
+  for (var i = 0; i < 6; i++) {
+    final t = i * math.pi * 2 / 6;
+    final p = V3(math.cos(t), 0, math.sin(t)) * 5;
+    b.cylinder(p, p + const V3(0, 11, 0), .55, segments: 8);
+  }
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF8C929B
+    ..doubleSided = true;
+  b.annulus(const V3(0, 9.5, 0), 0, 13, segments: 11);
+  b.cylinder(
+    const V3(0, 9.5, 0),
+    const V3(0, 13, 0),
+    6,
+    segments: 6,
+    caps: false,
+  );
+  b.sphere(const V3(0, 13, 0), 6, segments: 12, squash: 1);
+});
+
+/// The al-Aqsa mosque: a hall of aisles to the south wall, its nave higher,
+/// a porch on the north and a dome over the south end.
+void _aqsa(MeshBuilder b) {
+  const x0 = _aqsaW, x1 = _aqsaE, z0 = _aqsaN, z1 = _pzS - _pw;
+  const mid = (x0 + x1) / 2;
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE3DACA;
+  block(b, const V3(x0, 0, z0), const V3(x1, 20, z1), from: {'+z': 6}, cell: 8);
+  // The nave, higher, with its gable.
+  block(
+    b,
+    const V3(mid - 11, 20, z0),
+    const V3(mid + 11, 30, z1),
+    open: {'top'},
+    cell: 8,
+  );
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF8C929B;
+  for (final s in [-1.0, 1.0]) {
+    b.quad(
+      V3(mid + s * 11, 30, z0),
+      V3(mid + s * 11, 30, z1),
+      V3(mid, 36, z1),
+      V3(mid, 36, z0),
+      normal: V3(s * 6, 11, 0).unit,
+    );
+  }
+  b.tri(
+    V3(mid - 11, 30, z0),
+    V3(mid + 11, 30, z0),
+    V3(mid, 36, z0),
+    normal: const V3(0, 0, -1),
+  );
+  b.tri(
+    V3(mid + 11, 30, z1),
+    V3(mid - 11, 30, z1),
+    V3(mid, 36, z1),
+    normal: const V3(0, 0, 1),
+  );
+  // The porch of seven arches on the north.
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE9E1D1;
+  block(
+    b,
+    const V3(x0 + 10, 0, z0 - 12),
+    const V3(x1 - 10, 15, z0),
+    open: {'+z'},
+    holes: {
+      '-z': [
+        for (var i = 0; i < 7; i++)
+          (
+            V3(x0 + 13 + i * 12.8, 0, z0 - 12),
+            V3(x0 + 20 + i * 12.8, 10, z0 - 12),
+          ),
+      ],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF5D5446;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, -1));
+    }),
+    cell: 6,
+  );
+  // The dome over the south end, on a drum.
+  const dz = 430.0;
+  b
+    ..tex = Tex.solid
+    ..color = 0xFFDAD2C2;
+  b.cylinder(
+    const V3(mid, 30, dz),
+    const V3(mid, 38, dz),
+    11,
+    segments: 24,
+    caps: false,
+  );
+  b.color = 0xFF9CA3AD;
+  b.sphere(const V3(mid, 38, dz), 11, segments: 20, squash: .9);
+}
+
+/// The golden gate's hall against the east wall, its two domes, and its
+/// walled-up doorways on the wall's outer face.
+void _goldenGate(MeshBuilder b) {
+  const x1 = _px - _pw, mz = (_goldenZ0 + _goldenZ1) / 2;
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE0D6C2;
+  block(
+    b,
+    const V3(_goldenX0, 0, _goldenZ0),
+    const V3(x1, 14, _goldenZ1),
+    open: {'+x'},
+    cell: 6,
+  );
+  // Its west front, two doorways walled.
+  b.color = 0xFFCFC3AA;
+  for (final z in [mz - 8, mz + 8]) {
+    b.quad(
+      V3(_goldenX0 - .1, 0, z + 4),
+      V3(_goldenX0 - .1, 0, z - 4),
+      V3(_goldenX0 - .1, 10, z - 4),
+      V3(_goldenX0 - .1, 10, z + 4),
+      normal: const V3(-1, 0, 0),
+    );
+  }
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF9CA3AD;
+  for (final z in [mz - 8, mz + 8]) {
+    final c = V3((_goldenX0 + x1) / 2, 14, z);
+    b.cylinder(c, c + const V3(0, 2, 0), 6.5, segments: 16, caps: false);
+    b.sphere(c + const V3(0, 2, 0), 6.5, segments: 14, squash: .6);
+  }
+  // Without: the gate's front stands out from the wall, its two arches
+  // walled up.
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFDCD2BE;
+  block(
+    b,
+    const V3(_px, _foot, _goldenZ0 + 1),
+    const V3(_px + 3, 16, _goldenZ1 - 1),
+    open: {'-x'},
+    cell: 6,
+  );
+  b.color = 0xFFC7BB9F;
+  for (final z in [mz - 8, mz + 8]) {
+    const segs = 8;
+    for (var k = 0; k < segs; k++) {
+      final ta = math.pi * k / segs, tc = math.pi * (k + 1) / segs;
+      final za = z + 6 * math.cos(ta), zc = z + 6 * math.cos(tc);
+      final ya = 6 + 6 * math.sin(ta), yc = 6 + 6 * math.sin(tc);
+      b.quad(
+        V3(_px + 3.1, -6, za),
+        V3(_px + 3.1, -6, zc),
+        V3(_px + 3.1, yc, zc),
+        V3(_px + 3.1, ya, za),
+        normal: const V3(1, 0, 0),
+      );
+    }
+  }
+}
+
+/// The four minarets: at the south-west, by the gate of the chain, at the
+/// north-west corner, and by the gate of the tribes.
+void _minarets(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE2D8C4;
+  for (final (x, z) in const [
+    (-244.0, 423.0),
+    (-276.0, 104.0),
+    (-274.0, -436.0),
+    (180.0, -436.0),
+  ]) {
+    b.box(V3(x - 3, 0, z - 3), V3(x + 3, 50, z + 3), open: {'bottom'}, cell: 6);
+    b.box(V3(x - 4.5, 50, z - 4.5), V3(x + 4.5, 51.5, z + 4.5), cell: 6);
+    b.cylinder(V3(x, 51.5, z), V3(x, 62, z), 2.4, segments: 8);
+    b.color = 0xFF9CA3AD;
+    b.sphere(V3(x, 62, z), 2.6, segments: 8);
+    b.color = 0xFFE2D8C4;
+  }
+}
+
+/// The old city in its walls, and Silwan.
+void _city(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFD9CDB4;
+  for (final line in _cityWalls) {
+    todaySite.wall(b, line, height: 23, thickness: 6);
+  }
+  b.tex = Tex.herodian;
+  bool plaza(double x, double z) =>
+      x > _plazaW - 20 && x < -_px && z > 140 && z < _plazaS + 110;
+  for (final h in todaySite.houses(
+    _cityOutline,
+    spacing: 30,
+    seed: 8,
+    skip: plaza,
+  )) {
+    todaySite.groundedHouse(b, h);
+  }
+  for (final h in todaySite.houses(_silwan, spacing: 40, seed: 9)) {
+    todaySite.groundedHouse(b, h);
+  }
+}

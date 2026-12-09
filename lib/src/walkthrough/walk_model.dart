@@ -219,6 +219,11 @@ abstract class WalkModel {
   /// The ground, as the sites menu names it.
   String get siteName => indexTitle;
 
+  /// A name for the cubits this model is measured in, when its [sites] are
+  /// one place at other times: moving between those that share it keeps
+  /// the eye where it is.
+  String? get frame => null;
+
   /// Parts the model names, as a site shares its list with the others, that
   /// are not at this one: not drawn and shown at no station.
   Set<String> get absentParts => const {};

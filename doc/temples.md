@@ -236,6 +236,38 @@ above the court's level, the paving also hides by depth what lies under
 it (`groundHides`): the passages, and the streets and bridge beyond the
 walls.
 
+### The mount today
+
+`herod_today.dart` is the same place now, a second site of Herod's temple
+([WalkModel.sites]) in the same cubits. Both name their frame
+`herodMount` ([WalkModel.frame]), and moving between them by "Where it
+stands" keeps the eye where it is, at the station nearest it. The two
+share `HerodLayer`, the today scene's layers appended to it.
+
+Places are taken from OpenStreetMap's outlines and set on the drawn
+mount by the bilinear map from the Haram's four corners to the
+rectangle, as the rock is:
+
+- **The walls** are Herod's great drafted stones up to 14 cubits below
+  the platform, later building above, to a parapet 6 over it. The south
+  gates and Barclay's gate are drawn walled up.
+- **The Dome of the Rock** is centred over the rock (x −78, z −2) on the
+  raised platform (x −188…88, z −192…120, 4 m up): eight sides of 20.6 m,
+  the drum and dome about 20 m across, 35 m high; four doors; within, the
+  two rings of supports and the rock. The Dome of the Chain is east of it.
+- **Al-Aqsa** runs from its porch at z 297 to the south wall, x −135…−25,
+  over the double gate's passage; its dome at the south end.
+- **The golden gate's** hall stands against the east wall where Herod's
+  east gate is drawn (z −174…−142), its two domes within, its two arches
+  walled up without, the graves before it.
+- **The Western Wall's** plaza is at −30, eight metres over Herod's street,
+  from Wilson's arch (z 144…196) to the Mughrabi bridge; the excavations
+  at the corner are dug to the street, with Robinson's springing and pier,
+  the stones thrown down in AD 70, and the Davidson centre.
+- **The old city** is in Suleiman's walls, from OpenStreetMap in metres;
+  houses scattered within it and over Silwan; graves on the mount of
+  Olives.
+
 ## The land about them
 
 Both temples stand on one model of Jerusalem's land (`jerusalem.dart`):

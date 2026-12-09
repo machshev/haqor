@@ -15,6 +15,7 @@ import 'dart:math' as math;
 
 import 'jerusalem.dart';
 import 'fire.dart';
+import 'herod_today.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
 import 'temple_common.dart';
@@ -58,7 +59,13 @@ enum HerodLayer implements WalkLayer {
 
   /// The Mishnah's causeway over the Kidron (Parah 3:6), which Josephus and
   /// the remains do not give.
-  causeway('The heifer causeway (unconfirmed)');
+  causeway('The heifer causeway (unconfirmed)'),
+
+  /// The mount as it is today (herod_today.dart).
+  shrines('Domes and the mosque'),
+  esplanade('The platform, its arcades and trees'),
+  excavations('The excavations and the plaza'),
+  oldCity('The old city');
 
   const HerodLayer(this.label, {this.menu = true});
   @override
@@ -202,10 +209,10 @@ const herodParts = <WalkPart>[
       'Wilson’s arch (Wilson 1864)',
     ],
     notStated:
-        'Its breadth and its arches beyond the first: drawn thirty cubits '
-        'broad, in arches like the first until the ground of the upper city '
-        'comes up to it. It was made twice as broad in the first century; '
-        'when is not known.',
+        'Its breadth and its arches beyond the first. It was made twice as '
+        'broad in the first century, when is not known: drawn as first '
+        'built, fifteen metres, over the arch’s southern half, in arches '
+        'like the first until the ground of the upper city comes up to it.',
   ),
   WalkPart(
     id: 'westGates',
@@ -1247,6 +1254,12 @@ class HerodTempleModel extends WalkModel {
   String get title => 'Herod’s temple';
   @override
   String get indexTitle => 'The temple of Herod';
+  @override
+  String get siteName => 'In the days of Christ';
+  @override
+  String? get frame => 'herodMount';
+  @override
+  List<WalkModel> get sites => [this, herodTodayModel];
   @override
   String get summary =>
       'The temple of the gospels and Acts, from Josephus who served in it '
@@ -2298,7 +2311,8 @@ class _Passage {
       (px, pz) = (pz, -px);
     }
     final s = -pz;
-    if (px.abs() > half || s < 0 || s > length) return null;
+    // From the wall's outer face, through the doorway.
+    if (px.abs() > half || s < -_pw || s > length) return null;
     return floor(s);
   }
 
@@ -2548,7 +2562,7 @@ double? passageFloor(double x, double z) {
 /// The gate at the head of Robinson's stair, and the bridge's gate on the
 /// west: through the wall at the court's level.
 const _robinsonZ0 = 417.0, _robinsonZ1 = 446.0;
-const _bridgeZ = 165.0, _bridgeHalf = 15.0;
+const _bridgeZ = 181.5, _bridgeHalf = 14.5;
 
 /// The openings through the west or east wall ([side] −1 or 1) between
 /// [z0] and [z1], on both its faces.
@@ -4159,3 +4173,22 @@ void _veil(MeshBuilder b) {
     normal: const V3(1, 0, 0),
   );
 }
+
+// --- Shared with the mount as it is today ---------------------------------------
+
+/// The mount's walls: their outer faces at x ±[mountX], z [mountNorth] and
+/// [mountSouth], [mountWall] thick, the ground at their foot at [mountFoot].
+const mountX = _px, mountNorth = _pzN, mountSouth = _pzS, mountWall = _pw;
+const mountFoot = _ground;
+
+/// Robinson's arch along the west wall, and the bridge's middle and half
+/// breadth.
+const robinsonZ0 = _robinsonZ0, robinsonZ1 = _robinsonZ1;
+const bridgeZ = _bridgeZ, bridgeHalf = _bridgeHalf;
+
+/// The south gates' doorways in the wall's face, and the street and steps
+/// before them, which remain.
+List<(V3, V3)> get southDoorways => [
+  for (final p in _southPassages) ...p.doorways,
+];
+void addSouthSteps(MeshBuilder b) => _southGates(b);

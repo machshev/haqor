@@ -456,6 +456,34 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// first way: its own stations, where it has them.
   void _moveTo(WalkModel site, [WalkTour? way, bool atEnd = false]) {
     if (site == _m) return;
+    // The same place at another time: the eye stays where it is, at the
+    // station nearest it.
+    if (way == null && site.frame != null && site.frame == _m.frame) {
+      final eye = _camera.position;
+      var near = 0;
+      for (var i = 1; i < site.stations.length; i++) {
+        if ((site.stations[i].eye - eye).length <
+            (site.stations[near].eye - eye).length) {
+          near = i;
+        }
+      }
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder<void>(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => WalkthroughPage(
+            model: site,
+            useEnglishBookNames: widget.useEnglishBookNames,
+            onNavigateToPassage: widget.onNavigateToPassage,
+            textured: widget.textured,
+            initialStation: near,
+            initialCamera: _camera,
+            initialNight: _chosenNight,
+          ),
+        ),
+      );
+      return;
+    }
     final tour = way ?? site.tours.first;
     final stations = site.tourStations(tour);
     Navigator.of(context).pushReplacement(
