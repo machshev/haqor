@@ -161,10 +161,18 @@ Readings chosen:
 - **The partition** runs at the foot of the fourteen steps, open before
   each gate. Its pillars carry the words of the Greek warning stone found in
   1871.
+- **The place.** The holy of holies stands on the rock under the Dome of
+  the Rock, its western part. The rock's place comes from the Haram's
+  outline in OpenStreetMap, set on the drawn mount by its fraction along
+  each wall (the mount is drawn square-cornered; the walls that remain are
+  not quite). The sanctuary's front is at x 0, z −2.
 - **The courts** are the Mishnah's size: the women's court 135 square, the
-  inner court 135 broad (Middot 2:5; 5:1). The inner court is lengthened to
-  205 for Josephus's 50-cubit altar, which goes up by a slope on the south
-  (Middot 3:3).
+  inner court 187 by 135 (Middot 2:5; 5:1). The altar is the Mishnah's, 32
+  square in three stages with horns, 9 high to its top, and a slope 32 by 16
+  on the south (Middot 3:1, 3). Josephus's altar of 50 square and 15 high
+  (War 5.5.6) is named in its part: with it the courts do not fit between
+  the rock and the east cloister. The fourteen steps are drawn three
+  quarters of a cubit deep for the same reason.
 - **The gates.** War counts four on the north, four on the south and two
   on the east. Antiquities counts three on each side of the inner court.
   Both hold if the women's court has one of its own on each side. The gate
@@ -182,17 +190,22 @@ Readings chosen:
 - **Antonia** sits at the north-west on its rock, with four towers (the
   south-east one 70), and stairs down from the north cloister's roof
   (War 5.5.8; Acts 21:35).
+- **The east gate** (Middot 1:3) is drawn where the golden gate stands,
+  on the older arched gate seen beneath it in 1969: a tower before the
+  wall, the way through ten broad and twenty high (Middot 2:3), into
+  Solomon's porch. Middot 2:4 has the east wall low so the priest on the
+  mount of Olives could see the house's doorway; it is drawn at the
+  cloister's height.
 - **The causeway of the heifer** (unconfirmed; on its own layer, which the
   layers menu can hide). The Mishnah alone gives it: "arches upon
   arches" from the mount to the mount of Olives, each arch over against a
   pier below, so no grave in the deep could defile the priest leading out
   the red heifer (Parah 3:6; Shekalim 4:2). Josephus does not mention it
-  and no remains are known. It is drawn on the house's axis, where Middot
-  2:4 has the burning priest look through the east gates into the house:
-  ten cubits broad, its deck level with the court from a gate tower on the
-  east wall to where the slope of Olives rises to it, in two tiers of
-  20-cubit bays, the lower staggered half a bay where the Kidron falls below
-  the walls' foot.
+  and no remains are known. It goes straight out from the east gate, by
+  which the priest went out (Middot 1:3): ten cubits broad, its deck level
+  with the court from the gate's tower to where the slope of Olives rises
+  to it, in two tiers of 20-cubit bays, the lower staggered half a bay
+  where the Kidron falls below the walls' foot.
 
 `onMount` leaves out what stands below the mount's top outside it (the
 south steps, the corner stair, Antonia's rock) whenever the eye is on the

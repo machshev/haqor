@@ -232,6 +232,7 @@ const _herodPart = {
   'solomonsPorch': 'razed',
   'courtGentiles': 'mount',
   'heiferCauseway': 'mount',
+  'eastGate': 'mount',
   'robinsonsArch': 'mount',
   'southGates': 'mount',
   'bethesda': 'razed',
