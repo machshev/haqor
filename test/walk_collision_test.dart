@@ -86,6 +86,15 @@ void main() {
     expect(_feet(end), closeTo(-7, .05));
   });
 
+  test('the walker goes down the great stair into Solomon’s Stables', () {
+    final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+    final end = _walk(Walker(m), const V3(261, 3.24, 250), [
+      const V3(261, 0, 400),
+    ]);
+    expect(end.z, greaterThan(399));
+    expect(_feet(end), closeTo(-12.5 / .525, .05));
+  });
+
   test('the walker goes in at the door and through the veil', () {
     final m = _model('tabernacle');
     final end = _walk(Walker(m), const V3(12, 3.24, 1.25), [

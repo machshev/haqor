@@ -148,6 +148,37 @@ const herodTodayParts = <WalkPart>[
         'a copy since 2007 of Saladin’s, burnt in 1969, drawn plainly.',
   ),
   WalkPart(
+    id: 'marwani',
+    name: 'Solomon’s Stables, the Marwani mosque',
+    hebrew: 'المصلى المرواني',
+    transliteration: 'al-muṣallā al-marwānī',
+    text:
+        'Under the mount’s south-east corner, twelve and a half metres '
+        'below it, a hall of vaults on twelve rows of piers, eighty-eight '
+        'of them, some 3,750 square metres. Under the court it carries, '
+        'Herod’s mount was built up on vaults here; Ritmeyer takes them '
+        'for his storerooms, for the wine, flour and incense of the '
+        'temple, reached from the triple gate’s passages, which the '
+        'priests used, and by a stair up to a doorway in the east wall. '
+        'The vaults now standing were rebuilt in the early Islamic '
+        'centuries. The Crusaders kept their horses here, and named it '
+        'Solomon’s Stables; the rings they tied them to are cut in the '
+        'piers. Since 1996 it has been a mosque, gone down to by the great '
+        'stair dug north of it in 1999.',
+    passages: [],
+    sources: [
+      'OpenStreetMap',
+      'Wikipedia, “Solomon’s Stables”',
+      'Leen Ritmeyer, “Reconstructing Herod’s Temple Mount”, BAR 15:6 '
+          '(1989)',
+    ],
+    notStated:
+        'Its plan: the sources give its rows and its area, not its bays; '
+        'drawn as thirteen galleries north from the south wall, each '
+        'under a barrel vault, eight bays long. The triple gate’s passages '
+        'and the chamber called the cradle of Jesus are not drawn.',
+  ),
+  WalkPart(
     id: 'womensMosque',
     name: 'The women’s mosque',
     hebrew: 'جامع النساء',
@@ -503,6 +534,21 @@ const herodTodayStations = <WalkStation>[
     target: V3(-80, 12, 330),
   ),
   WalkStation(
+    title: 'Down to Solomon’s Stables',
+    parts: ['marwani'],
+    eye: V3(255, 8, 246),
+    target: V3(255, -20, 352),
+  ),
+  WalkStation(
+    title: 'Solomon’s Stables',
+    parts: ['marwani'],
+    eye: V3(236, _stFloor + eyeHeight, 368),
+    target: V3(140, _stFloor + 8, 440),
+    intro:
+        'The vaults under the mount’s south-east corner, now the Marwani '
+        'mosque.',
+  ),
+  WalkStation(
     title: 'Beside al-Aqsa',
     parts: [
       'womensMosque',
@@ -651,7 +697,8 @@ class HerodTodayModel extends WalkModel {
     final under =
         aqsaQadimaFloor(x, z) ??
         _qadimaStairFloor(x, z) ??
-        _goldenFloorAt(x, z);
+        _goldenFloorAt(x, z) ??
+        _stablesFloorAt(x, z);
     if (under != null) return under;
     if (x.abs() <= _px && z >= _pzN && z <= _pzS) {
       if (x >= _upperW && x <= _upperE && z >= _upperN && z <= _upperS) {
@@ -879,6 +926,7 @@ Mesh _build(WalkModel model) {
   part('domeOfTheChain', HerodLayer.shrines, () => _domeOfTheChain(b));
   part('aqsa', HerodLayer.shrines, () => _aqsa(b));
   part('aqsaQadima', HerodLayer.mount, () => _qadima(b));
+  part('marwani', HerodLayer.shrines, () => _stables(b));
   part('womensMosque', HerodLayer.shrines, () => _womensMosque(b));
   part('islamicMuseum', HerodLayer.shrines, () => _islamicMuseum(b));
   part('mosqueOfOmar', HerodLayer.shrines, () => _mosqueOfOmar(b));
@@ -937,6 +985,8 @@ void _paving(MeshBuilder b) {
       // The golden gate's sunken court and stair, and its hall.
       (V3(_gStairX0, _top, _gCourtN), V3(_goldenX0, _top, _gCourtS)),
       (V3(_gIn0, _top, _gInN), V3(_gIn1, _top, _gInS)),
+      // The stair down to Solomon's Stables.
+      (V3(_stStairX0, _top, _stStairN), V3(_stStairX1, _top, _stWall)),
       // Under al-Aqsa, its carpets.
       (
         V3(_aqsaW + _aqsaWall, _top, _aqsaN + _aqsaWall),
@@ -2501,7 +2551,8 @@ void _square(MeshBuilder b) {
   line(const V3(_upperE, _top, squareN), const V3(_goldenX0, _top, squareN));
   // South, either side of al-Aqsa.
   line(const V3(squareW, _top, squareS), const V3(_aqsaW, _top, squareS));
-  line(const V3(_aqsaE, _top, squareS), const V3(_px - _pw, _top, squareS));
+  line(const V3(_aqsaE, _top, squareS), const V3(_stStairX0, _top, squareS));
+  line(const V3(_stStairX1, _top, squareS), const V3(_px - _pw, _top, squareS));
   // The step: drafted stones with their bosses, at the north-west corner.
   b
     ..tex = Tex.herodian
@@ -2674,3 +2725,216 @@ bool insideAqsa(V3 eye) =>
     eye.z < _pzS &&
     eye.y > -1 &&
     eye.y < 40;
+
+/// Solomon's Stables, the Marwani mosque: the vaulted hall under the
+/// mount's south-east corner, twelve rows of piers between thirteen
+/// galleries running north from the south wall, each under a barrel vault,
+/// its floor twelve and a half metres below the mount; gone down to by the
+/// great stair dug in 1999 north of it by the east wall.
+const _stX0 = 117.0, _stX1 = _px - _pw, _stN = 357.0, _stS = _pzS - _pw;
+const _stFloor = -12.5 / cubitMetres;
+const _stPierTop = _stFloor + 10, _stSpring = _stFloor + 15.5;
+const _stGallery = (_stX1 - _stX0) / 13, _stBay = (_stS - _stN) / 8;
+
+/// The great stair down to it, and the court at its foot.
+const _stStairX0 = 246.0, _stStairX1 = 264.0, _stStairN = 258.0;
+const _stStairS = 342.0, _stWall = _stN - 2;
+
+/// The floor of Solomon's Stables or its stair at ([x], [z]), if there.
+double? _stablesFloorAt(double x, double z) {
+  if (x >= _stX0 && x <= _stX1 && z >= _stN && z <= _stS) return _stFloor;
+  if (x < _stStairX0 || x > _stStairX1 || z < _stStairN || z > _stN) {
+    return null;
+  }
+  if (z >= _stStairS) return _stFloor;
+  const count = 48, run = (_stStairS - _stStairN) / count;
+  final step = math.min(count, ((_stStairS - z) / run).floor() + 1);
+  return _stFloor - _stFloor * step / count;
+}
+
+void _stables(MeshBuilder b) {
+  const f = _stFloor, g = _stGallery;
+  final doors = [
+    for (final i in [10, 11])
+      (_stX0 + (i + .5) * g - 2.5, _stX0 + (i + .5) * g + 2.5),
+  ];
+  // The floor, carpeted for prayer.
+  b
+    ..tex = Tex.carpet
+    ..color = 0xFFFFFFFF;
+  b.rect(V3.up, const V3(_stX0, f, _stN), const V3(_stX1, f, _stS), cell: 9);
+  // The walls within, to the vaults' springing: the mount's south and east
+  // walls, Herod's, and the hall's own west and north.
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE4DAC6;
+  b
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(_stX0, f, _stS),
+      const V3(_stX1, _stSpring, _stS),
+      cell: 8,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(_stX1, f, _stN),
+      const V3(_stX1, _stSpring, _stS),
+      cell: 8,
+    );
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE6DDCB;
+  b
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(_stX0, f, _stN),
+      const V3(_stX0, _stSpring, _stS),
+      cell: 6,
+    )
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(_stX0, f, _stN),
+      const V3(_stX1, _stSpring, _stN),
+      cell: 6,
+      holes: [for (final (a, c) in doors) (V3(a, f, _stN), V3(c, f + 9, _stN))],
+      depth: 0,
+    );
+  // The vaults, one along each gallery, and their ends on the north and
+  // south walls.
+  const segs = 10, r = g / 2;
+  b.scoped(() {
+    b.doubleSided = true;
+    for (var i = 0; i < 13; i++) {
+      final xc = _stX0 + (i + .5) * g;
+      V3 at(int k, double z) {
+        final t = math.pi * k / segs;
+        return V3(xc + r * math.cos(t), _stSpring + r * math.sin(t), z);
+      }
+
+      for (var k = 0; k < segs; k++) {
+        for (var j = 0; j < 8; j++) {
+          final z0 = _stN + j * _stBay, z1 = z0 + _stBay;
+          final t = math.pi * (k + .5) / segs;
+          b.quad(
+            at(k, z0),
+            at(k + 1, z0),
+            at(k + 1, z1),
+            at(k, z1),
+            normal: V3(-math.cos(t), -math.sin(t), 0),
+          );
+        }
+        for (final (z, n) in const [(_stN, 1.0), (_stS, -1.0)]) {
+          b.tri(
+            V3(xc, _stSpring, z),
+            at(k, z),
+            at(k + 1, z),
+            normal: V3(0, 0, n),
+          );
+        }
+      }
+    }
+  });
+  // The piers, in twelve rows, and the arches from pier to pier along
+  // each row, the wall over them to the vaults.
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFDCD2BE;
+  for (var k = 1; k < 13; k++) {
+    final x = _stX0 + k * g;
+    final edges = [for (var j = 0; j <= 8; j++) _stN + j * _stBay];
+    for (final z in edges.sublist(1, 8)) {
+      b.box(
+        V3(x - 1.25, f, z - 1.25),
+        V3(x + 1.25, _stPierTop, z + 1.25),
+        open: {'bottom'},
+        cell: 4,
+      );
+      // A ring cut through its corner, for a horse's halter.
+      b.scoped(() {
+        b
+          ..tex = Tex.solid
+          ..color = 0xFF5A5046;
+        b.box(
+          V3(x - .3, f + 3, z - 1.35),
+          V3(x + .3, f + 3.5, z - 1.25),
+          cell: 1,
+        );
+      });
+    }
+    b.scoped(() {
+      b.doubleSided = true;
+      for (var j = 0; j < 8; j++) {
+        final z0 = edges[j] + (j == 0 ? 0 : 1.25);
+        final z1 = edges[j + 1] - (j == 7 ? 0 : 1.25);
+        final c = (z0 + z1) / 2, ra = (z1 - z0) / 2;
+        final rise = math.min(ra, _stSpring - _stPierTop - .3);
+        const n = 10;
+        double y(double z) {
+          final d = (z - c) / ra;
+          return _stPierTop + rise * math.sqrt(math.max(0, 1 - d * d));
+        }
+
+        for (var s = 0; s < n; s++) {
+          final za = z0 + (z1 - z0) * s / n, zb = z0 + (z1 - z0) * (s + 1) / n;
+          b.quad(
+            V3(x, y(za), za),
+            V3(x, y(zb), zb),
+            V3(x, _stSpring, zb),
+            V3(x, _stSpring, za),
+            normal: const V3(1, 0, 0),
+          );
+        }
+      }
+    });
+  }
+  // The great stair down from the mount, walled, and the court at its foot
+  // before the two doorways.
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE3DACA;
+  stairs(
+    b,
+    const V3((_stStairX0 + _stStairX1) / 2, f, _stStairS),
+    const V3(0, 0, -1),
+    _stStairX1 - _stStairX0,
+    48,
+    run: (_stStairS - _stStairN) / 48,
+    sides: false,
+  );
+  b
+    ..rect(
+      V3.up,
+      const V3(_stStairX0, f, _stStairS),
+      const V3(_stStairX1, f, _stWall),
+      cell: 6,
+    )
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(_stStairX0, f, _stStairN),
+      const V3(_stStairX0, 0, _stWall),
+      cell: 6,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(_stStairX1, f, _stStairN),
+      const V3(_stStairX1, 0, _stWall),
+      cell: 6,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(_stStairX0, f, _stWall),
+      const V3(_stStairX1, 0, _stWall),
+      cell: 6,
+      holes: [
+        for (final (a, c) in doors) (V3(a, f, _stWall), V3(c, f + 9, _stWall)),
+      ],
+      depth: _stN - _stWall,
+      through: true,
+    );
+  for (final (x0, x1) in const [
+    (_stStairX0 - .8, _stStairX0),
+    (_stStairX1, _stStairX1 + .8),
+  ]) {
+    block(b, V3(x0, 0, _stStairN), V3(x1, 1.5, _stWall), cell: 6);
+  }
+}

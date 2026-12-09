@@ -281,6 +281,11 @@ rectangle, as the rock is:
   mount, two aisles east to the walled doorways under six shallow domes on
   two columns, the two monolithic gateposts Ritmeyer measured in its east
   corners. `_goldenFloorAt` gives its floors to the walker.
+- **Solomon's Stables** (the Marwani mosque) are under the south-east
+  corner, x 117–280, z 357–460, their floor 12.5 m down: thirteen
+  galleries under barrel vaults between twelve rows of piers, entered by
+  the great stair of 1999–2000 (x 246–264) from OpenStreetMap.
+  `_stablesFloorAt` gives its floors to the walker.
 - **Beside al-Aqsa**, from OpenStreetMap: the women's mosque west of it
   along the south wall, the Islamic museum in the south-west corner, the
   mosque of Omar on its south-east, the fountain al-Kas before it and the
