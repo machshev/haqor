@@ -1328,7 +1328,8 @@ void _rock(MeshBuilder b) {
   b
     ..tex = Tex.rock
     ..color = 0xFFC8BCA4;
-  b.sphere(const V3(-78, _platform - 3, -2), 15, segments: 14, squash: .4);
+  // Its top where the holy of holies' floor was, three fingers below.
+  b.sphere(const V3(-78, houseFloor - 6, -2), 15, segments: 14, squash: .4);
   // The rail round it.
   b
     ..tex = Tex.wood

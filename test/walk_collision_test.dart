@@ -31,15 +31,15 @@ void main() {
 
     final h = _model('herod');
     final hh = h.stations[h.stationIndex('The holy place')];
-    expect(_feet(Walker(h).stand(hh.eye)), closeTo(23, .05));
+    expect(_feet(Walker(h).stand(hh.eye)), closeTo(12, .05));
   });
 
   test('the walker climbs the steps of the inner court', () {
     // Herod's court of the women, west up the steps to the court of Israel.
     final h = _model('herod');
-    final end = _walk(Walker(h), const V3(208, 12.74, 4), [const V3(67, 0, 4)]);
+    final end = _walk(Walker(h), const V3(208, 3.24, 4), [const V3(67, 0, 4)]);
     expect(end.x, lessThan(69));
-    expect(_feet(end), closeTo(17, .05));
+    expect(_feet(end), closeTo(6, .05));
   });
 
   test('the walker goes in at the double gate and up into the court', () {

@@ -234,8 +234,10 @@ void main() {
       for (final part in ['cloisters', 'solomonsPorch', 'royalStoa']) {
         expect(floor(part), greaterThan(0), reason: part);
       }
+      // The women's court on the mount's level paves its own part.
       final total = [
         'courtGentiles',
+        'courtWomen',
         'cloisters',
         'solomonsPorch',
         'royalStoa',
@@ -268,10 +270,12 @@ void main() {
       expect(herodModel.floorAt(-41, 455), lessThan(-30));
     });
 
-    test('fourteen steps, five more, then fifteen to the Corinthian gate', () {
-      expect(terrace, 14 * .5);
-      expect(womenCourt - terrace, 5 * .5);
-      expect(innerCourt - womenCourt, 15 * .5);
+    test('the terrace twelve steps up, level with the court of Israel', () {
+      // Ritmeyer, after Middot 2:3: the women's court at the mount's level,
+      // the court of Israel six cubits up, the house six more.
+      expect(terrace, 12 * .5);
+      expect(womenCourt, 0);
+      expect(innerCourt, terrace);
       expect(houseFloor - innerCourt, 12 * .5);
     });
 

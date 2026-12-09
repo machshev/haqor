@@ -25,9 +25,13 @@ import 'walk_model.dart';
 const sanctuaryAt = V3(_ox, 0, _oz);
 const _ox = 0.0, _oz = -2.0;
 
-/// The levels: the terrace (חֵיל) up fourteen steps, the women's court up
-/// five more, the court of Israel up fifteen, and the house up twelve.
-const terrace = 7.0, womenCourt = 9.5, innerCourt = 17.0, houseFloor = 23.0;
+/// The levels, as Ritmeyer draws them: the women's court at the mount's
+/// level; the court of Israel and the priests six cubits up, by fifteen
+/// steps from the women's court and by the terrace (חֵיל), twelve steps
+/// of half a cubit, on its other three sides (Middot 2:3); and the house
+/// up twelve more, its floor on the top of the rock, which rose three
+/// fingers in the holy of holies (Yoma 5:2).
+const terrace = 6.0, womenCourt = 0.0, innerCourt = 6.0, houseFloor = 12.0;
 const _ground = -45.0;
 
 // The mount's walls, their inner faces, and the cloisters' roofs.
@@ -82,6 +86,8 @@ const _ac = ScripturePassage.acts;
 
 const _war = 'Josephus, Jewish War';
 const _ant = 'Josephus, Antiquities';
+const _ritmeyer =
+    'Leen Ritmeyer, The Quest: Revealing the Temple Mount in Jerusalem (2006)';
 
 const herodParts = <WalkPart>[
   WalkPart(
@@ -403,8 +409,8 @@ const herodParts = <WalkPart>[
     ],
     sources: ['$_war 5.5.2', '$_ant 15.11.5', 'The warning stones'],
     notStated:
-        'Where it ran: drawn at the foot of the fourteen steps, open '
-        'before each gate.',
+        'Where it ran: drawn at the foot of the terrace’s steps and round '
+        'the women’s court, open before each gate.',
   ),
   WalkPart(
     id: 'terrace',
@@ -412,14 +418,20 @@ const herodParts = <WalkPart>[
     hebrew: 'חֵיל',
     transliteration: 'cheil',
     text:
-        'From the outer court one went up fourteen steps; above them a '
-        'level of ten cubits all round; then five steps more to the gates '
-        '(War 5.5.2).',
-    passages: [ScripturePassage(ScripturePassage.psalms, 48, 13, 14)],
-    sources: ['$_war 5.5.2', 'Mishnah, Middot 2:3'],
+        'Within the partition, a level ten cubits broad on the south, west '
+        'and north of the inner court, gone up to by twelve steps, each half '
+        'a cubit high and half a cubit deep (Middot 2:3); on it the rabbis '
+        'taught, and there Ritmeyer sets Jesus at twelve, hearing them and '
+        'asking them questions (Luke 2:46). The women’s court on the east '
+        'stood on the mount’s level.',
+    passages: [
+      ScripturePassage(_lk, 2, 41, 52),
+      ScripturePassage(ScripturePassage.psalms, 48, 13, 14),
+    ],
+    sources: ['Mishnah, Middot 2:3', '$_war 5.5.2', _ritmeyer],
     notStated:
-        'The height of a step: drawn half a cubit. The Hebrew name is the '
-        'Mishnah’s.',
+        'Josephus gives fourteen steps, and five more to the gates; drawn '
+        'as the Mishnah and Ritmeyer give them.',
   ),
   WalkPart(
     id: 'courtWomen',
@@ -439,10 +451,12 @@ const herodParts = <WalkPart>[
       ScripturePassage(_jn, 8, 20),
       ScripturePassage(_lk, 2, 36, 38),
     ],
-    sources: ['$_war 5.5.2', 'Mishnah, Middot 2:5'],
+    sources: ['$_war 5.5.2', 'Mishnah, Middot 2:5', _ritmeyer],
     notStated:
         'Its size: drawn 135 cubits square, as the Mishnah gives it (Middot '
-        '2:5). Its cloisters and the treasury’s chests are not drawn.',
+        '2:5). Its level: the mount’s, as Ritmeyer draws it, the court of '
+        'Israel six cubits above it; Josephus has steps up to its gates. '
+        'Its cloisters and the treasury’s chests are not drawn.',
   ),
   WalkPart(
     id: 'gates',
@@ -473,11 +487,15 @@ const herodParts = <WalkPart>[
         'One gate, outside the holy house, was of Corinthian bronze and far '
         'exceeded those plated with silver and gold: fifty cubits high, its '
         'doors forty, on the east over against the gate of the house; '
-        'fifteen steps led up to it from the women’s court (War 5.5.3). '
+        'fifteen steps led up to it from the women’s court (War 5.5.3), '
+        'semicircular, where the Levites sang the fifteen songs of degrees '
+        '(Psalms 120–134; Middot 2:5). Under the court of Israel, either '
+        'side of them, were chambers opening to the women’s court where the '
+        'Levites kept their instruments (Middot 2:6). '
         'Peter and John healed the lame man laid daily "at the gate of the '
         'temple which is called Beautiful" (Acts 3:2, 10).',
     passages: [ScripturePassage(_ac, 3, 1, 10)],
-    sources: ['$_war 5.5.3', 'Mishnah, Middot 1:4; 2:3'],
+    sources: ['$_war 5.5.3', 'Mishnah, Middot 1:4; 2:3, 5, 6', _ritmeyer],
     notStated:
         'Whether this is Luke’s gate Beautiful: Luke does not say which '
         'gate it was. The Mishnah calls this gate Nicanor’s. Its breadth '
@@ -687,12 +705,20 @@ const herodParts = <WalkPart>[
         'Twenty cubits, parted by the veil; nothing at all was in it, and '
         'none might go in nor look in (War 5.5.5). "Into the second went the '
         'high priest alone once every year, not without blood" (Hebrews '
-        '9:7); Christ entered "into heaven itself" (9:24).',
+        '9:7); Christ entered "into heaven itself" (9:24). From the ark’s '
+        'removal a stone stood there, three fingers above the floor, called '
+        'the stone of foundation, on which the high priest set the censer '
+        '(Yoma 5:2). It is the top of the rock under the Dome of the Rock: '
+        'Ritmeyer finds the room’s back wall against the rock’s western '
+        'scarp, its south wall in a trench cut along the rock’s south end, '
+        'and in the middle of the room a flat cut a cubit and a half by two '
+        'and a half, the ark’s own size, where the ark had stood.',
     passages: [
       ScripturePassage(ScripturePassage.hebrews, 9, 3, 12),
       ScripturePassage(ScripturePassage.hebrews, 9, 24),
     ],
-    sources: ['$_war 5.5.5'],
+    sources: ['$_war 5.5.5', 'Mishnah, Yoma 5:2', _ritmeyer],
+    notStated: 'The rock’s outline within the room: drawn roughly.',
   ),
   WalkPart(
     id: 'antonia',
@@ -1124,31 +1150,31 @@ const herodStations = <WalkStation>[
     title: 'The court of the women',
     parts: ['courtWomen', 'gates'],
     eye: V3(_ox + 208, womenCourt + eyeHeight, _oz + 30),
-    target: V3(_ox + 82, 24, _oz),
+    target: V3(_ox + 82, womenCourt + 14, _oz),
   ),
   WalkStation(
     title: 'The Corinthian gate',
     parts: ['corinthianGate'],
     eye: V3(_ox + 114, womenCourt + eyeHeight, _oz + 10),
-    target: V3(_ox + 78, 42, _oz),
+    target: V3(_ox + 78, innerCourt + 25, _oz),
   ),
   WalkStation(
     title: 'The altar',
     parts: ['altar', 'innerCourt'],
     eye: V3(_ox + 72, innerCourt + 6, _oz - 48),
-    target: V3(_ox + 38, 22, _oz),
+    target: V3(_ox + 38, innerCourt + 5, _oz),
   ),
   WalkStation(
     title: 'The holy house',
     parts: ['house', 'porch'],
     eye: V3(_ox + 70, innerCourt + 22, _oz + 32),
-    target: V3(_ox - 20, 72, _oz),
+    target: V3(_ox - 20, houseFloor + 49, _oz),
   ),
   WalkStation(
     title: 'Before the doors',
     parts: ['curtain', 'vine'],
     eye: V3(_ox - 7, houseFloor + eyeHeight, _oz + 6),
-    target: V3(_ox - 25, 40, _oz),
+    target: V3(_ox - 25, houseFloor + 17, _oz),
   ),
   WalkStation(
     title: 'The holy place',
@@ -1166,7 +1192,7 @@ const herodStations = <WalkStation>[
     title: 'The holy of holies',
     parts: ['holyOfHolies'],
     eye: V3(_ox - 73, houseFloor + eyeHeight + 1, _oz + 8),
-    target: V3(_ox - 91, houseFloor + 12, _oz - 4),
+    target: V3(_ox - 84, houseFloor - 1, _oz - 1),
     intro: '"Nothing at all was in it" (Josephus, War 5.5.5).',
   ),
   WalkStation(
@@ -1925,7 +1951,14 @@ void _paving(MeshBuilder b) => _floor(
   b,
   const V3(_courtW, 0, _courtN),
   const V3(_courtE, 0, _courtS),
-  holes: passageExits,
+  holes: [
+    ...passageExits,
+    // The women's court, on the same level, has its own floor.
+    (
+      const V3(_ox + _innerE + _wall, 0, _oz - _half),
+      const V3(_ox + _womenE, 0, _oz + _half),
+    ),
+  ],
 );
 
 /// The mount's paving from [lo] to [hi], at the court's level, open
@@ -1946,13 +1979,18 @@ void _floor(MeshBuilder b, V3 lo, V3 hi, {List<(V3, V3)> holes = const []}) =>
 const _innerW = -111.0, _innerE = 76.0, _womenE = 217.0, _half = 67.5;
 const _wall = 6.0;
 const _chelHalf = _half + _wall + 10, _chelW = _innerW - _wall - 10;
-const _chelE = _womenE + _wall + 10;
-const _steps = 14;
 
-// Each of the fourteen steps three quarters of a cubit deep: what room the
-// mount leaves between the courts and the east cloister.
-const _stepRun = .75, _stepsOut = _steps * _stepRun;
+// The terrace ends on the east with the inner court's wall; the partition
+// goes on round the women's court to [_chelE].
+const _chelEnd = _innerE + _wall, _chelE = _womenE + _wall + 10;
 
+// Twelve steps, each half a cubit high and deep (Middot 2:3).
+const _steps = 12;
+const _stepRun = .5, _stepsOut = _steps * _stepRun;
+
+/// The terrace on the south, west and north of the inner court, ten cubits
+/// broad, and its twelve steps up from the outer court; the women's court
+/// on the east stands on the mount's level (Ritmeyer, after Middot 2:3).
 void _terrace(MeshBuilder b) {
   b
     ..tex = Tex.paving
@@ -1961,38 +1999,43 @@ void _terrace(MeshBuilder b) {
   b.rect(
     V3.up,
     const V3(_chelW, terrace, -_chelHalf),
-    const V3(_chelE, terrace, _chelHalf),
+    const V3(_chelEnd, terrace, _chelHalf),
     cell: 12,
+    // The court within, on the same level, is its own floor.
+    holes: const [
+      (
+        V3(_innerW - _wall, terrace, -_half - _wall),
+        V3(_chelEnd, terrace, _half + _wall),
+      ),
+    ],
+    depth: 0,
+    through: true,
   );
   b
     ..ground = false
     ..tex = Tex.ashlar;
-  // Fourteen steps up all round (War 5.5.2).
-  const outW = _chelW - _stepsOut, outE = _chelE + _stepsOut;
-  const midX = (outW + outE) / 2, width = outE - outW;
+  const outW = _chelW - _stepsOut;
   for (final s in [-1.0, 1.0]) {
     stairs(
       b,
-      V3(midX, 0, s * (_chelHalf + _stepsOut)),
+      V3((outW + _chelEnd) / 2, 0, s * (_chelHalf + _stepsOut)),
       V3(0, 0, -s),
-      width,
+      _chelEnd - outW,
       _steps,
       run: _stepRun,
+    );
+    // Its end on the east, over the women's court's side.
+    b.rect(
+      const V3(1, 0, 0),
+      V3(_chelEnd, 0, s < 0 ? -_chelHalf : _half + _wall),
+      V3(_chelEnd, terrace, s < 0 ? -_half - _wall : _chelHalf),
+      cell: 4,
     );
   }
   stairs(
     b,
     const V3(outW, 0, 0),
     const V3(1, 0, 0),
-    _chelHalf * 2,
-    _steps,
-    run: _stepRun,
-    sides: false,
-  );
-  stairs(
-    b,
-    const V3(outE, 0, 0),
-    const V3(-1, 0, 0),
     _chelHalf * 2,
     _steps,
     run: _stepRun,
@@ -3666,6 +3709,7 @@ void _courtWall(
   double top,
   Map<String, double> from, {
   Set<String> open = const {},
+  Map<String, List<(V3, V3)>> holes = const {},
 }) {
   b.scoped(() {
     b
@@ -3677,6 +3721,16 @@ void _courtWall(
       V3(max.x, top, max.z),
       from: from,
       open: open,
+      holes: holes,
+      // A doorway is closed dark within.
+      back: holes.isEmpty
+          ? null
+          : (a, du, dv) => b.scoped(() {
+              b
+                ..tex = Tex.solid
+                ..color = 0xFF3A3128;
+              b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(1, 0, 0));
+            }),
       cell: 8,
     );
   });
@@ -3742,8 +3796,12 @@ void _innerWalls(MeshBuilder b) {
     {'-x': terrace, '+x': innerCourt},
     open: {'-z', '+z'},
   );
-  // East, either side of the Corinthian gate, the women's court before it.
+  // East, either side of the Corinthian gate, the women's court before it;
+  // in it the doors of the chambers under the court of Israel, opening to
+  // the women's court, where the Levites kept their instruments (Middot
+  // 2:6), either side of the steps.
   for (final (z0, z1) in const [(-_half, -20.0), (20.0, _half)]) {
+    final d = z0 < 0 ? -33.0 : 33.0;
     _courtWall(
       V3(_innerE, 0, z0),
       V3(_innerE + _wall, 0, z1),
@@ -3751,6 +3809,14 @@ void _innerWalls(MeshBuilder b) {
       _innerTop,
       {'-x': innerCourt, '+x': womenCourt},
       open: {'-z', '+z'},
+      holes: {
+        '+x': [
+          (
+            V3(_innerE + _wall, womenCourt, d - 3),
+            V3(_innerE + _wall, womenCourt + 4.5, d + 3),
+          ),
+        ],
+      },
     );
   }
 }
@@ -3766,7 +3832,7 @@ void _womenWalls(MeshBuilder b) {
       math.min(zIn, zOut),
       math.max(zIn, zOut),
       _womenTop,
-      {outer: terrace, inner: womenCourt, '+x': terrace},
+      {outer: womenCourt, inner: womenCourt, '+x': womenCourt},
       _sideGates,
       openEnds: {'-x'},
     );
@@ -3777,7 +3843,7 @@ void _womenWalls(MeshBuilder b) {
       V3(_womenE + _wall, 0, z1),
       b,
       _womenTop,
-      {'+x': terrace, '-x': womenCourt},
+      {'+x': womenCourt, '-x': womenCourt},
       open: {'-z', '+z'},
     );
   }
@@ -3785,24 +3851,27 @@ void _womenWalls(MeshBuilder b) {
 
 /// A gate house thirty cubits along its wall and twenty through, built as
 /// for the south wall: the wall from z 0 (the court's side) to 6, the
-/// court toward −z. Doors thirty high and fifteen broad (War 5.5.3), open.
+/// court toward −z. Doors thirty high and fifteen broad (War 5.5.3), open,
+/// their sill on the ground before them, [out]: the terrace, or for the
+/// women's court the outer court.
 void _gatehouse(
   MeshBuilder b, {
   required double courtY,
   required double wallTop,
+  required double out,
 }) {
   const hw = 15.0, inner = -8.0, outer = 12.0, half = 7.5;
-  const out = terrace, sill = terrace + 2.5, doorTop = sill + 30;
+  final sill = out, doorTop = sill + 30;
   final top = courtY + 40;
   b
     ..tex = Tex.ashlar
     ..color = _white;
   b.rect(
     const V3(0, 0, 1),
-    const V3(-hw, out, outer),
+    V3(-hw, out, outer),
     V3(hw, top, outer),
     cell: 8,
-    holes: [(const V3(-half, sill, outer), const V3(half, doorTop, outer))],
+    holes: [(V3(-half, sill, outer), V3(half, doorTop, outer))],
     depth: 0,
     through: true,
   );
@@ -3811,7 +3880,7 @@ void _gatehouse(
     V3(-hw, courtY, inner),
     V3(hw, top, inner),
     cell: 8,
-    holes: [(V3(-half, courtY, inner), const V3(half, doorTop, inner))],
+    holes: [(V3(-half, courtY, inner), V3(half, doorTop, inner))],
     depth: 0,
     through: true,
   );
@@ -3831,15 +3900,15 @@ void _gatehouse(
   b.rect(V3.up, V3(-hw, top, inner), V3(hw, top, outer), cell: 8);
   b.rect(
     const V3(0, -1, 0),
-    const V3(-half, doorTop, inner),
-    const V3(half, doorTop, outer),
+    V3(-half, doorTop, inner),
+    V3(half, doorTop, outer),
     cell: 8,
   );
   if (courtY > sill) {
     final count = ((courtY - sill) / .5).round();
     stairs(
       b,
-      const V3(0, sill, outer),
+      V3(0, sill, outer),
       const V3(0, 0, -1),
       half * 2,
       count,
@@ -3847,22 +3916,8 @@ void _gatehouse(
       sides: false,
     );
   } else {
-    b.rect(
-      V3.up,
-      const V3(-half, sill, inner),
-      const V3(half, sill, outer),
-      cell: 8,
-    );
+    b.rect(V3.up, V3(-half, sill, inner), V3(half, sill, outer), cell: 8);
   }
-  // Five steps up from the terrace (War 5.5.2).
-  stairs(
-    b,
-    const V3(0, out, outer + 4),
-    const V3(0, 0, -1),
-    half * 2 + 4,
-    5,
-    run: .8,
-  );
   // Two doors plated with gold and silver, standing open.
   b.scoped(() {
     b
@@ -3888,16 +3943,17 @@ void _gates(MeshBuilder b) {
   for (final x in _sideGates) {
     final women = x > _innerE;
     final courtY = women ? womenCourt : innerCourt;
+    final out = women ? womenCourt : terrace;
     final wallTop = women ? _womenTop : _innerTop;
     b.scoped(() {
       b.origin = o + V3(x, 0, _half);
-      _gatehouse(b, courtY: courtY, wallTop: wallTop);
+      _gatehouse(b, courtY: courtY, wallTop: wallTop, out: out);
     });
     b.scoped(() {
       b
         ..origin = o + V3(x, 0, -_half)
         ..turns = 2;
-      _gatehouse(b, courtY: courtY, wallTop: wallTop);
+      _gatehouse(b, courtY: courtY, wallTop: wallTop, out: out);
     });
   }
   // The women's court's great gate on the east.
@@ -3905,7 +3961,7 @@ void _gates(MeshBuilder b) {
     b
       ..origin = o + const V3(_womenE, 0, 0)
       ..turns = 3;
-    _gatehouse(b, courtY: womenCourt, wallTop: _womenTop);
+    _gatehouse(b, courtY: womenCourt, wallTop: _womenTop, out: womenCourt);
   });
 }
 
@@ -3934,8 +3990,9 @@ void _corinthianGate(MeshBuilder b) {
     b.rect(n, V3(x0, innerCourt, s * hz), V3(_innerE, top, s * hz), cell: 8);
     b.rect(n, V3(_innerE, _innerTop, s * hz), V3(x1, top, s * hz), cell: 8);
   }
-  // Fifteen steps up from the women's court (War 5.5.3).
-  stairs(b, const V3(x1 + 15, womenCourt, 0), const V3(-1, 0, 0), 30, 15);
+  // Fifteen steps up from the women's court (War 5.5.3), semicircular,
+  // where the Levites sang the fifteen songs of degrees (Middot 2:5).
+  _roundSteps(b, const V3(x1, innerCourt, 0), 15, 12);
   // Its doors of Corinthian bronze, forty cubits high, standing open.
   b.scoped(() {
     b
@@ -4303,8 +4360,9 @@ void _holyOfHolies(MeshBuilder b) {
     const V3(-71, houseFloor + .02, 10),
     cell: 5,
   );
+  b.ground = false;
+  _foundationStone(b);
   b
-    ..ground = false
     ..tex = Tex.goldPlates
     ..color = 0xFFD8CCB0;
   for (final s in [-1.0, 1.0]) {
@@ -4362,3 +4420,98 @@ List<(V3, V3)> get southDoorways => [
   for (final p in _southPassages) ...p.doorways,
 ];
 void addSouthSteps(MeshBuilder b) => _southGates(b);
+
+/// Steps going down from [top] (the middle of the top step's back, on the
+/// wall's face looking +x) in half-rings, [count] of them each a cubit
+/// deep, the highest [r0] out from the middle, to the women's court.
+void _roundSteps(MeshBuilder b, V3 top, int count, double r0) {
+  final rise = (innerCourt - womenCourt) / count;
+  const segs = 24;
+  V3 at(double r, int i, double y) {
+    final t = -math.pi / 2 + math.pi * i / segs;
+    return top + V3(math.cos(t) * r, y - top.y, math.sin(t) * r);
+  }
+
+  b
+    ..tex = Tex.marble
+    ..color = _white;
+  // The landing before the gate, at the court's level.
+  for (var i = 0; i < segs; i++) {
+    b.tri(top, at(r0, i + 1, top.y), at(r0, i, top.y), normal: V3.up);
+  }
+  for (var k = 0; k < count; k++) {
+    final y = top.y - k * rise, ra = r0 + k, rb = r0 + k + 1;
+    for (var i = 0; i < segs; i++) {
+      // The tread, and the riser at its outer edge, facing out.
+      b.quad(
+        at(ra, i, y),
+        at(ra, i + 1, y),
+        at(rb, i + 1, y),
+        at(rb, i, y),
+        normal: V3.up,
+      );
+      final t = -math.pi / 2 + math.pi * (i + .5) / segs;
+      b.quad(
+        at(rb, i, y - rise),
+        at(rb, i, y),
+        at(rb, i + 1, y),
+        at(rb, i + 1, y - rise),
+        normal: V3(math.cos(t), 0, math.sin(t)),
+      );
+    }
+  }
+}
+
+/// The top of the rock in the holy of holies, the stone of foundation
+/// (אֶבֶן שְׁתִיָּה), three fingers above the floor (Yoma 5:2), empty: there
+/// was no ark in the second house. In it the flat cut, a cubit and a half
+/// by two and a half, its length along the house, which Ritmeyer takes for
+/// where the ark had stood, in the middle of the room.
+void _foundationStone(MeshBuilder b) => b.scoped(() {
+  const c = V3(-81, houseFloor, 0), h = .15;
+  const hx = 1.25, hz = .75;
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFCFC2A6;
+  const n = 20;
+  // Its edge, uneven, mostly within the room's walls.
+  final rim = [
+    for (var i = 0; i < n; i++)
+      () {
+        final t = i * math.pi * 2 / n;
+        final r = 6.5 + 1.6 * math.sin(3 * t + 1) + .9 * math.cos(5 * t);
+        return c + V3(math.cos(t) * r * 1.2, h, math.sin(t) * r);
+      }(),
+  ];
+  // The cut, by the same rays to its rectangle.
+  V3 cut(int i) {
+    final t = i * math.pi * 2 / n;
+    final dx = math.cos(t), dz = math.sin(t);
+    final k = math.min(
+      hx / dx.abs().clamp(1e-9, 1),
+      hz / dz.abs().clamp(1e-9, 1),
+    );
+    return c + V3(dx * k, h, dz * k);
+  }
+
+  for (var i = 0; i < n; i++) {
+    final j = (i + 1) % n;
+    b.quad(cut(i), rim[i], rim[j], cut(j), normal: V3.up);
+    final out = V3(rim[i].x - c.x, 0, rim[i].z - c.z).unit;
+    b.quad(
+      rim[i] - const V3(0, h, 0),
+      rim[j] - const V3(0, h, 0),
+      rim[j],
+      rim[i],
+      normal: out,
+    );
+  }
+  // The cut's floor, a little down, darker.
+  b.color = 0xFFA89A80;
+  b.rect(
+    V3.up,
+    c + const V3(-hx, .03, -hz),
+    c + const V3(hx, .03, hz),
+    cell: 3,
+  );
+});

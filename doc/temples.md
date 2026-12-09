@@ -129,12 +129,21 @@ sources" in the panel). Scripture ties in at these stations:
 - the veil rent (Matthew 27:51; Hebrews 10:20);
 - the stairs of the castle (Acts 21:35, 40).
 
-The levels are Josephus's steps at half a cubit each:
+The levels are Leen Ritmeyer's (*The Quest*, 2006), which put the house
+floor on the top of the rock, three fingers under it (Yoma 5:2), so that
+the two scenes of the mount agree:
 
-- 14 steps up from the outer court to the terrace (חֵיל), 7 cubits;
-- 5 more to the gates, to the women's court at 9.5;
-- 15 up to the Corinthian gate and the inner court, at 17 (War 5.5.2–3);
-- 12 up to the house, at 23 (5.5.4).
+- the women's court on the mount's level, 0;
+- the terrace (חֵיל) on the south, west and north of the inner court, up
+  12 steps half a cubit high and deep (Middot 2:3), at 6;
+- the inner court at 6, up 15 semicircular steps from the women's court
+  (War 5.5.3; Middot 2:5), with the doors of the music chambers under it
+  either side (2:6);
+- 12 up to the house, at 12 (5.5.4), the stone of foundation showing in
+  the holy of holies with the flat cut Ritmeyer takes for the ark's place.
+
+Josephus's fourteen steps and five more (War 5.5.2) are named in the
+terrace's part.
 
 The tests check these and the 162 pillars of the royal cloister
 (Antiquities 15.11.5).
@@ -179,8 +188,8 @@ Readings chosen:
 - **The royal cloister's** 162 pillars are drawn in rows of 41, 40, 41 and
   40. Its aisles of 30, 45 and 30 feet, 50 and 100 high, are converted at
   the drawing's cubit.
-- **The partition** runs at the foot of the fourteen steps, open before
-  each gate. Its pillars carry the words of the Greek warning stone found in
+- **The partition** runs at the foot of the terrace's steps and round
+  the women's court, open before each gate. Its pillars carry the words of the Greek warning stone found in
   1871.
 - **The place.** The holy of holies stands on the rock under the Dome of
   the Rock, its western part. The rock's place comes from the Haram's
@@ -192,8 +201,7 @@ Readings chosen:
   square in three stages with horns, 9 high to its top, and a slope 32 by 16
   on the south (Middot 3:1, 3). Josephus's altar of 50 square and 15 high
   (War 5.5.6) is named in its part: with it the courts do not fit between
-  the rock and the east cloister. The fourteen steps are drawn three
-  quarters of a cubit deep for the same reason.
+  the rock and the east cloister.
 - **The gates.** War counts four on the north, four on the south and two
   on the east. Antiquities counts three on each side of the inner court.
   Both hold if the women's court has one of its own on each side. The gate
