@@ -64,6 +64,17 @@ void main() {
     },
   );
 
+  test('the walker goes down to al-Aqsa al-Qadima and on down its steps', () {
+    // From the mount before al-Aqsa, south down the stair and the old
+    // steps of the double gate's passage beneath the mosque.
+    final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+    final end = _walk(Walker(m), const V3(-31, 3.24, 285), [
+      const V3(-31, 0, 330),
+    ]);
+    expect(end.z, greaterThan(329));
+    expect(_feet(end), lessThan(-9));
+  });
+
   test('the walker goes in at the door and through the veil', () {
     final m = _model('tabernacle');
     final end = _walk(Walker(m), const V3(12, 3.24, 1.25), [

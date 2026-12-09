@@ -129,13 +129,48 @@ const herodTodayParts = <WalkPart>[
     transliteration: 'al-masjid al-aqṣā',
     text:
         'The mosque on the south of the mount, first built about AD 705 and '
-        'rebuilt after earthquakes, its present form mostly of 1035, with a '
-        'dome over its south end. It stands where the royal cloister stood; '
-        'under it, the double gate’s hall with its four domes and the '
-        'passage up from it remain.',
+        'rebuilt after earthquakes, its present form mostly of 1035: seven '
+        'aisles on arcades of columns, forty-five of them, the nave between '
+        'twice as broad and higher, and before the mihrab in the south wall a '
+        'dome on a drum, its mosaics gold and green. Seven doors open from '
+        'its porch, and coloured glass lights it. It stands where the royal '
+        'cloister stood, on Herod’s vaults; Herod’s passage from the double '
+        'gate runs on under its eastern aisles.',
     passages: [],
-    sources: ['OpenStreetMap'],
-    notStated: 'Its aisles and roofs: drawn plainly.',
+    sources: [
+      'OpenStreetMap',
+      'Wikipedia, “Al-Aqsa Mosque”',
+      'Madain Project, “Al-Aqsa Mosque”',
+    ],
+    notStated:
+        'Eighty metres by fifty-five, as drawn (some give eighty-three by '
+        'fifty-six); the bays between the columns, drawn even; the minbar, '
+        'a copy since 2007 of Saladin’s, burnt in 1969, drawn plainly.',
+  ),
+  WalkPart(
+    id: 'aqsaQadima',
+    name: 'Al-Aqsa al-Qadima, the old passage',
+    hebrew: 'الأقصى القديم',
+    transliteration: 'al-aqṣā al-qadīm',
+    text:
+        'Herod’s passage in from the double gate, under the mosque: the '
+        'hall within the gate, its four domes on a column, and beyond it the '
+        'passage of two aisles, eighty-two metres long and thirteen broad, '
+        'whose steps went up to the temple’s court. The gate is walled up, '
+        'a mihrab in its eastern doorway, and hall and passage are a place '
+        'of prayer. The western aisle and its steps were walled off; the '
+        'eastern was lengthened and goes on up under the mosque, to a stair '
+        'that comes out on the mount before its north front.',
+    passages: [],
+    sources: [
+      'Madain Project, “Double Huldah Gate (al-Aqsa al-Qadimi)”',
+      'Wikipedia, “The Double Gate”',
+    ],
+    notStated:
+        'When the western aisle was closed (when the mosque was built, or '
+        'about 1700: the accounts differ); the floor, raised in 1996, drawn '
+        'with Herod’s steps; the stair out, its place before the front not '
+        'given, drawn east of the porch.',
   ),
   WalkPart(
     id: 'goldenGate',
@@ -338,6 +373,39 @@ const herodTodayStations = <WalkStation>[
     target: V3(-80, 12, 330),
   ),
   WalkStation(
+    title: 'Within al-Aqsa',
+    parts: ['aqsa'],
+    eye: V3(-80, 3.24, 318),
+    target: V3(-80, 9, 460),
+    intro:
+        'Down the nave to the dome and the mihrab, under it Herod’s passage '
+        'from the double gate.',
+  ),
+  WalkStation(
+    title: 'Down to al-Aqsa al-Qadima',
+    parts: ['aqsaQadima'],
+    eye: V3(-31, 6, 280),
+    target: V3(-31, -6, 312),
+  ),
+  WalkStation(
+    title: 'The old steps under al-Aqsa',
+    parts: ['aqsaQadima'],
+    eye: V3(-34.5, -4.76, 318),
+    target: V3(-34.5, -30, 440),
+    intro:
+        'Looking back down Herod’s steps in the eastern aisle, toward the '
+        'double gate, whose steps went up to the court.',
+  ),
+  WalkStation(
+    title: 'Within the double gate today',
+    parts: ['aqsaQadima'],
+    eye: V3(-41, -30.76, 438),
+    target: V3(-36, -27, 461),
+    intro:
+        'The hall within the gate, its four domes on the column, the '
+        'doorways walled up, a mihrab in the eastern.',
+  ),
+  WalkStation(
     title: 'The Dome of the Rock',
     parts: ['domeOfTheRock', 'upperPlatform', 'domeOfTheChain'],
     eye: V3(110, 40, 150),
@@ -419,6 +487,8 @@ class HerodTodayModel extends WalkModel {
   double get ceiling => 900;
   @override
   double floorAt(double x, double z) {
+    final under = aqsaQadimaFloor(x, z) ?? _qadimaStairFloor(x, z);
+    if (under != null) return under;
     if (x.abs() <= _px && z >= _pzN && z <= _pzS) {
       if (x >= _upperW && x <= _upperE && z >= _upperN && z <= _upperS) {
         return _platform;
@@ -642,6 +712,7 @@ Mesh _build(WalkModel model) {
   part('rock', HerodLayer.shrines, () => _rock(b));
   part('domeOfTheChain', HerodLayer.shrines, () => _domeOfTheChain(b));
   part('aqsa', HerodLayer.shrines, () => _aqsa(b));
+  part('aqsaQadima', HerodLayer.mount, () => _qadima(b));
   part('goldenGate', HerodLayer.mount, () => _goldenGate(b));
   part('minarets', HerodLayer.shrines, () => _minarets(b));
   part('oldCity', HerodLayer.oldCity, () => _city(b));
@@ -690,6 +761,15 @@ void _paving(MeshBuilder b) {
     const V3(-_px + _pw, _top, _pzN + _pw),
     const V3(_px - _pw, _top, _pzS - _pw),
     cell: 22,
+    holes: const [
+      (V3(_stairX0, _top, _stairN), V3(_stairX1, _top, _aqsaN)),
+      // Under al-Aqsa, its carpets.
+      (
+        V3(_aqsaW + _aqsaWall, _top, _aqsaN + _aqsaWall),
+        V3(_aqsaE - _aqsaWall, _top, _pzS - _pw - .3),
+      ),
+    ],
+    depth: 0,
   );
 }
 
@@ -743,8 +823,16 @@ void _walls(MeshBuilder b) {
   b
     ..tex = Tex.ashlar
     ..color = 0xFFDCD2BE;
+  // Al-Aqsa stands against the south one.
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(-_px, 0, _pzS - _pw),
+    const V3(_px, top, _pzS - _pw),
+    cell: 6,
+    holes: const [(V3(_aqsaW, 0, _pzS - _pw), V3(_aqsaE, top, _pzS - _pw))],
+    depth: 0,
+  );
   for (final (n, lo, hi) in const [
-    (V3(0, 0, -1), V3(-_px, 0, _pzS - _pw), V3(_px, top, _pzS - _pw)),
     (V3(0, 0, 1), V3(-_px, 0, _pzN + _pw), V3(_px, top, _pzN + _pw)),
     (V3(1, 0, 0), V3(-_px + _pw, 0, _pzN), V3(-_px + _pw, top, _pzS)),
     (V3(-1, 0, 0), V3(_px - _pw, 0, _pzN), V3(_px - _pw, top, _pzS)),
@@ -1288,47 +1376,139 @@ void _domeOfTheChain(MeshBuilder b) => b.scoped(() {
   b.sphere(const V3(0, 13, 0), 6, segments: 12, squash: 1);
 });
 
-/// The al-Aqsa mosque: a hall of aisles to the south wall, its nave higher,
-/// a porch on the north and a dome over the south end.
+/// The al-Aqsa mosque: seven aisles to the south wall on arcades of
+/// columns, the nave between them twice as broad and higher under a
+/// painted ceiling, and before the mihrab a dome on a drum; a porch of
+/// seven arches on the north, a door behind each.
 void _aqsa(MeshBuilder b) {
   const x0 = _aqsaW, x1 = _aqsaE, z0 = _aqsaN, z1 = _pzS - _pw;
-  const mid = (x0 + x1) / 2;
+  const xa = x0 + _aqsaWall, xb = x1 - _aqsaWall, za = z0 + _aqsaWall;
+  // The inner face of the south wall, a little before the mount's.
+  const zb = z1 - .3;
+  const mid = (x0 + x1) / 2, naveW = mid - _aqsaUnit, naveE = mid + _aqsaUnit;
+  const eaves = 20.0, naveEaves = 30.0, ridge = 36.0;
+  // The dome's bay, square, before the mihrab.
+  const bayN = z1 - 2 * _aqsaUnit, domeZ = z1 - _aqsaUnit;
+  const domeR = 11.0, drumTop = 38.0;
+  final doorways = [
+    for (var i = 0; i < 7; i++) (x0 + 13 + i * 12.8, x0 + 20 + i * 12.8),
+  ];
+
+  // Without: the walls, the aisles' roofs, the nave's clerestory and its
+  // gable, and the dome's bay roofed flat under the drum.
   b
     ..tex = Tex.ashlar
     ..color = 0xFFE3DACA;
-  block(b, const V3(x0, 0, z0), const V3(x1, 20, z1), from: {'+z': 6}, cell: 8);
-  // The nave, higher, with its gable.
-  block(
-    b,
-    const V3(mid - 11, 20, z0),
-    const V3(mid + 11, 30, z1),
-    open: {'top'},
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(x0, 0, z0),
+    const V3(x1, eaves, z0),
     cell: 8,
+    holes: [for (final (d0, d1) in doorways) (V3(d0, 0, z0), V3(d1, 9, z0))],
+    depth: _aqsaWall,
+    through: true,
   );
+  b
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(x0, 0, z0),
+      const V3(x0, eaves, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(x1, 0, z0),
+      const V3(x1, eaves, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(x0, 6, z1),
+      const V3(x1, eaves, z1),
+      cell: 8,
+    )
+    ..rect(V3.up, const V3(x0, eaves, z0), const V3(naveW, eaves, z1), cell: 10)
+    ..rect(V3.up, const V3(naveE, eaves, z0), const V3(x1, eaves, z1), cell: 10)
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(naveW, eaves, z0),
+      const V3(naveW, naveEaves, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(naveE, eaves, z0),
+      const V3(naveE, naveEaves, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(naveW, eaves, z0),
+      const V3(naveE, naveEaves, z0),
+      cell: 8,
+    )
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(naveW, eaves, z1),
+      const V3(naveE, naveEaves, z1),
+      cell: 8,
+    )
+    ..rect(
+      V3.up,
+      const V3(naveW, naveEaves, bayN),
+      const V3(naveE, naveEaves, z1),
+      cell: 10,
+    );
   b
     ..tex = Tex.solid
     ..color = 0xFF8C929B;
   for (final s in [-1.0, 1.0]) {
     b.quad(
-      V3(mid + s * 11, 30, z0),
-      V3(mid + s * 11, 30, z1),
-      V3(mid, 36, z1),
-      V3(mid, 36, z0),
-      normal: V3(s * 6, 11, 0).unit,
+      V3(mid + s * _aqsaUnit, naveEaves, z0),
+      V3(mid + s * _aqsaUnit, naveEaves, bayN),
+      const V3(mid, ridge, bayN),
+      const V3(mid, ridge, z0),
+      normal: V3(s * (ridge - naveEaves), _aqsaUnit, 0).unit,
     );
   }
-  b.tri(
-    V3(mid - 11, 30, z0),
-    V3(mid + 11, 30, z0),
-    V3(mid, 36, z0),
-    normal: const V3(0, 0, -1),
+  for (final (z, n) in const [(z0, -1.0), (bayN, 1.0)]) {
+    b.tri(
+      V3(mid - n * _aqsaUnit, naveEaves, z),
+      V3(mid + n * _aqsaUnit, naveEaves, z),
+      V3(mid, ridge, z),
+      normal: V3(0, 0, n),
+    );
+  }
+  // The drum and the dome, lead over it.
+  b
+    ..tex = Tex.solid
+    ..color = 0xFFDAD2C2;
+  b.cylinder(
+    const V3(mid, naveEaves, domeZ),
+    const V3(mid, drumTop, domeZ),
+    domeR + .5,
+    segments: 24,
+    caps: false,
   );
-  b.tri(
-    V3(mid + 11, 30, z1),
-    V3(mid - 11, 30, z1),
-    V3(mid, 36, z1),
-    normal: const V3(0, 0, 1),
-  );
+  b.color = 0xFF9CA3AD;
+  V3 lead(int i, int j) {
+    final phi = math.pi / 2 * j / 8, t = math.pi * 2 * i / 24;
+    const r = domeR + .5;
+    return V3(
+      mid + r * math.cos(phi) * math.cos(t),
+      drumTop + r * .9 * math.sin(phi),
+      domeZ + r * math.cos(phi) * math.sin(t),
+    );
+  }
+
+  for (var i = 0; i < 24; i++) {
+    for (var j = 0; j < 8; j++) {
+      final a = lead(i, j), c = lead(i + 1, j + 1);
+      final n = ((a + c) * .5 - const V3(mid, drumTop, domeZ)).unit;
+      b.quad(a, lead(i + 1, j), c, lead(i, j + 1), normal: n);
+    }
+  }
+
   // The porch of seven arches on the north.
   b
     ..tex = Tex.ashlar
@@ -1340,11 +1520,8 @@ void _aqsa(MeshBuilder b) {
     open: {'+z'},
     holes: {
       '-z': [
-        for (var i = 0; i < 7; i++)
-          (
-            V3(x0 + 13 + i * 12.8, 0, z0 - 12),
-            V3(x0 + 20 + i * 12.8, 10, z0 - 12),
-          ),
+        for (final (d0, d1) in doorways)
+          (V3(d0, 0, z0 - 12), V3(d1, 10, z0 - 12)),
       ],
     },
     back: (a, du, dv) => b.scoped(() {
@@ -1355,20 +1532,358 @@ void _aqsa(MeshBuilder b) {
     }),
     cell: 6,
   );
-  // The dome over the south end, on a drum.
-  const dz = 430.0;
+
+  // Within: the walls' inner faces, whitewashed, their windows and the
+  // mihrab set in openings left in them.
+  final sideWindows = [
+    for (var z = za + 8; z < zb - 4; z += 12) (z - 1.2, z + 1.2),
+  ];
+  final southWindows = [
+    for (var x = xa + _aqsaUnit / 2; x < xb; x += _aqsaUnit) (x - 1.2, x + 1.2),
+  ];
+  const niche = V3(mid, 0, zb);
   b
-    ..tex = Tex.solid
-    ..color = 0xFFDAD2C2;
+    ..tex = Tex.ashlar
+    ..color = 0xFFF1ECE2;
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(xa, 0, za),
+    const V3(xb, _aqsaCeiling, za),
+    cell: 6,
+    holes: [for (final (d0, d1) in doorways) (V3(d0, 0, za), V3(d1, 9, za))],
+    depth: 0,
+  );
+  b
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(xa, 0, za),
+      const V3(xa, _aqsaCeiling, zb),
+      cell: 6,
+      holes: [
+        for (final (a, c) in sideWindows) (V3(xa, 11, a), V3(xa, 15.5, c)),
+      ],
+      depth: 0,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(xb, 0, za),
+      const V3(xb, _aqsaCeiling, zb),
+      cell: 6,
+      holes: [
+        for (final (a, c) in sideWindows) (V3(xb, 11, a), V3(xb, 15.5, c)),
+      ],
+      depth: 0,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(xa, 0, zb),
+      const V3(xb, _aqsaCeiling, zb),
+      cell: 6,
+      holes: [
+        for (final (a, c) in southWindows) (V3(a, 11, zb), V3(c, 15.5, zb)),
+        mihrabHole(niche, 5, 10),
+      ],
+      depth: 0,
+    )
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(naveW, _aqsaCeiling, za),
+      const V3(naveE, _naveCeiling, za),
+      cell: 6,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(naveW, _aqsaCeiling, zb),
+      const V3(naveE, _naveCeiling, zb),
+      cell: 6,
+    );
+  // The carpets, the floor in place of the paving, hiding what lies under.
+  b.scoped(() {
+    b
+      ..tex = Tex.carpet
+      ..color = 0xFFFFFFFF
+      ..ground = true;
+    b.rect(V3.up, const V3(xa, 0, za), const V3(xb, 0, zb), cell: 9);
+  });
+  // The ceilings: the aisles' of wood, the nave's painted.
+  b
+    ..tex = Tex.wood
+    ..color = 0xFF9A7652;
+  b
+    ..rect(
+      const V3(0, -1, 0),
+      const V3(xa, _aqsaCeiling, za),
+      const V3(naveW, _aqsaCeiling, zb),
+      cell: 4,
+    )
+    ..rect(
+      const V3(0, -1, 0),
+      const V3(naveE, _aqsaCeiling, za),
+      const V3(xb, _aqsaCeiling, zb),
+      cell: 4,
+    );
+  b
+    ..tex = Tex.coffer
+    ..color = 0xFFC9A970;
+  b.rect(
+    const V3(0, -1, 0),
+    const V3(naveW, _naveCeiling, za),
+    const V3(naveE, _naveCeiling, bayN),
+    cell: 8,
+  );
+  // The dome's bay: from its square to the drum's round, the drum, and the
+  // dome within, their mosaics gold and green.
+  b
+    ..tex = Tex.goldPlates
+    ..color = 0xFFCBB46A;
+  const segs = 32;
+  V3 square(double t) {
+    final c = math.cos(t), s = math.sin(t);
+    final k = _aqsaUnit / math.max(c.abs(), s.abs());
+    return V3(mid + c * k, _naveCeiling, domeZ + s * k);
+  }
+
+  V3 round(double t) =>
+      V3(mid + math.cos(t) * domeR, _naveCeiling, domeZ + math.sin(t) * domeR);
+  for (var i = 0; i < segs; i++) {
+    final t0 = math.pi * 2 * i / segs, t1 = math.pi * 2 * (i + 1) / segs;
+    b.quad(
+      square(t0),
+      round(t0),
+      round(t1),
+      square(t1),
+      normal: const V3(0, -1, 0),
+    );
+  }
   b.cylinder(
-    const V3(mid, 30, dz),
-    const V3(mid, 38, dz),
-    11,
+    const V3(mid, _naveCeiling, domeZ),
+    const V3(mid, drumTop, domeZ),
+    domeR,
     segments: 24,
     caps: false,
+    inward: true,
   );
-  b.color = 0xFF9CA3AD;
-  b.sphere(const V3(mid, 38, dz), 11, segments: 20, squash: .9);
+  b.color = 0xFFB8A35C;
+  const rings = 8;
+  V3 dome(int i, int j) {
+    final phi = math.pi / 2 * j / rings, t = math.pi * 2 * i / 24;
+    return V3(
+      mid + domeR * math.cos(phi) * math.cos(t),
+      drumTop + domeR * .9 * math.sin(phi),
+      domeZ + domeR * math.cos(phi) * math.sin(t),
+    );
+  }
+
+  for (var i = 0; i < 24; i++) {
+    for (var j = 0; j < rings; j++) {
+      final a = dome(i, j), c = dome(i + 1, j + 1);
+      final n = (const V3(mid, drumTop, domeZ) - (a + c) * .5).unit;
+      b.quad(a, dome(i, j + 1), c, dome(i + 1, j), normal: n);
+    }
+  }
+  // The drum's windows, and the walls', of coloured glass, the light
+  // through them.
+  b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..emissive = true;
+    const glass = [0xFF3E7CC0, 0xFFC0463E, 0xFF4E9A5A, 0xFFE0B04A];
+    for (var k = 0; k < 12; k++) {
+      final t = (k + .5) * math.pi * 2 / 12;
+      final n = V3(math.cos(t), 0, math.sin(t));
+      final p = const V3(mid, 0, domeZ) + n * (domeR - .1);
+      final s = n.cross(V3.up) * 1.2;
+      b.color = glass[k % glass.length];
+      b.quad(
+        p + s + const V3(0, 31, 0),
+        p - s + const V3(0, 31, 0),
+        p - s + const V3(0, 36, 0),
+        p + s + const V3(0, 36, 0),
+        normal: -n,
+      );
+    }
+    var k = 0;
+    for (final (a, c) in sideWindows) {
+      for (final (x, n) in const [(xa, 1.0), (xb, -1.0)]) {
+        b.color = glass[k++ % glass.length];
+        b.rect(V3(n, 0, 0), V3(x, 11, a), V3(x, 15.5, c), cell: 5);
+      }
+    }
+    for (final (a, c) in southWindows) {
+      b.color = glass[k++ % glass.length];
+      b.rect(const V3(0, 0, -1), V3(a, 11, zb), V3(c, 15.5, zb), cell: 5);
+    }
+  });
+
+  // The arcades: six rows of columns north and south, the nave's two
+  // stopping at the dome's bay and rising above the aisles' ceilings.
+  for (var k = 1; k < 8; k++) {
+    if (k == 4) continue;
+    final x = xa + k * _aqsaUnit;
+    final nave = k == 3 || k == 5;
+    final end = nave ? bayN : zb;
+    final top = nave ? _naveCeiling : _aqsaCeiling;
+    final bays = math.max(1, ((end - za) / 11).round());
+    final edges = [for (var i = 0; i <= bays; i++) za + (end - za) * i / bays];
+    _arcadeRow(b, x, edges, top);
+    if (nave) _arcadeRow(b, x, [bayN, zb], top, pier: 1.6);
+  }
+  // The mihrab, and the minbar west of it, its stair rising south.
+  mihrab(b, niche, 5, 10);
+  b
+    ..tex = Tex.wood
+    ..color = 0xFF7A5634;
+  stairs(b, const V3(mid - 7, 0, zb - 14), const V3(0, 0, 1), 2.4, 12, run: .8);
+  b.box(
+    const V3(mid - 8.2, 0, zb - 4.4),
+    const V3(mid - 5.8, 6, zb - 1),
+    cell: 3,
+  );
+  for (final dx in [-8.0, -6.0]) {
+    for (final dz in [-4.2, -1.2]) {
+      final p = V3(mid + dx, 6, zb + dz);
+      b.cylinder(p, p + const V3(0, 4, 0), .15, segments: 6);
+    }
+  }
+  b.cylinder(
+    const V3(mid - 7, 10, zb - 2.7),
+    const V3(mid - 7, 13, zb - 2.7),
+    1.8,
+    r2: .1,
+    segments: 8,
+  );
+}
+
+/// The mosque's wall, and its aisles' breadth: seven aisles to its eighty
+/// metres by fifty-five, the nave twice the others.
+const _aqsaWall = 2.5, _aqsaUnit = (_aqsaE - _aqsaW - 2 * _aqsaWall) / 8;
+const _aqsaCeiling = 18.0, _naveCeiling = 28.0;
+
+/// A row of arches along z at [x], on columns at [edges] (the first and
+/// last standing against the walls), the wall over them to [top].
+void _arcadeRow(
+  MeshBuilder b,
+  double x,
+  List<double> edges,
+  double top, {
+  double pier = .7,
+}) => b.scoped(() {
+  const spring = 9.8;
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFF2EEE6;
+  for (final (i, z) in edges.indexed) {
+    if (i == 0 || i == edges.length - 1) continue;
+    if (pier > 1) {
+      b.box(
+        V3(x - pier, 0, z - pier),
+        V3(x + pier, spring, z + pier),
+        open: {'bottom'},
+      );
+    } else {
+      b.cylinder(V3(x, 0, z), V3(x, spring - .8, z), pier, segments: 10);
+      b.box(
+        V3(x - .9, spring - .8, z - .9),
+        V3(x + .9, spring, z + .9),
+        open: {'bottom'},
+      );
+    }
+  }
+  if (pier > 1) {
+    for (final z in [edges.first, edges.last]) {
+      b.box(
+        V3(x - pier, 0, z - pier),
+        V3(x + pier, spring, z + pier),
+        open: {'bottom'},
+      );
+    }
+  }
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFF1ECE2
+    ..doubleSided = true;
+  for (var i = 0; i + 1 < edges.length; i++) {
+    final z0 = edges[i], z1 = edges[i + 1];
+    // Broad bays' arches flattened to keep under the aisles' ceilings.
+    final c = (z0 + z1) / 2, r = (z1 - z0) / 2 - .9;
+    final rise = math.min(r, _aqsaCeiling - spring - .5);
+    double arch(double z) {
+      final d = (z - c) / r;
+      return spring + rise * math.sqrt(math.max(0, 1 - d * d));
+    }
+
+    const segs = 12;
+    for (var k = 0; k < segs; k++) {
+      final za = z0 + (z1 - z0) * k / segs,
+          zb = z0 + (z1 - z0) * (k + 1) / segs;
+      b.quad(
+        V3(x, arch(za), za),
+        V3(x, arch(zb), zb),
+        V3(x, top, zb),
+        V3(x, top, za),
+        normal: const V3(1, 0, 0),
+      );
+    }
+  }
+});
+
+/// The stair down to al-Aqsa al-Qadima before the mosque's north front,
+/// east of its porch.
+const _stairX0 = -34.0, _stairX1 = -28.0, _stairN = _aqsaN - 18;
+
+void _qadima(MeshBuilder b) {
+  buildAqsaQadima(b, stair: (_stairX0 + 41, _stairX1 + 41));
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE6DDCB;
+  stairs(
+    b,
+    const V3((_stairX0 + _stairX1) / 2, aqsaQadimaTop, aqsaQadimaEndZ),
+    const V3(0, 0, -1),
+    _stairX1 - _stairX0,
+    18,
+    rise: -aqsaQadimaTop / 18,
+    sides: false,
+  );
+  b
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(_stairX0, aqsaQadimaTop, _stairN),
+      const V3(_stairX0, 0, _aqsaN),
+      cell: 4,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(_stairX1, aqsaQadimaTop, _stairN),
+      const V3(_stairX1, 0, _aqsaN),
+      cell: 4,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(_stairX0, -1.5, _aqsaN),
+      const V3(_stairX1, 0, _aqsaN),
+      cell: 4,
+    );
+  // A low wall round it on the mount.
+  block(
+    b,
+    const V3(_stairX0 - .8, 0, _stairN),
+    const V3(_stairX0, 1.5, _aqsaN),
+    cell: 4,
+  );
+  block(
+    b,
+    const V3(_stairX1, 0, _stairN),
+    const V3(_stairX1 + .8, 1.5, _aqsaN),
+    cell: 4,
+  );
+}
+
+/// The floor of al-Aqsa al-Qadima's stair at ([x], [z]), if it is there.
+double? _qadimaStairFloor(double x, double z) {
+  if (x < _stairX0 || x > _stairX1 || z < _stairN || z > _aqsaN) return null;
+  final step = math.min(18, (_aqsaN - z).floor() + 1);
+  return aqsaQadimaTop * (1 - step / 18);
 }
 
 /// The golden gate's hall against the east wall, its two domes, and its

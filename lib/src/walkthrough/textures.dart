@@ -381,6 +381,7 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         Tex.inscription ||
         Tex.houseStone ||
         Tex.plaster ||
+        Tex.carpet ||
         Tex.carvedWood ||
         Tex.palmStone:
       paintTempleCell(canvas, tex);

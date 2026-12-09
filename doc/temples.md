@@ -255,8 +255,18 @@ rectangle, as the rock is:
   raised platform (x −188…88, z −192…120, 4 m up): eight sides of 20.6 m,
   the drum and dome about 20 m across, 35 m high; four doors; within, the
   two rings of supports and the rock. The Dome of the Chain is east of it.
-- **Al-Aqsa** runs from its porch at z 297 to the south wall, x −135…−25,
-  over the double gate's passage; its dome at the south end.
+- **Al-Aqsa** runs from its porch at z 297 to the south wall, x −135…−25:
+  seven aisles of equal breadth but the nave, twice the others, on six
+  arcades of columns (one per 11 cubits), the nave's stopping at the
+  dome's square bay before the mihrab. Its carpet is ground
+  (`TriFlag.ground`) in place of the paving, so it hides the passage
+  beneath; its windows and mihrab fill openings left in the walls, so
+  they never sort against them (`mihrab`, `mihrabHole`).
+- **Al-Aqsa al-Qadima** is the double gate's `_Passage` built `walled`
+  and `roofed` to a `top` of −6: the doorways filled (a mihrab in the
+  eastern), the hall carpeted, the steps going on in the eastern aisle
+  to z 309, the western walled off at their foot. A stair of 18 steps
+  (x −34…−28) comes up from its end before the mosque, east of the porch.
 - **The golden gate's** hall stands against the east wall where Herod's
   east gate is drawn (z −174…−142), its two domes within, its two arches
   walled up without, the graves before it.

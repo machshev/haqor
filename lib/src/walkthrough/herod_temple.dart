@@ -2231,6 +2231,9 @@ class _Passage {
     required this.doors,
     required this.doorHeight,
     this.cells = 1,
+    this.top = 0,
+    this.roofed = false,
+    this.walled = false,
   });
   final V3 at;
   final int turns;
@@ -2242,18 +2245,29 @@ class _Passage {
 
   /// The doorways in the wall, across the mouth (from, to), [doorHeight]
   /// high from the sill.
+  /// The level the steps rise to: the court's, unless [roofed].
+  final double top;
+
+  /// Roofed to its end, under the paving, with no stairwell: as the double
+  /// gate's passage is today, under al-Aqsa.
+  final bool roofed;
+
+  /// Its doorways walled up, as the south gates' are today.
+  final bool walled;
+
   final List<(double, double)> doors;
   final double doorHeight;
 
-  int get count => (-sill / .5).round();
+  int get count => ((top - sill) / .5).round();
   double get length => flat + count * run;
 
   /// The roof's lowest, under the paving.
   static const _under = -1.5;
 
   /// Where the roof meets the paving and the stairwell opens.
-  double get open =>
-      math.min(length, flat + run * (_under - height - sill) / .5);
+  double get open => roofed
+      ? length
+      : math.min(length, flat + run * (_under - height - sill) / .5);
 
   /// The line under the steps, [s] cubits in from the wall.
   double _line(double s) => sill + ((s - flat) / run).clamp(0, count) * .5;
@@ -2263,7 +2277,8 @@ class _Passage {
       ? sill
       : sill + math.min(count, ((s - flat) / run).floor() + 1) * .5;
 
-  double _roof(double s) => s >= open ? 0 : math.min(_line(s) + height, _under);
+  double _roof(double s) =>
+      !roofed && s >= open ? 0 : math.min(_line(s) + height, _under);
 
   /// A point given across ([x]), up ([y]) and in from the wall ([s]), in
   /// the mount's cubits.
@@ -2311,7 +2326,7 @@ class _Passage {
     }
     final s = -pz;
     // From the wall's outer face, through the doorway.
-    if (px.abs() > half || s < -_pw || s > length) return null;
+    if (px.abs() > half || s < (walled ? 0 : -_pw) || s > length) return null;
     return floor(s);
   }
 
@@ -2331,8 +2346,15 @@ class _Passage {
     double endArch(double d) =>
         base + math.sqrt(math.max(0, cw * cw / 4 - d * d));
 
-    // The hall's floor, and the steps up.
-    b.rect(V3.up, V3(-half, sill, -flat), V3(half, sill, 0), cell: 6);
+    // The hall's floor, carpeted where it is a mosque, and the steps up.
+    b.scoped(() {
+      if (walled) {
+        b
+          ..tex = Tex.carpet
+          ..color = 0xFFFFFFFF;
+      }
+      b.rect(V3.up, V3(-half, sill, -flat), V3(half, sill, 0), cell: 6);
+    });
     stairs(
       b,
       V3(0, sill, -flat),
@@ -2392,6 +2414,7 @@ class _Passage {
       V3(-half, sill, 0),
       V3(half, base, 0),
       cell: 6,
+      // Walled up, the doorways are filled in their place.
       holes: [
         for (final (d0, d1) in doors)
           (V3(d0, sill, 0), V3(d1, sill + doorHeight, 0)),
@@ -2481,6 +2504,7 @@ class _Passage {
         );
       }
     }
+    if (roofed) return;
     // Where the stairwell opens: the edge of the court over the roof's
     // end, and a low wall round it on the court.
     b.rect(const V3(0, 0, -1), V3(-half, _under, -open), V3(half, 0, -open));
@@ -2545,6 +2569,153 @@ const _westPassages = [
 ];
 
 const _passages = [..._southPassages, ..._westPassages];
+
+/// The double gate's passage as it is today, al-Aqsa al-Qadima under the
+/// mosque: its doorways walled up, the eastern one with a mihrab, and its
+/// hall's four domes on their column. Herod's steps go on up the eastern
+/// aisle, roofed now to its end under the mosque's north front, six cubits
+/// under the paving; the western aisle is walled off at their foot. Its
+/// floor was raised in 1996 and its steps smoothed; they are drawn as
+/// Herod left them.
+const _qadima = _Passage(
+  V3(-41, 0, _pzS - _pw),
+  sill: -34,
+  half: 13,
+  flat: 26,
+  run: 125 / 56,
+  cells: 2,
+  doors: [(-13, -2), (2, 13)],
+  doorHeight: 16,
+  top: -6,
+  roofed: true,
+  walled: true,
+);
+
+/// Where al-Aqsa al-Qadima ends, under the mosque's north front, and its
+/// floor there.
+const aqsaQadimaEndZ = _pzS - _pw - 151.0, aqsaQadimaTop = -6.0;
+
+/// The floor of al-Aqsa al-Qadima at ([x], [z]), if it runs there.
+double? aqsaQadimaFloor(double x, double z) => _qadima.floorAt(x, z);
+
+/// Builds al-Aqsa al-Qadima, with [stair] (across, from the middle of its
+/// mouth) left open in its north end for the steps up.
+void buildAqsaQadima(MeshBuilder b, {required (double, double) stair}) {
+  final p = _qadima;
+  p.build(b);
+  b.scoped(() {
+    b
+      ..origin = p.at
+      ..tex = Tex.ashlar
+      ..color = _white;
+    // The western aisle walled off at the foot of its steps, and the row
+    // of piers between the aisles walled up beyond.
+    final s0 = p.flat + 4;
+    b.rect(
+      const V3(0, 0, 1),
+      V3(-p.half, p._line(s0) - .5, -s0),
+      V3(0, p._roof(s0), -s0),
+      cell: 4,
+    );
+    for (var s = s0; s < p.length - 1e-6; s += 4) {
+      final s1 = math.min(s + 4, p.length);
+      b.quad(
+        V3(0, p._line(s) - .5, -s),
+        V3(0, p._line(s1) - .5, -s1),
+        V3(0, p._roof(s1), -s1),
+        V3(0, p._roof(s), -s),
+        normal: const V3(1, 0, 0),
+      );
+    }
+    // The north end, the stair's way left open.
+    final end = p.length, floor = p._line(end);
+    for (final (x0, x1) in [(0.0, stair.$1), (stair.$2, p.half)]) {
+      if (x1 - x0 < 1e-6) continue;
+      b.rect(
+        const V3(0, 0, 1),
+        V3(x0, floor, -end),
+        V3(x1, _Passage._under, -end),
+        cell: 4,
+      );
+    }
+    // The doorways' stones a shade apart, and in the eastern the mihrab.
+    final niche = V3((p.doors[1].$1 + p.doors[1].$2) / 2, p.sill, 0);
+    b.color = 0xFFDDD2BC;
+    for (final (i, (d0, d1)) in p.doors.indexed) {
+      b.rect(
+        const V3(0, 0, -1),
+        V3(d0, p.sill, 0),
+        V3(d1, p.sill + p.doorHeight, 0),
+        cell: 4,
+        holes: [if (i == 1) mihrabHole(niche, 4, 8)],
+        depth: 0,
+        through: true,
+      );
+    }
+    mihrab(b, niche, 4, 8);
+  });
+}
+
+/// The hole a [mihrab] at [at], [width] and [height], fills in a wall
+/// facing north (−z): its frame's bounds.
+(V3, V3) mihrabHole(V3 at, double width, double height) => (
+  at + V3(-width / 2 - 1.2, 0, 0),
+  at + V3(width / 2 + 1.2, height + 1.4, 0),
+);
+
+/// A mihrab in a wall facing north (−z), its foot's middle at [at]: a
+/// niche [width] across and [height] high to its arch's crown in a marble
+/// frame, between two small columns. It lies in the wall's plane, filling
+/// [mihrabHole], which the wall leaves open for it.
+void mihrab(MeshBuilder b, V3 at, double width, double height) => b.scoped(() {
+  const n = V3(0, 0, -1);
+  final hw = width / 2, spring = height - hw;
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFEDE7DA;
+  final (lo, hi) = mihrabHole(at, width, height);
+  b.rect(
+    n,
+    lo,
+    hi,
+    cell: 2,
+    holes: [(at + V3(-hw, 0, 0), at + V3(hw, height, 0))],
+    depth: 0,
+    through: true,
+  );
+  // The niche, dark within its arch; the frame round the arch's head.
+  const strips = 10;
+  for (var k = 0; k < strips; k++) {
+    final x0 = -hw + width * k / strips, x1 = -hw + width * (k + 1) / strips;
+    double arc(double x) => spring + math.sqrt(math.max(0, hw * hw - x * x));
+    final a0 = arc(x0), a1 = arc(x1);
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF5B4A3A;
+    b.quad(
+      at + V3(x1, 0, 0),
+      at + V3(x0, 0, 0),
+      at + V3(x0, a0, 0),
+      at + V3(x1, a1, 0),
+      normal: n,
+    );
+    b
+      ..tex = Tex.marble
+      ..color = 0xFFEDE7DA;
+    b.quad(
+      at + V3(x1, a1, 0),
+      at + V3(x0, a0, 0),
+      at + V3(x0, height, 0),
+      at + V3(x1, height, 0),
+      normal: n,
+    );
+  }
+  b.color = 0xFFC9B48A;
+  for (final s in [-1.0, 1.0]) {
+    final c = at + V3(s * (hw + .5), 0, -.5);
+    b.cylinder(c, c + V3(0, spring, 0), .3, segments: 8);
+  }
+});
 
 /// The stairwells where the passages come up into the court.
 List<(V3, V3)> get passageExits => [for (final p in _passages) p.exit];

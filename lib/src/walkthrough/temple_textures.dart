@@ -133,6 +133,8 @@ void paintTempleCell(ui.Canvas c, Tex tex) {
       _houseStone(c);
     case Tex.plaster:
       _plaster(c);
+    case Tex.carpet:
+      _carpet(c);
     case Tex.carvedWood:
       _carvedWood(c);
     case Tex.palmStone:
@@ -780,4 +782,36 @@ void _plaster(ui.Canvas c) {
     }
   }
   _speckle(c, 142, const ui.Color(0x18604A30), 260, 1.4);
+}
+
+/// A mosque's carpet: red, in rows a worshipper deep, each row of niches
+/// pointing to the picture's foot (laid toward the qibla), a gold line
+/// between the rows.
+void _carpet(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFF9A2B2B)));
+  final gold = _line(const ui.Color(0xFFD9B45A), 3);
+  final dark = _line(const ui.Color(0xFF5E1518), 2);
+  for (var row = 0; row < 4; row++) {
+    final y = row * 64.0;
+    c.drawLine(ui.Offset(0, y + 1.5), ui.Offset(256, y + 1.5), gold);
+    for (var k = 0; k < 4; k++) {
+      final x = k * 64.0;
+      // The niche: straight sides, its arch pointed at the foot.
+      final p = ui.Path()
+        ..moveTo(x + 10, y + 8)
+        ..lineTo(x + 10, y + 34)
+        ..quadraticBezierTo(x + 12, y + 50, x + 32, y + 58)
+        ..quadraticBezierTo(x + 52, y + 50, x + 54, y + 34)
+        ..lineTo(x + 54, y + 8);
+      c
+        ..drawPath(p, _fill(const ui.Color(0xFFA9363A)))
+        ..drawPath(p, dark);
+      c.drawCircle(
+        ui.Offset(x + 32, y + 30),
+        5,
+        _fill(const ui.Color(0x66D9B45A)),
+      );
+    }
+  }
+  _speckle(c, 151, const ui.Color(0x14000000), 300, 1.2);
 }

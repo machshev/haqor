@@ -100,6 +100,9 @@ enum Tex {
   houseStone,
   plaster,
 
+  // The mosques' carpet, in rows.
+  carpet,
+
   // Ezekiel's house: carved wood of two-faced cherubim and palms, and
   // the palm trees on the gates' posts.
   carvedWood,
