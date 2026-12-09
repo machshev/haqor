@@ -5,7 +5,11 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show RenderAbstractViewport, RenderSliverPadding;
+    show
+        ContainerParentDataMixin,
+        RenderAbstractViewport,
+        RenderSliver,
+        RenderSliverPadding;
 import 'package:flutter/services.dart';
 import 'package:rinf/rinf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2347,7 +2351,9 @@ class _ReaderSessionState extends State<_ReaderSession>
   // zero-height `center` sliver placed just before _sections[_centerIndex]:
   // chapters inserted above the center occupy negative scroll offsets, so
   // prepending (and trimming the far ends) never moves on-screen content.
-  // No scroll-offset corrections exist anywhere in this page.
+  // The scrolling view never corrects its scroll offset; the paged view does
+  // only to move the center past chapters it drops, whose widths are exact
+  // (see _trimHead).
   static const _chapterWindow = 8;
   final List<_Section> _sections = [];
   int _centerIndex = 0;
@@ -3096,11 +3102,19 @@ class _ReaderSessionState extends State<_ReaderSession>
   // edge triggers once the new window has been laid out; this settles after
   // at most one chapter per side because each accept pushes the extents past
   // the trigger distance.
+  ///
+  /// One check at a time: each accepted chapter asks for one, and a check can
+  /// accept a chapter at either end at once from the cache.
   void _scheduleEdgeCheck() {
+    if (_edgeCheckScheduled) return;
+    _edgeCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _edgeCheckScheduled = false;
       if (mounted) _onScroll();
     });
   }
+
+  bool _edgeCheckScheduled = false;
 
   bool _isSyriac(int bookIndex) => bookIndex >= 39 && _ntSyriac && !_ntGreek;
 
@@ -3121,14 +3135,33 @@ class _ReaderSessionState extends State<_ReaderSession>
   // center and the viewport are intentionally kept: they are cheap (lazy
   // slivers plus verse data) and removing them would require the scroll
   // corrections this design exists to avoid.
+  //
+  // A section is dropped only when what stays on its side still reaches well
+  // past the edge trigger. Short chapters on a tall screen, or many paged
+  // columns, can hold more than [_chapterWindow] chapters within the
+  // trigger: dropping one there brought the edge back within reach, so it
+  // loaded again, which trimmed the other end, and so on for ever.
   void _trimHead() {
     var currentIdx = _currentSectionIndex();
     if (currentIdx == null) return;
-    while (_sections.length > _chapterWindow &&
-        _centerIndex > 0 &&
-        currentIdx! >= 3) {
+    var room = _edgeRoom(head: true);
+    while (_sections.length > _chapterWindow && currentIdx! >= 3) {
+      // The first section holding the center: only the paged view, whose
+      // sections' widths are exact, can drop it, moving the center on.
+      final recentre = _centerIndex == 0;
+      if (recentre && !_canRecentre) return;
+      final extent = _sectionExtent(_sections.first);
+      if (room == null || extent == null || !_leavesRoom(room - extent)) {
+        return;
+      }
+      room -= extent;
       _sections.removeAt(0);
-      _centerIndex--;
+      if (recentre) {
+        // What followed it now starts at the center, [extent] sooner.
+        _shiftScroll(-extent);
+      } else {
+        _centerIndex--;
+      }
       currentIdx--;
     }
   }
@@ -3136,11 +3169,100 @@ class _ReaderSessionState extends State<_ReaderSession>
   void _trimTail() {
     final currentIdx = _currentSectionIndex();
     if (currentIdx == null) return;
+    var room = _edgeRoom(head: false);
     while (_sections.length > _chapterWindow &&
-        _sections.length - 1 > _centerIndex &&
         _sections.length - 1 - currentIdx >= 3) {
-      _sections.removeLast();
+      final recentre = _sections.length - 1 <= _centerIndex;
+      if (recentre && !_canRecentre) return;
+      final extent = _sectionExtent(_sections.last);
+      if (room == null || extent == null || !_leavesRoom(room - extent)) {
+        return;
+      }
+      if (recentre) {
+        // The center moves back to the start of the section before, which
+        // lay its width before the old center.
+        final before = _sectionExtent(_sections[_sections.length - 2]);
+        if (before == null) return;
+        _sections.removeLast();
+        _centerIndex = _sections.length - 1;
+        _shiftScroll(before);
+      } else {
+        _sections.removeLast();
+      }
+      room -= extent;
     }
+  }
+
+  /// Whether the center can move to another section: only in the paged
+  /// view, whose sections are laid out whole so their widths are exact (a
+  /// scrolling list only estimates the rows it has not built), and only
+  /// while nothing is scrolling, whose drag or animation is measured from
+  /// where the center was.
+  bool get _canRecentre =>
+      _pagedLayout &&
+      _scrollController.hasClients &&
+      !_scrollController.position.isScrollingNotifier.value;
+
+  /// Moves the scroll offset by [delta] without moving anything on screen,
+  /// for the center moving by as much.
+  void _shiftScroll(double delta) {
+    final position = _scrollController.position;
+    position.correctPixels(position.pixels + delta);
+    _pageTurnTarget = null;
+    _lastChromeScrollPixels = null;
+  }
+
+  /// Once a paged scroll comes to rest, drops the chapters left far behind,
+  /// which could not be dropped while it moved.
+  bool _onPagedScrollEnd(ScrollEndNotification notification) {
+    if (notification.depth != 0) return false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pagedLayout) return;
+      final before = _sections.length;
+      _trimHead();
+      _trimTail();
+      if (_sections.length != before) setState(() {});
+    });
+    return false;
+  }
+
+  /// How far the reader is from the loaded edge before or after it, as last
+  /// laid out.
+  double? _edgeRoom({required bool head}) {
+    if (!_scrollController.hasClients) return null;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions) return null;
+    return head
+        ? position.pixels - position.minScrollExtent
+        : position.maxScrollExtent - position.pixels;
+  }
+
+  /// Whether [room] left on one side keeps its edge clear of the trigger
+  /// that loads another chapter, with a margin so the two cannot chase.
+  bool _leavesRoom(double room) =>
+      room > _edgeTriggerDistance(_scrollController.position) * 1.5;
+
+  /// How close to a loaded edge the reader comes before the next chapter
+  /// there is loaded.
+  static double _edgeTriggerDistance(ScrollPosition position) =>
+      math.max(800.0, position.viewportDimension * 2);
+
+  /// How far [section] reaches along the scroll as last laid out: its
+  /// heading, verses and closing slivers when scrolling, its one sliver of
+  /// columns when paged. Null when it has not been laid out.
+  double? _sectionExtent(_Section section) {
+    RenderSliver? sliver = section.key.currentContext
+        ?.findAncestorRenderObjectOfType<RenderSliver>();
+    if (sliver == null || sliver.geometry == null) return null;
+    var extent = 0.0;
+    for (var i = 0; i < (_pagedLayout ? 1 : 3) && sliver != null; i++) {
+      extent += sliver.geometry?.scrollExtent ?? 0;
+      final data = sliver.parentData;
+      sliver = data is ContainerParentDataMixin<RenderSliver>
+          ? data.nextSibling
+          : null;
+    }
+    return extent;
   }
 
   Future<void> _loadPrefs() async {
@@ -6606,7 +6728,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         _chromeScrollDelta = 0;
       }
     }
-    final triggerDistance = math.max(800.0, position.viewportDimension * 2);
+    final triggerDistance = _edgeTriggerDistance(position);
     // Content above the center sliver lives at negative offsets, so the top
     // trigger is relative to minScrollExtent rather than zero.
     if (!_loadingPrev &&
@@ -7813,34 +7935,37 @@ class _ReaderSessionState extends State<_ReaderSession>
         child: ColumnDragListener(
           controller: _scrollController,
           onPointerSignal: _onPagedPointerSignal,
-          child: CustomScrollView(
-            key: _scrollViewKey,
-            controller: _scrollController,
-            scrollDirection: Axis.horizontal,
-            reverse: rtl,
-            physics: ColumnSnapPhysics(columnWidth: columnWidth),
-            center: _centerKey,
-            slivers: [
-              for (int i = 0; i < _sections.length; i++) ...[
-                if (i == _centerIndex)
-                  SliverToBoxAdapter(
-                    key: _centerKey,
-                    child: const SizedBox.shrink(),
-                  ),
-                SliverToBoxAdapter(
-                  key: ValueKey(
-                    'page-${_sections[i].bookIndex}-${_sections[i].chapter}',
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: 4,
-                      bottom: 48 + bottomPadding,
+          child: NotificationListener<ScrollEndNotification>(
+            onNotification: _onPagedScrollEnd,
+            child: CustomScrollView(
+              key: _scrollViewKey,
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              reverse: rtl,
+              physics: ColumnSnapPhysics(columnWidth: columnWidth),
+              center: _centerKey,
+              slivers: [
+                for (int i = 0; i < _sections.length; i++) ...[
+                  if (i == _centerIndex)
+                    SliverToBoxAdapter(
+                      key: _centerKey,
+                      child: const SizedBox.shrink(),
                     ),
-                    child: _pagedSection(_sections[i], columnWidth, rtl),
+                  SliverToBoxAdapter(
+                    key: ValueKey(
+                      'page-${_sections[i].bookIndex}-${_sections[i].chapter}',
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: 4,
+                        bottom: 48 + bottomPadding,
+                      ),
+                      child: _pagedSection(_sections[i], columnWidth, rtl),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       );

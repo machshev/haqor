@@ -39,6 +39,9 @@ import '../syntax_tree_test.dart' show node;
 /// the test asks for it, so tests can observe the exact frame where a chapter
 /// lands in the sliver tree.
 class _FakeRust {
+  /// How many verses each chapter delivered has.
+  int verses = 20;
+
   final List<GetChapter> pending = [];
   final List<GetStudyState> studyRequests = [];
   final List<SaveStudyState> studySaves = [];
@@ -85,7 +88,7 @@ class _FakeRust {
         includeNames: request.includeNames,
         includeRoots: request.includeRoots,
         verses: [
-          for (var v = 1; v <= 20; v++)
+          for (var v = 1; v <= verses; v++)
             VerseEntry(
               verse: v,
               text:
@@ -124,6 +127,7 @@ Future<_FakeRust> _pumpReader(
   bool englishBookNames = false,
   Map<String, Object> prefs = const {},
   void Function(GetBibleEvents)? sendBibleEventsRequest,
+  int verses = 20,
 }) async {
   SharedPreferences.setMockInitialValues({
     'book': book,
@@ -131,7 +135,7 @@ Future<_FakeRust> _pumpReader(
     'english_book_names': englishBookNames,
     ...prefs,
   });
-  final rust = _FakeRust();
+  final rust = _FakeRust()..verses = verses;
   await tester.pumpWidget(
     MaterialApp(
       home: BibleReaderPage(
@@ -799,6 +803,98 @@ void main() {
       isFalse,
       reason: 'going back to where it was reading selects nothing',
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('paged columns holding many chapters settle without reloading', (
+    tester,
+  ) async {
+    // Short chapters on a wide screen: many fit in the columns at once, more
+    // than the chapters the reader keeps, which once trimmed and reloaded
+    // the ends of the window for ever.
+    tester.view.physicalSize = const Size(2400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      prefs: {
+        'reader_layout_mode': 'focus',
+        'reader_paged_columns': true,
+        'font_size': 14.0,
+        'column_width': 16.0,
+      },
+      verses: 3,
+    );
+    for (var i = 0; i < 40; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    final settled = rust.chapterRequests.length;
+    for (var i = 0; i < 20; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    expect(rust.chapterRequests.length, settled);
+    // Settled: nothing left asking for another frame.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    // Reading on through many chapters loads and trims as it goes, the
+    // chapters left far behind dropped once each turn comes to rest, without
+    // moving what is on screen.
+    final columnWidth = tester
+        .renderObject<RenderColumnFlow>(find.byType(ColumnFlow).first)
+        .columnWidth;
+    (VerseEntry, Rect)? leading() {
+      (VerseEntry, Rect)? best;
+      for (final element in find.byType(VerseRow).evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        if (rect.center.dx < 2400 - columnWidth || rect.center.dx > 2400) {
+          continue;
+        }
+        if (best == null || rect.top < best.$2.top) {
+          best = ((element.widget as VerseRow).entry, rect);
+        }
+      }
+      return best;
+    }
+
+    // On, then back again, which drops the chapters ahead instead.
+    for (var i = 0; i < 100; i++) {
+      await tester.sendKeyEvent(
+        i < 60 ? LogicalKeyboardKey.pageDown : LogicalKeyboardKey.pageUp,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // At rest: chapters arrive and are dropped, the text standing still.
+      for (var j = 0; j < 4; j++) {
+        final shown = leading();
+        rust.deliverAll();
+        await tester.pump();
+        final after = leading();
+        expect(identical(after?.$1, shown?.$1), isTrue, reason: 'turn $i');
+        expect(after?.$2, shown?.$2, reason: 'turn $i');
+      }
+    }
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 80; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    final later = rust.chapterRequests.length;
+    for (var i = 0; i < 20; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    expect(rust.chapterRequests.length, later);
+    // Only the chapters near the screen are kept, not all those read.
+    expect(find.byType(ColumnFlow).evaluate().length, lessThan(60));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(find.text('Bereshit 5'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
