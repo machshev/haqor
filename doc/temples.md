@@ -275,9 +275,17 @@ rectangle, as the rock is:
   eastern), the hall carpeted, the steps going on in the eastern aisle
   to z 309, the western walled off at their foot. A stair of 18 steps
   (x −34…−28) comes up from its end before the mosque, east of the porch.
-- **The golden gate's** hall stands against the east wall where Herod's
-  east gate is drawn (z −174…−142), its two domes within, its two arches
-  walled up without, the graves before it.
+- **The golden gate** (x 239–288, z −174…−142, from OpenStreetMap) is
+  walled up without but open within: a broad stair (x 194–215) goes down
+  into a sunken court and two doors into its hall, 7 cubits below the
+  mount, two aisles east to the walled doorways under six shallow domes on
+  two columns, the two monolithic gateposts Ritmeyer measured in its east
+  corners. `_goldenFloorAt` gives its floors to the walker.
+- **Beside al-Aqsa**, from OpenStreetMap: the women's mosque west of it
+  along the south wall, the Islamic museum in the south-west corner, the
+  mosque of Omar on its south-east, the fountain al-Kas before it and the
+  Dome of Yusuf. Al-Aqsa's arcades are indoor (`insideAqsa`), drawn only
+  from within, so they never sort against its walls from without.
 - **The Western Wall's** plaza is at −30, eight metres over Herod's street,
   from Wilson's arch (z 144…196) to the Mughrabi bridge; the excavations
   at the corner are dug to the street, with Robinson's springing and pier,
@@ -577,8 +585,8 @@ Herod's mount and today's follow Leen Ritmeyer (*The Quest*, 2006; BAR
 - **The square of 500 cubits** (Middot 2:1), cubits of 52.5 cm: its
   south-east corner at the bend in the east wall, 73 m north of the
   mount's (`squareS`), its north side 500 cubits on (`squareN`), its west
-  side 500 from the east wall (`squareW`), where the step at the raised
-  platform's north-west is. Today's scene traces it on the paving, with
+  side at the step at the raised platform's north-west (`squareW`), where
+  OpenStreetMap has its stones. Today's scene traces it on the paving, with
   the step, the column at the bend and the Hasmonean seam 32 m north of
   the south-east corner (`eastSeamZ`), drawn on the east wall in both.
 - **Solomon's porch** is the older, lower colonnade (columns 6 m) along

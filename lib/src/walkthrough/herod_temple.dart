@@ -3450,7 +3450,10 @@ void _cloisters(MeshBuilder b) {
 /// north of the mount's; its north side on the raised platform's north
 /// wall; its west side at the step at the platform's north-west.
 const squareN = _squareS - 500, _squareS = _pzS - 73 / cubitMetres;
-const squareW = _px - 500.0, squareS = _squareS;
+/// The west side at the step where OpenStreetMap has it ("ashlar stones from
+/// ancient wall"): the drawn mount is a few parts in a hundred narrower than
+/// the real, so five hundred cubits from the east wall falls short of it.
+const squareW = -194.0, squareS = _squareS;
 
 /// The seam in the east wall, thirty-two metres north of the south-east
 /// corner, where Herod's extension met the Hasmoneans'.

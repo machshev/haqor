@@ -75,6 +75,17 @@ void main() {
     expect(_feet(end), lessThan(-9));
   });
 
+  test('the walker goes down into the golden gate and along its aisle', () {
+    // From the mount west of it, east down the stair, through the door of
+    // the northern aisle, toward the walled-up doorway.
+    final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+    final end = _walk(Walker(m), const V3(188, 3.24, -153.2), [
+      const V3(270, 0, -153.2),
+    ]);
+    expect(end.x, greaterThan(269));
+    expect(_feet(end), closeTo(-7, .05));
+  });
+
   test('the walker goes in at the door and through the veil', () {
     final m = _model('tabernacle');
     final end = _walk(Walker(m), const V3(12, 3.24, 1.25), [
