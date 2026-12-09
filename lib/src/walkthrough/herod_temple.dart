@@ -280,7 +280,11 @@ const herodParts = <WalkPart>[
     notStated:
         'How the 162 pillars fall in the rows (drawn 41, 40, 41 and 40); '
         'the walls above the pillars; and the windows of the middle walk. '
-        'Where in the outer court the sellers sat is not said.',
+        'Where in the outer court the sellers sat is not said. The apse at '
+        'the east end of the middle walk, with the Sanhedrin’s seats, is '
+        'Ritmeyer’s: the Talmud says the Sanhedrin left the chamber of hewn '
+        'stone for the "shops" on the mount forty years before the house '
+        'fell (Shabbat 15a).',
   ),
   WalkPart(
     id: 'pinnacle',
@@ -288,8 +292,9 @@ const herodParts = <WalkPart>[
     hebrew: 'τὸ πτερύγιον τοῦ ἱεροῦ',
     transliteration: 'to pterygion tou hierou',
     text:
-        'The devil set Jesus on the pinnacle of the temple: "cast yourself '
-        'down" (Matthew 4:5–6; Luke 4:9). From the top of the royal '
+        'The false accuser, the delegation of the leaders who would have '
+        'made him their king, set Jesus on the pinnacle of the temple: '
+        '"cast yourself down" (Matthew 4:5–6; Luke 4:9). From the top of the royal '
         'cloister, Josephus says, one looking down into the valley would be '
         'giddy, the sight not reaching the bottom (Antiquities 15.11.5). At '
         'the south-west corner a priest stood on a tower to blow the trumpet '
@@ -322,17 +327,22 @@ const herodParts = <WalkPart>[
         '10:23); the people ran together there to Peter and John (Acts '
         '3:11), and the disciples met there with one accord (5:12). '
         'Josephus counts the east cloister as the old work of the kings, '
-        'over the valley (Antiquities 15.11.3).',
+        'over the valley (Antiquities 15.11.3). Ritmeyer takes it as the '
+        'colonnade the Hasmoneans left on the east wall of the old square '
+        'of five hundred cubits, lower than Herod’s cloisters, which met it '
+        'north and south: Herod kept it as it was.',
     passages: [
       ScripturePassage(_jn, 10, 22, 24),
       ScripturePassage(_ac, 3, 11),
       ScripturePassage(_ac, 5, 12),
     ],
-    sources: ['$_ant 15.11.3', '$_war 5.5.1'],
+    sources: ['$_ant 15.11.3', '$_war 5.5.1', _ritmeyer],
     notStated:
         'That the east cloister is the one Luke and John name: Josephus '
         'ties the east side to the old kings, and John and Luke give the '
-        'name without its place.',
+        'name without its place. Its height: drawn with columns of six '
+        'metres, the length of the old square’s east wall, as Ritmeyer '
+        'suggests.',
   ),
   WalkPart(
     id: 'eastGate',
@@ -738,10 +748,12 @@ const herodParts = <WalkPart>[
       ScripturePassage(_ac, 22, 24),
       ScripturePassage(_ac, 23, 10),
     ],
-    sources: ['$_war 5.5.8', '$_ant 15.11.4'],
+    sources: ['$_war 5.5.8', '$_ant 15.11.4', _ritmeyer],
     notStated:
-        'Its plan and size: drawn 170 by 100 cubits, the stairs down from '
-        'the north cloister’s roof.',
+        'Its plan: drawn plainly, on the plateau of the rock scarp at the '
+        'mount’s north-west, 120 metres by 45, as Ritmeyer finds it; the '
+        'stairs down from the north cloister’s roof. The soldiers’ camp on '
+        'the rock north of it is not drawn.',
   ),
   WalkPart(
     id: 'city',
@@ -1031,6 +1043,20 @@ const herodParts = <WalkPart>[
         'its wall, two houses and a garden; Mariamne is drawn fifty high.',
   ),
   WalkPart(
+    id: 'poolIsrael',
+    name: 'The pool against the north wall',
+    hebrew: 'بركة إسرائيل',
+    transliteration: 'birkat isrāʾīl',
+    text:
+        'A great reservoir along the mount’s north wall at its east end, '
+        'about 110 metres by 38, filled in only in the 1930s. Ritmeyer '
+        'takes it as built with Herod’s mount, its south side the mount’s '
+        'wall, where a valley north of the old mount had to be dammed.',
+    passages: [],
+    sources: [_ritmeyer],
+    notStated: 'Its depth: drawn twenty cubits to the water.',
+  ),
+  WalkPart(
     id: 'bethesda',
     name: 'The pool of Bethesda',
     hebrew: 'בֵּית חַסְדָּא',
@@ -1112,6 +1138,15 @@ const herodStations = <WalkStation>[
     parts: ['royalStoa'],
     eye: V3(140, eyeHeight, 429.6),
     target: V3(-60, 14, 429.6),
+  ),
+  WalkStation(
+    title: 'The Sanhedrin in the royal cloister',
+    parts: ['royalStoa'],
+    eye: V3(236, eyeHeight + 2, 429.6),
+    target: V3(280, 6, 429.6),
+    intro:
+        'The apse at the east end of the middle walk, where Ritmeyer seats '
+        'the Sanhedrin in its last forty years.',
   ),
   WalkStation(
     title: 'The pinnacle',
@@ -1228,6 +1263,12 @@ const herodStations = <WalkStation>[
     target: V3(-1340, 80, -50),
   ),
   WalkStation(
+    title: 'The pool against the north wall',
+    parts: ['poolIsrael'],
+    eye: V3(300, -20, -560),
+    target: V3(170, -60, -470),
+  ),
+  WalkStation(
     title: 'The pool of Bethesda',
     parts: ['bethesda'],
     eye: V3(260, 20, -560),
@@ -1304,7 +1345,10 @@ class HerodTempleModel extends WalkModel {
   @override
   double floorAt(double x, double z) =>
       passageFloor(x, z) ??
-      (x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
+      (x.abs() <= _px &&
+              z >= _antoniaN &&
+              z <= _pzS &&
+              (z >= _pzN || x <= _antoniaE)
           ? 0
           : herodSite.surface(x, z));
   @override
@@ -1444,12 +1488,14 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('street', HerodLayer.city, () => _streetUp(b));
   part('herodsPalace', HerodLayer.city, () => _palace(b));
   part('bethesda', HerodLayer.city, () => _bethesda(b));
+  part('poolIsrael', HerodLayer.city, () => _poolOfIsrael(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
   inner('terrace', HerodLayer.courts, () => _terrace(b));
   inner('courtWomen', HerodLayer.courts, () => _womenCourt(b));
   inner('innerCourt', HerodLayer.courts, () => _innerCourtFloor(b));
   inner('house', HerodLayer.house, () => _houseBase(b));
   part('mount', HerodLayer.mount, () => _mountWalls(b));
+  part('mount', HerodLayer.mount, () => eastSeam(b, _parapet));
   part('southGates', HerodLayer.below, () => _southGates(b));
   part('robinsonsArch', HerodLayer.below, () => _robinsonsArch(b));
   part('southPassages', HerodLayer.mount, () {
@@ -1469,7 +1515,9 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('heiferCauseway', HerodLayer.causeway, () => _heiferCauseway(b));
   part('cloisters', HerodLayer.cloisters, () => _cloisters(b));
   part('solomonsPorch', HerodLayer.cloisters, () => _eastCloister(b));
+  part('cloisters', HerodLayer.cloisters, () => _eastHerodCloister(b));
   part('royalStoa', HerodLayer.cloisters, () => _royalStoa(b));
+  part('royalStoa', HerodLayer.cloisters, () => _sanhedrinApse(b));
   part('pinnacle', HerodLayer.cloisters, () => _pinnacle(b));
   part('antonia', HerodLayer.antonia, () => _antonia(b));
   inner('soreg', HerodLayer.courts, () => _soreg(b));
@@ -2168,13 +2216,13 @@ void _mountWalls(MeshBuilder b) {
   // its face is hidden by the rock.
   wallBlock(
     const V3(-_px, _ground, _pzN),
-    const V3(-115, _roofTop, _pzN + _pw),
+    const V3(_antoniaE, _roofTop, _pzN + _pw),
     outer: '-z',
     open: {'-z', '+x'},
     from: {'-x': _ground},
   );
   wallBlock(
-    const V3(-115, _ground, _pzN),
+    const V3(_antoniaE, _ground, _pzN),
     const V3(_px, _parapet, _pzN + _pw),
     outer: '-z',
     from: {'+x': _ground, '-x': _roofTop},
@@ -3324,11 +3372,14 @@ void _doubleCloister(
   V3 inward, {
   double? from,
   double? to,
+  double low = _roofLow,
+  double top = _roofTop,
 }) {
   final along = (c - a).unit, length = (c - a).length;
+  final r = low < _roofLow ? .9 : 1.25;
   for (var d = 7.0; d < length; d += 14) {
     for (final out in [15.0, 30.0]) {
-      _column(b, a + along * d + inward * out, _roofLow, 1.25);
+      _column(b, a + along * d + inward * out, low, r);
     }
   }
   // The roof of cedar: coffered beneath, flat above, its edge to the court.
@@ -3341,8 +3392,8 @@ void _doubleCloister(
       ..color = TempleColor.white;
     b.rect(
       const V3(0, -1, 0),
-      lo(a, edgeEnd) + const V3(0, _roofLow, 0),
-      hi(a, edgeEnd) + const V3(0, _roofLow, 0),
+      lo(a, edgeEnd) + V3(0, low, 0),
+      hi(a, edgeEnd) + V3(0, low, 0),
       cell: 14,
     );
     b
@@ -3350,15 +3401,15 @@ void _doubleCloister(
       ..color = 0xFFD9C7A8;
     b.rect(
       V3.up,
-      lo(a, edgeEnd) + const V3(0, _roofTop, 0),
-      hi(a, edgeEnd) + const V3(0, _roofTop, 0),
+      lo(a, edgeEnd) + V3(0, top, 0),
+      hi(a, edgeEnd) + V3(0, top, 0),
       cell: 14,
     );
     final s = from ?? 0, e = to ?? length;
     b.rect(
       inward,
-      lo(edge + along * s, edge + along * e) + const V3(0, _roofLow, 0),
-      hi(edge + along * s, edge + along * e) + const V3(0, _roofTop, 0),
+      lo(edge + along * s, edge + along * e) + V3(0, low, 0),
+      hi(edge + along * s, edge + along * e) + V3(0, top, 0),
       cell: 14,
     );
   });
@@ -3391,14 +3442,60 @@ void _cloisters(MeshBuilder b) {
   );
 }
 
+/// The square of five hundred cubits (Middot 2:1) as Ritmeyer traces it: its
+/// south-east corner at the bend in the east wall, seventy-three metres
+/// north of the mount's; its north side on the raised platform's north
+/// wall; its west side at the step at the platform's north-west.
+const squareN = _squareS - 500, _squareS = _pzS - 73 / cubitMetres;
+const squareW = _px - 500.0, squareS = _squareS;
+
+/// The seam in the east wall, thirty-two metres north of the south-east
+/// corner, where Herod's extension met the Hasmoneans'.
+const eastSeamZ = _pzS - 32 / cubitMetres;
+
+/// Solomon's porch: as Ritmeyer has it, the older colonnade standing on the
+/// square's east wall, lower than Herod's, its columns about six metres.
+const _porchLow = 6 / cubitMetres, _porchTop = _porchLow + 2;
+
 void _eastCloister(MeshBuilder b) {
   _floor(b, const V3(_courtE, 0, _courtN), const V3(_px - _pw, 0, _courtS));
   _doubleCloister(
     b,
-    const V3(_px - _pw, 0, _pzN + _pw + 31.5),
-    const V3(_px - _pw, 0, _row1 - 1.5),
+    const V3(_px - _pw, 0, squareN),
+    const V3(_px - _pw, 0, squareS),
     const V3(-1, 0, 0),
+    low: _porchLow,
+    top: _porchTop,
   );
+}
+
+/// Herod's cloister on the east wall north and south of Solomon's porch,
+/// the ends of its roofs standing over the porch's.
+void _eastHerodCloister(MeshBuilder b) {
+  for (final (a, c) in const [
+    (_pzN + _pw + 31.5, squareN),
+    (squareS, _row1 - 1.5),
+  ]) {
+    _doubleCloister(
+      b,
+      V3(_px - _pw, 0, a),
+      V3(_px - _pw, 0, c),
+      const V3(-1, 0, 0),
+    );
+  }
+  b.scoped(() {
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    for (final (z, n) in const [(squareN, 1.0), (squareS, -1.0)]) {
+      b.rect(
+        V3(0, 0, n),
+        V3(_px - _pw - 31.5, _porchTop, z),
+        V3(_px - _pw, _roofTop, z),
+        cell: 6,
+      );
+    }
+  });
 }
 
 /// The royal cloister's 162 pillars: rows of 41, 40, 41 and 40 from the
@@ -3562,8 +3659,12 @@ void _pinnacle(MeshBuilder b) {
 
 // --- Antonia ---------------------------------------------------------------------
 
+/// Antonia on the rock scarp north of the mount's north-west, where the
+/// Umariyya school is: Ritmeyer's plateau, 120 metres east and west by 45.
+const _antoniaE = -_px + 120 / cubitMetres, _antoniaN = _pzN - 45 / cubitMetres;
+
 void _antonia(MeshBuilder b) {
-  const x0 = -_px, x1 = -115.0, z0 = -545.0, z1 = _pzN;
+  const x0 = -_px, x1 = _antoniaE, z0 = _antoniaN, z1 = _pzN;
   // The rock, fifty cubits (War 5.5.8): from the ground to the court.
   b.scoped(() {
     b
@@ -4513,5 +4614,115 @@ void _foundationStone(MeshBuilder b) => b.scoped(() {
     c + const V3(-hx, .03, -hz),
     c + const V3(hx, .03, hz),
     cell: 3,
+  );
+});
+
+/// The apse at the east end of the royal cloister's middle walk, where
+/// Ritmeyer sets the Sanhedrin after it left the chamber of hewn stone:
+/// its curved wall and three rows of seats in a half circle, "that they
+/// might see one another" (Sanhedrin 4:3).
+void _sanhedrinApse(MeshBuilder b) => b.scoped(() {
+  const z0 = _row2 + 1.5, z1 = _row3 - 1.5, r = (z1 - z0) / 2;
+  const c = V3(_px - _pw - r, 0, (z0 + z1) / 2);
+  const segs = 16;
+  V3 at(double radius, int i, double y) {
+    final t = -math.pi / 2 + math.pi * i / segs;
+    return c + V3(math.cos(t) * radius, y, math.sin(t) * radius);
+  }
+
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  for (var i = 0; i < segs; i++) {
+    final t = -math.pi / 2 + math.pi * (i + .5) / segs;
+    final inward = V3(-math.cos(t), 0, -math.sin(t));
+    for (var y = 0.0; y < _naveRoof; y += 6) {
+      final y1 = math.min(y + 6, _naveRoof);
+      b.quad(
+        at(r, i, y),
+        at(r, i + 1, y),
+        at(r, i + 1, y1),
+        at(r, i, y1),
+        normal: inward,
+      );
+    }
+  }
+  // The seats, the highest at the back.
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFEFE9DC;
+  for (var k = 0; k < 3; k++) {
+    final ro = r - k, ri = r - k - 1, y = 1.5 - .5 * k;
+    for (var i = 0; i < segs; i++) {
+      final t = -math.pi / 2 + math.pi * (i + .5) / segs;
+      b.quad(
+        at(ri, i, y),
+        at(ri, i + 1, y),
+        at(ro, i + 1, y),
+        at(ro, i, y),
+        normal: V3.up,
+      );
+      b.quad(
+        at(ri, i + 1, y - .5),
+        at(ri, i, y - .5),
+        at(ri, i, y),
+        at(ri, i + 1, y),
+        normal: V3(-math.cos(t), 0, -math.sin(t)),
+      );
+    }
+  }
+});
+
+/// The pool of Israel (Birket Israel) against the north wall's east end.
+void _poolOfIsrael(MeshBuilder b) => b.scoped(() {
+  const x0 = _px - 110 / cubitMetres, x1 = _px, z0 = _pzN - 38 / cubitMetres;
+  const z1 = _pzN, rim = _ground, water = _ground - 20;
+  b
+    ..sunk = true
+    ..tex = Tex.ashlar
+    ..color = 0xFFD9CDB6;
+  b
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(x0, water, z0),
+      const V3(x0, rim, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(x1, water, z0),
+      const V3(x1, rim, z1),
+      cell: 8,
+    )
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(x0, water, z0),
+      const V3(x1, rim, z0),
+      cell: 8,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(x0, water, z1),
+      const V3(x1, rim, z1),
+      cell: 8,
+    );
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.water;
+  b.rect(V3.up, const V3(x0, water, z0), const V3(x1, water, z1), cell: 20);
+});
+
+/// The straight joint in the east wall's outer face at [eastSeamZ], from
+/// the foot to [top]: Herod's stones on its south, the Hasmoneans' on its
+/// north, as Ritmeyer reads it.
+void eastSeam(MeshBuilder b, double top) => b.scoped(() {
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF8A7C66;
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(_px + .15, _ground, eastSeamZ - .3),
+    V3(_px + .15, top, eastSeamZ + .3),
+    cell: 4,
   );
 });

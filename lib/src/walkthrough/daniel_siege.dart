@@ -240,6 +240,7 @@ const _herodPart = {
   'wilsonsArch': 'mount',
   'westStreet': 'mount',
   'bethesda': 'razed',
+  'poolIsrael': 'mount',
   'siloam': 'razed',
   'street': 'razed',
   'tunnelPool': 'razed',

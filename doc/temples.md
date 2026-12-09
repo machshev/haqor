@@ -568,3 +568,28 @@ The index shows images rendered ahead of time, `assets/walkthroughs/<id>.png`
 (800 x 400, quantised by pngquant), so it builds no model. After changing a
 model or its first station run `tool/build-walk-thumbnails.sh [id]`; a test
 checks that every model in the index has one.
+
+### Ritmeyer's reconstruction
+
+Herod's mount and today's follow Leen Ritmeyer (*The Quest*, 2006; BAR
+1989, 1992, 1996; his blog) where the sources leave room:
+
+- **The square of 500 cubits** (Middot 2:1), cubits of 52.5 cm: its
+  south-east corner at the bend in the east wall, 73 m north of the
+  mount's (`squareS`), its north side 500 cubits on (`squareN`), its west
+  side 500 from the east wall (`squareW`), where the step at the raised
+  platform's north-west is. Today's scene traces it on the paving, with
+  the step, the column at the bend and the Hasmonean seam 32 m north of
+  the south-east corner (`eastSeamZ`), drawn on the east wall in both.
+- **Solomon's porch** is the older, lower colonnade (columns 6 m) along
+  the square's east side only; Herod's cloister runs on north and south
+  of it, its roof ends standing over the porch's.
+- **The levels** put the house floor on the rock's top (above).
+- **Antonia** fills the scarp at the mount's north-west, 120 m by 45.
+- **The royal cloister** has an apse at the east end of its middle walk,
+  with the Sanhedrin's three rows of seats.
+- **The pool of Israel** lies against the north wall's east end.
+- **The pinnacle** stays at the south-west corner, as he prefers.
+
+His placing of the house, the porch under the Dome of the Chain and the
+altar between it and the platform's east steps already matched the model.

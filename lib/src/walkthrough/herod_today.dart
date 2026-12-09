@@ -188,6 +188,37 @@ const herodTodayParts = <WalkPart>[
     notStated: 'When it was built: in the sixth or seventh century.',
   ),
   WalkPart(
+    id: 'square',
+    name: 'The square of five hundred cubits',
+    hebrew: 'הַר הַבַּיִת',
+    transliteration: 'har habbayit',
+    text:
+        '"The mount of the house was five hundred cubits by five hundred" '
+        '(Middot 2:1). Leen Ritmeyer traces it on the mount: the lowest '
+        'step of the stair at the raised platform’s north-west, a course '
+        'of old drafted stones, is its west wall, exactly five hundred '
+        'cubits of 52.5 centimetres from the east wall; its north side runs '
+        'along the platform’s north wall; its south-east corner is the bend '
+        'in the east wall, where a column juts out, seventy-three metres '
+        'north of the mount’s corner. He takes it for Hezekiah’s work. The '
+        'Hasmoneans added to its south, to the straight joint in the east '
+        'wall thirty-two metres from the corner; Herod enlarged it on the '
+        'north, west and south. The temple stood on the rock within it, '
+        'with the most room on the south, then the east, then the north, '
+        'the least on the west, as the Mishnah says.',
+    passages: [ScripturePassage(ScripturePassage.isaiah, 2, 2, 3)],
+    sources: [
+      'Mishnah, Middot 2:1',
+      'Leen Ritmeyer, “Locating the Original Temple Mount”, BAR 18:2 (1992)',
+      'Leen Ritmeyer, The Quest (2006)',
+    ],
+    notStated:
+        'Drawn as a low line on the paving where it runs in the open; the '
+        'drawn mount is a rectangle, so the line is placed by Ritmeyer’s '
+        'distances, not surveyed. Other scholars read the remains '
+        'differently.',
+  ),
+  WalkPart(
     id: 'westernWall',
     name: 'The Western Wall',
     hebrew: 'הַכֹּתֶל הַמַּעֲרָבִי',
@@ -365,6 +396,21 @@ const herodTodayStations = <WalkStation>[
     parts: ['westernWall', 'wilsonsArchToday', 'mughrabiBridge'],
     eye: V3(-400, _plazaY + 20, 290),
     target: V3(-285, -18, 230),
+  ),
+  WalkStation(
+    title: 'The square of five hundred cubits',
+    parts: ['square'],
+    eye: V3(-420, 230, 520),
+    target: V3(40, 0, 70),
+    intro:
+        'The old mount within Herod’s, as Leen Ritmeyer traces it: from the '
+        'step at the platform’s north-west to the bend in the east wall.',
+  ),
+  WalkStation(
+    title: 'The step',
+    parts: ['square'],
+    eye: V3(-232, 4, -140),
+    target: V3(-215, 0, -165),
   ),
   WalkStation(
     title: 'The al-Aqsa mosque',
@@ -702,6 +748,7 @@ Mesh _build(WalkModel model) {
   part('haram', HerodLayer.mount, () => _walls(b));
   part('southernSteps', HerodLayer.below, () => _south(b));
   part('archaeologicalPark', HerodLayer.below, () => _park(b));
+  part('square', HerodLayer.excavations, () => _square(b));
   part('westernWall', HerodLayer.excavations, () => _plaza(b));
   part('wilsonsArchToday', HerodLayer.excavations, () => _wilson(b));
   part('mughrabiBridge', HerodLayer.excavations, () => _bridge(b));
@@ -1993,4 +2040,52 @@ void _city(MeshBuilder b) {
   for (final h in todaySite.houses(_silwan, spacing: 40, seed: 9)) {
     todaySite.groundedHouse(b, h);
   }
+}
+
+/// The square of five hundred cubits as Ritmeyer traces it: a low line on
+/// the paving and the platform where it runs in the open, the step at the
+/// platform's north-west, the column at the bend, and the seam.
+void _square(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFB9A989;
+  void line(V3 a, V3 c) => block(
+    b,
+    V3(math.min(a.x, c.x) - .5, a.y, math.min(a.z, c.z) - .5),
+    V3(math.max(a.x, c.x) + .5, a.y + .3, math.max(a.z, c.z) + .5),
+    cell: 10,
+  );
+  // West, south from the step.
+  line(const V3(squareW, _top, squareN + 24), const V3(squareW, _top, squareS));
+  // North: on the paving, over the platform, on to the golden gate's hall.
+  line(const V3(squareW, _top, squareN), const V3(_upperW, _top, squareN));
+  line(
+    const V3(_upperW, _platform, squareN),
+    const V3(_upperE, _platform, squareN),
+  );
+  line(const V3(_upperE, _top, squareN), const V3(_goldenX0, _top, squareN));
+  // South, either side of al-Aqsa.
+  line(const V3(squareW, _top, squareS), const V3(_aqsaW, _top, squareS));
+  line(const V3(_aqsaE, _top, squareS), const V3(_px - _pw, _top, squareS));
+  // The step: drafted stones with their bosses, at the north-west corner.
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE4DAC4;
+  block(
+    b,
+    const V3(squareW - 2, _top, squareN),
+    const V3(squareW + 2, _top + .8, squareN + 24),
+    cell: 4,
+  );
+  // The column at the bend, jutting from the wall's top courses.
+  b
+    ..tex = Tex.marble
+    ..color = 0xFFE9E4D8;
+  b.cylinder(
+    const V3(_px, 2, squareS),
+    const V3(_px + 5, 2, squareS),
+    .7,
+    segments: 10,
+  );
+  eastSeam(b, _top);
 }
