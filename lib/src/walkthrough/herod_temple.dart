@@ -52,8 +52,8 @@ enum HerodLayer implements WalkLayer {
   within('Within the house', menu: false),
   vessels('Lampstand, table, altar, veil'),
 
-  /// What stands below the mount's top outside it: hidden from on the
-  /// mount, where it would show through the paving.
+  /// What stands below the mount's top outside it, which the paving hides
+  /// from on the mount ([RenderOptions.groundHides]).
   below('Below the mount', menu: false),
   city('The city'),
 
@@ -1295,7 +1295,6 @@ class HerodTempleModel extends WalkModel {
     final inside = insideHouse(eye);
     var backdrop = 0;
     var hideIndoor = false;
-    if (onMount(eye)) mask |= HerodLayer.below.bit;
     if (inside) {
       for (final l in [
         HerodLayer.mount,

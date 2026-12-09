@@ -96,6 +96,10 @@ enum Tex {
   coffer,
   inscription,
 
+  // The city's houses: small coursed limestone, and plastered roofs.
+  houseStone,
+  plaster,
+
   // Ezekiel's house: carved wood of two-faced cherubim and palms, and
   // the palm trees on the gates' posts.
   carvedWood,
@@ -1256,13 +1260,16 @@ class SceneRenderer {
         if (left == 3 || rightN == 3 || top == 3 || bottom == 3) continue;
       }
       // Wholly behind the land, left out; partly, sorted in among it.
-      final hiddenCorners = landHides && flags & (hides | TriFlag.sunk) == 0
-          ? _cornersBehindLand(o)
-          : 0;
+      // What is sunk into the land the built ground alone hides.
+      final sunk = flags & TriFlag.sunk != 0;
+      final hiddenCorners =
+          !landHides || flags & hides != 0 || (sunk && !options.groundHides)
+          ? 0
+          : _cornersBehindLand(o, sunk ? _groundDepth : _landDepth);
       if (hiddenCorners == 3) {
         continue;
       }
-      _visible[t] = hiddenCorners > 0 ? 2 : 1;
+      _visible[t] = hiddenCorners == 0 ? 1 : (sunk ? 3 : 2);
 
       double light;
       if (flags & TriFlag.emissive != 0) {
@@ -1354,7 +1361,8 @@ class SceneRenderer {
         // What lies near the eye is cut finer as it is drawn: the texture
         // is laid flat on the screen, not in depth, and across a triangle
         // reaching from near the eye to far off it would swim as it moves.
-        final partial = _visible[t] == 2;
+        final partial = _visible[t] > 1;
+        final behind = _visible[t] == 3 ? _groundDepth : _landDepth;
         void put(
           double x0,
           double y0,
@@ -1381,9 +1389,9 @@ class SceneRenderer {
             // Partly behind the land: cut finer, leaving out the pieces
             // it wholly hides, till what is left is a few pixels.
             final hidden =
-                _hiddenAt(x0, y0, z0) +
-                _hiddenAt(x1, y1, z1) +
-                _hiddenAt(x2, y2, z2);
+                _hiddenAt(behind, x0, y0, z0) +
+                _hiddenAt(behind, x1, y1, z1) +
+                _hiddenAt(behind, x2, y2, z2);
             if (hidden == 3 && level > 0) return;
             // Far off, a sliver left over is small: cut less deep there.
             if (hidden > 0 && level < (zMin < 300 ? 6 : 2)) {
@@ -1525,6 +1533,10 @@ class SceneRenderer {
   /// The land's nearness (1 / depth) over the frame, in cells of
   /// [_landCell] pixels; 0 where no land is.
   Float32List _landDepth = Float32List(0);
+
+  /// The same for the built ground ([TriFlag.ground]) alone, which hides
+  /// what is sunk into the land.
+  Float32List _groundDepth = Float32List(0);
   int _landW = 0, _landH = 0;
   double _landFocal = 0, _landHalfW = 0, _landHalfH = 0;
   static const _landCell = 2.0;
@@ -1541,8 +1553,12 @@ class SceneRenderer {
     RenderOptions options,
   ) {
     final bw = (w / _landCell).ceil(), bh = (h / _landCell).ceil();
-    if (_landDepth.length != bw * bh) _landDepth = Float32List(bw * bh);
+    if (_landDepth.length != bw * bh) {
+      _landDepth = Float32List(bw * bh);
+      _groundDepth = Float32List(bw * bh);
+    }
     _landDepth.fillRange(0, _landDepth.length, 0);
+    _groundDepth.fillRange(0, _groundDepth.length, 0);
     _landW = bw;
     _landH = bh;
     _landFocal = focal / _landCell;
@@ -1594,6 +1610,7 @@ class SceneRenderer {
       }
       for (var fan = 1; fan + 1 < count; fan++) {
         _rasterLand(
+          kind == TriFlag.ground,
           px[0],
           py[0],
           pz[0], //
@@ -1609,6 +1626,7 @@ class SceneRenderer {
   }
 
   void _rasterLand(
+    bool ground,
     double x0,
     double y0,
     double z0,
@@ -1632,7 +1650,7 @@ class SceneRenderer {
     final j1 = math.min(_landH - 1, math.max(ay, math.max(by, cy)).ceil());
     if (i0 > i1 || j0 > j1) return;
     final inv = 1 / area;
-    final d = _landDepth;
+    final d = _landDepth, g = _groundDepth;
     for (var j = j0; j <= j1; j++) {
       final sy = j + .5;
       for (var i = i0; i <= i1; i++) {
@@ -1644,6 +1662,7 @@ class SceneRenderer {
         final near = wa * ia + wb * ib + wc * ic;
         final k = j * _landW + i;
         if (near > d[k]) d[k] = near;
+        if (ground && near > g[k]) g[k] = near;
       }
     }
   }
@@ -1654,23 +1673,24 @@ class SceneRenderer {
   /// into it. A point beyond the frame's edge is judged by the land at
   /// the edge, so that a triangle reaching past it is not drawn whole
   /// over the land for the sake of a corner no one sees.
-  int _hiddenAt(double x, double y, double z) {
+  int _hiddenAt(Float32List depth, double x, double y, double z) {
     if (z < near) return 0;
     final sx = _landHalfW + x * _landFocal / z;
     final sy = _landHalfH - y * _landFocal / z;
     if (!sx.isFinite || !sy.isFinite) return 0;
     final i = sx.floor().clamp(0, _landW - 1);
     final j = sy.floor().clamp(0, _landH - 1);
-    final land = _landDepth[j * _landW + i];
+    final land = depth[j * _landW + i];
     return land > 0 && z > 1.02 / land + 1.5 ? 1 : 0;
   }
 
   /// How many corners of the triangle at [o] in [_cam] the land hides:
   /// those lying farther than the land drawn where they fall.
-  int _cornersBehindLand(int o) {
+  int _cornersBehindLand(int o, Float32List depth) {
     var hidden = 0;
     for (var k = 0; k < 3; k++) {
       hidden += _hiddenAt(
+        depth,
         _cam[o + k * 3],
         _cam[o + k * 3 + 1],
         _cam[o + k * 3 + 2],

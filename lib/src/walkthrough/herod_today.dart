@@ -442,14 +442,11 @@ class HerodTodayModel extends WalkModel {
     bool night = false,
   }) {
     var mask = hidden;
-    final onTop =
-        eye.y > -1 && eye.x.abs() < _px && eye.z > _pzN && eye.z < _pzS;
-    if (onTop) mask |= HerodLayer.below.bit;
     return RenderOptions(
       hiddenLayers: mask,
       highlightPart: highlightPart,
       dark: night,
-      groundHides: (onTop || eye.y > 0) && mask & HerodLayer.ground.bit == 0,
+      groundHides: eye.y > -1 && mask & HerodLayer.ground.bit == 0,
       landHides: mask & HerodLayer.ground.bit == 0,
     );
   }

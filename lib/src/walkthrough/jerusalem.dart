@@ -522,22 +522,38 @@ class JerusalemSite {
   /// drawn rather than from below it: nothing set into the slope, which a
   /// renderer hiding what the land hides ([RenderOptions.landHides]) would
   /// otherwise take as half hidden.
+  /// Its walls are of small coursed limestone, its roof plastered.
   void groundedHouse(MeshBuilder b, House house) {
-    b.color = house.color;
+    final tex = b.tex;
+    b
+      ..color = house.color
+      ..tex = Tex.houseStone;
     groundedBox(
       b,
       house.foot,
       V3(house.halfX, 0, 0),
       V3(0, 0, house.halfZ),
       house.foot.y + house.height,
+      roof: Tex.plaster,
     );
+    b.tex = tex;
   }
 
   /// A flat-topped block about [mid] (its y ignored), [halfA] and [halfB]
   /// across (level), up to [top]: its sides rise from the ground as it is
   /// drawn, so nothing is set into the slope below the land, which the
-  /// land would not hide.
-  void groundedBox(MeshBuilder b, V3 mid, V3 halfA, V3 halfB, double top) {
+  /// land would not hide. The sides are cut in squares of [cell], the
+  /// texture shown once in each, so that stone keeps its size however
+  /// high the box; [roof] is the top's texture, if not the sides'.
+  void groundedBox(
+    MeshBuilder b,
+    V3 mid,
+    V3 halfA,
+    V3 halfB,
+    double top, {
+    double cell = 6,
+    Tex? roof,
+  }) {
     final m = V3(mid.x, 0, mid.z);
     final corners = [
       m - halfA - halfB,
@@ -549,7 +565,7 @@ class JerusalemSite {
       final a = corners[s], c = corners[(s + 1) % 4];
       final side = (a + c) * .5 - m;
       final out = V3(side.x, 0, side.z).unit;
-      final steps = math.max(1, ((c - a).length / 6).ceil());
+      final steps = math.max(1, ((c - a).length / cell).ceil());
       V3 foot(int i) {
         final p = a + (c - a) * (i / steps);
         return V3(p.x, math.min(surface(p.x, p.z), top), p.z);
@@ -557,9 +573,34 @@ class JerusalemSite {
 
       for (var i = 0; i < steps; i++) {
         final p = foot(i), q = foot(i + 1);
-        b.quad(p, q, V3(q.x, top, q.z), V3(p.x, top, p.z), normal: out);
+        // Rows down from the top, the lowest cut off by the ground.
+        for (var hi = top; hi > math.min(p.y, q.y); hi -= cell) {
+          final lo = hi - cell;
+          final pl = math.min(hi, math.max(lo, p.y));
+          final ql = math.min(hi, math.max(lo, q.y));
+          final pa = V3(p.x, pl, p.z), qa = V3(q.x, ql, q.z);
+          final qt = V3(q.x, hi, q.z), pt = V3(p.x, hi, p.z);
+          // The atlas's v runs down the picture.
+          final pv = (hi - pl) / cell, qv = (hi - ql) / cell;
+          if (ql < hi) {
+            b.tri(
+              pa,
+              qa,
+              qt,
+              normal: out,
+              ua: (0, pv),
+              ub: (1, qv),
+              uc: (1, 0),
+            );
+          }
+          if (pl < hi) {
+            b.tri(pa, qt, pt, normal: out, ua: (0, pv), ub: (1, 0), uc: (0, 0));
+          }
+        }
       }
     }
+    final tex = b.tex;
+    if (roof != null) b.tex = roof;
     b.quad(
       V3(corners[3].x, top, corners[3].z),
       V3(corners[2].x, top, corners[2].z),
@@ -567,6 +608,7 @@ class JerusalemSite {
       V3(corners[0].x, top, corners[0].z),
       normal: V3.up,
     );
+    b.tex = tex;
   }
 
   /// A city wall along [line] (metres), [height] cubits above the ground

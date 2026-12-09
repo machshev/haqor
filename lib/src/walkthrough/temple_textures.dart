@@ -129,6 +129,10 @@ void paintTempleCell(ui.Canvas c, Tex tex) {
       }
     case Tex.inscription:
       _inscription(c);
+    case Tex.houseStone:
+      _houseStone(c);
+    case Tex.plaster:
+      _plaster(c);
     case Tex.carvedWood:
       _carvedWood(c);
     case Tex.palmStone:
@@ -682,4 +686,98 @@ void _palmStone(ui.Canvas c) {
     _fill(const ui.Color(0x55F4ECDC)),
   );
   _palm(c, const ui.Offset(128, 244), 230, dark: shade, light: light);
+}
+
+/// A house's wall of the city's limestone, a cell six cubits square: eight
+/// courses of roughly squared stones of uneven length, each its own shade
+/// of cream, pink or grey, set in thick pale mortar, the faces pocked and
+/// their edges weathered dark.
+void _houseStone(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFD8CFBF)));
+  final rnd = math.Random(131);
+  const shades = [
+    ui.Color(0xFFF3ECDD),
+    ui.Color(0xFFEFE3CC),
+    ui.Color(0xFFF2E6DA),
+    ui.Color(0xFFE8E2D6),
+    ui.Color(0xFFF6EFE2),
+    ui.Color(0xFFEADCC2),
+  ];
+  const courses = 8;
+  const h = 256 / courses;
+  final edge = _line(const ui.Color(0x40705E48), 1.6);
+  final pock = _fill(const ui.Color(0x1C6A5640));
+  for (var row = 0; row < courses; row++) {
+    final y = row * h;
+    // Each course starts part way into a stone, so the joints break, and
+    // its stones fill the cell's breadth exactly, drawn again a cell
+    // to each side, so that cells laid side by side run on unbroken.
+    final start = -rnd.nextDouble() * 40, end = start + 256;
+    var x = start;
+    while (x < end - 1) {
+      var w = 34 + rnd.nextDouble() * 42;
+      if (end - x - w < 30) w = end - x;
+      final shade = shades[rnd.nextInt(shades.length)];
+      final inset = 1.5 + rnd.nextDouble() * 1.5;
+      final stone = ui.RRect.fromRectAndRadius(
+        ui.Rect.fromLTWH(x + inset, y + inset, w - inset * 2, h - inset * 2),
+        ui.Radius.circular(2 + rnd.nextDouble() * 3),
+      );
+      for (final dx in [-256.0, 0.0, 256.0]) {
+        final s = stone.shift(ui.Offset(dx, 0));
+        c
+          ..drawRRect(s, _fill(shade))
+          ..drawRRect(s, edge);
+        // The lower edge in shadow, the upper catching the light.
+        c.drawLine(
+          ui.Offset(s.left + 2, s.bottom - 1),
+          ui.Offset(s.right - 2, s.bottom - 1),
+          _line(const ui.Color(0x30604C34), 2),
+        );
+        c.drawLine(
+          ui.Offset(s.left + 2, s.top + 1.5),
+          ui.Offset(s.right - 2, s.top + 1.5),
+          _line(const ui.Color(0x40FFFFFF), 1.5),
+        );
+      }
+      // The chisel's pocking.
+      for (var k = 0; k < 7; k++) {
+        c.drawCircle(
+          ui.Offset(
+            x + inset + rnd.nextDouble() * (w - inset * 2),
+            y + inset + rnd.nextDouble() * (h - inset * 2),
+          ),
+          .6 + rnd.nextDouble() * 1.2,
+          pock,
+        );
+      }
+      x += w;
+    }
+  }
+  _speckle(c, 132, const ui.Color(0x12604A30), 200, 1.6);
+}
+
+/// A flat roof of lime plaster over beaten earth, mottled where it has
+/// been patched and rolled.
+void _plaster(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFFEDE7DC)));
+  final rnd = math.Random(141);
+  for (var i = 0; i < 26; i++) {
+    c.drawCircle(
+      ui.Offset(rnd.nextDouble() * 256, rnd.nextDouble() * 256),
+      14 + rnd.nextDouble() * 34,
+      _fill(ui.Color(((0x08 + rnd.nextInt(0x0C)) << 24) | 0x7A6448)),
+    );
+  }
+  final crack = _line(const ui.Color(0x2A6A5640), 1.2);
+  for (var i = 0; i < 5; i++) {
+    var p = ui.Offset(rnd.nextDouble() * 256, rnd.nextDouble() * 256);
+    for (var k = 0; k < 4; k++) {
+      final q =
+          p + ui.Offset(rnd.nextDouble() * 30 - 15, rnd.nextDouble() * 30 - 15);
+      c.drawLine(p, q, crack);
+      p = q;
+    }
+  }
+  _speckle(c, 142, const ui.Color(0x18604A30), 260, 1.4);
 }
