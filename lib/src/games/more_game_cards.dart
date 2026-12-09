@@ -263,9 +263,9 @@ class _OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.earned == events.length
+                    s.inPlace == events.length
                         ? 'All in order! ${_points(s.earned)}'
-                        : '${s.earned} of ${events.length} in place · '
+                        : '${s.inPlace} of ${events.length} in place · '
                               '${_points(s.earned)}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: s.earned > 0

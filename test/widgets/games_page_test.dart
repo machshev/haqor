@@ -571,7 +571,17 @@ GameSession _solo(
 
 void moreGames() {
   group('put it in order', () {
-    test('a few events, shuffled, a point for each put in place', () {
+    test('points are a share of five, the same however many events', () {
+      // 3 events for the youngest, 5 for adults: all in place is five.
+      expect([for (var k = 0; k <= 3; k++) orderPoints(k, 3)], [0, 2, 3, 5]);
+      expect([for (var k = 0; k <= 4; k++) orderPoints(k, 4)], [0, 1, 3, 4, 5]);
+      expect(
+        [for (var k = 0; k <= 5; k++) orderPoints(k, 5)],
+        [0, 1, 2, 3, 4, 5],
+      );
+    });
+
+    test('a few events, shuffled, all put in place score five', () {
       final s = _solo(GameKind.order);
       expect(s.arrangement, hasLength(3));
       final keys = [for (final e in s.arrangement) e.key];
@@ -585,7 +595,7 @@ void moreGames() {
         }
       }
       s.checkOrder();
-      expect(s.team.score, 3);
+      expect((s.inPlace, s.team.score), (3, kOrderPointsMost));
     });
   });
 

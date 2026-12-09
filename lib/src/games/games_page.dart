@@ -295,8 +295,9 @@ class _GamesPageState extends State<GamesPage> {
                     'too. Harder, guess the chapter as well, and then the '
                     'verse: two more for each, one if one off.',
               GameKind.order =>
-                'Put a few events in the order they happened: a point for '
-                    'each in its right place.',
+                'Put a few events in the order they happened: five points '
+                    'for all in place, a share of them for some, however many '
+                    'events there are.',
               GameKind.map =>
                 'Where did it happen? Tap the place on the map: five '
                     'points on it (in a land or sea, or by a river or a '

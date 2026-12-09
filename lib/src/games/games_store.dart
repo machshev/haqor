@@ -230,6 +230,21 @@ double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   return 2 * r * math.asin(math.sqrt(a));
 }
 
+/// The most "Put it in order" scores: all in place, however many events.
+const kOrderPointsMost = 5;
+
+/// The points for [inPlace] of [count] events in their place: their share
+/// of [kOrderPointsMost], rounded, and all of it only when all are in place.
+/// So a grade with more events to place earns no more than one with fewer.
+int orderPoints(int inPlace, int count) {
+  if (count <= 0 || inPlace <= 0) return 0;
+  if (inPlace >= count) return kOrderPointsMost;
+  return math.min(
+    kOrderPointsMost - 1,
+    (kOrderPointsMost * inPlace / count).round(),
+  );
+}
+
 /// The most a map guess scores.
 const kMapPointsMost = 5;
 
@@ -683,6 +698,7 @@ class GameSession extends ChangeNotifier {
     _placed = 0;
     item = null;
     arrangement = const [];
+    inPlace = 0;
     place = null;
     pin = null;
     distance = null;
@@ -824,14 +840,19 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "Put it in order": checked, a point for each event in its place.
+  /// "Put it in order": how many events were in their place, once checked.
+  int inPlace = 0;
+
+  /// "Put it in order": checked, scored by the share of the events in their
+  /// place ([orderPoints]).
   void checkOrder() {
     if (done || arrangement.isEmpty) return;
     final right = eventsInOrder;
-    earned = [
+    inPlace = [
       for (var i = 0; i < arrangement.length; i++)
         if (arrangement[i].key == right[i].key) 1,
     ].length;
+    earned = orderPoints(inPlace, arrangement.length);
     done = true;
     team.score += earned;
     notifyListeners();
