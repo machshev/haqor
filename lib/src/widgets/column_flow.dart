@@ -183,33 +183,31 @@ class RenderColumnFlow extends RenderBox
     size = constraints.constrain(Size(_columnCount * columnWidth, height));
 
     // Each column's children in their order, from its top; filled from the
-    // end, down to its bottom, so children joining a column at its start
-    // take the space above and none already there moves.
-    final filled = List<double>.filled(_columnCount, 0);
-    for (var child = firstChild; child != null; child = childAfter(child)) {
-      final data = child.parentData! as ColumnFlowParentData;
-      filled[data.column] += child.size.height * data.scale;
-    }
+    // end, up from its bottom, so children joining a column at its start
+    // take the space above and none already there moves (each placed by what
+    // lies below it alone, to the last bit).
     final rtl = textDirection == TextDirection.rtl;
     var lastColumn = -1;
     var y = 0.0;
-    child = firstChild;
+    child = fromEnd ? lastChild : firstChild;
     while (child != null) {
       final data = child.parentData! as ColumnFlowParentData;
+      final shown = child.size.height * data.scale;
+      if (data.column != lastColumn) {
+        lastColumn = data.column;
+        y = fromEnd ? height : 0;
+      }
+      if (fromEnd) y -= shown;
       // The column's place counting from the first, the way the text reads.
       final place = fromEnd ? _columnCount - 1 - data.column : data.column;
-      if (place != lastColumn) {
-        lastColumn = place;
-        y = fromEnd ? math.max(0.0, height - filled[data.column]) : 0;
-      }
       final start = rtl
           ? size.width - (place + 1) * columnWidth
           : place * columnWidth;
       // A scaled child is centred in its column.
       final slack = inner - child.size.width * data.scale;
       data.offset = Offset(start + gap / 2 + slack / 2, y);
-      y += child.size.height * data.scale;
-      child = data.nextSibling;
+      if (!fromEnd) y += shown;
+      child = fromEnd ? data.previousSibling : data.nextSibling;
     }
   }
 

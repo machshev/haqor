@@ -993,7 +993,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    for (final (width, columns) in [(24.0, 2), (12.0, 4)]) {
+    // The narrowest, 4, would be 80px at size 20: columns keep to 120px.
+    for (final (width, columns) in [(24.0, 2), (12.0, 4), (4.0, 8)]) {
       final rust = await _pumpReader(
         tester,
         chapter: 5,

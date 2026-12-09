@@ -329,13 +329,13 @@ const _columnWidthKey = 'column_width';
 /// The paged columns' width, in multiples of the text size: the default, and
 /// the narrowest and widest allowed.
 const kDefaultColumnWidth = 16.0;
-const kMinColumnWidth = 8.0;
+const kMinColumnWidth = 4.0;
 const kMaxColumnWidth = 32.0;
 
 /// How wide a paged column may be at the least: [AppReadingSettings.columnWidth]
 /// times the text size, and twice that with the English beside the original.
 double pagedColumnMinWidth(AppReadingSettings settings) =>
-    math.max(200, settings.fontSize * settings.columnWidth) *
+    math.max(120, settings.fontSize * settings.columnWidth) *
     (settings.readerText == ReaderText.parallel ? 2 : 1);
 
 /// How many paged columns fit [width].

@@ -9083,39 +9083,48 @@ class _ChapterDivider extends StatelessWidget {
       child: Row(
         children: [
           const Expanded(child: Divider()),
-          Container(
-            key: ValueKey('chapter-heading-$bookIndex-$chapter'),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: highlightColor == null
-                  ? null
-                  : theme.brightness == Brightness.dark
-                  ? studyHighlightBackground(highlightColor!, theme)
-                  : highlightColor!.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              children: [
-                if (studyNote)
-                  const Icon(Icons.sticky_note_2_outlined, size: 12),
-                Text(
-                  bookTitle(bookIndex),
-                  style: TextStyle(
-                    fontFamily: 'Cardo',
-                    fontFamilyFallback: const ['Noto Serif Hebrew'],
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+          // In a narrow paged column the heading shrinks to fit.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                key: ValueKey('chapter-heading-$bookIndex-$chapter'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
                 ),
-                Text(
-                  '${bookDisplayName(bookIndex, useEnglish: useEnglishBookNames)} '
-                  '$chapter',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                decoration: BoxDecoration(
+                  color: highlightColor == null
+                      ? null
+                      : theme.brightness == Brightness.dark
+                      ? studyHighlightBackground(highlightColor!, theme)
+                      : highlightColor!.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ],
+                child: Column(
+                  children: [
+                    if (studyNote)
+                      const Icon(Icons.sticky_note_2_outlined, size: 12),
+                    Text(
+                      bookTitle(bookIndex),
+                      style: TextStyle(
+                        fontFamily: 'Cardo',
+                        fontFamilyFallback: const ['Noto Serif Hebrew'],
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      '${bookDisplayName(bookIndex, useEnglish: useEnglishBookNames)} '
+                      '$chapter',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const Expanded(child: Divider()),
