@@ -152,6 +152,7 @@ Future<_FakeRust> _pumpReader(
         sendWordOccurrencesRequest: rust.onOccurrences,
         sendVerseTextsRequest: rust.onVerseTexts,
         sendBibleEventsRequest: sendBibleEventsRequest,
+        sendTranslationRequest: rust.translationRequests.add,
       ),
     ),
   );
@@ -994,7 +995,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     // The narrowest, 4, would be 80px at size 20: columns keep to 120px.
-    for (final (width, columns) in [(24.0, 2), (12.0, 4), (4.0, 8)]) {
+    // The original and the English side by side share a column as wide as
+    // either alone has.
+    for (final (width, columns, text) in [
+      (24.0, 2, 'source'),
+      (12.0, 4, 'source'),
+      (4.0, 8, 'source'),
+      (12.0, 4, 'parallel'),
+    ]) {
       final rust = await _pumpReader(
         tester,
         chapter: 5,
@@ -1002,6 +1010,7 @@ void main() {
           'reader_layout_mode': 'focus',
           'reader_paged_columns': true,
           'column_width': width,
+          'reader_text': text,
         },
       );
       rust.deliverAll();
@@ -1009,7 +1018,7 @@ void main() {
       final flow = tester.renderObject<RenderColumnFlow>(
         find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
       );
-      expect(1000 / flow.columnWidth, columns, reason: 'width $width');
+      expect(1000 / flow.columnWidth, columns, reason: '$text $width');
       await tester.pumpWidget(const SizedBox());
     }
   });

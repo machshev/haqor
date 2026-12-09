@@ -2418,7 +2418,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   double _pagedColumnWidth = 0;
   int _pagedColumnsShown = 1;
   bool _pagedRtl = true;
-  (double, double)? _pagedGeometry;
+  Object? _pagedGeometry;
 
   // Where a column turn under way is heading, so turns in quick succession
   // add up.
@@ -8039,10 +8039,20 @@ class _ReaderSessionState extends State<_ReaderSession>
       _pagedColumnWidth = columnWidth;
       _pagedColumnsShown = columns;
       _pagedRtl = rtl;
-      final geometry = (columnWidth, constraints.maxHeight);
+      // What sets how much text a column holds.
+      final geometry = (
+        columnWidth,
+        constraints.maxHeight,
+        _readerText,
+        _interlinearShown,
+        _glossInterlinear,
+        _morphologyInterlinear,
+        _fontSize,
+        _fontFamily,
+      );
       if (_pagedGeometry != null && _pagedGeometry != geometry) {
-        // Columns of another size hold other verses: keep the one being read
-        // at the start of the screen.
+        // Columns of another size, or text set another way, hold other
+        // verses: keep the one being read at the start of the screen.
         final verse = _visibleVerse;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _revealPagedVerse(_bookIndex, _chapter, verse);

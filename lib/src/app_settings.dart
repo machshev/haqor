@@ -333,10 +333,11 @@ const kMinColumnWidth = 4.0;
 const kMaxColumnWidth = 32.0;
 
 /// How wide a paged column may be at the least: [AppReadingSettings.columnWidth]
-/// times the text size, and twice that with the English beside the original.
+/// times the text size. The same whichever text is shown: with the English
+/// beside the original the two share the column, and either alone has all of
+/// it.
 double pagedColumnMinWidth(AppReadingSettings settings) =>
-    math.max(120, settings.fontSize * settings.columnWidth) *
-    (settings.readerText == ReaderText.parallel ? 2 : 1);
+    math.max(120, settings.fontSize * settings.columnWidth);
 
 /// How many paged columns fit [width].
 int pagedColumnCount(double width, AppReadingSettings settings) =>
