@@ -291,15 +291,14 @@ class _GamesPageState extends State<GamesPage> {
                     'you know who, what or where, the more points you score.',
               GameKind.verse =>
                 'A verse is shown without its reference: which book is it '
-                    'from? Two points, or one if you need the next verse '
-                    'too. Harder, guess the chapter as well, and then the '
-                    'verse: two more for each, one if one off.',
+                    'from? Harder, guess the chapter as well, and then the '
+                    'verse: a share for one off. A point less if you need the '
+                    'next verse too.',
               GameKind.order =>
-                'Put a few events in the order they happened: five points '
-                    'for all in place, a share of them for some, however many '
-                    'events there are.',
+                'Put a few events in the order they happened: a share of '
+                    'the points for each in its right place.',
               GameKind.map =>
-                'Where did it happen? Tap the place on the map: five '
+                'Where did it happen? Tap the place on the map: all the '
                     'points on it (in a land or sea, or by a river or a '
                     'town), fewer further off. The youngest choose from '
                     'names.',
@@ -315,6 +314,12 @@ class _GamesPageState extends State<GamesPage> {
                 'Words someone said in the Bible: who said them? Choose '
                     'from four.',
             }, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              'Every round is worth $kRoundPointsMost points at every age: '
+              'all of them for a right answer, a share for a near one.',
+              style: theme.textTheme.bodySmall,
+            ),
           ]),
           section('Players', [
             SegmentedButton<bool>(

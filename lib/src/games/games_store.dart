@@ -230,23 +230,22 @@ double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   return 2 * r * math.asin(math.sqrt(a));
 }
 
-/// The most "Put it in order" scores: all in place, however many events.
-const kOrderPointsMost = 5;
+/// The most any round of any game scores, at every grade. The older have
+/// more to place, more clues or a pin to drop where the younger choose, so
+/// rounds score a share of this rather than a point a step, and no grade
+/// earns more for being given more.
+const kRoundPointsMost = 5;
 
-/// The points for [inPlace] of [count] events in their place: their share
-/// of [kOrderPointsMost], rounded, and all of it only when all are in place.
-/// So a grade with more events to place earns no more than one with fewer.
-int orderPoints(int inPlace, int count) {
-  if (count <= 0 || inPlace <= 0) return 0;
-  if (inPlace >= count) return kOrderPointsMost;
-  return math.min(
-    kOrderPointsMost - 1,
-    (kOrderPointsMost * inPlace / count).round(),
-  );
+/// [got] of [most] as a share of [kRoundPointsMost]: rounded down, but at
+/// least one for anything, and all of it only for all.
+int sharePoints(int got, int most) {
+  if (most <= 0 || got <= 0) return 0;
+  if (got >= most) return kRoundPointsMost;
+  return (kRoundPointsMost * got ~/ most).clamp(1, kRoundPointsMost - 1);
 }
 
 /// The most a map guess scores.
-const kMapPointsMost = 5;
+const kMapPointsMost = kRoundPointsMost;
 
 /// The points a map guess [km] off the place scores at grade [rank]: five
 /// on it, then fewer out to one at 50 km. The younger have more room.
@@ -662,18 +661,14 @@ class GameSession extends ChangeNotifier {
   /// The grade the item is drawn from.
   String get grade => setup.open ? (setup.openGrade ?? team.grade) : team.grade;
 
-  /// What the item can now earn: a riddle, a point for each clue still hidden
-  /// and one for the last; a verse, two for each step it is placed by, a
-  /// point less for the hint.
+  /// What the item can now earn, out of [kRoundPointsMost]: a riddle, its
+  /// share for the clues still hidden and the last; a verse, a point less
+  /// for the hint.
   int get worth => passage != null
-      ? _verseWorth
-      : arrangement.isNotEmpty
-      ? arrangement.length
-      : place != null
-      ? kMapPointsMost
+      ? kRoundPointsMost - (context ? 1 : 0)
       : riddle == null
-      ? 1
-      : riddle!.clues.length - revealed + 1;
+      ? kRoundPointsMost
+      : sharePoints(riddle!.clues.length - revealed + 1, riddle!.clues.length);
 
   bool get right => done && earned > 0;
 
@@ -775,19 +770,21 @@ class GameSession extends ChangeNotifier {
     }
   }
 
-  /// The quiz or a [ChoiceItem]: [answer] chosen. A right one scores a point.
+  /// The quiz or a [ChoiceItem]: [answer] chosen. A right one scores all
+  /// [kRoundPointsMost].
   void choose(String answer) {
     final right = question?.answer ?? item?.answer;
     if (done || right == null) return;
     settle(answer, answer == right);
   }
 
-  /// [answer] chosen, [right] or not: a right one scores a point.
+  /// [answer] chosen, [right] or not: a right one scores all
+  /// [kRoundPointsMost].
   void settle(String answer, bool right) {
     if (done) return;
     chosen = answer;
     done = true;
-    earned = right ? 1 : 0;
+    earned = right ? kRoundPointsMost : 0;
     team.score += earned;
     notifyListeners();
   }
@@ -852,7 +849,7 @@ class GameSession extends ChangeNotifier {
       for (var i = 0; i < arrangement.length; i++)
         if (arrangement[i].key == right[i].key) 1,
     ].length;
-    earned = orderPoints(inPlace, arrangement.length);
+    earned = sharePoints(inPlace, arrangement.length);
     done = true;
     team.score += earned;
     notifyListeners();
@@ -1021,24 +1018,19 @@ class GameSession extends ChangeNotifier {
     Nearness.wide => 0,
   };
 
-  /// The verse placed as closely as it will be: it scores what it earned,
-  /// a point less if the hint was shown.
+  /// The verse placed as closely as it will be: two for each step right,
+  /// one for one off, as a share of [kRoundPointsMost] (all of it placed as
+  /// closely as the game asks), a point less if the hint was shown.
   void _placedAll() {
     done = true;
-    earned = math.max(0, _placed - (context ? 1 : 0));
-    team.score += earned;
-    notifyListeners();
-  }
-
-  /// The most "where is it from?" can earn: two for each step, a point less
-  /// for the hint.
-  int get _verseWorth {
     final steps = switch (setup.verseLevel) {
       VerseLevel.book => 1,
       VerseLevel.chapter => 2,
       VerseLevel.verse => 3,
     };
-    return 2 * steps - (context ? 1 : 0);
+    earned = math.max(0, sharePoints(_placed, 2 * steps) - (context ? 1 : 0));
+    team.score += earned;
+    notifyListeners();
   }
 
   /// "Where is it from?": show the next verse too, for a point less.
@@ -1048,7 +1040,7 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The riddle: another clue, worth a point less.
+  /// The riddle: another clue, worth a smaller share.
   void nextClue() {
     if (done || riddle == null || revealed >= riddle!.clues.length) return;
     revealed++;

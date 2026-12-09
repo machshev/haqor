@@ -215,7 +215,7 @@ void main() {
       expect(s.total, 4);
       expect(s.question!.grade, 'little');
       s.choose(s.question!.answer);
-      expect(setup.teams[0].score, 1);
+      expect(setup.teams[0].score, kRoundPointsMost);
       s.advance();
       expect(s.turn, 1);
       expect(s.question!.grade, 'adult');
@@ -227,22 +227,22 @@ void main() {
       expect(s.finished, isTrue);
     });
 
-    test('a riddle is worth a point less for each clue shown', () {
+    test('a riddle is worth a smaller share for each clue shown', () {
       final setup = GameSetup(
         kind: GameKind.riddle,
         teams: [GameTeam(name: 'You', grade: 'little')],
         rounds: 1,
       );
       final s = GameSession(setup, _store(), random: math.Random(5));
-      expect(s.worth, 3);
+      expect(s.worth, 5);
       final wrong = s.choices.firstWhere((c) => c != s.riddle!.answer);
       s.tryAnswer(wrong);
       expect(s.revealed, 2);
-      expect(s.worth, 2);
+      expect(s.worth, 3);
       expect(s.done, isFalse);
       s.tryAnswer(s.riddle!.answer);
       expect(s.done, isTrue);
-      expect(setup.teams.first.score, 2);
+      expect(setup.teams.first.score, 3);
     });
 
     test('an open riddle awards every team that had it', () {
@@ -262,7 +262,7 @@ void main() {
       s.nextClue();
       s.reveal();
       s.award({0, 2});
-      expect([for (final t in setup.teams) t.score], [2, 0, 2]);
+      expect([for (final t in setup.teams) t.score], [3, 0, 3]);
       expect(s.turn, 0);
     });
 
@@ -311,7 +311,7 @@ void main() {
     await tester.pump();
     expect(find.text('Right!'), findsOneWidget);
     expect(find.text('Genesis 1:1'), findsOneWidget);
-    expect(find.text('Reds  1'), findsOneWidget);
+    expect(find.text('Reds  5'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pump();
     expect(find.text("Blues's turn"), findsOneWidget);
@@ -411,7 +411,7 @@ void main() {
       }
     });
 
-    test('a well-known verse scores two, or one after the next verse', () {
+    test('a well-known verse scores five, or four after the next verse', () {
       final setup = GameSetup(
         kind: GameKind.verse,
         teams: [GameTeam(name: 'You', grade: 'little')],
@@ -421,12 +421,12 @@ void main() {
       expect(s.passage!.book, 43);
       expect(s.books, contains(42));
       s.chooseBook(42);
-      expect(setup.teams.first.score, 2);
+      expect(setup.teams.first.score, 5);
       s.advance();
       s.showContext();
-      expect(s.worth, 1);
+      expect(s.worth, 4);
       s.chooseBook(s.passage!.book - 1);
-      expect(setup.teams.first.score, 3);
+      expect(setup.teams.first.score, 5 + 4);
     });
 
     GameSession placing(VerseLevel level, int seed) => GameSession(
@@ -440,36 +440,39 @@ void main() {
       random: math.Random(seed),
     );
 
-    test('hard: the right book goes on to the chapter, two for it', () {
+    test('hard: the right book goes on to the chapter, all five for it', () {
       final s = placing(VerseLevel.chapter, 15);
-      expect(s.worth, 4);
+      expect(s.worth, 5);
       s.chooseBook(42);
       expect((s.done, s.step), (false, VerseStep.chapter));
       s.chooseChapter(3);
       expect(s.done, isTrue);
-      expect(s.team.score, 4);
+      expect(s.team.score, 5);
     });
 
-    test('a chapter one off scores one and ends it, even placing verses', () {
-      final s = placing(VerseLevel.verse, 16);
-      expect(s.worth, 6);
-      s.chooseBook(42);
-      s.chooseChapter(4);
-      expect(s.chapterNearness, Nearness.near);
-      expect(s.done, isTrue);
-      expect(s.team.score, 3);
-    });
+    test(
+      'a chapter one off scores a share and ends it, even placing verses',
+      () {
+        final s = placing(VerseLevel.verse, 16);
+        expect(s.worth, 5);
+        s.chooseBook(42);
+        s.chooseChapter(4);
+        expect(s.chapterNearness, Nearness.near);
+        expect(s.done, isTrue);
+        expect(s.team.score, 2);
+      },
+    );
 
     test('very hard: the verse too, less a point for the hint', () {
       final s = placing(VerseLevel.verse, 17);
       s.showContext();
-      expect(s.worth, 5);
+      expect(s.worth, 4);
       s.chooseBook(42);
       s.chooseChapter(3);
       expect(s.step, VerseStep.verse);
       s.chooseVerse(17);
       expect(s.verseNearness, Nearness.near);
-      expect(s.team.score, 2 + 2 + 1 - 1);
+      expect(s.team.score, 4 - 1);
     });
 
     test('a wrong book ends it with nothing', () {
@@ -513,7 +516,7 @@ void main() {
     await tester.tap(find.text('John'));
     await tester.pump();
     expect(find.text('John 3:16'), findsOneWidget);
-    expect(find.text('Right! 2 points'), findsOneWidget);
+    expect(find.text('Right! 5 points'), findsOneWidget);
     texts.dispose();
   });
 
@@ -548,7 +551,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('verse-16')));
     await tester.tap(find.byKey(const Key('verse-16')));
     await tester.pump();
-    expect(find.text('Right! 6 points'), findsOneWidget);
+    expect(find.text('Right! 5 points'), findsOneWidget);
     expect(find.text('John 3:16'), findsOneWidget);
     texts.dispose();
   });
@@ -572,11 +575,11 @@ GameSession _solo(
 void moreGames() {
   group('put it in order', () {
     test('points are a share of five, the same however many events', () {
-      // 3 events for the youngest, 5 for adults: all in place is five.
-      expect([for (var k = 0; k <= 3; k++) orderPoints(k, 3)], [0, 2, 3, 5]);
-      expect([for (var k = 0; k <= 4; k++) orderPoints(k, 4)], [0, 1, 3, 4, 5]);
+      // 3 to 5 events or riddle clues, by grade: all is always five.
+      expect([for (var k = 0; k <= 3; k++) sharePoints(k, 3)], [0, 1, 3, 5]);
+      expect([for (var k = 0; k <= 4; k++) sharePoints(k, 4)], [0, 1, 2, 3, 5]);
       expect(
-        [for (var k = 0; k <= 5; k++) orderPoints(k, 5)],
+        [for (var k = 0; k <= 5; k++) sharePoints(k, 5)],
         [0, 1, 2, 3, 4, 5],
       );
     });
@@ -595,7 +598,7 @@ void moreGames() {
         }
       }
       s.checkOrder();
-      expect((s.inPlace, s.team.score), (3, kOrderPointsMost));
+      expect((s.inPlace, s.team.score), (3, kRoundPointsMost));
     });
   });
 
@@ -695,7 +698,7 @@ void moreGames() {
     final s = _solo(GameKind.family);
     expect(s.item!.prompt, "Who was Isaac's father?");
     s.choose('Abraham');
-    expect(s.team.score, 1);
+    expect(s.team.score, kRoundPointsMost);
     expect(
       familyQuestion(
         FamilyQuestionEntry(
