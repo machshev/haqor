@@ -8015,6 +8015,10 @@ class _ReaderSessionState extends State<_ReaderSession>
     );
   }
 
+  /// The space between the paged columns, half of it at the window's
+  /// edges.
+  static const _pagedColumnGap = 16.0;
+
   /// How wide the reader must be to offer the paged columns.
   static const _pagedMinWidth = 840.0;
 
@@ -8077,6 +8081,7 @@ class _ReaderSessionState extends State<_ReaderSession>
                     child: ColumnFlow(
                       key: _backFlowKey,
                       columnWidth: columnWidth,
+                      gap: _pagedColumnGap,
                       textDirection: direction,
                       fromEnd: true,
                       children: flows.before,
@@ -8097,6 +8102,7 @@ class _ReaderSessionState extends State<_ReaderSession>
                     child: ColumnFlow(
                       key: _forwardFlowKey,
                       columnWidth: columnWidth,
+                      gap: _pagedColumnGap,
                       textDirection: direction,
                       children: flows.after,
                     ),
