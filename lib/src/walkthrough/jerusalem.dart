@@ -231,6 +231,11 @@ class House {
 /// rock under the Dome of the Rock.
 const solomonDx = -28.0, solomonDz = -2.0;
 
+/// Where the land's cells are laid for those models, in their cubits: from
+/// x −75, z −100 of Herod's mount, where the corners meet the ground they
+/// keep level.
+const solomonGridX = -75 - solomonDx, solomonGridZ = -100 - solomonDz;
+
 /// Where a model stands in the land.
 class JerusalemSite {
   JerusalemSite({
@@ -238,6 +243,8 @@ class JerusalemSite {
     required this.dz,
     required this.level,
     required List<Flat> flats,
+    this.gridX = 0,
+    this.gridZ = 0,
   }) {
     this.flats = [
       for (final f in flats)
@@ -258,6 +265,9 @@ class JerusalemSite {
   /// Added to a model's x and z to give cubits east and south of the
   /// middle of Herod's mount.
   final double dx, dz;
+
+  /// Where the land's cells are laid from, about the model's middle.
+  final double gridX, gridZ;
 
   /// Metres above the sea at the model's y = 0.
   final double level;
@@ -336,20 +346,23 @@ class JerusalemSite {
   late final List<double> _corners = [
     for (var i = 0; i <= _cornersN; i++)
       for (var j = 0; j <= _cornersN; j++)
-        height(-landReach + i * landCell, -landReach + j * landCell),
+        height(
+          gridX - landReach + i * landCell,
+          gridZ - landReach + j * landCell,
+        ),
   ];
 
   /// The ground's height at ([x], [z]) as it is drawn, between the corners
   /// of the land's cells: what anything set on the ground stands on.
   double surface(double x, double z) {
     const reach = landReach, cell = landCell;
-    final fx = (x + reach) / cell, fz = (z + reach) / cell;
+    final fx = (x - gridX + reach) / cell, fz = (z - gridZ + reach) / cell;
     final i = fx.floor(), j = fz.floor();
     final u = fx - i, v = fz - j;
     double at(int di, int dj) {
       final ci = i + di, cj = j + dj;
       if (ci < 0 || cj < 0 || ci > _cornersN || cj > _cornersN) {
-        return height(-reach + ci * cell, -reach + cj * cell);
+        return height(gridX - reach + ci * cell, gridZ - reach + cj * cell);
       }
       return _corners[ci * (_cornersN + 1) + cj];
     }
@@ -376,11 +389,11 @@ class JerusalemSite {
       for (var i = 0; i <= n; i++)
         [
           for (var j = 0; j <= n; j++)
-            height(-reach + i * cell, -reach + j * cell),
+            height(gridX - reach + i * cell, gridZ - reach + j * cell),
         ],
     ];
     V3 at(int i, int j) =>
-        V3(-reach + i * cell, heights[i][j], -reach + j * cell);
+        V3(gridX - reach + i * cell, heights[i][j], gridZ - reach + j * cell);
     b.scoped(() {
       final fallback = b.part;
       b

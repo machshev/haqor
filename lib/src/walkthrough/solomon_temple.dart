@@ -1380,6 +1380,8 @@ List<V3> tablePositions() => [
 final solomonSite = JerusalemSite(
   dx: solomonDx,
   dz: solomonDz,
+  gridX: solomonGridX,
+  gridZ: solomonGridZ,
   level: 740,
   flats: const [
     Flat(-150, -110, 220, 110, y: 0),

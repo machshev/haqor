@@ -487,6 +487,8 @@ class DavidCityModel extends WalkModel {
 final davidSite = JerusalemSite(
   dx: solomonDx,
   dz: solomonDz,
+  gridX: solomonGridX,
+  gridZ: solomonGridZ,
   level: 740,
   flats: [Flat(_floorX - 16, _floorZ - 16, _floorX + 16, _floorZ + 16)],
 );
