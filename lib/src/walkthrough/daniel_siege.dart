@@ -234,6 +234,7 @@ const _herodPart = {
   'heiferCauseway': 'mount',
   'eastGate': 'mount',
   'robinsonsArch': 'mount',
+  'eastArch': 'mount',
   'southGates': 'mount',
   'southPassages': 'mount',
   'westGates': 'mount',

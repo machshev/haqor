@@ -197,6 +197,33 @@ const herodParts = <WalkPart>[
         'height: the arch’s crown drawn seventeen metres over the street.',
   ),
   WalkPart(
+    id: 'eastArch',
+    name: 'The stair at the south-east',
+    hebrew: 'מַעֲלוֹת',
+    transliteration: 'maʿalot',
+    text:
+        'In the east wall, just south of the straight joint 32 metres from '
+        'the south-east corner, the spring of an arch remains on its impost '
+        'blocks, and above it the outline of a double doorway, now blocked. '
+        'Ritmeyer reads it as Robinson’s arch in small on the east side: '
+        'the arch carried a stair up from the road along the wall to the '
+        'double doorway, which went in, not up to the court, but to the '
+        'vaults that bore the mount’s south-east corner, Herod’s '
+        'storerooms, where Solomon’s Stables are now.',
+    passages: [],
+    sources: [
+      _ritmeyer,
+      'L. and K. Ritmeyer, “Reconstructing Herod’s Temple Mount in '
+          'Jerusalem”, Biblical Archaeology Review 15:6 (1989)',
+    ],
+    notStated:
+        'Its size: the arch drawn seven metres across, the doorway’s sill '
+        'at the floor of the vaults, twelve and a half metres under the '
+        'court, and the stair going down southward along the wall to the '
+        'road, ten cubits broad, as Robinson’s. What lies within the '
+        'doorway: left dark.',
+  ),
+  WalkPart(
     id: 'wilsonsArch',
     name: 'The bridge on the west',
     hebrew: 'γέφυρα',
@@ -1122,6 +1149,12 @@ const herodStations = <WalkStation>[
     target: V3(-300, -22, 440),
   ),
   WalkStation(
+    title: 'The stair at the south-east',
+    parts: ['eastArch', 'mount'],
+    eye: V3(330, _ground + 8, 455),
+    target: V3(290, -30, 392),
+  ),
+  WalkStation(
     title: 'The street under the west wall',
     parts: ['westStreet', 'westGates'],
     eye: V3(-296, _ground + eyeHeight, 405),
@@ -1498,6 +1531,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('mount', HerodLayer.mount, () => eastSeam(b, _parapet));
   part('southGates', HerodLayer.below, () => _southGates(b));
   part('robinsonsArch', HerodLayer.below, () => _robinsonsArch(b));
+  part('eastArch', HerodLayer.below, () => _eastArch(b));
   part('southPassages', HerodLayer.mount, () {
     for (final p in _southPassages) {
       p.build(b);
@@ -2832,6 +2866,14 @@ const _bridgeZ = 181.5, _bridgeHalf = 14.5;
 /// [z0] and [z1], on both its faces.
 Map<String, List<(V3, V3)>> _wallHoles(double side, double z0, double z1) {
   final outer = side * _px, inner = side * (_px - _pw);
+  // The double doorway over the eastern arch goes into the vaults, closed
+  // at the wall's back by their dark; it is not cut in the inner face.
+  final vaults = [
+    if (side > 0)
+      for (final (a, c) in _eastDoors)
+        if (a >= z0 && c <= z1)
+          (V3(outer, _eastArchDeck, a), V3(outer, _eastArchDeck + 7, c)),
+  ];
   final spans = <(double, double, double, double)>[
     if (side > 0)
       (_eastZ - 5, _eastZ + 5, 0, 20)
@@ -2842,10 +2884,11 @@ Map<String, List<(V3, V3)>> _wallHoles(double side, double z0, double z1) {
         for (final (a, c) in p.wallHoles(0)) (a.z, c.z, a.y, c.y),
     ],
   ].where((h) => h.$1 >= z0 && h.$2 <= z1).toList();
-  if (spans.isEmpty) return const {};
+  if (spans.isEmpty && vaults.isEmpty) return const {};
   return {
     side < 0 ? '-x' : '+x': [
       for (final (a, c, y0, y1) in spans) (V3(outer, y0, a), V3(outer, y1, c)),
+      ...vaults,
     ],
     side < 0 ? '+x' : '-x': [
       for (final (a, c, y0, y1) in spans) (V3(inner, y0, a), V3(inner, y1, c)),
@@ -3073,6 +3116,157 @@ void _robinsonsArch(MeshBuilder b) {
     });
   }
 }
+
+/// The arch at the south-east (Ritmeyer): its middle a little south of the
+/// straight joint, its deck at the vaults' floor, and the two doorways of
+/// the double doorway over it.
+const _eastArchZ0 = 386.0, _eastArchZ1 = 396.0;
+const _eastArchDeck = -12.5 / cubitMetres;
+const _eastDoors = [(386.9, 390.6), (391.4, 395.1)];
+
+/// The stair at the south-east: an arch of thirteen cubits from the wall to
+/// a pier, its deck before the double doorway into the vaults, and a stair
+/// down southward along the wall to the road.
+void _eastArch(MeshBuilder b) {
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFF1E9DA;
+  const z0 = _eastArchZ0, z1 = _eastArchZ1, deck = _eastArchDeck;
+  const pierW = _px + 13, pierE = pierW + 10;
+  const crown = deck - 2, rad = (pierW - _px) / 2, spring = crown - rad;
+  const segs = 10;
+  for (var k = 0; k < segs; k++) {
+    final ta = math.pi * k / segs, tc = math.pi * (k + 1) / segs;
+    final xa = _px + rad - rad * math.cos(ta);
+    final xc = _px + rad - rad * math.cos(tc);
+    final ya = spring + rad * math.sin(ta), yc = spring + rad * math.sin(tc);
+    for (final (z, n) in const [(z0, -1.0), (z1, 1.0)]) {
+      b.quad(
+        V3(xa, ya, z),
+        V3(xc, yc, z),
+        V3(xc, deck, z),
+        V3(xa, deck, z),
+        normal: V3(0, 0, n),
+      );
+    }
+    b.quad(
+      V3(xa, ya, z0),
+      V3(xa, ya, z1),
+      V3(xc, yc, z1),
+      V3(xc, yc, z0),
+      normal: V3(_px + rad - (xa + xc) / 2, spring - (ya + yc) / 2, 0).unit,
+    );
+  }
+  // The pier's face under the arch; the wall is the other side.
+  b.quad(
+    const V3(pierW, spring, z1),
+    const V3(pierW, spring, z0),
+    const V3(pierW, _ground, z0),
+    const V3(pierW, _ground, z1),
+    normal: const V3(-1, 0, 0),
+  );
+  // The deck before the doorways, from the wall over the pier, its
+  // parapet on the north.
+  b.rect(V3.up, const V3(_px, deck, z0), const V3(pierE, deck, z1), cell: 6);
+  block(b, const V3(_px, deck, z0), V3(pierE, deck + 1.5, z0 + 1), cell: 6);
+  block(
+    b,
+    const V3(pierW, _ground, z0),
+    const V3(pierE, deck, z1),
+    open: {'top', '-x'},
+    cell: 6,
+  );
+  // The doorways open on the vaults' dark, at the back of the wall.
+  b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF1E1A14;
+    for (final (a, c) in _eastDoors) {
+      b.rect(
+        const V3(1, 0, 0),
+        V3(_px - _pw, deck, a),
+        V3(_px - _pw, deck + 7, c),
+        cell: 6,
+      );
+    }
+  });
+  // The stair down southward from the deck on vaults, ten cubits broad,
+  // half-cubit steps of three quarters.
+  const x = (pierW + pierE) / 2, run = .75;
+  final count = ((deck - _ground) / .5).round();
+  stairs(
+    b,
+    V3(x, _ground, z1 + count * run),
+    const V3(0, 0, -1),
+    10,
+    count,
+    run: run,
+    sides: false,
+  );
+  for (var k = 0; k < count; k += 6) {
+    final kc = math.min(count, k + 6);
+    final za = z1 + (count - k) * run, zc = z1 + (count - kc) * run;
+    final ya = _ground + (k + 1) * .5, yc = _ground + kc * .5;
+    for (final side in [-1.0, 1.0]) {
+      final sx = x + side * 5;
+      b.quad(
+        V3(sx, _ground, za),
+        V3(sx, _ground, zc),
+        V3(sx, yc, zc),
+        V3(sx, ya, za),
+        normal: V3(side, 0, 0),
+      );
+    }
+  }
+}
+
+/// The double doorway over the arch at the south-east, on the east wall's
+/// outer face, walled up today.
+final eastArchDoorways = [
+  for (final (a, c) in _eastDoors)
+    (V3(_px, _eastArchDeck, a), V3(_px, _eastArchDeck + 7, c)),
+];
+
+/// What remains of the stair at the south-east in the east wall today: the
+/// spring of the arch on its impost blocks (the doorway over it is walled
+/// up with the gates, [eastArchDoorways]).
+void eastArchRemains(MeshBuilder b) => b.scoped(() {
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE6DCC8;
+  const z0 = _eastArchZ0, z1 = _eastArchZ1, deck = _eastArchDeck;
+  const rad = 13 / 2, spring = deck - 2 - rad;
+  // The impost, a course jutting from the wall, and the first voussoirs.
+  block(b, const V3(_px, spring - 1, z0), const V3(_px + 1, spring, z1));
+  const segs = 3;
+  for (var k = 0; k < segs; k++) {
+    final ta = math.pi * k / 10, tc = math.pi * (k + 1) / 10;
+    final xa = _px + rad - rad * math.cos(ta);
+    final xc = _px + rad - rad * math.cos(tc);
+    final ya = spring + rad * math.sin(ta), yc = spring + rad * math.sin(tc);
+    final top = spring + rad * math.sin(math.pi * segs / 10) + 1;
+    for (final (z, n) in const [(z0, -1.0), (z1, 1.0)]) {
+      b.quad(
+        V3(xa, ya, z),
+        V3(xc, yc, z),
+        V3(xc, top, z),
+        V3(xa, top, z),
+        normal: V3(0, 0, n),
+      );
+    }
+    b.quad(
+      V3(xa, ya, z0),
+      V3(xa, ya, z1),
+      V3(xc, yc, z1),
+      V3(xc, yc, z0),
+      normal: V3(_px + rad - (xa + xc) / 2, spring - (ya + yc) / 2, 0).unit,
+    );
+    if (k == segs - 1) {
+      b.rect(V3.up, V3(_px, top, z0), V3(xc, top, z1), cell: 4);
+      b.rect(const V3(1, 0, 0), V3(xc, yc, z0), V3(xc, top, z1), cell: 4);
+    }
+  }
+});
 
 /// The bridge on the west, from the gate at the court's level over the
 /// street and the valley to the upper city (Antiquities 15.11.5; War
@@ -3450,6 +3644,7 @@ void _cloisters(MeshBuilder b) {
 /// north of the mount's; its north side on the raised platform's north
 /// wall; its west side at the step at the platform's north-west.
 const squareN = _squareS - 500, _squareS = _pzS - 73 / cubitMetres;
+
 /// The west side at the step where OpenStreetMap has it ("ashlar stones from
 /// ancient wall"): the drawn mount is a few parts in a hundred narrower than
 /// the real, so five hundred cubits from the east wall falls short of it.

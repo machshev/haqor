@@ -42,6 +42,18 @@ void main() {
     expect(_feet(end), closeTo(6, .05));
   });
 
+  test('the walker climbs the stair at the south-east to its doorway', () {
+    // From the road south of it, north up the stair onto the arch's deck
+    // and west to the double doorway.
+    final h = _model('herod');
+    final end = _walk(Walker(h), const V3(303, -45 + 3.24, 440), [
+      const V3(303, 0, 391),
+      const V3(287, 0, 391),
+    ]);
+    expect(end.x, lessThan(288));
+    expect(_feet(end), closeTo(-12.5 / .525, .05));
+  });
+
   test('the walker goes in at the double gate and up into the court', () {
     // From the street before the gate, north up the passage's west aisle.
     final h = _model('herod');

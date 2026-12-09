@@ -181,6 +181,12 @@ Readings chosen:
   on a pier with four shops, its stair of ninety steps going down south
   on vaults. The paved street runs along the west and south walls, a row
   of shops on its far side.
+- **The stair at the south-east** follows Ritmeyer: the spring of an arch
+  in the east wall just south of the straight joint (z 386–396), drawn 13
+  cubits across to a pier, its deck at the vaults' floor (12.5 m under the
+  court) before a double doorway into them, its stair of 42 steps going
+  down south along the wall to the road. Today the spring's stones and the
+  walled-up doorway remain (`eastArchRemains`, `eastArchDoorways`).
 - **The cloisters** are double, 30 broad, with pillars of 25 cubits (War
   5.5.2) drawn 14 apart. Josephus ties the east cloister to the old kings
   (Antiquities 15.11.3), so it is drawn as Solomon's porch; John and Luke

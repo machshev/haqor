@@ -317,10 +317,12 @@ const herodTodayParts = <WalkPart>[
         'in the east wall, where a column juts out, seventy-three metres '
         'north of the mount’s corner. He takes it for Hezekiah’s work. The '
         'Hasmoneans added to its south, to the straight joint in the east '
-        'wall thirty-two metres from the corner; Herod enlarged it on the '
-        'north, west and south. The temple stood on the rock within it, '
-        'with the most room on the south, then the east, then the north, '
-        'the least on the west, as the Mishnah says.',
+        'wall thirty-two metres from the corner, just north of the spring of '
+        'an arch and a walled-up double doorway over it, where a stair went '
+        'up to the vaults; Herod enlarged it on the north, west and south. '
+        'The temple stood on the rock within it, with the most room on the '
+        'south, then the east, then the north, the least on the west, as '
+        'the Mishnah says.',
     passages: [ScripturePassage(ScripturePassage.isaiah, 2, 2, 3)],
     sources: [
       'Mishnah, Middot 2:1',
@@ -1006,7 +1008,13 @@ void _walls(MeshBuilder b) {
       b
         ..tex = Tex.herodian
         ..color = 0xFFE9E0CC;
-      b.rect(n, lo, V3(hi.x, herodTop, hi.z), cell: 10);
+      // Gates walled up in Herod's courses are cut out of the face and
+      // filled flush, so their stones sort as the wall's own.
+      final flush = [
+        for (final g in blocked)
+          if (g.$2.y <= herodTop) g,
+      ];
+      b.rect(n, lo, V3(hi.x, herodTop, hi.z), cell: 10, holes: flush, depth: 0);
       b
         ..tex = Tex.ashlar
         ..color = 0xFFDCD2BE;
@@ -1016,7 +1024,7 @@ void _walls(MeshBuilder b) {
         ..tex = Tex.ashlar
         ..color = 0xFFCFC3AA;
       for (final (a, c) in blocked) {
-        final o = n * .1;
+        final o = flush.contains((a, c)) ? V3.zero : n * .1;
         b.rect(n, a + o, c + o, cell: 4);
       }
     });
@@ -1042,7 +1050,12 @@ void _walls(MeshBuilder b) {
       (const V3(-_px, -45, 294.6), const V3(-_px, -22.5, 305.3)),
     ],
   );
-  face(const V3(1, 0, 0), const V3(_px, _foot, _pzN), const V3(_px, top, _pzS));
+  face(
+    const V3(1, 0, 0),
+    const V3(_px, _foot, _pzN),
+    const V3(_px, top, _pzS),
+    blocked: eastArchDoorways,
+  );
   // The parapet's inner faces and its top.
   b
     ..tex = Tex.ashlar
@@ -2574,6 +2587,7 @@ void _square(MeshBuilder b) {
     segments: 10,
   );
   eastSeam(b, _top);
+  eastArchRemains(b);
 }
 
 /// A plain building from [lo] to [hi], its roof flat, with [doors] and
