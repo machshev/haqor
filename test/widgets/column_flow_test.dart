@@ -7,6 +7,7 @@ Widget _flow({
   required List<double> heights,
   TextDirection direction = TextDirection.ltr,
   double height = 300,
+  bool fromEnd = false,
 }) => Directionality(
   textDirection: TextDirection.ltr,
   child: Align(
@@ -20,6 +21,7 @@ Widget _flow({
           columnWidth: 200,
           gap: 20,
           textDirection: direction,
+          fromEnd: fromEnd,
           children: [
             for (var i = 0; i < heights.length; i++)
               SizedBox(key: ValueKey(i), height: heights[i]),
@@ -81,6 +83,41 @@ void main() {
     expect(rect.left, greaterThanOrEqualTo(210));
     expect(rect.right, lessThanOrEqualTo(390));
     expect(rect.height, closeTo(300, 0.01));
+  });
+
+  testWidgets('filled from the end, the last column is full and the first '
+      'takes the shortfall, all down to their bottoms', (tester) async {
+    await tester.pumpWidget(
+      _flow(heights: [150, 100, 100, 100, 100], fromEnd: true),
+    );
+    final flow = tester.renderObject<RenderColumnFlow>(find.byType(ColumnFlow));
+    expect(flow.columnCount, 2);
+    expect(flow.filledColumns, [1, 1, 0, 0, 0]);
+    // Read in order, each column down to its bottom: the first has 50 to
+    // spare above.
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey(0))),
+      const Offset(10, 50),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey(1))),
+      const Offset(10, 200),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey(2))),
+      const Offset(210, 0),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey(4))),
+      const Offset(210, 200),
+    );
+  });
+
+  testWidgets('with no children it takes no width', (tester) async {
+    await tester.pumpWidget(_flow(heights: []));
+    final flow = tester.renderObject<RenderColumnFlow>(find.byType(ColumnFlow));
+    expect(flow.columnCount, 0);
+    expect(flow.size.width, 0);
   });
 
   test('a flick settles one column on, a slow release on the nearest', () {

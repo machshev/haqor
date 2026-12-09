@@ -874,7 +874,7 @@ void main() {
       },
       verses: 3,
     );
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 200; i++) {
       rust.deliverAll();
       await tester.pump();
     }
@@ -920,9 +920,14 @@ void main() {
         final shown = leading();
         rust.deliverAll();
         await tester.pump();
-        final after = leading();
-        expect(identical(after?.$1, shown?.$1), isTrue, reason: 'turn $i');
-        expect(after?.$2, shown?.$2, reason: 'turn $i');
+        // Text may arrive in the space above it, but what was first in the
+        // leading column stays exactly where it was.
+        if (shown == null) continue;
+        final kept = find.byWidgetPredicate(
+          (w) => w is VerseRow && identical(w.entry, shown.$1),
+        );
+        expect(kept, findsOneWidget, reason: 'turn $i');
+        expect(tester.getRect(kept), shown.$2, reason: 'turn $i');
       }
     }
     await tester.pumpAndSettle();
@@ -942,6 +947,42 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(find.text('Bereshit 5'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('paged chapters run on in the column the last one ended in', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      prefs: {'reader_layout_mode': 'focus', 'reader_paged_columns': true},
+      verses: 3,
+    );
+    for (var i = 0; i < 60; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    // Chapters before the screen are laid out off it, to its right.
+    Rect verse(int chapter, int verse) => tester.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is VerseRow &&
+            w.entry.text.startsWith('ספר1 פרק$chapter פסוק$verse '),
+        skipOffstage: false,
+      ),
+    );
+    // From the center on: chapter 6 starts below the end of chapter 5, in
+    // the same column.
+    expect(verse(6, 1).center.dx, verse(5, 3).center.dx);
+    expect(verse(6, 1).top, greaterThan(verse(5, 3).bottom));
+    // Before it, the same: chapter 4 below the end of chapter 3.
+    expect(verse(4, 1).center.dx, verse(3, 3).center.dx);
+    expect(verse(4, 1).top, greaterThan(verse(3, 3).bottom));
     expect(tester.takeException(), isNull);
   });
 

@@ -2424,6 +2424,17 @@ class _ReaderSessionState extends State<_ReaderSession>
   // add up.
   double? _pageTurnTarget;
 
+  // Where the paged view's center falls in the text: before child
+  // [_seamChild] of the center section (its heading 0, its verses from 1).
+  int _seamChild = 0;
+
+  // The paged flows, and which chapter and child each of their places held
+  // when last built.
+  final _backFlowKey = GlobalKey();
+  final _forwardFlowKey = GlobalKey();
+  List<(_Section, int)> _backSlots = const [];
+  List<(_Section, int)> _forwardSlots = const [];
+
   // Whether the reader is going back to the verse it was at rather than
   // to one asked for, which it then leaves unselected.
   bool _pendingVerseUnselected = false;
@@ -3057,6 +3068,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       setState(() {
         _sections.add(section);
         _centerIndex = 0;
+        _seamChild = 0;
         _initialLoading = false;
         _loadingPrev = false;
         _loadingNext = false;
@@ -3141,67 +3153,183 @@ class _ReaderSessionState extends State<_ReaderSession>
   // columns, can hold more than [_chapterWindow] chapters within the
   // trigger: dropping one there brought the edge back within reach, so it
   // loaded again, which trimmed the other end, and so on for ever.
+  //
+  // The paged view trims its own way ([_trimPaged]).
   void _trimHead() {
+    if (_pagedLayout) return _trimPaged();
     var currentIdx = _currentSectionIndex();
     if (currentIdx == null) return;
     var room = _edgeRoom(head: true);
-    while (_sections.length > _chapterWindow && currentIdx! >= 3) {
-      // The first section holding the center: only the paged view, whose
-      // sections' widths are exact, can drop it, moving the center on.
-      final recentre = _centerIndex == 0;
-      if (recentre && !_canRecentre) return;
+    while (_sections.length > _chapterWindow &&
+        _centerIndex > 0 &&
+        currentIdx! >= 3) {
       final extent = _sectionExtent(_sections.first);
       if (room == null || extent == null || !_leavesRoom(room - extent)) {
         return;
       }
       room -= extent;
       _sections.removeAt(0);
-      if (recentre) {
-        // What followed it now starts at the center, [extent] sooner.
-        _shiftScroll(-extent);
-      } else {
-        _centerIndex--;
-      }
+      _centerIndex--;
       currentIdx--;
     }
   }
 
   void _trimTail() {
+    if (_pagedLayout) return _trimPaged();
     final currentIdx = _currentSectionIndex();
     if (currentIdx == null) return;
     var room = _edgeRoom(head: false);
     while (_sections.length > _chapterWindow &&
+        _sections.length - 1 > _centerIndex &&
         _sections.length - 1 - currentIdx >= 3) {
-      final recentre = _sections.length - 1 <= _centerIndex;
-      if (recentre && !_canRecentre) return;
       final extent = _sectionExtent(_sections.last);
       if (room == null || extent == null || !_leavesRoom(room - extent)) {
         return;
       }
-      if (recentre) {
-        // The center moves back to the start of the section before, which
-        // lay its width before the old center.
-        final before = _sectionExtent(_sections[_sections.length - 2]);
-        if (before == null) return;
-        _sections.removeLast();
-        _centerIndex = _sections.length - 1;
-        _shiftScroll(before);
-      } else {
-        _sections.removeLast();
-      }
       room -= extent;
+      _sections.removeLast();
     }
   }
 
-  /// Whether the center can move to another section: only in the paged
-  /// view, whose sections are laid out whole so their widths are exact (a
-  /// scrolling list only estimates the rows it has not built), and only
-  /// while nothing is scrolling, whose drag or animation is measured from
+  /// The paged view's two flows of columns as last laid out: before the
+  /// center, filled back from it, and from the center on.
+  RenderColumnFlow? _pagedFlow({required bool before}) {
+    final flow = (before ? _backFlowKey : _forwardFlowKey).currentContext
+        ?.findRenderObject();
+    return flow is RenderColumnFlow && flow.attached && flow.hasSize
+        ? flow
+        : null;
+  }
+
+  /// Keeps the paged view to the chapters near the screen.
+  ///
+  /// The center sits between two children of the text, the seam between the
+  /// flows ([_centerIndex] and [_seamChild]). Reading on far past it, the
+  /// seam moves on to a column edge just behind the screen: its columns from
+  /// there are laid out the same (each column starts afresh), so moving the
+  /// offset back by the columns passed keeps the screen still, and what it
+  /// passed joins the flow before the center, off screen. Reading back, the
+  /// same in mirror. Whole chapters are then dropped from the far ends while
+  /// what stays still reaches well past the edge trigger.
+  ///
+  /// Only while nothing scrolls, whose drag or animation is measured from
   /// where the center was.
-  bool get _canRecentre =>
-      _pagedLayout &&
-      _scrollController.hasClients &&
-      !_scrollController.position.isScrollingNotifier.value;
+  void _trimPaged() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions || position.isScrollingNotifier.value) {
+      return;
+    }
+    final width = _pagedColumnWidth;
+    final back = _pagedFlow(before: true);
+    final forward = _pagedFlow(before: false);
+    if (width <= 0 ||
+        back == null ||
+        forward == null ||
+        back.childCount != _backSlots.length ||
+        forward.childCount != _forwardSlots.length) {
+      return;
+    }
+    if (_movePagedSeam(position, width, back, forward)) {
+      // The flows lay out again around the seam before anything is dropped.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pagedLayout) setState(_trimPaged);
+      });
+      return;
+    }
+    var currentIdx = _currentSectionIndex();
+    if (currentIdx == null) return;
+
+    // Before the center: the first chapter, while it lies wholly there.
+    final backColumns = back.filledColumns;
+    var room = position.pixels - position.minScrollExtent;
+    var start = 0;
+    while (_sections.length > _chapterWindow &&
+        _centerIndex > 0 &&
+        currentIdx! >= 3) {
+      final first = _sections.first;
+      var end = start;
+      while (end < _backSlots.length && identical(_backSlots[end].$1, first)) {
+        end++;
+      }
+      if (end == start) return;
+      // Filled back from the center, the earliest child left has the column
+      // furthest out.
+      final kept = end < backColumns.length ? backColumns[end] + 1 : 0;
+      final shrink =
+          ((start < backColumns.length ? backColumns[start] + 1 : 0) - kept) *
+          width;
+      if (!_leavesRoom(room - shrink)) break;
+      room -= shrink;
+      start = end;
+      _sections.removeAt(0);
+      _centerIndex--;
+      currentIdx--;
+    }
+
+    // From the center on: the last chapter, while it lies wholly there.
+    final forwardColumns = forward.filledColumns;
+    room = position.maxScrollExtent - position.pixels;
+    var end = _forwardSlots.length;
+    while (_sections.length > _chapterWindow &&
+        _sections.length - 1 > _centerIndex &&
+        _sections.length - 1 - currentIdx! >= 3) {
+      final last = _sections.last;
+      var begin = end;
+      while (begin > 0 && identical(_forwardSlots[begin - 1].$1, last)) {
+        begin--;
+      }
+      if (begin == end) return;
+      final kept = begin > 0 ? forwardColumns[begin - 1] + 1 : 0;
+      final shrink =
+          ((end > 0 ? forwardColumns[end - 1] + 1 : 0) - kept) * width;
+      if (!_leavesRoom(room - shrink)) break;
+      room -= shrink;
+      end = begin;
+      _sections.removeLast();
+    }
+  }
+
+  /// Moves the paged seam to a column edge just behind the screen when the
+  /// screen has gone far past it, keeping the screen still; whether it moved.
+  bool _movePagedSeam(
+    ScrollPosition position,
+    double width,
+    RenderColumnFlow back,
+    RenderColumnFlow forward,
+  ) {
+    // Columns kept between the seam and the screen.
+    const margin = 2;
+    final pixels = position.pixels;
+    if (pixels > 0) {
+      final passed = (pixels / width + 1e-6).floor() - margin;
+      if (passed < 1) return false;
+      final columns = forward.filledColumns;
+      final at = columns.indexWhere((column) => column >= passed);
+      if (at <= 0) return false;
+      final (section, child) = _forwardSlots[at];
+      final index = _sections.indexOf(section);
+      if (index < 0) return false;
+      _centerIndex = index;
+      _seamChild = child;
+      _shiftScroll(-passed * width);
+      return true;
+    }
+    final ahead =
+        ((-pixels - position.viewportDimension) / width + 1e-6).floor() -
+        margin;
+    if (ahead < 1) return false;
+    final columns = back.filledColumns;
+    final at = columns.indexWhere((column) => column < ahead);
+    if (at < 0) return false;
+    final (section, child) = _backSlots[at];
+    final index = _sections.indexOf(section);
+    if (index < 0) return false;
+    _centerIndex = index;
+    _seamChild = child;
+    _shiftScroll(ahead * width);
+    return true;
+  }
 
   /// Moves the scroll offset by [delta] without moving anything on screen,
   /// for the center moving by as much.
@@ -3212,16 +3340,12 @@ class _ReaderSessionState extends State<_ReaderSession>
     _lastChromeScrollPixels = null;
   }
 
-  /// Once a paged scroll comes to rest, drops the chapters left far behind,
-  /// which could not be dropped while it moved.
+  /// Once a paged scroll comes to rest, keeps to the chapters near the
+  /// screen, which it could not while it moved.
   bool _onPagedScrollEnd(ScrollEndNotification notification) {
     if (notification.depth != 0) return false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_pagedLayout) return;
-      final before = _sections.length;
-      _trimHead();
-      _trimTail();
-      if (_sections.length != before) setState(() {});
+      if (mounted && _pagedLayout) setState(_trimPaged);
     });
     return false;
   }
@@ -3247,15 +3371,15 @@ class _ReaderSessionState extends State<_ReaderSession>
   static double _edgeTriggerDistance(ScrollPosition position) =>
       math.max(800.0, position.viewportDimension * 2);
 
-  /// How far [section] reaches along the scroll as last laid out: its
-  /// heading, verses and closing slivers when scrolling, its one sliver of
-  /// columns when paged. Null when it has not been laid out.
+  /// How far [section] reaches along the scrolling view as last laid out:
+  /// its heading, verses and closing slivers. Null when it has not been laid
+  /// out.
   double? _sectionExtent(_Section section) {
     RenderSliver? sliver = section.key.currentContext
         ?.findAncestorRenderObjectOfType<RenderSliver>();
     if (sliver == null || sliver.geometry == null) return null;
     var extent = 0.0;
-    for (var i = 0; i < (_pagedLayout ? 1 : 3) && sliver != null; i++) {
+    for (var i = 0; i < 3 && sliver != null; i++) {
       extent += sliver.geometry?.scrollExtent ?? 0;
       final data = sliver.parentData;
       sliver = data is ContainerParentDataMixin<RenderSliver>
@@ -6486,6 +6610,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       }
       _fetchTimeouts.clear();
       _centerIndex = 0;
+      _seamChild = 0;
       _lastChromeScrollPixels = null;
       _chromeScrollDelta = 0;
       _bookIndex = bookIndex;
@@ -6870,30 +6995,25 @@ class _ReaderSessionState extends State<_ReaderSession>
       );
     }
 
+    bool inColumn(Rect rect) =>
+        rect.center.dx >= column.left && rect.center.dx <= column.right;
+    // The topmost verse of the column: chapters run on down the columns, so
+    // the column may hold the end of one and the start of the next.
+    ({_Section section, int verse, double y})? first;
+    _Section? heading;
     for (final section in _sections) {
-      final flow = section.key.currentContext
-          ?.findAncestorRenderObjectOfType<RenderColumnFlow>();
-      if (flow == null || !flow.attached || !flow.hasSize) continue;
-      final rect = MatrixUtils.transformRect(
-        flow.getTransformTo(null),
-        Offset.zero & flow.size,
-      );
-      if (!rect.contains(Offset(column.center.dx, rect.center.dy))) continue;
-      ({int verse, double y})? first;
+      final divider = rectOf(section.key);
+      if (divider != null && inColumn(divider)) heading ??= section;
       for (final entry in section.verses) {
-        final verseRect = rectOf(section.verseKeys[entry.verse]);
-        if (verseRect == null) continue;
-        if (verseRect.center.dx < column.left ||
-            verseRect.center.dx > column.right) {
-          continue;
-        }
-        if (first == null || verseRect.top < first.y) {
-          first = (verse: entry.verse, y: verseRect.top);
+        final rect = rectOf(section.verseKeys[entry.verse]);
+        if (rect == null || !inColumn(rect)) continue;
+        if (first == null || rect.top < first.y) {
+          first = (section: section, verse: entry.verse, y: rect.top);
         }
       }
-      return (section: section, verse: first?.verse);
     }
-    return null;
+    if (first != null) return (section: first.section, verse: first.verse);
+    return heading == null ? null : (section: heading, verse: null);
   }
 
   void _updateCurrentPassage() {
@@ -7902,9 +8022,10 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// right a column at a time like the pages of a book. The columns run the
   /// way the text is read: right to left but for the Greek.
   ///
-  /// Each chapter is one sliver, starting on a fresh column, around the same
-  /// zero-width center sliver as the scrolling view, so chapters join at
-  /// either end without moving the columns on screen.
+  /// The chapters run on from one to the next down the columns, in two flows
+  /// either side of the same zero-width center sliver as the scrolling view:
+  /// from the center on, and before it filled back from the center, so
+  /// chapters join at either end without moving the columns on screen.
   Widget _buildPagedView() => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
@@ -7925,6 +8046,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       }
       _pagedGeometry = geometry;
       final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+      final flows = _pagedFlows();
+      final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
       return ScrollConfiguration(
         // Drags, wheels and touchpads all come through the listener and the
         // column turns, never to the scroll view itself.
@@ -7944,25 +8067,41 @@ class _ReaderSessionState extends State<_ReaderSession>
               physics: ColumnSnapPhysics(columnWidth: columnWidth),
               center: _centerKey,
               slivers: [
-                for (int i = 0; i < _sections.length; i++) ...[
-                  if (i == _centerIndex)
-                    SliverToBoxAdapter(
-                      key: _centerKey,
-                      child: const SizedBox.shrink(),
+                SliverToBoxAdapter(
+                  key: const ValueKey('paged-before'),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: 48 + bottomPadding,
                     ),
-                  SliverToBoxAdapter(
-                    key: ValueKey(
-                      'page-${_sections[i].bookIndex}-${_sections[i].chapter}',
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: 4,
-                        bottom: 48 + bottomPadding,
-                      ),
-                      child: _pagedSection(_sections[i], columnWidth, rtl),
+                    child: ColumnFlow(
+                      key: _backFlowKey,
+                      columnWidth: columnWidth,
+                      textDirection: direction,
+                      fromEnd: true,
+                      children: flows.before,
                     ),
                   ),
-                ],
+                ),
+                SliverToBoxAdapter(
+                  key: _centerKey,
+                  child: const SizedBox.shrink(),
+                ),
+                SliverToBoxAdapter(
+                  key: const ValueKey('paged-after'),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: 48 + bottomPadding,
+                    ),
+                    child: ColumnFlow(
+                      key: _forwardFlowKey,
+                      columnWidth: columnWidth,
+                      textDirection: direction,
+                      children: flows.after,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -7971,17 +8110,35 @@ class _ReaderSessionState extends State<_ReaderSession>
     },
   );
 
-  Widget _pagedSection(_Section section, double columnWidth, bool rtl) {
-    final verseItem = _verseItemBuilder(section);
-    return ColumnFlow(
-      columnWidth: columnWidth,
-      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-      children: [
+  /// The text's children either side of the paged seam: each chapter's
+  /// heading, verses and closing control, in order, the chapters before the
+  /// seam's and the seam chapter's first [_seamChild] before it. Records
+  /// which chapter and child each place holds, for [_trimPaged].
+  ({List<Widget> before, List<Widget> after}) _pagedFlows() {
+    final before = <Widget>[];
+    final after = <Widget>[];
+    _backSlots = [];
+    _forwardSlots = [];
+    for (var i = 0; i < _sections.length; i++) {
+      final section = _sections[i];
+      final verseItem = _verseItemBuilder(section);
+      final children = [
         _sectionDivider(section),
-        for (int i = 0; i < section.verses.length; i++) verseItem(i),
+        for (var v = 0; v < section.verses.length; v++) verseItem(v),
         _completePlanChapterControl(section.bookIndex, section.chapter),
-      ],
-    );
+      ];
+      for (var c = 0; c < children.length; c++) {
+        final child = KeyedSubtree(
+          key: ValueKey(('paged', section.bookIndex, section.chapter, c)),
+          child: children[c],
+        );
+        final isBefore =
+            i < _centerIndex || (i == _centerIndex && c < _seamChild);
+        (isBefore ? before : after).add(child);
+        (isBefore ? _backSlots : _forwardSlots).add((section, c));
+      }
+    }
+    return (before: before, after: after);
   }
 
   /// Turns the paged view [columns] columns on, or back where negative, from

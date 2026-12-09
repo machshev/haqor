@@ -6,12 +6,20 @@ import 'package:flutter/widgets.dart';
 
 /// Lays its children out one after another down columns of [columnWidth],
 /// filling each column to the height it is given before starting the next,
-/// like the pages of a book; it is as wide as the columns it fills.
+/// like the pages of a book; it is as wide as the columns it fills, and no
+/// width at all with no children.
 ///
 /// Columns run in [textDirection]: right to left puts the first column at the
 /// right. A child is never split between columns: one that does not fit the
 /// rest of a column starts the next, and one taller than a whole column is
 /// laid out wider and scaled down to fit it.
+///
+/// The columns are filled greedily, so each one starts afresh with a child at
+/// its top: the columns from any one on are laid out the same whatever came
+/// before them. [fromEnd] fills them from the last child back instead, each
+/// column's children down to its bottom and any shortfall in its first
+/// column, which is how content that grows at its start keeps everything
+/// already laid out where it was.
 ///
 /// Meant for a horizontal scroll view, which gives it a fixed height and lets
 /// it be as wide as it needs.
@@ -21,6 +29,7 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
     required this.columnWidth,
     this.gap = 32,
     required this.textDirection,
+    this.fromEnd = false,
     super.children,
   });
 
@@ -33,11 +42,15 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
   /// Which way the columns run.
   final TextDirection textDirection;
 
+  /// Whether the columns are filled from the last child back.
+  final bool fromEnd;
+
   @override
   RenderColumnFlow createRenderObject(BuildContext context) => RenderColumnFlow(
     columnWidth: columnWidth,
     gap: gap,
     textDirection: textDirection,
+    fromEnd: fromEnd,
   );
 
   @override
@@ -45,7 +58,8 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
     renderObject
       ..columnWidth = columnWidth
       ..gap = gap
-      ..textDirection = textDirection;
+      ..textDirection = textDirection
+      ..fromEnd = fromEnd;
   }
 }
 
@@ -54,7 +68,8 @@ class ColumnFlowParentData extends ContainerBoxParentData<RenderBox> {
   /// than a column.
   double scale = 1;
 
-  /// The column the child is in, the first being 0.
+  /// The column the child is in, counted from the end it was filled from:
+  /// the first column 0, or with [ColumnFlow.fromEnd] the last.
   int column = 0;
 }
 
@@ -66,9 +81,11 @@ class RenderColumnFlow extends RenderBox
     required double columnWidth,
     required double gap,
     required TextDirection textDirection,
+    bool fromEnd = false,
   }) : _columnWidth = columnWidth,
        _gap = gap,
-       _textDirection = textDirection;
+       _textDirection = textDirection,
+       _fromEnd = fromEnd;
 
   double get columnWidth => _columnWidth;
   double _columnWidth;
@@ -94,9 +111,24 @@ class RenderColumnFlow extends RenderBox
     markNeedsLayout();
   }
 
+  bool get fromEnd => _fromEnd;
+  bool _fromEnd;
+  set fromEnd(bool value) {
+    if (value == _fromEnd) return;
+    _fromEnd = value;
+    markNeedsLayout();
+  }
+
   /// How many columns the children fill.
   int get columnCount => _columnCount;
-  int _columnCount = 1;
+  int _columnCount = 0;
+
+  /// The column each child is in, in the children's order, counted from the
+  /// end the columns were filled from (see [ColumnFlowParentData.column]).
+  List<int> get filledColumns => [
+    for (var child = firstChild; child != null; child = childAfter(child))
+      (child.parentData! as ColumnFlowParentData).column,
+  ];
 
   @override
   void setupParentData(RenderBox child) {
@@ -105,53 +137,78 @@ class RenderColumnFlow extends RenderBox
     }
   }
 
+  /// Lays [child] out a column wide, or wider and scaled down when it is
+  /// taller than [height], and gives the height it shows at.
+  double _layoutChild(RenderBox child, double inner, double height) {
+    final data = child.parentData! as ColumnFlowParentData;
+    child.layout(BoxConstraints.tightFor(width: inner), parentUsesSize: true);
+    var scale = 1.0;
+    if (child.size.height > height && height > 0) {
+      // Too tall for any column: lay it out wider, so its lines reflow into
+      // fewer, then scale it down to the column.
+      final width = math.min(inner * child.size.height / height, inner * 4);
+      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      scale = math.min(inner / child.size.width, height / child.size.height);
+    }
+    data.scale = scale;
+    return child.size.height * scale;
+  }
+
   @override
   void performLayout() {
     final height = constraints.maxHeight;
     assert(height.isFinite, 'ColumnFlow needs a bounded height.');
     final inner = math.max(0.0, columnWidth - gap);
+    if (childCount == 0) {
+      _columnCount = 0;
+      size = constraints.constrain(Size(0, height));
+      return;
+    }
+    // Which column each child goes in, filling from the chosen end.
     var column = 0;
-    var y = 0.0;
-    var child = firstChild;
+    var used = 0.0;
+    var child = fromEnd ? lastChild : firstChild;
     while (child != null) {
-      final data = child.parentData! as ColumnFlowParentData;
-      child.layout(BoxConstraints.tightFor(width: inner), parentUsesSize: true);
-      var scale = 1.0;
-      if (child.size.height > height && height > 0) {
-        // Too tall for any column: lay it out wider, so its lines reflow
-        // into fewer, then scale it down to the column.
-        final width = math.min(inner * child.size.height / height, inner * 4);
-        child.layout(
-          BoxConstraints.tightFor(width: width),
-          parentUsesSize: true,
-        );
-        scale = math.min(inner / child.size.width, height / child.size.height);
-      }
-      final shown = child.size.height * scale;
-      if (y > 0 && y + shown > height) {
+      final shown = _layoutChild(child, inner, height);
+      if (used > 0 && used + shown > height) {
         column++;
-        y = 0;
+        used = 0;
       }
-      data
-        ..scale = scale
-        ..column = column
-        ..offset = Offset(0, y);
-      y += shown;
-      child = data.nextSibling;
+      final data = child.parentData! as ColumnFlowParentData;
+      data.column = column;
+      used += shown;
+      child = fromEnd ? data.previousSibling : data.nextSibling;
     }
     _columnCount = column + 1;
     size = constraints.constrain(Size(_columnCount * columnWidth, height));
 
+    // Each column's children in their order, from its top; filled from the
+    // end, down to its bottom, so children joining a column at its start
+    // take the space above and none already there moves.
+    final filled = List<double>.filled(_columnCount, 0);
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final data = child.parentData! as ColumnFlowParentData;
+      filled[data.column] += child.size.height * data.scale;
+    }
     final rtl = textDirection == TextDirection.rtl;
+    var lastColumn = -1;
+    var y = 0.0;
     child = firstChild;
     while (child != null) {
       final data = child.parentData! as ColumnFlowParentData;
+      // The column's place counting from the first, the way the text reads.
+      final place = fromEnd ? _columnCount - 1 - data.column : data.column;
+      if (place != lastColumn) {
+        lastColumn = place;
+        y = fromEnd ? math.max(0.0, height - filled[data.column]) : 0;
+      }
       final start = rtl
-          ? size.width - (data.column + 1) * columnWidth
-          : data.column * columnWidth;
+          ? size.width - (place + 1) * columnWidth
+          : place * columnWidth;
       // A scaled child is centred in its column.
       final slack = inner - child.size.width * data.scale;
-      data.offset = Offset(start + gap / 2 + slack / 2, data.offset.dy);
+      data.offset = Offset(start + gap / 2 + slack / 2, y);
+      y += child.size.height * data.scale;
       child = data.nextSibling;
     }
   }
