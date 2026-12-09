@@ -4,7 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderSliverPadding;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, RenderSliverPadding;
 import 'package:flutter/services.dart';
 import 'package:rinf/rinf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,7 @@ import 'tutor/progress_sync.dart' show scheduleProgressSync;
 import 'widgets/book_selector.dart';
 import 'widgets/chapter_selector.dart';
 import 'widgets/chapter_context_sheet.dart';
+import 'widgets/column_flow.dart';
 import 'widgets/commentary_view.dart';
 import 'widgets/cross_references_sheet.dart';
 import 'widgets/greek_word_sheet.dart';
@@ -274,6 +276,7 @@ enum _ReaderBarAction {
   ntText,
   interlinear,
   commentary,
+  columns,
   rapidReading,
   back,
   forward,
@@ -2308,6 +2311,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   static const _kReadingPlanCompleted = 'reading_plan_completed';
   static const _kReadingPlans = 'reading_plans';
   static const _kStudyWorkspaceVisible = 'study_workspace_visible';
+  static const _kPagedColumns = 'reader_paged_columns';
 
   // Displayed in AppBar — tracks the chapter currently at the top of the viewport
   int _bookIndex = 0;
@@ -2399,6 +2403,23 @@ class _ReaderSessionState extends State<_ReaderSession>
   double? _lastChromeScrollPixels;
   Timer? _positionSaveTimer;
   final _scrollViewKey = GlobalKey();
+
+  // The paged columns: whether chosen, whether shown (the reader is wide
+  // enough), and the columns as last laid out.
+  bool _pagedColumns = false;
+  bool _pagedLayout = false;
+  double _pagedColumnWidth = 0;
+  int _pagedColumnsShown = 1;
+  bool _pagedRtl = true;
+  (double, double)? _pagedGeometry;
+
+  // Where a column turn under way is heading, so turns in quick succession
+  // add up.
+  double? _pageTurnTarget;
+
+  // Whether the reader is going back to the verse it was at rather than
+  // to one asked for, which it then leaves unselected.
+  bool _pendingVerseUnselected = false;
   bool _passageUpdateScheduled = false;
 
   @override
@@ -2722,6 +2743,8 @@ class _ReaderSessionState extends State<_ReaderSession>
           _ReaderBarAction.parallels => _chapterParallels.isEmpty,
           // Marking commentary means nothing until there is some.
           _ReaderBarAction.commentary => widget.commentaryStore.notes.isEmpty,
+          // Columns only where there is room for them.
+          _ReaderBarAction.columns => width < _pagedMinWidth,
           _ReaderBarAction.interlinear ||
           _ReaderBarAction.rapidReading => englishOnly,
           _ => false,
@@ -2778,6 +2801,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _ReaderBarAction.back,
     _ReaderBarAction.forward,
     _ReaderBarAction.parallels,
+    _ReaderBarAction.columns,
   ];
 
   void _runBarAction(_ReaderBarAction action) => switch (action) {
@@ -2790,6 +2814,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       !widget.commentaryInText,
     ),
     _ReaderBarAction.rapidReading => _toggleRapidReading(),
+    _ReaderBarAction.columns => _togglePagedColumns(),
     _ReaderBarAction.back => _canGoBack ? _goBack() : null,
     _ReaderBarAction.forward => _canGoForward ? _goForward() : null,
   };
@@ -2864,6 +2889,16 @@ class _ReaderSessionState extends State<_ReaderSession>
           ? 'Hide commentary in the text'
           : 'Show commentary in the text',
     ),
+    _ReaderBarAction.columns => IconButton(
+      key: const ValueKey('reader-columns-toggle'),
+      isSelected: _pagedColumns,
+      icon: const Icon(Icons.view_agenda_outlined),
+      selectedIcon: const Icon(Icons.auto_stories),
+      onPressed: _togglePagedColumns,
+      tooltip: _pagedColumns
+          ? 'Paged columns · switch to scrolling'
+          : 'Scrolling · switch to paged columns',
+    ),
     _ReaderBarAction.rapidReading => IconButton(
       key: const ValueKey('reader-rapid-toggle'),
       isSelected: _rapidReading,
@@ -2926,6 +2961,13 @@ class _ReaderSessionState extends State<_ReaderSession>
           value: action,
           checked: widget.commentaryInText,
           child: const Text('Commentary in the text'),
+        ),
+      ],
+      _ReaderBarAction.columns => [
+        CheckedPopupMenuItem(
+          value: action,
+          checked: _pagedColumns,
+          child: const Text('Paged columns'),
         ),
       ],
       _ReaderBarAction.rapidReading => const [],
@@ -2996,9 +3038,12 @@ class _ReaderSessionState extends State<_ReaderSession>
           bookIdx == _bookIndex &&
           chapter == _chapter) {
         targetVerse = _pendingVerse;
-        _selectedBook = bookIdx;
-        _selectedChapter = chapter;
-        _selectedVerse = targetVerse;
+        if (!_pendingVerseUnselected) {
+          _selectedBook = bookIdx;
+          _selectedChapter = chapter;
+          _selectedVerse = targetVerse;
+        }
+        _pendingVerseUnselected = false;
         _targetVerseKey = section.verseKeys[targetVerse];
         _pendingVerse = null;
       }
@@ -3114,6 +3159,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       _adoptReadingSettings(reading);
       _crossReferenceMinScore = prefs.readDouble(_kCrossReferenceMinScore) ?? 0;
       _studyWorkspaceVisible = prefs.readBool(_kStudyWorkspaceVisible) ?? false;
+      _pagedColumns = prefs.readBool(_kPagedColumns) ?? false;
       final savedPlans = prefs.readStringList(_kReadingPlans);
       if (savedPlans != null) {
         _readingPlans = savedPlans
@@ -3215,6 +3261,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       writeReadingSettings(prefs, _readingSettings),
       prefs.setDouble(_kCrossReferenceMinScore, _crossReferenceMinScore),
       prefs.setBool(_kStudyWorkspaceVisible, _studyWorkspaceVisible),
+      prefs.setBool(_kPagedColumns, _pagedColumns),
     ]);
   }
 
@@ -3360,6 +3407,13 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// Starts or ends rapid reading: the Hebrew alone, a tap revealing the
   /// interlinear where it is needed. Ending it returns to the interlinear as
   /// it was before.
+  /// Switches between the scrolling text and the paged columns, the verse
+  /// being read kept in view.
+  void _togglePagedColumns() {
+    setState(() => _pagedColumns = !_pagedColumns);
+    _savePrefs();
+  }
+
   void _toggleRapidReading() {
     final rapid = !_rapidReading;
     setState(() {
@@ -6268,6 +6322,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     }
     setState(() {
       _pendingVerse = verse;
+      _pendingVerseUnselected = false;
       _visibleVerse = verse ?? 1;
     });
     widget.onWorkspaceTilesChanged();
@@ -6466,6 +6521,24 @@ class _ReaderSessionState extends State<_ReaderSession>
   }) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (_pagedLayout) {
+        // A chapter's columns lay out every verse with it.
+        final revealed = _revealPagedVerse(
+          section.bookIndex,
+          section.chapter,
+          section.verses[verseIdx].verse,
+        );
+        if (revealed || retriesLeft <= 0) {
+          _targetVerseKey = null;
+        } else {
+          _attemptScrollToVerse(
+            section,
+            verseIdx,
+            retriesLeft: retriesLeft - 1,
+          );
+        }
+        return;
+      }
       final ctx = _targetVerseKey?.currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(
@@ -6519,7 +6592,10 @@ class _ReaderSessionState extends State<_ReaderSession>
         _chromeScrollDelta = 0;
       }
       _chromeScrollDelta += delta;
-      if (_chromeScrollDelta > 24) {
+      // Columns would reflow if the chrome moved: it stays while paged.
+      if (_pagedLayout) {
+        _chromeScrollDelta = 0;
+      } else if (_chromeScrollDelta > 24) {
         widget.onScrollChromeChanged(true);
         _chromeScrollDelta = 0;
       } else if (_chromeScrollDelta < -24) {
@@ -6549,6 +6625,26 @@ class _ReaderSessionState extends State<_ReaderSession>
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape && _choice.active) {
       _finishSelection();
+      return KeyEventResult.handled;
+    }
+    if (_pagedLayout) {
+      final columns = _pagedColumnsShown;
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        _turnTowardsLeft();
+      } else if (key == LogicalKeyboardKey.arrowRight) {
+        _turnTowardsRight();
+      } else if (key == LogicalKeyboardKey.arrowDown) {
+        _turnColumns(1);
+      } else if (key == LogicalKeyboardKey.arrowUp) {
+        _turnColumns(-1);
+      } else if (key == LogicalKeyboardKey.pageDown ||
+          key == LogicalKeyboardKey.space) {
+        _turnColumns(columns);
+      } else if (key == LogicalKeyboardKey.pageUp) {
+        _turnColumns(-columns);
+      } else {
+        return KeyEventResult.ignored;
+      }
       return KeyEventResult.handled;
     }
     final distance = key == LogicalKeyboardKey.arrowUp
@@ -6628,14 +6724,63 @@ class _ReaderSessionState extends State<_ReaderSession>
     _fetchChapter(previous.$1, previous.$2);
   }
 
+  /// The chapter the paged view's first column on screen is in, and the
+  /// first verse in that column (null when it holds only the chapter's
+  /// heading).
+  ({_Section section, int? verse})? _pagedPassage(RenderBox viewport) {
+    final view = MatrixUtils.transformRect(
+      viewport.getTransformTo(null),
+      Offset.zero & viewport.size,
+    );
+    final width = _pagedColumnWidth;
+    if (width <= 0) return null;
+    final left = _pagedRtl ? view.right - width : view.left;
+    final column = Rect.fromLTWH(left, view.top, width, view.height);
+    Rect? rectOf(GlobalKey? key) {
+      final box = key?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) return null;
+      return MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      );
+    }
+
+    for (final section in _sections) {
+      final flow = section.key.currentContext
+          ?.findAncestorRenderObjectOfType<RenderColumnFlow>();
+      if (flow == null || !flow.attached || !flow.hasSize) continue;
+      final rect = MatrixUtils.transformRect(
+        flow.getTransformTo(null),
+        Offset.zero & flow.size,
+      );
+      if (!rect.contains(Offset(column.center.dx, rect.center.dy))) continue;
+      ({int verse, double y})? first;
+      for (final entry in section.verses) {
+        final verseRect = rectOf(section.verseKeys[entry.verse]);
+        if (verseRect == null) continue;
+        if (verseRect.center.dx < column.left ||
+            verseRect.center.dx > column.right) {
+          continue;
+        }
+        if (first == null || verseRect.top < first.y) {
+          first = (verse: entry.verse, y: verseRect.top);
+        }
+      }
+      return (section: section, verse: first?.verse);
+    }
+    return null;
+  }
+
   void _updateCurrentPassage() {
     if (!mounted || _sections.isEmpty) return;
     final viewport =
         _scrollViewKey.currentContext?.findRenderObject() as RenderBox?;
     if (viewport == null || !viewport.attached) return;
+    final paged = _pagedLayout ? _pagedPassage(viewport) : null;
+    if (_pagedLayout && paged == null) return;
     final readingLine = viewport.localToGlobal(Offset.zero).dy + 8;
-    _Section? visibleSection;
-    for (int i = _sections.length - 1; i >= 0; i--) {
+    _Section? visibleSection = paged?.section;
+    for (int i = _sections.length - 1; paged == null && i >= 0; i--) {
       final ctx = _sections[i].key.currentContext;
       final box = ctx?.findRenderObject() as RenderBox?;
       if (box == null || !box.attached) continue;
@@ -6650,8 +6795,11 @@ class _ReaderSessionState extends State<_ReaderSession>
     // scrolling. Resolve the chapter from its divider first, then inspect only
     // that chapter's verse rows; otherwise a retained neighbour can make the
     // indicator alternate between books at a boundary.
-    ({int verse, double y})? firstVisibleVerse;
-    for (final entry in visibleSection.verses) {
+    ({int verse, double y})? firstVisibleVerse = paged?.verse == null
+        ? null
+        : (verse: paged!.verse!, y: 0);
+    for (final entry
+        in paged == null ? visibleSection.verses : const <VerseEntry>[]) {
       final ctx = visibleSection.verseKeys[entry.verse]?.currentContext;
       final box = ctx?.findRenderObject() as RenderBox?;
       if (box == null || !box.attached) continue;
@@ -7300,7 +7448,30 @@ class _ReaderSessionState extends State<_ReaderSession>
       onKeyEvent: _handleReaderKey,
       child: Stack(
         children: [
-          _buildScrollView(),
+          if (_pagedLayout) _buildPagedView() else _buildScrollView(),
+          // Turning a column with the mouse, in the margin under the columns.
+          if (_pagedLayout) ...[
+            Positioned(
+              left: 4,
+              bottom: 4 + MediaQuery.viewPaddingOf(context).bottom,
+              child: IconButton(
+                key: const ValueKey('reader-page-left'),
+                icon: const Icon(Icons.chevron_left),
+                tooltip: _pagedRtl ? 'Next column' : 'Previous column',
+                onPressed: _turnTowardsLeft,
+              ),
+            ),
+            Positioned(
+              right: 4,
+              bottom: 4 + MediaQuery.viewPaddingOf(context).bottom,
+              child: IconButton(
+                key: const ValueKey('reader-page-right'),
+                icon: const Icon(Icons.chevron_right),
+                tooltip: _pagedRtl ? 'Previous column' : 'Next column',
+                onPressed: _turnTowardsRight,
+              ),
+            ),
+          ],
           // At the top, clear of notices at the foot of the screen, in the
           // tab last chosen in.
           if (_choice.owner == widget.sessionId)
@@ -7471,6 +7642,23 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   Widget _sessionScaffold(BuildContext context, {required double width}) {
     final theme = Theme.of(context);
+    final paged = _pagedColumns && width >= _pagedMinWidth;
+    if (paged != _pagedLayout) {
+      _pagedLayout = paged;
+      _pagedGeometry = null;
+      _pageTurnTarget = null;
+      // Scroll offsets mean something else in the other layout: start it
+      // afresh at the verse being read.
+      if (_sections.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (paged) widget.onScrollChromeChanged(false);
+          _pendingVerse = _visibleVerse;
+          _pendingVerseUnselected = true;
+          _startAt(_bookIndex, _chapter);
+        });
+      }
+    }
     return Scaffold(
       appBar: AppBar(
         backgroundColor: theme.colorScheme.surface,
@@ -7519,12 +7707,16 @@ class _ReaderSessionState extends State<_ReaderSession>
         centerTitle: true,
         actions: _barActions(width),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: _readerSurface(),
-        ),
-      ),
+      // The columns fill the screen; the scrolling text keeps to a readable
+      // width.
+      body: paged
+          ? _readerSurface()
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: _readerSurface(),
+              ),
+            ),
     );
   }
 
@@ -7576,6 +7768,166 @@ class _ReaderSessionState extends State<_ReaderSession>
         ],
       ),
     );
+  }
+
+  /// How wide the reader must be to offer the paged columns.
+  static const _pagedMinWidth = 840.0;
+
+  /// How wide a column of the paged view may be at the least: wider for
+  /// larger text, and twice as wide with the English beside the original.
+  double get _pagedMinColumnWidth {
+    final width = (_fontSize * 22).clamp(360.0, 640.0);
+    return _readerText == ReaderText.parallel ? width * 2 : width;
+  }
+
+  /// The text laid out down columns that fill the screen, flicked left and
+  /// right a column at a time like the pages of a book. The columns run the
+  /// way the text is read: right to left but for the Greek.
+  ///
+  /// Each chapter is one sliver, starting on a fresh column, around the same
+  /// zero-width center sliver as the scrolling view, so chapters join at
+  /// either end without moving the columns on screen.
+  Widget _buildPagedView() => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns = math.max(1, (width / _pagedMinColumnWidth).floor());
+      final columnWidth = width / columns;
+      final rtl = !_isGreek(_sections[_centerIndex].bookIndex);
+      _pagedColumnWidth = columnWidth;
+      _pagedColumnsShown = columns;
+      _pagedRtl = rtl;
+      final geometry = (columnWidth, constraints.maxHeight);
+      if (_pagedGeometry != null && _pagedGeometry != geometry) {
+        // Columns of another size hold other verses: keep the one being read
+        // at the start of the screen.
+        final verse = _visibleVerse;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _revealPagedVerse(_bookIndex, _chapter, verse);
+        });
+      }
+      _pagedGeometry = geometry;
+      final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+      return ScrollConfiguration(
+        // A finger or stylus drags through the listener, which text cannot
+        // take the drag from; the scroll view keeps the trackpad.
+        behavior: ScrollConfiguration.of(context).copyWith(
+          scrollbars: false,
+          dragDevices: {PointerDeviceKind.trackpad},
+        ),
+        child: ColumnDragListener(
+          controller: _scrollController,
+          onPointerSignal: _onPagedPointerSignal,
+          child: CustomScrollView(
+            key: _scrollViewKey,
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            reverse: rtl,
+            physics: ColumnSnapPhysics(columnWidth: columnWidth),
+            center: _centerKey,
+            slivers: [
+              for (int i = 0; i < _sections.length; i++) ...[
+                if (i == _centerIndex)
+                  SliverToBoxAdapter(
+                    key: _centerKey,
+                    child: const SizedBox.shrink(),
+                  ),
+                SliverToBoxAdapter(
+                  key: ValueKey(
+                    'page-${_sections[i].bookIndex}-${_sections[i].chapter}',
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: 48 + bottomPadding,
+                    ),
+                    child: _pagedSection(_sections[i], columnWidth, rtl),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _pagedSection(_Section section, double columnWidth, bool rtl) {
+    final verseItem = _verseItemBuilder(section);
+    return ColumnFlow(
+      columnWidth: columnWidth,
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      children: [
+        _sectionDivider(section),
+        for (int i = 0; i < section.verses.length; i++) verseItem(i),
+        _completePlanChapterControl(section.bookIndex, section.chapter),
+      ],
+    );
+  }
+
+  /// Turns the paged view [columns] columns on, or back where negative, from
+  /// where it is heading.
+  void _turnColumns(int columns) {
+    if (!_scrollController.hasClients || _pagedColumnWidth <= 0) return;
+    final position = _scrollController.position;
+    final from = _pageTurnTarget ?? position.pixels;
+    final target =
+        (((from / _pagedColumnWidth).round() + columns) * _pagedColumnWidth)
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    _pageTurnTarget = target;
+    _scrollController
+        .animateTo(
+          target,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+          if (_pageTurnTarget == target) _pageTurnTarget = null;
+        });
+  }
+
+  /// Turns a column towards the left of the screen, or towards the right:
+  /// on for right-to-left text, back for left-to-right.
+  void _turnTowardsLeft() => _turnColumns(_pagedRtl ? 1 : -1);
+  void _turnTowardsRight() => _turnColumns(_pagedRtl ? -1 : 1);
+
+  /// A mouse wheel turns the paged view a column a notch; a sideways scroll
+  /// (or a shifted wheel, which switches reader panels) is left to the
+  /// scroll view.
+  void _onPagedPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final delta = event.scrollDelta;
+    if (delta.dy == 0 || delta.dy.abs() < delta.dx.abs()) return;
+    if (HardwareKeyboard.instance.isShiftPressed) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      _turnColumns(delta.dy > 0 ? 1 : -1);
+    });
+  }
+
+  /// Moves the paged view so the column holding [verse] of the chapter is the
+  /// first on screen, if its row is laid out.
+  bool _revealPagedVerse(int bookIndex, int chapter, int verse) {
+    if (!_pagedLayout || !_scrollController.hasClients) return false;
+    final section = _sections
+        .where((s) => s.bookIndex == bookIndex && s.chapter == chapter)
+        .firstOrNull;
+    final box =
+        section?.verseKeys[verse]?.currentContext?.findRenderObject()
+            as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return false;
+    final reveal = viewport.getOffsetToReveal(box, 0).offset;
+    final position = _scrollController.position;
+    final column = ((reveal + 1) / _pagedColumnWidth).floorToDouble();
+    _pageTurnTarget = null;
+    _scrollController.jumpTo(
+      (column * _pagedColumnWidth).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+    return true;
   }
 
   /// How wide the reader must be to show commentary in its margin, and
@@ -7635,6 +7987,36 @@ class _ReaderSessionState extends State<_ReaderSession>
   }) {
     final b = section.bookIndex;
     final c = section.chapter;
+    final verseItem = _verseItemBuilder(section);
+    return [
+      SliverToBoxAdapter(
+        key: ValueKey('divider-$b-$c'),
+        child: _sectionDivider(section),
+      ),
+      SliverPadding(
+        key: ValueKey('verses-$b-$c'),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList.builder(
+          itemCount: section.verses.length,
+          // Sliver children before CustomScrollView.center grow in reverse
+          // order. Feed those lists from the end so every chapter still
+          // reads from verse 1 through its final verse on screen.
+          itemBuilder: (context, j) =>
+              verseItem(reverseVerseOrder ? section.verses.length - 1 - j : j),
+        ),
+      ),
+      SliverToBoxAdapter(
+        key: ValueKey('plan-$b-$c'),
+        child: _completePlanChapterControl(b, c),
+      ),
+    ];
+  }
+
+  /// The heading [section] opens with, marked when a study bookmarks the
+  /// whole chapter.
+  Widget _sectionDivider(_Section section) {
+    final b = section.bookIndex;
+    final c = section.chapter;
     final workspace = _activeStudyWorkspace;
     final chapterBookmarks =
         workspace?.passages
@@ -7644,6 +8026,25 @@ class _ReaderSessionState extends State<_ReaderSession>
     final chapterHighlight = (workspace?.highlightsEnabled ?? false)
         ? chapterBookmarks.where((p) => p.highlightEnabled).lastOrNull
         : null;
+    return _ChapterDivider(
+      key: section.key,
+      bookIndex: b,
+      chapter: c,
+      highlightColor: chapterHighlight == null
+          ? null
+          : Color(chapterHighlight.colorValue),
+      studyNote: chapterBookmarks.any((p) => p.note.isNotEmpty),
+      useEnglishBookNames: _englishBookNames,
+    );
+  }
+
+  /// Builds the row of each verse of [section] by its index there, with any
+  /// study headings standing before it and commentary in its margin; what the
+  /// rows share is worked out once.
+  Widget Function(int verseIndex) _verseItemBuilder(_Section section) {
+    final b = section.bookIndex;
+    final c = section.chapter;
+    final workspace = _activeStudyWorkspace;
     // Commentary marked in the text: at the verse each note starts at here,
     // and in the margin where the reader is wide enough.
     final chapterCommentary = widget.commentaryInText
@@ -7662,371 +8063,309 @@ class _ReaderSessionState extends State<_ReaderSession>
       );
       if (index >= 0) (headingsBefore[index] ??= []).add(heading);
     }
-    return [
-      SliverToBoxAdapter(
-        key: ValueKey('divider-$b-$c'),
-        child: _ChapterDivider(
-          key: section.key,
-          bookIndex: b,
-          chapter: c,
-          highlightColor: chapterHighlight == null
-              ? null
-              : Color(chapterHighlight.colorValue),
-          studyNote: chapterBookmarks.any((p) => p.note.isNotEmpty),
+    return (verseIndex) {
+      final entry = section.verses[verseIndex];
+      final isSelected =
+          entry.verse == _selectedVerse &&
+          b == _selectedBook &&
+          c == _selectedChapter;
+      final workspace = _activeStudyWorkspace;
+      final studyPassages =
+          workspace
+              ?.passagesAt(b, c, entry.verse)
+              .where((p) => !p.wholeChapter)
+              .toList() ??
+          const <StudyPassage>[];
+      final studyPassage = studyPassages
+          .where((p) => !p.isPhrase && p.highlightEnabled)
+          .lastOrNull;
+      final lexicalPositions = verseGlossPositions(
+        entry.text.split(' ').where((w) => w.isNotEmpty).toList(),
+      );
+      final studyWordHighlightColors = <String, Color>{
+        for (final word in workspace?.words ?? const <StudyWord>[])
+          if ((workspace?.highlightsEnabled ?? false) &&
+              word.highlightEnabled &&
+              word.kind == StudyWordKind.root &&
+              word.root.isNotEmpty)
+            word.root: Color(word.colorValue),
+      };
+      final timelineEntries = workspace?.timelineMarkersEnabled ?? false
+          ? workspace!.timelineEntriesAt(b, c, entry.verse)
+          : const <StudyTimelineEntry>[];
+      // A note is marked where each of its passages here starts, and
+      // shown in the margin beside the first.
+      final markedCommentary = chapterCommentary
+          .where((note) => note.startVerses(b, c).contains(entry.verse))
+          .length;
+      final verseCommentary = [
+        for (final note in chapterCommentary)
+          if (note.marginVerse(b, c) == entry.verse) note,
+      ];
+      final apologetics = ApologeticsStore.instance.markedAt(
+        b + 1,
+        c,
+        entry.verse,
+      );
+      final translation = _translationFor(b, c, entry.verse);
+      final walkItems = walkItemsAt(b, c, entry.verse);
+      final parallels = _gospelParallels.startingAt(b + 1, c, entry.verse);
+      final verseRow = VerseRow(
+        key: section.verseKeys[entry.verse],
+        entry: entry,
+        isSelected: isSelected,
+        hebrewNumerals: _hebrewNumerals,
+        onTap: () => _picking
+            // Choosing a passage for a dialog, a verse tapped is chosen.
+            ? _select(
+                _selection?.tapVerse(b, c, entry.verse) ??
+                    PassageSelection.verse(b, c, entry.verse),
+              )
+            : setState(() {
+                if (isSelected) {
+                  _selectedBook = null;
+                  _selectedChapter = null;
+                  _selectedVerse = null;
+                } else {
+                  _selectedBook = b;
+                  _selectedChapter = c;
+                  _selectedVerse = entry.verse;
+                }
+              }),
+        onWordTap: (word, readerGloss, position, root) {
+          if (_choice.active && position != null) {
+            _tapSelectionWord(b, c, entry.verse, position);
+            return;
+          }
+          if (_rapidReading) {
+            if (position != null) {
+              _toggleReveal(b, c, entry.verse, position);
+            }
+            return;
+          }
+          _showWordInfo(
+            word,
+            b,
+            c,
+            entry.verse,
+            readerGloss: readerGloss,
+            position: position,
+            root: root,
+          );
+        },
+        onWordMenu: (word, readerGloss, position, root, globalPosition) =>
+            _showWordMenu(
+              word,
+              b,
+              c,
+              entry.verse,
+              globalPosition: globalPosition,
+              readerGloss: readerGloss,
+              position: position,
+              root: root,
+            ),
+        onCrossReferences: () =>
+            widget.onCrossReferencesRequested(b, c, entry.verse),
+        onVerseMenu: (globalPosition) =>
+            _showVerseMenu(b, c, entry.verse, globalPosition),
+        crossReferenceMinScore: _crossReferenceMinScore,
+        fontSize: _fontSize,
+        fontFamily: _fontFamily,
+        sourceDirection: _isGreek(b) ? TextDirection.ltr : TextDirection.rtl,
+        showCantillation: _showCantillation,
+        glossInterlinear: _glossInterlinear,
+        morphologyInterlinear: _morphologyInterlinear,
+        interlinearPositions: _interlinearPositions(b, c, entry.verse),
+        highlightProperNames: _highlightProperNames,
+        studyHighlighted:
+            (workspace?.highlightsEnabled ?? false) &&
+            (studyPassage?.highlightEnabled ?? false),
+        studyNote: studyPassages.any((p) => p.note.isNotEmpty),
+        studyTimeline: timelineEntries.isEmpty
+            ? null
+            : timelineEntries.map((e) => e.title).join('\n'),
+        onStudyTimeline: () => _showStudyTimelineEntriesAt(b, c, entry.verse),
+        parallels: parallels.isEmpty
+            ? null
+            : parallels.map((e) => e.title).join('\n'),
+        onParallels: () => _showParallels(
+          '${bookDisplayName(b, useEnglish: _englishBookNames)} '
+          '$c:${entry.verse}',
+          b,
+          parallels,
+        ),
+        walkItems: walkItems.isEmpty
+            ? null
+            : walkItems.map((i) => i.part.name).toSet().join('\n'),
+        onWalkItems: () => openWalkItemsAt(
+          context,
+          walkItems,
+          title:
+              '${bookDisplayName(b, useEnglish: _englishBookNames)} '
+              '$c:${entry.verse}',
           useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
         ),
-      ),
-      SliverPadding(
-        key: ValueKey('verses-$b-$c'),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverList.builder(
-          itemCount: section.verses.length,
-          itemBuilder: (context, j) {
-            // Sliver children before CustomScrollView.center grow in reverse
-            // order. Feed those lists from the end so every chapter still
-            // reads from verse 1 through its final verse on screen.
-            final verseIndex = reverseVerseOrder
-                ? section.verses.length - 1 - j
-                : j;
-            final entry = section.verses[verseIndex];
-            final isSelected =
-                entry.verse == _selectedVerse &&
-                b == _selectedBook &&
-                c == _selectedChapter;
-            final workspace = _activeStudyWorkspace;
-            final studyPassages =
-                workspace
-                    ?.passagesAt(b, c, entry.verse)
-                    .where((p) => !p.wholeChapter)
-                    .toList() ??
-                const <StudyPassage>[];
-            final studyPassage = studyPassages
-                .where((p) => !p.isPhrase && p.highlightEnabled)
-                .lastOrNull;
-            final lexicalPositions = verseGlossPositions(
-              entry.text.split(' ').where((w) => w.isNotEmpty).toList(),
-            );
-            final studyWordHighlightColors = <String, Color>{
-              for (final word in workspace?.words ?? const <StudyWord>[])
-                if ((workspace?.highlightsEnabled ?? false) &&
-                    word.highlightEnabled &&
-                    word.kind == StudyWordKind.root &&
-                    word.root.isNotEmpty)
-                  word.root: Color(word.colorValue),
-            };
-            final timelineEntries = workspace?.timelineMarkersEnabled ?? false
-                ? workspace!.timelineEntriesAt(b, c, entry.verse)
-                : const <StudyTimelineEntry>[];
-            // A note is marked where each of its passages here starts, and
-            // shown in the margin beside the first.
-            final markedCommentary = chapterCommentary
-                .where((note) => note.startVerses(b, c).contains(entry.verse))
-                .length;
-            final verseCommentary = [
-              for (final note in chapterCommentary)
-                if (note.marginVerse(b, c) == entry.verse) note,
-            ];
-            final apologetics = ApologeticsStore.instance.markedAt(
-              b + 1,
-              c,
-              entry.verse,
-            );
-            final translation = _translationFor(b, c, entry.verse);
-            final walkItems = walkItemsAt(b, c, entry.verse);
-            final parallels = _gospelParallels.startingAt(
-              b + 1,
-              c,
-              entry.verse,
-            );
-            final verseRow = VerseRow(
-              key: section.verseKeys[entry.verse],
-              entry: entry,
-              isSelected: isSelected,
-              hebrewNumerals: _hebrewNumerals,
-              onTap: () => _picking
-                  // Choosing a passage for a dialog, a verse tapped is chosen.
-                  ? _select(
-                      _selection?.tapVerse(b, c, entry.verse) ??
-                          PassageSelection.verse(b, c, entry.verse),
-                    )
-                  : setState(() {
-                      if (isSelected) {
-                        _selectedBook = null;
-                        _selectedChapter = null;
-                        _selectedVerse = null;
-                      } else {
-                        _selectedBook = b;
-                        _selectedChapter = c;
-                        _selectedVerse = entry.verse;
-                      }
-                    }),
-              onWordTap: (word, readerGloss, position, root) {
-                if (_choice.active && position != null) {
-                  _tapSelectionWord(b, c, entry.verse, position);
-                  return;
-                }
-                if (_rapidReading) {
-                  if (position != null) {
-                    _toggleReveal(b, c, entry.verse, position);
-                  }
-                  return;
-                }
-                _showWordInfo(
-                  word,
-                  b,
-                  c,
-                  entry.verse,
-                  readerGloss: readerGloss,
-                  position: position,
-                  root: root,
-                );
+        apologetics: apologetics.isEmpty
+            ? null
+            : apologetics.map((e) => e.title).join('\n'),
+        onApologetics: () => openApologeticsAt(
+          context,
+          apologetics,
+          useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
+        ),
+        markIdioms: _markIdioms,
+        onIdioms: () => showVerseIdioms(
+          context,
+          title:
+              '${bookDisplayName(b, useEnglish: _englishBookNames)} '
+              '$c:${entry.verse}',
+          idioms: entry.idioms,
+          useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
+        ),
+        commentaryCount: markedCommentary,
+        selectedPositions: selection == null
+            ? const {}
+            : {
+                for (final position in lexicalPositions.whereType<int>())
+                  if (selection.containsWord(b, c, entry.verse, position))
+                    position,
               },
-              onWordMenu: (word, readerGloss, position, root, globalPosition) =>
-                  _showWordMenu(
-                    word,
-                    b,
-                    c,
-                    entry.verse,
-                    globalPosition: globalPosition,
-                    readerGloss: readerGloss,
-                    position: position,
-                    root: root,
-                  ),
-              onCrossReferences: () =>
-                  widget.onCrossReferencesRequested(b, c, entry.verse),
-              onVerseMenu: (globalPosition) =>
-                  _showVerseMenu(b, c, entry.verse, globalPosition),
-              crossReferenceMinScore: _crossReferenceMinScore,
-              fontSize: _fontSize,
-              fontFamily: _fontFamily,
-              sourceDirection: _isGreek(b)
-                  ? TextDirection.ltr
-                  : TextDirection.rtl,
-              showCantillation: _showCantillation,
-              glossInterlinear: _glossInterlinear,
-              morphologyInterlinear: _morphologyInterlinear,
-              interlinearPositions: _interlinearPositions(b, c, entry.verse),
-              highlightProperNames: _highlightProperNames,
-              studyHighlighted:
-                  (workspace?.highlightsEnabled ?? false) &&
-                  (studyPassage?.highlightEnabled ?? false),
-              studyNote: studyPassages.any((p) => p.note.isNotEmpty),
-              studyTimeline: timelineEntries.isEmpty
-                  ? null
-                  : timelineEntries.map((e) => e.title).join('\n'),
-              onStudyTimeline: () =>
-                  _showStudyTimelineEntriesAt(b, c, entry.verse),
-              parallels: parallels.isEmpty
-                  ? null
-                  : parallels.map((e) => e.title).join('\n'),
-              onParallels: () => _showParallels(
-                '${bookDisplayName(b, useEnglish: _englishBookNames)} '
-                '$c:${entry.verse}',
+        onSourceWordsSelected: (first, last) => _select(
+          PassageSelection(
+            anchor: (book: b, chapter: c, verse: entry.verse, position: first),
+            focus: (book: b, chapter: c, verse: entry.verse, position: last),
+          ),
+        ),
+        onTranslationWordsSelected: (words) {
+          final points = [
+            for (final word in words)
+              (
+                book: b,
+                chapter: word.chapter,
+                verse: word.verse,
+                position: word.position,
+              ),
+          ]..sort(compareWordPoints);
+          _select(PassageSelection(anchor: points.first, focus: points.last));
+        },
+        onTranslationVerseSelected: () =>
+            _select(PassageSelection.verse(b, c, entry.verse)),
+        translationVerseSelected:
+            selection != null &&
+            _selection?.scope != PassageScope.words &&
+            selection.containsVerse(b, c, entry.verse),
+        translationWordSelected: selection == null
+            ? null
+            : (word) => selection.containsWord(
                 b,
-                parallels,
+                word.chapter,
+                word.verse,
+                word.position,
               ),
-              walkItems: walkItems.isEmpty
-                  ? null
-                  : walkItems.map((i) => i.part.name).toSet().join('\n'),
-              onWalkItems: () => openWalkItemsAt(
-                context,
-                walkItems,
-                title:
-                    '${bookDisplayName(b, useEnglish: _englishBookNames)} '
-                    '$c:${entry.verse}',
-                useEnglishBookNames: _englishBookNames,
-                onNavigateToPassage: (book, chapter, verse) =>
-                    _navigateTo(book, chapter, verse: verse),
+        translationCommentary: phraseCommentary.isEmpty
+            ? null
+            : (word) => phraseCommentary.any(
+                (note) =>
+                    note.onWord(b, word.chapter, word.verse, word.position),
               ),
-              apologetics: apologetics.isEmpty
-                  ? null
-                  : apologetics.map((e) => e.title).join('\n'),
-              onApologetics: () => openApologeticsAt(
-                context,
-                apologetics,
-                useEnglishBookNames: _englishBookNames,
-                onNavigateToPassage: (book, chapter, verse) =>
-                    _navigateTo(book, chapter, verse: verse),
+        onCommentary: _showCommentary,
+        commentaryPositions: {
+          for (final note in phraseCommentary)
+            for (final position in lexicalPositions.whereType<int>())
+              if (note.onWord(b, c, entry.verse, position)) position,
+        },
+        studyPhraseHighlightColors: {
+          if (workspace?.highlightsEnabled ?? false)
+            for (final p in studyPassages)
+              if (p.isPhrase && p.highlightEnabled)
+                for (final position in lexicalPositions.whereType<int>())
+                  if (p.containsWord(b, c, entry.verse, position))
+                    position: Color(p.colorValue),
+        },
+        studyWordHighlightColors: studyWordHighlightColors,
+        studyFormHighlightColors: {
+          for (final word in workspace?.words ?? const <StudyWord>[])
+            if ((workspace?.highlightsEnabled ?? false) &&
+                word.highlightEnabled &&
+                word.kind == StudyWordKind.form)
+              StudyWord.formKey(word.root, word.surface): Color(
+                word.colorValue,
               ),
-              markIdioms: _markIdioms,
-              onIdioms: () => showVerseIdioms(
-                context,
-                title:
-                    '${bookDisplayName(b, useEnglish: _englishBookNames)} '
-                    '$c:${entry.verse}',
-                idioms: entry.idioms,
-                useEnglishBookNames: _englishBookNames,
-                onNavigateToPassage: (book, chapter, verse) =>
-                    _navigateTo(book, chapter, verse: verse),
-              ),
-              commentaryCount: markedCommentary,
-              selectedPositions: selection == null
-                  ? const {}
-                  : {
-                      for (final position in lexicalPositions.whereType<int>())
-                        if (selection.containsWord(b, c, entry.verse, position))
-                          position,
-                    },
-              onSourceWordsSelected: (first, last) => _select(
-                PassageSelection(
-                  anchor: (
-                    book: b,
-                    chapter: c,
-                    verse: entry.verse,
-                    position: first,
-                  ),
-                  focus: (
-                    book: b,
-                    chapter: c,
-                    verse: entry.verse,
-                    position: last,
-                  ),
+        },
+        studyPassageHighlightColor: studyPassage == null
+            ? null
+            : Color(studyPassage.colorValue),
+        ketivDisplay: _ketivDisplay,
+        syntaxMarks: _syntaxMarksFor(b, c, entry.verse),
+        readerText: _readerText,
+        translation: translation.spans,
+        translationPending: translation.pending,
+        onTranslationWordTap: (target) {
+          if (_choice.active) {
+            _tapSelectionWord(b, target.chapter, target.verse, target.position);
+            return;
+          }
+          final word = _translatedWord(b, target);
+          if (word == null) return;
+          _showWordInfo(
+            word.word,
+            b,
+            target.chapter,
+            target.verse,
+            readerGloss: word.gloss,
+            position: target.position,
+            root: word.root,
+          );
+        },
+        onTranslationWordMenu: (target, globalPosition) {
+          final word = _translatedWord(b, target);
+          if (word == null) return;
+          _showWordMenu(
+            word.word,
+            b,
+            target.chapter,
+            target.verse,
+            globalPosition: globalPosition,
+            readerGloss: word.gloss,
+            position: target.position,
+            root: word.root,
+          );
+        },
+      );
+      final row = chapterCommentary.isEmpty
+          ? verseRow
+          : _withCommentaryMargin(verseRow, verseCommentary);
+      final headings = headingsBefore[verseIndex];
+      if (headings == null) return row;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final heading in headings)
+            _StudyHeading(
+              key: ValueKey('study-heading-${heading.section.id}'),
+              heading: heading,
+              useEnglishBookNames: _englishBookNames,
+              textSize: _fontSize,
+              onAction: (action) => switch (action) {
+                _StudyHeadingAction.edit => _editStudySection(heading.section),
+                _StudyHeadingAction.addSubheading => _createStudySection(
+                  heading.section.id,
                 ),
-              ),
-              onTranslationWordsSelected: (words) {
-                final points = [
-                  for (final word in words)
-                    (
-                      book: b,
-                      chapter: word.chapter,
-                      verse: word.verse,
-                      position: word.position,
-                    ),
-                ]..sort(compareWordPoints);
-                _select(
-                  PassageSelection(anchor: points.first, focus: points.last),
-                );
+                _StudyHeadingAction.delete => _deleteStudySection(
+                  heading.section,
+                ),
               },
-              onTranslationVerseSelected: () =>
-                  _select(PassageSelection.verse(b, c, entry.verse)),
-              translationVerseSelected:
-                  selection != null &&
-                  _selection?.scope != PassageScope.words &&
-                  selection.containsVerse(b, c, entry.verse),
-              translationWordSelected: selection == null
-                  ? null
-                  : (word) => selection.containsWord(
-                      b,
-                      word.chapter,
-                      word.verse,
-                      word.position,
-                    ),
-              translationCommentary: phraseCommentary.isEmpty
-                  ? null
-                  : (word) => phraseCommentary.any(
-                      (note) => note.onWord(
-                        b,
-                        word.chapter,
-                        word.verse,
-                        word.position,
-                      ),
-                    ),
-              onCommentary: _showCommentary,
-              commentaryPositions: {
-                for (final note in phraseCommentary)
-                  for (final position in lexicalPositions.whereType<int>())
-                    if (note.onWord(b, c, entry.verse, position)) position,
-              },
-              studyPhraseHighlightColors: {
-                if (workspace?.highlightsEnabled ?? false)
-                  for (final p in studyPassages)
-                    if (p.isPhrase && p.highlightEnabled)
-                      for (final position in lexicalPositions.whereType<int>())
-                        if (p.containsWord(b, c, entry.verse, position))
-                          position: Color(p.colorValue),
-              },
-              studyWordHighlightColors: studyWordHighlightColors,
-              studyFormHighlightColors: {
-                for (final word in workspace?.words ?? const <StudyWord>[])
-                  if ((workspace?.highlightsEnabled ?? false) &&
-                      word.highlightEnabled &&
-                      word.kind == StudyWordKind.form)
-                    StudyWord.formKey(word.root, word.surface): Color(
-                      word.colorValue,
-                    ),
-              },
-              studyPassageHighlightColor: studyPassage == null
-                  ? null
-                  : Color(studyPassage.colorValue),
-              ketivDisplay: _ketivDisplay,
-              syntaxMarks: _syntaxMarksFor(b, c, entry.verse),
-              readerText: _readerText,
-              translation: translation.spans,
-              translationPending: translation.pending,
-              onTranslationWordTap: (target) {
-                if (_choice.active) {
-                  _tapSelectionWord(
-                    b,
-                    target.chapter,
-                    target.verse,
-                    target.position,
-                  );
-                  return;
-                }
-                final word = _translatedWord(b, target);
-                if (word == null) return;
-                _showWordInfo(
-                  word.word,
-                  b,
-                  target.chapter,
-                  target.verse,
-                  readerGloss: word.gloss,
-                  position: target.position,
-                  root: word.root,
-                );
-              },
-              onTranslationWordMenu: (target, globalPosition) {
-                final word = _translatedWord(b, target);
-                if (word == null) return;
-                _showWordMenu(
-                  word.word,
-                  b,
-                  target.chapter,
-                  target.verse,
-                  globalPosition: globalPosition,
-                  readerGloss: word.gloss,
-                  position: target.position,
-                  root: word.root,
-                );
-              },
-            );
-            final row = chapterCommentary.isEmpty
-                ? verseRow
-                : _withCommentaryMargin(verseRow, verseCommentary);
-            final headings = headingsBefore[verseIndex];
-            if (headings == null) return row;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final heading in headings)
-                  _StudyHeading(
-                    key: ValueKey('study-heading-${heading.section.id}'),
-                    heading: heading,
-                    useEnglishBookNames: _englishBookNames,
-                    textSize: _fontSize,
-                    onAction: (action) => switch (action) {
-                      _StudyHeadingAction.edit => _editStudySection(
-                        heading.section,
-                      ),
-                      _StudyHeadingAction.addSubheading => _createStudySection(
-                        heading.section.id,
-                      ),
-                      _StudyHeadingAction.delete => _deleteStudySection(
-                        heading.section,
-                      ),
-                    },
-                  ),
-                row,
-              ],
-            );
-          },
-        ),
-      ),
-      SliverToBoxAdapter(
-        key: ValueKey('plan-$b-$c'),
-        child: _completePlanChapterControl(b, c),
-      ),
-    ];
+            ),
+          row,
+        ],
+      );
+    };
   }
 }
 

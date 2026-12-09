@@ -16,6 +16,7 @@ import 'package:haqor/src/passage_selection.dart';
 import 'package:haqor/src/reader_page.dart';
 import 'package:haqor/src/study_workspace.dart' as study;
 import 'package:haqor/src/widgets/chapter_context_sheet.dart';
+import 'package:haqor/src/widgets/column_flow.dart';
 import 'package:haqor/src/widgets/commentary_view.dart';
 import 'package:haqor/src/widgets/cross_references_sheet.dart';
 import 'package:haqor/src/widgets/event_parallels_page.dart';
@@ -708,6 +709,97 @@ void main() {
       tester.getSize(readerTile).width,
       tester.getSize(secondReaderTile).width,
     );
+  });
+
+  testWidgets('paged columns turn a column at a time and keep the verse', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      prefs: {'reader_layout_mode': 'focus'},
+    );
+    rust.deliverAll();
+    await tester.pumpAndSettle();
+    expect(find.byType(ColumnFlow), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('reader-columns-toggle')));
+    await tester.pump();
+    await tester.pump();
+    rust.deliverAll();
+    await tester.pumpAndSettle();
+    expect(find.byType(ColumnFlow), findsWidgets);
+    final scrollable = tester.state<ScrollableState>(
+      find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.left,
+      ),
+    );
+    final position = scrollable.position;
+    expect(position.pixels, 0);
+    // Hebrew runs right to left: the chapter's first verse is in the
+    // rightmost column.
+    final first = tester.getRect(_verse(1, 5, 1));
+    expect(first.right, greaterThan(500));
+    final flow = tester.renderObject<RenderColumnFlow>(
+      find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
+    );
+    final columnWidth = flow.columnWidth;
+    expect(1000 / columnWidth, 2);
+    expect(flow.columnCount, greaterThan(1));
+
+    // A flick to the right (on, for Hebrew) moves one column.
+    await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth);
+
+    // The wheel turns one column a notch; so do the arrows and buttons.
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(const Offset(500, 350)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth * 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth);
+    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+
+    // Back to scrolling, at the verse the first column on screen opens with.
+    await tester.tap(find.byKey(const ValueKey('reader-page-left')));
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth);
+    VerseRow? leading;
+    var leadingTop = double.infinity;
+    for (final element in find.byType(VerseRow).evaluate()) {
+      final box = element.renderObject! as RenderBox;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.center.dx < 500 || rect.center.dx > 1000) continue;
+      if (rect.top < leadingTop) {
+        leadingTop = rect.top;
+        leading = element.widget as VerseRow;
+      }
+    }
+    expect(leading!.entry.verse, greaterThan(1));
+    await tester.tap(find.byKey(const ValueKey('reader-columns-toggle')));
+    await tester.pump();
+    await tester.pump();
+    rust.deliverAll();
+    await tester.pumpAndSettle();
+    expect(find.byType(ColumnFlow), findsNothing);
+    final kept = _verse(1, 5, leading.entry.verse);
+    expect(kept, findsOneWidget);
+    expect(tester.getTopLeft(kept).dy, lessThan(200));
+    expect(
+      tester.widget<VerseRow>(kept).isSelected,
+      isFalse,
+      reason: 'going back to where it was reading selects nothing',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shift mouse wheel switches a reader panel one page at a time', (
