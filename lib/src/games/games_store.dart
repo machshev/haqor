@@ -244,6 +244,31 @@ int sharePoints(int got, int most) {
   return (kRoundPointsMost * got ~/ most).clamp(1, kRoundPointsMost - 1);
 }
 
+/// The indexes into [order] of a longest run, not necessarily side by side,
+/// that rises: the most events already in order among themselves. A lone
+/// event is in order with nothing, so fewer than two is none.
+List<int> longestInOrder(List<int> order) {
+  final n = order.length;
+  final length = List.filled(n, 1);
+  final previous = List.filled(n, -1);
+  var best = n == 0 ? -1 : 0;
+  for (var i = 0; i < n; i++) {
+    for (var j = 0; j < i; j++) {
+      if (order[j] < order[i] && length[j] + 1 > length[i]) {
+        length[i] = length[j] + 1;
+        previous[i] = j;
+      }
+    }
+    if (length[i] > length[best]) best = i;
+  }
+  if (best < 0 || length[best] < 2) return const [];
+  final run = <int>[];
+  for (var i = best; i >= 0; i = previous[i]) {
+    run.insert(0, i);
+  }
+  return run;
+}
+
 /// The most a map guess scores.
 const kMapPointsMost = kRoundPointsMost;
 
@@ -693,7 +718,7 @@ class GameSession extends ChangeNotifier {
     _placed = 0;
     item = null;
     arrangement = const [];
-    inPlace = 0;
+    inOrder = const {};
     place = null;
     pin = null;
     distance = null;
@@ -837,19 +862,19 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "Put it in order": how many events were in their place, once checked.
-  int inPlace = 0;
+  /// "Put it in order", once checked: the keys of the most events the player
+  /// had in the right order among themselves, whatever their places.
+  Set<String> inOrder = const {};
 
-  /// "Put it in order": checked, scored by the share of the events in their
-  /// place ([orderPoints]).
+  /// "Put it in order": checked, scored by the share of the events in order
+  /// among themselves ([inOrder], [sharePoints]). One event out of place
+  /// leaves the rest in order: `5 1 2 3 4` has four of five.
   void checkOrder() {
     if (done || arrangement.isEmpty) return;
-    final right = eventsInOrder;
-    inPlace = [
-      for (var i = 0; i < arrangement.length; i++)
-        if (arrangement[i].key == right[i].key) 1,
-    ].length;
-    earned = sharePoints(inPlace, arrangement.length);
+    inOrder = longestInOrder([
+      for (final e in arrangement) _eventOrder[e.key]!,
+    ]).map((i) => arrangement[i].key).toSet();
+    earned = sharePoints(inOrder.length, arrangement.length);
     done = true;
     team.score += earned;
     notifyListeners();

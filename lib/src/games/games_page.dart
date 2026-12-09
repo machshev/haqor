@@ -296,7 +296,8 @@ class _GamesPageState extends State<GamesPage> {
                     'next verse too.',
               GameKind.order =>
                 'Put a few events in the order they happened: a share of '
-                    'the points for each in its right place.',
+                    'the points for the most you have in order among themselves, '
+                    'wherever they are.',
               GameKind.map =>
                 'Where did it happen? Tap the place on the map: all the '
                     'points on it (in a land or sea, or by a river or a '

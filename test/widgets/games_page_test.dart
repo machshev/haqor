@@ -574,6 +574,29 @@ GameSession _solo(
 
 void moreGames() {
   group('put it in order', () {
+    test('scored by relative order, not by places', () {
+      List<int> run(List<int> o) => longestInOrder(o);
+      // The first moved to the end: the other four are still in order.
+      expect(run([5, 1, 2, 3, 4]), [1, 2, 3, 4]);
+      // First and last swapped: the middle three.
+      expect(run([5, 2, 3, 4, 1]), [1, 2, 3]);
+      expect(run([1, 2, 3]), [0, 1, 2]);
+      // All backwards: no two in order, so none.
+      expect(run([3, 2, 1]), isEmpty);
+      expect(run(const []), isEmpty);
+    });
+
+    test('one event moved still scores the rest', () {
+      final s = _solo(GameKind.order);
+      final sorted = s.eventsInOrder;
+      expect(sorted, hasLength(3));
+      s.arrangement = [...sorted.skip(1), sorted.first];
+      s.checkOrder();
+      expect(s.inOrder, {for (final e in sorted.skip(1)) e.key});
+      // Two of three in order, though neither is in its place.
+      expect(s.team.score, sharePoints(2, 3));
+    });
+
     test('points are a share of five, the same however many events', () {
       // 3 to 5 events or riddle clues, by grade: all is always five.
       expect([for (var k = 0; k <= 3; k++) sharePoints(k, 3)], [0, 1, 3, 5]);
@@ -598,7 +621,7 @@ void moreGames() {
         }
       }
       s.checkOrder();
-      expect((s.inPlace, s.team.score), (3, kRoundPointsMost));
+      expect((s.inOrder.length, s.team.score), (3, kRoundPointsMost));
     });
   });
 

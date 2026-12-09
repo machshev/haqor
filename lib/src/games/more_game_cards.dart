@@ -178,7 +178,8 @@ class _PassageChoice extends StatelessWidget {
 }
 
 /// "Put it in order": the events as the player has them, moved up and down,
-/// then checked against the order they happened in.
+/// then checked against the order they happened in: ticked, the most that
+/// are in order among themselves.
 class _OrderCard extends StatelessWidget {
   const _OrderCard({required this.session, required this.useEnglishBookNames});
 
@@ -208,7 +209,7 @@ class _OrderCard extends StatelessWidget {
           Card(
             color: !s.done
                 ? null
-                : (e.key == right[i].key
+                : (s.inOrder.contains(e.key)
                       ? Colors.green.withValues(alpha: 0.18)
                       : theme.colorScheme.error.withValues(alpha: 0.12)),
             child: Padding(
@@ -237,8 +238,8 @@ class _OrderCard extends StatelessWidget {
                     ),
                   ] else
                     Icon(
-                      e.key == right[i].key ? Icons.check : Icons.close,
-                      color: e.key == right[i].key
+                      s.inOrder.contains(e.key) ? Icons.check : Icons.close,
+                      color: s.inOrder.contains(e.key)
                           ? Colors.green
                           : theme.colorScheme.error,
                     ),
@@ -263,9 +264,9 @@ class _OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.inPlace == events.length
+                    s.inOrder.length == events.length
                         ? 'All in order! ${_points(s.earned)}'
-                        : '${s.inPlace} of ${events.length} in place · '
+                        : '${s.inOrder.length} of ${events.length} in order · '
                               '${_points(s.earned)}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: s.earned > 0
