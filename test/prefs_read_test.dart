@@ -27,11 +27,11 @@ void main() {
     expect(prefs.readStringList('l'), ['x']);
   });
 
-  test('a font size snaps to the nearest menu choice', () {
-    expect(snapFontSize(18), 16.0);
-    expect(snapFontSize(18.5), 20.0);
-    expect(snapFontSize(2), 13.0);
-    expect(snapFontSize(99), 28.0);
+  test('a font size rounds to a whole size within the slider', () {
+    expect(snapFontSize(18), 18.0);
+    expect(snapFontSize(18.4), 18.0);
+    expect(snapFontSize(2), 10.0);
+    expect(snapFontSize(99), 44.0);
     expect(snapFontSize(24), 24.0);
     expect(snapFontSize(null), 20.0);
     expect(snapFontSize(double.nan), 20.0);

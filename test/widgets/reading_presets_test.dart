@@ -123,4 +123,57 @@ void main() {
     expect(applied.last.readerText, ReaderText.source);
     expect(applied.last.englishBookNames, isTrue);
   });
+  testWidgets('settings fill the screen; the font size slides, shown in a '
+      'sample', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final applied = <AppReadingSettings>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppSettings(
+              context,
+              readingSettings: kDefaultReadingSettings,
+              onReadingSettingsChanged: applied.add,
+              sendRequest: (_) {},
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Scaffold).last), const Size(1000, 1400));
+
+    Text hebrew() => tester.widget<Text>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('font-sample')),
+            matching: find.byType(Text),
+          )
+          .first,
+    );
+    expect(hebrew().style!.fontSize, 20);
+    final slider = find.byKey(const ValueKey('font-size'));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    // The far right of the slider is the largest size.
+    await tester.tapAt(
+      tester
+          .getCenter(slider)
+          .translate(tester.getSize(slider).width / 2 - 2, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(applied.last.fontSize, kMaxFontSize);
+    expect(hebrew().style!.fontSize, kMaxFontSize);
+
+    await tester.tap(find.byTooltip('Close settings'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('font-sample')), findsNothing);
+  });
 }

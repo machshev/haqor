@@ -739,15 +739,6 @@ class _AppSettingsPageState extends State<_AppSettingsPage> {
         ),
       ),
     ),
-    _SettingsDropdown<double>(
-      key: ValueKey(('font-size', _readingSettings.fontSize)),
-      label: 'Font size',
-      value: _readingSettings.fontSize,
-      options: kFontSizeChoices,
-      onChanged: (value) =>
-          _updateReadingSettings(_readingSettings.copyWith(fontSize: value)),
-    ),
-    const SizedBox(height: 12),
     _SettingsDropdown<String>(
       key: ValueKey(('font', _readingSettings.fontFamily)),
       label: 'Font',
@@ -760,6 +751,36 @@ class _AppSettingsPageState extends State<_AppSettingsPage> {
       onChanged: (value) =>
           _updateReadingSettings(_readingSettings.copyWith(fontFamily: value)),
     ),
+    const SizedBox(height: 12),
+    _LabelledSetting(
+      label: 'Font size',
+      child: Row(
+        children: [
+          Expanded(
+            child: Slider(
+              key: const ValueKey('font-size'),
+              value: _readingSettings.fontSize,
+              min: kMinFontSize,
+              max: kMaxFontSize,
+              divisions: (kMaxFontSize - kMinFontSize).round(),
+              label: _readingSettings.fontSize.round().toString(),
+              onChanged: (value) => _updateReadingSettings(
+                _readingSettings.copyWith(fontSize: value),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 32,
+            child: Text(
+              _readingSettings.fontSize.round().toString(),
+              textAlign: TextAlign.end,
+              style: theme.textTheme.labelLarge,
+            ),
+          ),
+        ],
+      ),
+    ),
+    _FontSample(settings: _readingSettings),
   ];
 
   List<Widget> _helpSettings(ThemeData theme) => [
@@ -1163,24 +1184,60 @@ class _SettingsDropdown<T> extends StatelessWidget {
   );
 }
 
-/// The font sizes the settings menu offers, with their labels.
-final kFontSizeChoices = <double, String>{
-  13.0: 'Extra small',
-  16.0: 'Small',
-  20.0: 'Medium',
-  24.0: 'Large',
-  28.0: 'Extra large',
-};
+/// The smallest and largest text size the settings' slider offers.
+const kMinFontSize = 10.0;
+const kMaxFontSize = 44.0;
 
-/// The menu choice nearest a saved size, or Medium when there is none.
-///
-/// The menu asserts on a value that is not one of its choices, and a saved
-/// size can be anything.
+/// A saved size as a whole number within the slider's range, or the default
+/// (20) when there is none.
 double snapFontSize(double? saved) {
   if (saved == null || !saved.isFinite) return 20.0;
-  return kFontSizeChoices.keys.reduce(
-    (best, size) => (size - saved).abs() < (best - saved).abs() ? size : best,
-  );
+  return saved.roundToDouble().clamp(kMinFontSize, kMaxFontSize);
+}
+
+/// The opening of Genesis in the reader's font and size, with the English
+/// beneath it at the size the reader gives it, to show what a size looks
+/// like.
+class _FontSample extends StatelessWidget {
+  const _FontSample({required this.settings});
+
+  final AppReadingSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey('font-sample'),
+      margin: const EdgeInsets.only(bottom: 16),
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ׃',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontFamily: settings.fontFamily,
+                fontFamilyFallback: const ['Noto Serif Hebrew', 'Cardo'],
+                fontSize: settings.fontSize,
+                height: 1.6,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'In the beginning God created the heavens and the earth.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: settings.fontSize * 0.8,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The New Testament texts the setting chooses between.
