@@ -240,7 +240,32 @@ void main() {
         'solomonsPorch',
         'royalStoa',
       ].map(floor).reduce((a, b) => a + b);
-      expect(total, closeTo(560 * 900, 1));
+      // Less the stairwells where the passages come up.
+      final open = passageExits
+          .map((e) => (e.$2.x - e.$1.x) * (e.$2.z - e.$1.z))
+          .reduce((a, b) => a + b);
+      expect(total, closeTo(560 * 900 - open, 1));
+    });
+
+    test('the south gates seventy metres apart, six over the street', () {
+      // The double gate's middle to the triple gate's, in metres.
+      expect((96 - -41) * cubitMetres, closeTo(70, 3));
+      final steps = passageFloor(-41, 455)!;
+      expect((steps - -45) * cubitMetres, closeTo(6, .5));
+    });
+
+    test('the passages rise to the court, open where they come up', () {
+      for (final (lo, hi) in passageExits) {
+        // Within the court, north of the royal cloister.
+        expect(lo.x, greaterThan(-250));
+        expect(hi.x, lessThan(250));
+        expect(hi.z, lessThan(399));
+      }
+      // The double gate's passage: about eighty metres long, its last step
+      // at the court.
+      expect(passageFloor(-41, 465 - 5 - 155.5), 0);
+      expect(passageFloor(-41, 465 - 5 - 160), isNull);
+      expect(herodModel.floorAt(-41, 455), lessThan(-30));
     });
 
     test('fourteen steps, five more, then fifteen to the Corinthian gate', () {

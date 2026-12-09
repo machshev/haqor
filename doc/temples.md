@@ -145,12 +145,33 @@ Readings chosen:
   walls that remain: about 535 on the south, 600 on the north, 930 on the
   west and 888 on the east. Josephus gives a furlong a side (Antiquities
   15.11.3). The outer faces are drawn with the drafted margins those walls
-  show, standing 45 cubits above the ground about. The south gates (double
-  and triple) and the stair at the south-west corner are drawn where their
-  remains are.
+  show, standing 45 cubits above the ground about. What remains in and
+  against them is placed from OpenStreetMap's outline of the Haram, each
+  at its fraction along its wall.
   The pinnacle is a turret at the south-west corner, where the "place of
   trumpeting" stone fell (War 4.9.12) and Hegesippus has the people below;
   later tradition puts it at the south-east.
+- **The south gates.** The double gate (two doorways of 11 cubits) and
+  the triple (three of 4 m), 70 m apart, their sills 6 m over the street
+  below (11 cubits; the ground at the walls' foot is drawn level at −45).
+  Before the double gate, thirty steps 64 m broad, treads of 30 and 90 cm
+  by turns, as they remain; before the triple, 30 cubits broad (mostly
+  gone). A street runs along the wall at the sills.
+- **The passages** within them (`_Passage`): a hall vaulted in cells over
+  columns (the double gate's four domes on one column, under al-Aqsa),
+  then steps of half a cubit up under the royal cloister to the court,
+  about 80 m in all, two aisles or three. Where the roof meets the paving
+  the passage opens as a stairwell, walled round, north of the royal
+  cloister; the paving is cut there and `floorAt` follows the steps.
+- **The west wall** has Josephus's four gates (Antiquities 15.11.5): the
+  bridge (Wilson's arch, 13 m, drawn 30 cubits broad, arches like it on
+  to the upper city), two at the street to the suburbs (Barclay's, under
+  the Mughrabi gate, with a stair up from the street; Warren's, about 40 m
+  north of the bridge), each with a passage up to the court, and the
+  stair at the corner: Robinson's arch, 15 m across, 12 m from the corner,
+  on a pier with four shops, its stair of ninety steps going down south
+  on vaults. The paved street runs along the west and south walls, a row
+  of shops on its far side.
 - **The cloisters** are double, 30 broad, with pillars of 25 cubits (War
   5.5.2) drawn 14 apart. Josephus ties the east cloister to the old kings
   (Antiquities 15.11.3), so it is drawn as Solomon's porch; John and Luke
@@ -210,7 +231,10 @@ Readings chosen:
 `onMount` leaves out what stands below the mount's top outside it (the
 south steps, the corner stair, Antonia's rock) whenever the eye is on the
 mount. Ground is drawn before everything else, so that geometry would
-otherwise show through the paving.
+otherwise show through the paving. Whenever the eye is on the mount or
+above the court's level, the paving also hides by depth what lies under
+it (`groundHides`): the passages, and the streets and bridge beyond the
+walls.
 
 ## The land about them
 
@@ -226,9 +250,11 @@ that is not modelled.
   hill's top at 740 m. The rock is placed where it is, under the Dome of the
   Rock: OpenStreetMap's outline of the Haram mapped onto Herod's mount puts
   it 41 m west of the mount's middle and 1 m north, and the ridge's top is
-  drawn there (`solomonDx`, `solomonDz` in `jerusalem.dart`). The city of David is walled with the house's hill
-  inside it; the line is not given. Solomon's palace buildings (1 Kings
-  7:1–12) are not drawn.
+  drawn there (`solomonDx`, `solomonDz` in `jerusalem.dart`). Their land's
+  cells are laid from Herod's x −75, z −100 (`solomonGridX`), where the
+  corners meet the ground their courts and streets keep level. The city of
+  David is walled with the house's hill inside it; the line is not given.
+  Solomon's palace buildings (1 Kings 7:1–12) are not drawn.
 - Herod's court is at 737 m, the ground kept level at the walls' foot. The
   city's first and second walls follow Josephus (War 5.4.2) as the ground
   allows; the third, begun by Agrippa after the crucifixion, and Herod's

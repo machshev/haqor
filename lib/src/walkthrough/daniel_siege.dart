@@ -235,6 +235,10 @@ const _herodPart = {
   'eastGate': 'mount',
   'robinsonsArch': 'mount',
   'southGates': 'mount',
+  'southPassages': 'mount',
+  'westGates': 'mount',
+  'wilsonsArch': 'mount',
+  'westStreet': 'mount',
   'bethesda': 'razed',
   'siloam': 'razed',
   'street': 'razed',
@@ -467,7 +471,8 @@ class DanielSiegeModel extends WalkModel {
       dark: night,
       fogStart: 300,
       fogRange: 5000,
-      groundHides: onMount(eye) && mask & DanielLayer.ground.bit == 0,
+      groundHides:
+          (onMount(eye) || eye.y > 0) && mask & DanielLayer.ground.bit == 0,
       landHides: mask & DanielLayer.ground.bit == 0,
     );
   }

@@ -116,16 +116,50 @@ const herodParts = <WalkPart>[
     hebrew: 'שַׁעֲרֵי חֻלְדָּה',
     transliteration: 'shaʿarei chuldah',
     text:
-        'Two gates in the south wall, a double and a triple, led up through '
-        'passages under the royal cloister to the court; broad steps rise '
-        'to them. The Mishnah names the south gates for Huldah (Middot '
-        '1:3).',
+        'Two gates in the south wall, a double and a triple, about seventy '
+        'metres apart, their sills some six metres above the street at the '
+        'wall’s foot. The Mishnah names the south gates for Huldah (Middot '
+        '1:3). Before the double gate broad steps go up from the street, '
+        'thirty, broad and narrow by turns, some cut in the rock; they are '
+        'still there, below the al-Aqsa mosque. Before the triple gate the '
+        'steps are mostly gone. Ritual baths were found at their foot.',
     passages: [],
-    sources: ['The south wall that remains', 'Mishnah, Middot 1:3'],
+    sources: [
+      'The south wall and the steps (Mazar’s excavations)',
+      'Mishnah, Middot 1:3',
+    ],
     notStated:
         'Josephus leaves the number of the south gates blank (Antiquities '
-        '15.11.5). They are drawn where their remains are seen, the '
-        'passages within them not drawn.',
+        '15.11.5). The gates are drawn where they are seen in the wall, the '
+        'double gate as two doorways of eleven cubits and the triple as three '
+        'of four metres. The steps before the triple gate are drawn thirty '
+        'cubits broad; how broad they were is not known.',
+  ),
+  WalkPart(
+    id: 'southPassages',
+    name: 'The passages under the royal cloister',
+    hebrew: 'מְבוֹאוֹת',
+    transliteration: 'mevoʾot',
+    text:
+        'Within each south gate a vaulted hall, then a passage rising by '
+        'steps under the royal cloister to the court. The double gate’s hall '
+        'remains under the al-Aqsa mosque: four domes carried on a column in '
+        'the middle, its passage two aisles side by side, about eighty '
+        'metres long and thirteen broad, coming out north of the mosque. The '
+        'triple gate’s passage now leads into the vaults called Solomon’s '
+        'stables. The Mishnah says those coming in went in at the right and '
+        'out at the left, but mourners the other way round (Middot 2:2).',
+    passages: [],
+    sources: [
+      'The passages within the double and triple gates',
+      'Mishnah, Middot 1:3; 2:2',
+    ],
+    notStated:
+        'Whether the domes over the double gate’s hall are Herod’s or were '
+        'rebuilt after: drawn as they are. The triple gate’s passage is '
+        'drawn as the double’s, in three aisles. Where the passages came '
+        'up into the court: drawn as open stairs north of the royal '
+        'cloister, walled round.',
   ),
   WalkPart(
     id: 'robinsonsArch',
@@ -134,14 +168,83 @@ const herodParts = <WalkPart>[
     transliteration: 'maʿalot',
     text:
         'Of the four gates on the west (Antiquities 15.11.5), the last went '
-        'down by many steps into the valley and up again to the city. At the '
-        'south-west corner the springing of a great arch remains, which '
-        'carried a stair from the street up to the royal cloister.',
+        'down by many steps into the valley and up again to the city. Twelve '
+        'metres from the south-west corner the springing of a great arch '
+        'remains, fifteen metres across, with its pier over the street, four '
+        'small shops in its foot. It carried a stair from the street up to '
+        'the royal cloister, on vaults going down southward.',
     passages: [],
-    sources: ['$_ant 15.11.5', 'The arch at the south-west corner'],
+    sources: [
+      '$_ant 15.11.5',
+      'The arch at the south-west corner (Robinson 1838; Mazar)',
+    ],
     notStated:
-        'Its form above the springing: drawn as a span to a pier and a '
-        'flight going down southward.',
+        'Its form above the springing: drawn as one span to the pier and a '
+        'flight of ninety steps going down southward, ten cubits broad. Its '
+        'height: the arch’s crown drawn seventeen metres over the street.',
+  ),
+  WalkPart(
+    id: 'wilsonsArch',
+    name: 'The bridge on the west',
+    hebrew: 'γέφυρα',
+    transliteration: 'gephura',
+    text:
+        'The first of the gates on the west went over the valley to the '
+        'king’s palace (Antiquities 15.11.5): a bridge joining the temple to '
+        'the upper city, where Titus stood to speak to the Jews (War '
+        '6.6.2). Its first arch, under the street of the chain, remains '
+        'whole, thirteen metres across, its crown twenty-two metres above '
+        'the rock.',
+    passages: [],
+    sources: [
+      '$_ant 15.11.5',
+      '$_war 6.6.2; 6.8.1',
+      'Wilson’s arch (Wilson 1864)',
+    ],
+    notStated:
+        'Its breadth and its arches beyond the first: drawn thirty cubits '
+        'broad, in arches like the first until the ground of the upper city '
+        'comes up to it. It was made twice as broad in the first century; '
+        'when is not known.',
+  ),
+  WalkPart(
+    id: 'westGates',
+    name: 'The gates to the suburbs',
+    hebrew: 'שַׁעַר קִיפּוֹנוֹס',
+    transliteration: 'shaʿar qiponos',
+    text:
+        'Two of the gates on the west led to the suburbs (Antiquities '
+        '15.11.5). Two gates at the street’s level remain in the west wall: '
+        'Barclay’s, below the Mughrabi gate, its lintel seven metres long, '
+        'reached from the street by a stair; and Warren’s, further north, '
+        'whose passage, six metres broad, now holds water. From each a '
+        'passage went in and up to the court. The Mishnah names one gate on '
+        'the west, Kiponus (Middot 1:3).',
+    passages: [],
+    sources: [
+      '$_ant 15.11.5',
+      'Barclay’s and Warren’s gates',
+      'Mishnah, Middot 1:3',
+    ],
+    notStated:
+        'Which of them is Kiponus, and how their passages went up: drawn '
+        'straight in and up by steps to the court. Warren’s gate is drawn '
+        'about forty metres north of the bridge.',
+  ),
+  WalkPart(
+    id: 'westStreet',
+    name: 'The street under the west wall',
+    hebrew: 'רְחוֹב',
+    transliteration: 'rechov',
+    text:
+        'A paved street ran along the foot of the west and south walls, over '
+        'a drain, with shops along it. On it lie the great stones thrown '
+        'down from the walls when the city fell (Matthew 24:2).',
+    passages: [ScripturePassage(_mt, 24, 1, 2)],
+    sources: ['The street at the walls’ foot (Mazar; Reich and Shukron)'],
+    notStated:
+        'Its breadth: drawn twenty cubits. The shops along its west side '
+        'are drawn as a row; their number and size are not given.',
   ),
   WalkPart(
     id: 'royalStoa',
@@ -932,14 +1035,44 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The south gates',
     parts: ['southGates', 'mount'],
-    eye: V3(-30, _ground + 8, 590),
-    target: V3(-30, -10, 465),
+    eye: V3(-10, _ground + 14, 600),
+    target: V3(-10, -26, 465),
+    intro:
+        'The steps before the double gate remain, below the al-Aqsa mosque; '
+        'the Davidson centre is by them, to the west.',
+  ),
+  WalkStation(
+    title: 'Within the double gate',
+    parts: ['southPassages'],
+    eye: V3(-48, -34 + eyeHeight, 457),
+    target: V3(-36, -27, 400),
+    intro:
+        'The hall within the double gate, its domes on a column, and the '
+        'passage going up to the court: under the al-Aqsa mosque today.',
+  ),
+  WalkStation(
+    title: 'Up into the court',
+    parts: ['southPassages', 'royalStoa'],
+    eye: V3(-60, 30, 280),
+    target: V3(-30, -8, 350),
   ),
   WalkStation(
     title: 'The stair at the corner',
-    parts: ['robinsonsArch'],
-    eye: V3(-400, -10, 560),
-    target: V3(-300, -10, 440),
+    parts: ['robinsonsArch', 'westStreet'],
+    eye: V3(-296, _ground + 6, 345),
+    target: V3(-300, -22, 440),
+  ),
+  WalkStation(
+    title: 'The street under the west wall',
+    parts: ['westStreet', 'westGates'],
+    eye: V3(-296, _ground + eyeHeight, 405),
+    target: V3(-292, -36, 250),
+  ),
+  WalkStation(
+    title: 'The bridge on the west',
+    parts: ['wilsonsArch'],
+    eye: V3(-430, -20, 300),
+    target: V3(-300, -14, _bridgeZ),
   ),
   WalkStation(
     title: 'The royal cloister',
@@ -1131,9 +1264,10 @@ class HerodTempleModel extends WalkModel {
   double get ceiling => 900;
   @override
   double floorAt(double x, double z) =>
-      x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
-      ? 0
-      : herodSite.surface(x, z);
+      passageFloor(x, z) ??
+      (x.abs() <= _px && z >= -545 && z <= _pzS && (z >= _pzN || x <= -115)
+          ? 0
+          : herodSite.surface(x, z));
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 
@@ -1174,9 +1308,10 @@ class HerodTempleModel extends WalkModel {
       dark: night,
       hideIndoor: hideIndoor,
       backdropLayers: backdrop,
-      // From on the mount, the city below it beyond the walls would show
-      // through the paving.
-      groundHides: onMount(eye) && mask & HerodLayer.ground.bit == 0,
+      // From on the mount or above it, what lies below the court, within
+      // the walls or beyond them, would show through the paving.
+      groundHides:
+          (onMount(eye) || eye.y > 0) && mask & HerodLayer.ground.bit == 0,
       landHides: mask & HerodLayer.ground.bit == 0,
     );
   }
@@ -1279,6 +1414,19 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('mount', HerodLayer.mount, () => _mountWalls(b));
   part('southGates', HerodLayer.below, () => _southGates(b));
   part('robinsonsArch', HerodLayer.below, () => _robinsonsArch(b));
+  part('southPassages', HerodLayer.mount, () {
+    for (final p in _southPassages) {
+      p.build(b);
+    }
+  });
+  part('westGates', HerodLayer.mount, () {
+    for (final p in _westPassages) {
+      p.build(b);
+    }
+  });
+  part('westGates', HerodLayer.below, () => _barclayStair(b));
+  part('westStreet', HerodLayer.below, () => _streets(b));
+  part('wilsonsArch', HerodLayer.mount, () => _bridge(b));
   part('eastGate', HerodLayer.mount, () => _eastGate(b));
   part('heiferCauseway', HerodLayer.causeway, () => _heiferCauseway(b));
   part('cloisters', HerodLayer.cloisters, () => _cloisters(b));
@@ -1761,17 +1909,23 @@ const _cloisterIn = 31.5;
 const _courtW = -_px + _pw + _cloisterIn, _courtE = _px - _pw - _cloisterIn;
 const _courtN = _pzN + _pw + _cloisterIn, _courtS = _row1 - 1.5;
 
-void _paving(MeshBuilder b) =>
-    _floor(b, const V3(_courtW, 0, _courtN), const V3(_courtE, 0, _courtS));
+void _paving(MeshBuilder b) => _floor(
+  b,
+  const V3(_courtW, 0, _courtN),
+  const V3(_courtE, 0, _courtS),
+  holes: passageExits,
+);
 
-/// The mount's paving from [lo] to [hi], at the court's level.
-void _floor(MeshBuilder b, V3 lo, V3 hi) => b.scoped(() {
-  b
-    ..ground = true
-    ..tex = Tex.paving
-    ..color = 0xFFF2ECE0;
-  b.rect(V3.up, lo, hi, cell: 22);
-});
+/// The mount's paving from [lo] to [hi], at the court's level, open
+/// over [holes].
+void _floor(MeshBuilder b, V3 lo, V3 hi, {List<(V3, V3)> holes = const []}) =>
+    b.scoped(() {
+      b
+        ..ground = true
+        ..tex = Tex.paving
+        ..color = 0xFFF2ECE0;
+      b.rect(V3.up, lo, hi, cell: 22, holes: holes, depth: 0, through: true);
+    });
 
 // --- The sanctuary's levels (local to the house's front) ---------------------
 
@@ -1984,7 +2138,6 @@ void _mountWalls(MeshBuilder b) {
       final (z0, z1, top) = runs[i];
       final before = i == 0 ? null : runs[i - 1].$3;
       final after = i == runs.length - 1 ? null : runs[i + 1].$3;
-      final robinson = s < 0 && i == 2;
       wallBlock(
         V3(x0, _ground, z0),
         V3(x1, top, z1),
@@ -1994,26 +2147,7 @@ void _mountWalls(MeshBuilder b) {
           if (after == null || after >= top) '+z',
         },
         from: {'-z': ?before, '+z': ?after},
-        holes: s > 0 && i == 0
-            ? {
-                '+x': [
-                  (const V3(_px, 0, _eastZ - 5), const V3(_px, 20, _eastZ + 5)),
-                ],
-                '-x': [
-                  (
-                    const V3(_px - _pw, 0, _eastZ - 5),
-                    const V3(_px - _pw, 20, _eastZ + 5),
-                  ),
-                ],
-              }
-            : robinson
-            ? {
-                '-x': [(const V3(-_px, 0, 420), const V3(-_px, 14, 440))],
-                '+x': [
-                  (const V3(-_px + _pw, 0, 420), const V3(-_px + _pw, 14, 440)),
-                ],
-              }
-            : const {},
+        holes: _wallHoles(s, z0, z1),
       );
     }
   }
@@ -2027,14 +2161,9 @@ void _mountWalls(MeshBuilder b) {
       const V3(-_px, _ground, _pzS),
       const V3(_px, 32, _pzS),
       cell: 10,
-      holes: _southGateHoles,
-      depth: 8,
-      back: (a, du, dv) => b.scoped(() {
-        b
-          ..tex = Tex.solid
-          ..color = 0xFF2A241C;
-        b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
-      }),
+      holes: [for (final p in _southPassages) ...p.doorways],
+      depth: _pw,
+      through: true,
     );
     for (final s in [-1.0, 1.0]) {
       b.rect(
@@ -2068,34 +2197,639 @@ void _mountWalls(MeshBuilder b) {
   });
 }
 
-/// The double gate and the triple gate in the south wall.
-const _southGateHoles = <(V3, V3)>[
-  (V3(-110, -40, _pzS), V3(-103, -30, _pzS)),
-  (V3(-97, -40, _pzS), V3(-90, -30, _pzS)),
-  (V3(66, -40, _pzS), V3(72, -30, _pzS)),
-  (V3(77, -40, _pzS), V3(83, -30, _pzS)),
-  (V3(88, -40, _pzS), V3(94, -30, _pzS)),
+// --- The gates below the court ---------------------------------------------
+
+/// A passage up from a gate in the mount's wall to the court, as the
+/// remains show the south and west gates' to have gone. It is built going
+/// north (−z) from the inner face of the wall at z 0, [half] either side of
+/// x 0, and set in place at [at] (the middle of its mouth on the inner
+/// face), turned by [turns] quarter turns. Its floor lies at [sill] for
+/// [flat] cubits, a hall vaulted in [cells] across; then it rises by steps
+/// of half a cubit, [run] deep, to the court. Its roof is [height] over the
+/// floor until it meets the court's paving; beyond, it is open, a
+/// stairwell walled round.
+class _Passage {
+  const _Passage(
+    this.at, {
+    this.turns = 0,
+    required this.sill,
+    required this.half,
+    required this.flat,
+    required this.run,
+    required this.doors,
+    required this.doorHeight,
+    this.cells = 1,
+  });
+  final V3 at;
+  final int turns;
+  final double sill, half, flat, run;
+
+  /// From the floor to the roof.
+  double get height => 16;
+  final int cells;
+
+  /// The doorways in the wall, across the mouth (from, to), [doorHeight]
+  /// high from the sill.
+  final List<(double, double)> doors;
+  final double doorHeight;
+
+  int get count => (-sill / .5).round();
+  double get length => flat + count * run;
+
+  /// The roof's lowest, under the paving.
+  static const _under = -1.5;
+
+  /// Where the roof meets the paving and the stairwell opens.
+  double get open =>
+      math.min(length, flat + run * (_under - height - sill) / .5);
+
+  /// The line under the steps, [s] cubits in from the wall.
+  double _line(double s) => sill + ((s - flat) / run).clamp(0, count) * .5;
+
+  /// The floor stood on, [s] cubits in from the wall.
+  double floor(double s) => s < flat
+      ? sill
+      : sill + math.min(count, ((s - flat) / run).floor() + 1) * .5;
+
+  double _roof(double s) => s >= open ? 0 : math.min(_line(s) + height, _under);
+
+  /// A point given across ([x]), up ([y]) and in from the wall ([s]), in
+  /// the mount's cubits.
+  V3 world(double x, double y, double s) {
+    var (px, pz) = (x, -s);
+    for (var i = 0; i < turns % 4; i++) {
+      (px, pz) = (-pz, px);
+    }
+    return V3(at.x + px, y, at.z + pz);
+  }
+
+  /// The rectangle, level, between two corners given as [world] takes them.
+  (V3, V3) _span(double x0, double s0, double x1, double s1, double y) {
+    final a = world(x0, y, s0), c = world(x1, y, s1);
+    return (
+      V3(math.min(a.x, c.x), y, math.min(a.z, c.z)),
+      V3(math.max(a.x, c.x), y, math.max(a.z, c.z)),
+    );
+  }
+
+  /// The doorways on the wall's face [depth] cubits out from the mouth.
+  List<(V3, V3)> wallHoles(double depth) => [
+    for (final (d0, d1) in doors)
+      () {
+        final a = world(d0, sill, -depth);
+        final c = world(d1, sill + doorHeight, -depth);
+        return (
+          V3(math.min(a.x, c.x), sill, math.min(a.z, c.z)),
+          V3(math.max(a.x, c.x), sill + doorHeight, math.max(a.z, c.z)),
+        );
+      }(),
+  ];
+
+  /// The south wall's doorways, on its outer face.
+  List<(V3, V3)> get doorways => wallHoles(_pw);
+
+  /// The stairwell's mouth in the court.
+  (V3, V3) get exit => _span(-half, open, half, length, 0);
+
+  /// The floor at ([x], [z]) if it is within the passage.
+  double? floorAt(double x, double z) {
+    var (px, pz) = (x - at.x, z - at.z);
+    for (var i = 0; i < turns % 4; i++) {
+      (px, pz) = (pz, -px);
+    }
+    final s = -pz;
+    if (px.abs() > half || s < 0 || s > length) return null;
+    return floor(s);
+  }
+
+  void build(MeshBuilder b) => b.scoped(() {
+    b
+      ..origin = at
+      ..turns = turns
+      ..tex = Tex.ashlar
+      ..color = _white;
+    final cw = 2 * half / cells;
+    final along = math.max(1, (flat / cw).round());
+    final cs = flat / along;
+    final r = math.sqrt(cw * cw + cs * cs) / 2;
+    final base = sill + height;
+    double sideArch(double d) =>
+        base + math.sqrt(math.max(0, cs * cs / 4 - d * d));
+    double endArch(double d) =>
+        base + math.sqrt(math.max(0, cw * cw / 4 - d * d));
+
+    // The hall's floor, and the steps up.
+    b.rect(V3.up, V3(-half, sill, -flat), V3(half, sill, 0), cell: 6);
+    stairs(
+      b,
+      V3(0, sill, -flat),
+      const V3(0, 0, -1),
+      2 * half,
+      count,
+      run: run,
+      sides: false,
+    );
+
+    // The walls on either side: in the hall up to the vaults' arches,
+    // then up to the roof, then, in the stairwell, to the court.
+    for (final side in [-1.0, 1.0]) {
+      final x = side * half, n = V3(-side, 0, 0);
+      final cuts = <double>[
+        for (var k = 0; k <= along * 8; k++) flat * k / (along * 8),
+        for (var s = flat + 4; s < length; s += 4) s,
+        open,
+        length,
+      ]..sort();
+      for (var i = 0; i + 1 < cuts.length; i++) {
+        final s0 = cuts[i], s1 = cuts[i + 1];
+        if (s1 - s0 < 1e-6) continue;
+        double top(double s) {
+          if (s <= flat) {
+            final cell = math.min(along - 1, (s / cs).floor());
+            return sideArch(s - (cell + .5) * cs);
+          }
+          return _roof(s);
+        }
+
+        final mid = (s0 + s1) / 2;
+        final t0 = mid <= flat ? top(s0 + 1e-6) : top(s0);
+        final t1 = mid <= flat ? top(s1 - 1e-6) : top(s1);
+        final f0 = s0 < flat ? sill : _line(s0),
+            f1 = s1 <= flat ? sill : _line(s1);
+        final h0 = mid >= open ? 0.0 : t0, h1 = mid >= open ? 0.0 : t1;
+        // In courses of about four cubits, so the stones keep their size.
+        final rows = math.max(1, ((math.max(h0 - f0, h1 - f1)) / 4).round());
+        for (var k = 0; k < rows; k++) {
+          final a = k / rows, c = (k + 1) / rows;
+          b.quad(
+            V3(x, f0 + (h0 - f0) * a, -s0),
+            V3(x, f1 + (h1 - f1) * a, -s1),
+            V3(x, f1 + (h1 - f1) * c, -s1),
+            V3(x, f0 + (h0 - f0) * c, -s0),
+            normal: n,
+          );
+        }
+      }
+    }
+
+    // The wall's inner face, the doorways through it, and over them the
+    // vaults' arches.
+    b.rect(
+      const V3(0, 0, -1),
+      V3(-half, sill, 0),
+      V3(half, base, 0),
+      cell: 6,
+      holes: [
+        for (final (d0, d1) in doors)
+          (V3(d0, sill, 0), V3(d1, sill + doorHeight, 0)),
+      ],
+      depth: 0,
+      through: true,
+    );
+    // The lunettes under the vaults at the hall's two ends.
+    for (final (s, n) in [(0.0, -1.0), (flat, 1.0)]) {
+      for (var c = 0; c < cells; c++) {
+        final x0 = -half + c * cw;
+        const segs = 8;
+        for (var k = 0; k < segs; k++) {
+          final xa = x0 + cw * k / segs, xb = x0 + cw * (k + 1) / segs;
+          final ya = endArch(xa - x0 - cw / 2), yb = endArch(xb - x0 - cw / 2);
+          b.quad(
+            V3(xa, base, -s),
+            V3(xb, base, -s),
+            V3(xb, yb, -s),
+            V3(xa, ya, -s),
+            normal: V3(0, 0, n),
+          );
+        }
+      }
+    }
+
+    // The vaults: one over each cell, springing from its corners.
+    b.scoped(() {
+      b
+        ..tex = Tex.ashlar
+        ..doubleSided = true;
+      const g = 8;
+      for (var i = 0; i < cells; i++) {
+        for (var j = 0; j < along; j++) {
+          final cx = -half + (i + .5) * cw, cz = -(j + .5) * cs;
+          V3 at(int u, int v) {
+            final dx = (u / g - .5) * cw, dz = (v / g - .5) * cs;
+            final y = base + math.sqrt(math.max(0, r * r - dx * dx - dz * dz));
+            return V3(cx + dx, y, cz + dz);
+          }
+
+          for (var u = 0; u < g; u++) {
+            for (var v = 0; v < g; v++) {
+              final a = at(u, v), c = at(u + 1, v + 1);
+              final mid = (a + c) * .5;
+              final n = V3(cx - mid.x, base - mid.y, cz - mid.z).unit;
+              b.quad(a, at(u + 1, v), c, at(u, v + 1), normal: n);
+            }
+          }
+        }
+      }
+    });
+    // The pillars the vaults spring from, where four meet.
+    b.scoped(() {
+      b
+        ..tex = Tex.marble
+        ..color = 0xFFF4EFE4;
+      for (var i = 1; i < cells; i++) {
+        for (var j = 1; j < along; j++) {
+          final p = V3(-half + i * cw, sill, -j * cs);
+          b.cylinder(p, V3(p.x, base, p.z), 1.3, segments: 12);
+        }
+      }
+    });
+
+    // The roof over the steps, to the stairwell.
+    for (var s = flat; s < open - 1e-6; s += 4) {
+      final s1 = math.min(s + 4, open);
+      b.quad(
+        V3(-half, _roof(s), -s),
+        V3(half, _roof(s), -s),
+        V3(half, _roof(s1), -s1),
+        V3(-half, _roof(s1), -s1),
+        normal: const V3(0, -1, 0),
+      );
+    }
+    // Rows of piers between the aisles, under the roof.
+    for (var i = 1; i < cells; i++) {
+      final x = -half + i * cw;
+      for (var s = flat + 4; s + 3 < open; s += 10) {
+        block(
+          b,
+          V3(x - 1, _line(s) - .5, -s - 3),
+          V3(x + 1, _roof(s + 3), -s),
+          open: {'top'},
+          cell: 4,
+        );
+      }
+    }
+    // Where the stairwell opens: the edge of the court over the roof's
+    // end, and a low wall round it on the court.
+    b.rect(const V3(0, 0, -1), V3(-half, _under, -open), V3(half, 0, -open));
+    block(b, V3(-half - 1, 0, -open), V3(half + 1, 1.5, -open + 1));
+    for (final side in [-1.0, 1.0]) {
+      final x = side * (half + .5);
+      block(b, V3(x - .5, 0, -length), V3(x + .5, 1.5, -open + 1), cell: 6);
+    }
+  });
+}
+
+/// The double gate and the triple gate, where they are seen in the south
+/// wall, their sills six metres over the street below; the passages in
+/// from them under the royal cloister, eighty metres or so, to the court
+/// north of it (the remains; Middot 1:3).
+const _southPassages = [
+  _Passage(
+    V3(-41, 0, _pzS - _pw),
+    sill: -34,
+    half: 13,
+    flat: 26,
+    run: 1.91,
+    cells: 2,
+    doors: [(-13, -2), (2, 13)],
+    doorHeight: 16,
+  ),
+  _Passage(
+    V3(96, 0, _pzS - _pw),
+    sill: -34,
+    half: 14.55,
+    flat: 19.4,
+    run: 2,
+    cells: 3,
+    doors: [(-14.55, -6.85), (-3.85, 3.85), (6.85, 14.55)],
+    doorHeight: 14,
+  ),
 ];
+
+/// The gates of the west wall at the street, Barclay's and Warren's, with
+/// their passages east and up to the court.
+const _westPassages = [
+  _Passage(
+    V3(-_px + _pw, 0, 300),
+    turns: 1,
+    sill: -37.5,
+    half: 5.35,
+    flat: 20,
+    run: 1.2,
+    doors: [(-5.35, 5.35)],
+    doorHeight: 15,
+  ),
+  _Passage(
+    V3(-_px + _pw, 0, 60),
+    turns: 1,
+    sill: -44.5,
+    half: 5.7,
+    flat: 53,
+    run: .8,
+    doors: [(-5.7, 5.7)],
+    doorHeight: 12,
+  ),
+];
+
+const _passages = [..._southPassages, ..._westPassages];
+
+/// The stairwells where the passages come up into the court.
+List<(V3, V3)> get passageExits => [for (final p in _passages) p.exit];
+
+/// The floor of a passage at ([x], [z]), if one runs there.
+double? passageFloor(double x, double z) {
+  for (final p in _passages) {
+    final f = p.floorAt(x, z);
+    if (f != null) return f;
+  }
+  return null;
+}
+
+/// The gate at the head of Robinson's stair, and the bridge's gate on the
+/// west: through the wall at the court's level.
+const _robinsonZ0 = 417.0, _robinsonZ1 = 446.0;
+const _bridgeZ = 165.0, _bridgeHalf = 15.0;
+
+/// The openings through the west or east wall ([side] −1 or 1) between
+/// [z0] and [z1], on both its faces.
+Map<String, List<(V3, V3)>> _wallHoles(double side, double z0, double z1) {
+  final outer = side * _px, inner = side * (_px - _pw);
+  final spans = <(double, double, double, double)>[
+    if (side > 0)
+      (_eastZ - 5, _eastZ + 5, 0, 20)
+    else ...[
+      (431.5 - 5, 431.5 + 5, 0, 20),
+      (_bridgeZ - 5, _bridgeZ + 5, 0, 20),
+      for (final p in _westPassages)
+        for (final (a, c) in p.wallHoles(0)) (a.z, c.z, a.y, c.y),
+    ],
+  ].where((h) => h.$1 >= z0 && h.$2 <= z1).toList();
+  if (spans.isEmpty) return const {};
+  return {
+    side < 0 ? '-x' : '+x': [
+      for (final (a, c, y0, y1) in spans) (V3(outer, y0, a), V3(outer, y1, c)),
+    ],
+    side < 0 ? '+x' : '-x': [
+      for (final (a, c, y0, y1) in spans) (V3(inner, y0, a), V3(inner, y1, c)),
+    ],
+  };
+}
+
+/// The street along the south wall at the gates' sills, and the steps up
+/// to it from the street below.
+const _sill = -34.0, _plazaZ = _pzS + 13;
+
+/// The broad steps: thirty, broad and narrow by turns as they remain, from
+/// the street below to the gates' street.
+final _stepTreads = [for (var k = 0; k < 30; k++) k.isEven ? 1.714 : .571];
+final double _stepsFoot = _plazaZ + _stepTreads.reduce((a, b) => a + b);
 
 void _southGates(MeshBuilder b) {
   b
-    ..tex = Tex.ashlar
+    ..tex = Tex.paving
     ..color = _white;
-  // The broad steps before the double gate, and before the triple.
-  stairs(b, const V3(-100, _ground, _pzS + 10), const V3(0, 0, -1), 140, 10);
-  stairs(b, const V3(80, _ground, _pzS + 10), const V3(0, 0, -1), 50, 10);
+  const x0 = -102.0, x1 = 118.0;
+  // The street along the wall before the gates.
+  b.rect(
+    V3.up,
+    const V3(x0, _sill, _pzS),
+    const V3(x1, _sill, _plazaZ),
+    cell: 8,
+  );
+  b.tex = Tex.herodian;
+  b.rect(
+    const V3(0, 0, 1),
+    const V3(x0, _ground, _plazaZ),
+    const V3(x1, _sill, _plazaZ),
+    cell: 6,
+  );
+  b.rect(
+    const V3(-1, 0, 0),
+    const V3(x0, _ground, _pzS),
+    const V3(x0, _sill, _plazaZ),
+  );
+  b.rect(
+    const V3(1, 0, 0),
+    const V3(x1, _ground, _pzS),
+    const V3(x1, _sill, _plazaZ),
+  );
+  // The broad steps before the double gate, and the narrower before the
+  // triple, mostly gone.
+  b.tex = Tex.ashlar;
+  for (final (cx, width) in const [(-41.0, 122.0), (96.0, 30.0)]) {
+    const rise = (_sill - _ground) / 30;
+    var z = _stepsFoot;
+    for (var k = 0; k < _stepTreads.length; k++) {
+      final y = _ground + k * rise;
+      stairs(
+        b,
+        V3(cx, y, z),
+        const V3(0, 0, -1),
+        width,
+        1,
+        rise: rise,
+        run: _stepTreads[k],
+        sides: false,
+      );
+      for (final side in [-1.0, 1.0]) {
+        final x = cx + side * width / 2;
+        b.quad(
+          V3(x, _ground, z),
+          V3(x, _ground, z - _stepTreads[k]),
+          V3(x, y + rise, z - _stepTreads[k]),
+          V3(x, y + rise, z),
+          normal: V3(side, 0, 0),
+        );
+      }
+      z -= _stepTreads[k];
+    }
+  }
 }
 
+/// The street at the walls' foot: along the south wall below the steps, and
+/// along the west wall, under the arch and the bridge, with shops on its
+/// far side.
+void _streets(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFEDE5D4
+    ..ground = true;
+  const y = _ground + .05;
+  b.rect(
+    V3.up,
+    V3(-305, y, _stepsFoot),
+    V3(_px + 20, y, _stepsFoot + 13),
+    cell: 6,
+  );
+  b.rect(V3.up, V3(-305, y, -300), V3(-_px, y, _stepsFoot), cell: 6);
+  b.ground = false;
+  // Shops along its west side, their doors open to the street.
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE8DFCC;
+  for (var z = -290.0; z < 404; z += 9) {
+    if ((z + 4 - _bridgeZ).abs() < _bridgeHalf + 8) continue;
+    block(
+      b,
+      V3(-314, _ground, z),
+      V3(-305, _ground + 7, z + 8),
+      holes: {
+        '+x': [(V3(-305, _ground, z + 2.5), V3(-305, _ground + 4.5, z + 5.5))],
+      },
+      back: (a, du, dv) => b.scoped(() {
+        b
+          ..tex = Tex.solid
+          ..color = 0xFF2A241C;
+        b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(1, 0, 0));
+      }),
+      cell: 6,
+    );
+  }
+}
+
+/// Robinson's arch: the springing remains in the wall, twelve metres from
+/// the corner, and its pier with four shops opening on the street. It
+/// carried a stair down southward on vaults to the street.
 void _robinsonsArch(MeshBuilder b) {
   b
     ..tex = Tex.herodian
     ..color = 0xFFF1E9DA;
-  // The span from the wall to its pier, open beneath.
-  block(b, const V3(-310, -7, 420), const V3(-_px, 0, 440), open: {'+x'});
-  b.rect(const V3(0, -1, 0), const V3(-310, -7, 420), const V3(-_px, -7, 440));
-  block(b, const V3(-322, _ground, 418), const V3(-310, 0, 442));
-  // And the flight down to the street, southward.
-  stairs(b, const V3(-316, _ground, 532), const V3(0, 0, -1), 12, 90);
+  const z0 = _robinsonZ0, z1 = _robinsonZ1;
+  const pierW = -320.5, pierE = -313.6, crown = -13.0;
+  // The span, fifteen metres, from the wall to the pier.
+  const rad = (-_px - pierE) / 2, spring = crown - rad;
+  const segs = 12;
+  for (var k = 0; k < segs; k++) {
+    final ta = math.pi * k / segs, tc = math.pi * (k + 1) / segs;
+    final xa = pierE + rad - rad * math.cos(ta);
+    final xc = pierE + rad - rad * math.cos(tc);
+    final ya = spring + rad * math.sin(ta), yc = spring + rad * math.sin(tc);
+    for (final (z, n) in const [(z0, -1.0), (z1, 1.0)]) {
+      b.quad(
+        V3(xa, ya, z),
+        V3(xc, yc, z),
+        V3(xc, 0, z),
+        V3(xa, 0, z),
+        normal: V3(0, 0, n),
+      );
+    }
+    b.quad(
+      V3(xa, ya, z0),
+      V3(xa, ya, z1),
+      V3(xc, yc, z1),
+      V3(xc, yc, z0),
+      normal: V3(pierE + rad - (xa + xc) / 2, spring - (ya + yc) / 2, 0).unit,
+    );
+  }
+  b.rect(V3.up, const V3(pierW, 0, z0), const V3(-_px, 0, z1), cell: 6);
+  for (final (a, c) in const [(z0, z0 + 1), (z1 - 1, z1)]) {
+    block(b, V3(pierE, 0, a), V3(-_px, 1.5, c), cell: 6);
+  }
+  // The pier, its foot with four shops on the street.
+  void dark(V3 a, V3 du, V3 dv) => b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF2A241C;
+    b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(1, 0, 0));
+  });
+  block(
+    b,
+    const V3(pierW, _ground, z0),
+    const V3(pierE, 0, z1),
+    open: {'top'},
+    holes: {
+      '+x': [
+        for (var i = 0; i < 4; i++)
+          (
+            V3(pierE, _ground, z0 + 2.5 + i * 6.6),
+            V3(pierE, _ground + 6, z0 + 6.5 + i * 6.6),
+          ),
+      ],
+    },
+    back: dark,
+    cell: 6,
+  );
+  // The stair down southward, ninety steps on vaults, with shops in the
+  // vaults' feet.
+  const x = (pierW + pierE) / 2, run = .75, count = 90;
+  stairs(
+    b,
+    const V3(x, _ground, z1 + count * run),
+    const V3(0, 0, -1),
+    10,
+    count,
+    run: run,
+    sides: false,
+  );
+  // Its sides on the vaults, in courses.
+  for (var k = 0; k < count; k += 6) {
+    final za = z1 + (count - k) * run, zc = z1 + (count - k - 6) * run;
+    final ya = _ground + (k + 1) * .5, yc = _ground + (k + 6) * .5;
+    for (final side in [-1.0, 1.0]) {
+      final sx = x + side * 5;
+      final rows = math.max(1, (yc - _ground) ~/ 4);
+      for (var i = 0; i < rows; i++) {
+        final a = i / rows, c = (i + 1) / rows;
+        b.quad(
+          V3(sx, _ground + (ya - _ground) * a, za),
+          V3(sx, _ground + (yc - _ground) * a, zc),
+          V3(sx, _ground + (yc - _ground) * c, zc),
+          V3(sx, _ground + (ya - _ground) * c, za),
+          normal: V3(side, 0, 0),
+        );
+      }
+    }
+  }
+  for (var z = z1 + 3; z < z1 + count * run - 12; z += 9) {
+    b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF2A241C;
+      b.quad(
+        V3(x + 5.05, _ground, z + 4),
+        V3(x + 5.05, _ground, z),
+        V3(x + 5.05, _ground + 5, z),
+        V3(x + 5.05, _ground + 5, z + 4),
+        normal: const V3(1, 0, 0),
+      );
+    });
+  }
+}
+
+/// The bridge on the west, from the gate at the court's level over the
+/// street and the valley to the upper city (Antiquities 15.11.5; War
+/// 6.6.2): Wilson's arch, the first of its arches, remains.
+void _bridge(MeshBuilder b) => b.scoped(() {
+  b.turns = 2;
+  _arcade(
+    b,
+    from: _px,
+    z: -_bridgeZ,
+    half: _bridgeHalf,
+    ground: (x) => herodSite.height(-x, _bridgeZ),
+    bay: 29,
+  );
+});
+
+/// The stair up from the street to Barclay's gate, along the wall.
+void _barclayStair(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  final p = _westPassages.first;
+  const x0 = -_px - 8, x1 = -_px;
+  final z0 = p.at.z - p.half - 1, z1 = p.at.z + 6;
+  final top = p.sill;
+  final count = ((top - _ground) / .5).round();
+  block(b, V3(x0, _ground, z0), V3(x1, top, z1), open: {'+x'}, cell: 6);
+  stairs(
+    b,
+    V3((x0 + x1) / 2, _ground, z1 + count * .8),
+    const V3(0, 0, -1),
+    x1 - x0,
+    count,
+    run: .8,
+  );
 }
 
 /// The gate on the east (Middot 1:3), drawn where the golden gate stands
@@ -2123,17 +2857,34 @@ void _eastGate(MeshBuilder b) {
 }
 
 /// The causeway of the heifer (Mishnah, Parah 3:6), an unconfirmed
-/// reading: on the house's axis from a gate in the east wall, its deck
-/// level with the court, out over the Kidron to where the slope of the
-/// mount of Olives comes up to it. Two tiers of arches, the lower where the
-/// valley falls below the foot of the mount's walls.
-void _heiferCauseway(MeshBuilder b) {
-  const z0 = _eastZ - 5, z1 = _eastZ + 5; // ten cubits broad
+/// reading: straight out from the east gate, its deck level with the court,
+/// over the Kidron to where the slope of the mount of Olives comes up to it.
+void _heiferCauseway(MeshBuilder b) => _arcade(
+  b,
+  from: _gateOut,
+  z: _eastZ,
+  half: 5,
+  ground: (x) => herodSite.height(x, _eastZ),
+);
+
+/// A causeway on arches going out toward +x from [from], [half] either side
+/// of [z], its deck level with the court until [ground] comes up to it: two
+/// tiers of arches in bays of [bay], the lower where the ground falls below
+/// the foot of the mount's walls, each upper arch over a pier below.
+void _arcade(
+  MeshBuilder b, {
+  required double from,
+  required double z,
+  required double half,
+  required double Function(double x) ground,
+  double bay = 20,
+  double pier = 4,
+}) {
+  final z0 = z - half, z1 = z + half;
   const deck = 0.0, deckUnder = -3.0, tier = _ground;
-  const pier = 4.0, bay = 20.0, r = (bay - pier) / 2;
+  final r = (bay - pier) / 2;
   const cell = 5.0;
-  double ground(double x) => herodSite.height(x, _eastZ);
-  var end = _gateOut + bay;
+  var end = from + bay;
   while (ground(end) < deck) {
     end += bay;
   }
@@ -2205,9 +2956,9 @@ void _heiferCauseway(MeshBuilder b) {
     double shift = 0,
   }) {
     final spring = crown - r;
-    for (var p = _gateOut - shift; p < end; p += bay) {
+    for (var p = from - shift; p < end; p += bay) {
       // The pier: its faces from the floor to the top.
-      final pa = math.max(p, _gateOut), pc = math.min(p + pier, end);
+      final pa = math.max(p, from), pc = math.min(p + pier, end);
       if (pc <= pa) continue;
       if (floor(pa) < top || floor(pc) < top) {
         bothFaces(pa, pc, floor(pa), floor(pc), top);
@@ -2268,8 +3019,8 @@ void _heiferCauseway(MeshBuilder b) {
   // pier" below (Parah 3:6).
   arcade(ground, tier, tier - 3, shift: bay / 2);
   // The string course between them.
-  var x0 = end, x1 = _gateOut;
-  for (var x = _gateOut; x < end; x += 1) {
+  var x0 = end, x1 = from;
+  for (var x = from; x < end; x += 1) {
     if (ground(x) < tier) {
       x0 = math.min(x0, x);
       x1 = math.max(x1, x + 1);
@@ -2279,9 +3030,9 @@ void _heiferCauseway(MeshBuilder b) {
     block(b, V3(x0, tier - 1, z0 - .6), V3(x1, tier, z1 + .6), cell: cell);
   }
   // The deck: paved, with a low parapet each side.
-  b.rect(V3.up, const V3(_gateOut, deck, z0), V3(end, deck, z1), cell: cell);
+  b.rect(V3.up, V3(from, deck, z0), V3(end, deck, z1), cell: cell);
   for (final (a, c) in [(z0, z0 + 1), (z1 - 1, z1)]) {
-    block(b, V3(_gateOut, deck, a), V3(end, deck + 1.5, c), cell: cell);
+    block(b, V3(from, deck, a), V3(end, deck + 1.5, c), cell: cell);
   }
 }
 
