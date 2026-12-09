@@ -748,7 +748,7 @@ void main() {
       find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
     );
     final columnWidth = flow.columnWidth;
-    expect(1000 / columnWidth, 2);
+    expect(1000 / columnWidth, 3);
     expect(flow.columnCount, greaterThan(1));
 
     // A flick to the right (on, for Hebrew) moves one column.
@@ -778,7 +778,7 @@ void main() {
     for (final element in find.byType(VerseRow).evaluate()) {
       final box = element.renderObject! as RenderBox;
       final rect = box.localToGlobal(Offset.zero) & box.size;
-      if (rect.center.dx < 500 || rect.center.dx > 1000) continue;
+      if (rect.center.dx < 1000 - columnWidth) continue;
       if (rect.top < leadingTop) {
         leadingTop = rect.top;
         leading = element.widget as VerseRow;
@@ -800,6 +800,33 @@ void main() {
       reason: 'going back to where it was reading selects nothing',
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the paged column width setting sets how many columns fit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final (width, columns) in [(24.0, 2), (12.0, 4)]) {
+      final rust = await _pumpReader(
+        tester,
+        chapter: 5,
+        prefs: {
+          'reader_layout_mode': 'focus',
+          'reader_paged_columns': true,
+          'column_width': width,
+        },
+      );
+      rust.deliverAll();
+      await tester.pumpAndSettle();
+      final flow = tester.renderObject<RenderColumnFlow>(
+        find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
+      );
+      expect(1000 / flow.columnWidth, columns, reason: 'width $width');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('shift mouse wheel switches a reader panel one page at a time', (

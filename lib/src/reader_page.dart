@@ -2396,6 +2396,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   bool _studyWorkspaceVisible = false;
   KetivDisplay _ketivDisplay = KetivDisplay.superscript;
   ReaderLayoutMode _readerLayoutMode = ReaderLayoutMode.automatic;
+  double _columnWidth = kDefaultColumnWidth;
   List<_ReadingPlan> _readingPlans = [];
   List<StudyWorkspace> get _studyWorkspaces => widget.studyStore.workspaces;
   String? get _activeStudyWorkspaceId => widget.studyStore.activeId;
@@ -3362,6 +3363,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _fontSize = settings.fontSize;
     _fontFamily = settings.fontFamily;
     _readerLayoutMode = settings.readerLayoutMode;
+    _columnWidth = settings.columnWidth;
   }
 
   AppReadingSettings get _readingSettings => AppReadingSettings(
@@ -3384,6 +3386,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     readerText: _readerText,
     rapidReading: _rapidReading,
     showInterlinear: _showInterlinear,
+    columnWidth: _columnWidth,
   );
 
   /// Whether the interlinear shows beneath every word: on, and not hidden
@@ -7773,13 +7776,6 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// How wide the reader must be to offer the paged columns.
   static const _pagedMinWidth = 840.0;
 
-  /// How wide a column of the paged view may be at the least: wider for
-  /// larger text, and twice as wide with the English beside the original.
-  double get _pagedMinColumnWidth {
-    final width = (_fontSize * 22).clamp(360.0, 640.0);
-    return _readerText == ReaderText.parallel ? width * 2 : width;
-  }
-
   /// The text laid out down columns that fill the screen, flicked left and
   /// right a column at a time like the pages of a book. The columns run the
   /// way the text is read: right to left but for the Greek.
@@ -7790,7 +7786,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   Widget _buildPagedView() => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final columns = math.max(1, (width / _pagedMinColumnWidth).floor());
+      final columns = pagedColumnCount(width, _readingSettings);
       final columnWidth = width / columns;
       final rtl = !_isGreek(_sections[_centerIndex].bookIndex);
       _pagedColumnWidth = columnWidth;

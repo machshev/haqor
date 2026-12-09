@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:rinf/rinf.dart';
@@ -185,6 +186,7 @@ class AppReadingSettings {
     this.rapidReading = false,
     this.showInterlinear = true,
     this.ntGreek = false,
+    this.columnWidth = kDefaultColumnWidth,
   });
 
   /// Whether the Peshitta is set in Syriac script rather than Hebrew.
@@ -218,6 +220,11 @@ class AppReadingSettings {
   /// How a verse's Syntax view first shows its tree.
   final SyntaxView syntaxView;
 
+  /// How wide a column of the reader's paged columns is at the least, in
+  /// multiples of the text size, so the columns keep their share of words as
+  /// the text grows or shrinks.
+  final double columnWidth;
+
   /// Whether the reader shows the Hebrew, the English, or both.
   final ReaderText readerText;
 
@@ -250,6 +257,7 @@ class AppReadingSettings {
     bool? rapidReading,
     bool? showInterlinear,
     bool? ntGreek,
+    double? columnWidth,
   }) => AppReadingSettings(
     ntSyriac: ntSyriac ?? this.ntSyriac,
     englishBookNames: englishBookNames ?? this.englishBookNames,
@@ -270,6 +278,7 @@ class AppReadingSettings {
     rapidReading: rapidReading ?? this.rapidReading,
     showInterlinear: showInterlinear ?? this.showInterlinear,
     ntGreek: ntGreek ?? this.ntGreek,
+    columnWidth: columnWidth ?? this.columnWidth,
   );
 }
 
@@ -315,6 +324,24 @@ const _syntaxViewKey = 'syntax_view';
 const _readerTextKey = 'reader_text';
 const _ketivDisplayKey = 'ketiv_display';
 const _readerLayoutModeKey = 'reader_layout_mode';
+const _columnWidthKey = 'column_width';
+
+/// The paged columns' width, in multiples of the text size: the default, and
+/// the narrowest and widest allowed.
+const kDefaultColumnWidth = 16.0;
+const kMinColumnWidth = 8.0;
+const kMaxColumnWidth = 32.0;
+
+/// How wide a paged column may be at the least: [AppReadingSettings.columnWidth]
+/// times the text size, and twice that with the English beside the original.
+double pagedColumnMinWidth(AppReadingSettings settings) =>
+    settings.fontSize *
+    settings.columnWidth *
+    (settings.readerText == ReaderText.parallel ? 2 : 1);
+
+/// How many paged columns fit [width].
+int pagedColumnCount(double width, AppReadingSettings settings) =>
+    math.max(1, (width / pagedColumnMinWidth(settings)).floor());
 
 /// The saved reading settings, each one missing or unreadable falling back to
 /// [kDefaultReadingSettings].
@@ -368,6 +395,8 @@ AppReadingSettings readReadingSettings(SharedPreferences prefs) {
     showInterlinear:
         prefs.readBool(_showInterlinearKey) ??
         (legacyView == null ? defaults.showInterlinear : legacyView != 'plain'),
+    columnWidth: (prefs.readDouble(_columnWidthKey) ?? kDefaultColumnWidth)
+        .clamp(kMinColumnWidth, kMaxColumnWidth),
   );
 }
 
@@ -395,6 +424,7 @@ Future<void> writeReadingSettings(
   prefs.setString(_readerTextKey, settings.readerText.name),
   prefs.setString(_ketivDisplayKey, settings.ketivDisplay.name),
   prefs.setString(_readerLayoutModeKey, settings.readerLayoutMode.name),
+  prefs.setDouble(_columnWidthKey, settings.columnWidth),
 ]);
 
 Future<void> showAppSettings(
@@ -402,22 +432,20 @@ Future<void> showAppSettings(
   required AppReadingSettings readingSettings,
   required ValueChanged<AppReadingSettings> onReadingSettingsChanged,
   @visibleForTesting void Function(Object request)? sendRequest,
-}) => showModalBottomSheet<void>(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
-  constraints: BoxConstraints(
-    maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-  ),
-  builder: (_) => _AppSettingsSheet(
-    readingSettings: readingSettings,
-    onReadingSettingsChanged: onReadingSettingsChanged,
-    sendRequest: sendRequest,
+}) => Navigator.of(context).push(
+  // A page of its own, the whole screen given to the settings.
+  MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => _AppSettingsPage(
+      readingSettings: readingSettings,
+      onReadingSettingsChanged: onReadingSettingsChanged,
+      sendRequest: sendRequest,
+    ),
   ),
 );
 
-class _AppSettingsSheet extends StatefulWidget {
-  const _AppSettingsSheet({
+class _AppSettingsPage extends StatefulWidget {
+  const _AppSettingsPage({
     required this.readingSettings,
     required this.onReadingSettingsChanged,
     this.sendRequest,
@@ -428,10 +456,10 @@ class _AppSettingsSheet extends StatefulWidget {
   final void Function(Object request)? sendRequest;
 
   @override
-  State<_AppSettingsSheet> createState() => _AppSettingsSheetState();
+  State<_AppSettingsPage> createState() => _AppSettingsPageState();
 }
 
-class _AppSettingsSheetState extends State<_AppSettingsSheet> {
+class _AppSettingsPageState extends State<_AppSettingsPage> {
   StreamSubscription<RustSignalPack<TutorGlossOverrideStats>>? _overrideSub;
   late AppReadingSettings _readingSettings;
   bool _adminMode = false;
@@ -506,6 +534,17 @@ class _AppSettingsSheetState extends State<_AppSettingsSheet> {
     await setOccurrenceVerseEnglishOnlyEnabled(enabled);
   }
 
+  /// How many paged columns a screen as wide as this one would show.
+  String _columnWidthNote(BuildContext context) {
+    final columns = pagedColumnCount(
+      MediaQuery.sizeOf(context).width,
+      _readingSettings,
+    );
+    return columns == 1
+        ? 'One column on a screen this wide.'
+        : 'About $columns columns on a screen this wide.';
+  }
+
   void _updateReadingSettings(AppReadingSettings settings) {
     setState(() => _readingSettings = settings);
     widget.onReadingSettingsChanged(settings);
@@ -556,51 +595,37 @@ class _AppSettingsSheetState extends State<_AppSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SafeArea(
-      child: DefaultTabController(
-        length: 4,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
-              child: Row(
-                children: [
-                  const SizedBox(width: 40),
-                  Expanded(
-                    child: Text(
-                      'Settings',
-                      style: theme.textTheme.titleLarge,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: 'Close settings',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const TabBar(
-              tabs: [
-                Tab(key: ValueKey('settings-tab-text'), text: 'Text'),
-                Tab(key: ValueKey('settings-tab-helps'), text: 'Helps'),
-                Tab(key: ValueKey('settings-tab-app'), text: 'App'),
-                Tab(key: ValueKey('settings-tab-presets'), text: 'Presets'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _SettingsTab(children: _textSettings(theme)),
-                  _SettingsTab(children: _helpSettings(theme)),
-                  _SettingsTab(children: _appSettings(theme)),
-                  _SettingsTab(children: _presetSettings(theme)),
-                ],
-              ),
-            ),
-          ],
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Close settings',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: const Text('Settings'),
+          centerTitle: true,
+          bottom: const TabBar(
+            tabs: [
+              Tab(key: ValueKey('settings-tab-text'), text: 'Text'),
+              Tab(key: ValueKey('settings-tab-helps'), text: 'Helps'),
+              Tab(key: ValueKey('settings-tab-app'), text: 'App'),
+              Tab(key: ValueKey('settings-tab-presets'), text: 'Presets'),
+            ],
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: TabBarView(
+            children: [
+              _SettingsTab(children: _textSettings(theme)),
+              _SettingsTab(children: _helpSettings(theme)),
+              _SettingsTab(children: _appSettings(theme)),
+              _SettingsTab(children: _presetSettings(theme)),
+            ],
+          ),
         ),
       ),
     );
@@ -900,6 +925,24 @@ class _AppSettingsSheetState extends State<_AppSettingsSheet> {
         },
       ),
     ),
+    _LabelledSetting(
+      label: 'Paged column width',
+      description:
+          'How wide the reader\'s paged columns are, for screens wide enough '
+          'to show them. Narrower columns fit more on the screen.',
+      footnote: _columnWidthNote(context),
+      child: Slider(
+        key: const ValueKey('column-width'),
+        value: _readingSettings.columnWidth,
+        min: kMinColumnWidth,
+        max: kMaxColumnWidth,
+        divisions: (kMaxColumnWidth - kMinColumnWidth).round(),
+        label: _readingSettings.columnWidth.round().toString(),
+        onChanged: (value) => _updateReadingSettings(
+          _readingSettings.copyWith(columnWidth: value),
+        ),
+      ),
+    ),
     if (progressSyncSupported) ...[
       const _SectionLabel('Sync'),
       ListTile(
@@ -1016,9 +1059,15 @@ class _SettingsTab extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-    children: children,
+  Widget build(BuildContext context) => LayoutBuilder(
+    // On a wide screen the settings keep to a readable width, centred.
+    builder: (context, constraints) {
+      final side = math.max(20.0, (constraints.maxWidth - 760) / 2);
+      return ListView(
+        padding: EdgeInsets.fromLTRB(side, 16, side, 24),
+        children: children,
+      );
+    },
   );
 }
 
