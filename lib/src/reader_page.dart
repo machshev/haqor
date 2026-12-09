@@ -7926,12 +7926,11 @@ class _ReaderSessionState extends State<_ReaderSession>
       _pagedGeometry = geometry;
       final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
       return ScrollConfiguration(
-        // A finger or stylus drags through the listener, which text cannot
-        // take the drag from; the scroll view keeps the trackpad.
-        behavior: ScrollConfiguration.of(context).copyWith(
-          scrollbars: false,
-          dragDevices: {PointerDeviceKind.trackpad},
-        ),
+        // Drags, wheels and touchpads all come through the listener and the
+        // column turns, never to the scroll view itself.
+        behavior: ScrollConfiguration.of(
+          context,
+        ).copyWith(scrollbars: false, dragDevices: const {}),
         child: ColumnDragListener(
           controller: _scrollController,
           onPointerSignal: _onPagedPointerSignal,
@@ -8012,18 +8011,53 @@ class _ReaderSessionState extends State<_ReaderSession>
   void _turnTowardsLeft() => _turnColumns(_pagedRtl ? 1 : -1);
   void _turnTowardsRight() => _turnColumns(_pagedRtl ? -1 : 1);
 
-  /// A mouse wheel turns the paged view a column a notch; a sideways scroll
-  /// (or a shifted wheel, which switches reader panels) is left to the
-  /// scroll view.
+  /// A mouse wheel turns the paged view a column a notch; a touchpad's
+  /// scroll, however small its steps, a column a swipe. Down, or sideways
+  /// the way the text reads, reads on. A shifted wheel switches reader panels
+  /// instead.
   void _onPagedPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    final delta = event.scrollDelta;
-    if (delta.dy == 0 || delta.dy.abs() < delta.dx.abs()) return;
     if (HardwareKeyboard.instance.isShiftPressed) return;
-    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
-      _turnColumns(delta.dy > 0 ? 1 : -1);
+    final delta = event.scrollDelta;
+    final along = delta.dy.abs() >= delta.dx.abs()
+        ? delta.dy
+        : (_pagedRtl ? -delta.dx : delta.dx);
+    if (along == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final last = _wheelLast;
+      _wheelLast = event.timeStamp;
+      // A wheel's notch is a step of its own.
+      if (along.abs() >= 50) {
+        _wheelTravel = 0;
+        _turnColumns(along > 0 ? 1 : -1);
+        return;
+      }
+      // A touchpad sends a stream of small steps: the first of a swipe to
+      // go far enough turns, and the rest of it, until a pause, is spent.
+      final paused =
+          last == null ||
+          event.timeStamp - last > const Duration(milliseconds: 200);
+      if (paused) {
+        _wheelTravel = 0;
+        _wheelSpent = false;
+      }
+      if (_wheelSpent) return;
+      if (_wheelTravel != 0 && _wheelTravel.sign != along.sign) {
+        _wheelTravel = 0;
+      }
+      _wheelTravel += along;
+      if (_wheelTravel.abs() >= 24) {
+        _wheelSpent = true;
+        _turnColumns(_wheelTravel > 0 ? 1 : -1);
+      }
     });
   }
+
+  // A touchpad scroll's progress: when it last stepped, how far this swipe
+  // has gone, and whether it has turned its column.
+  Duration? _wheelLast;
+  double _wheelTravel = 0;
+  bool _wheelSpent = false;
 
   /// Moves the paged view so the column holding [verse] of the chapter is the
   /// first on screen, if its row is laid out.

@@ -261,18 +261,26 @@ class ColumnSnapPhysics extends ScrollPhysics {
     );
   }
 
+  /// Refused: every drag, wheel and touchpad scroll comes through
+  /// [ColumnDragListener] and the reader's column turns, which settle on a
+  /// column. The scroll view would otherwise move by however far a wheel or
+  /// touchpad pushed it, part way across a column.
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => false;
+
   @override
   bool get allowImplicitScrolling => false;
 }
 
-/// Drags the horizontal scroll view under [controller] with a finger or
-/// stylus from the raw pointer events, so a sideways drag turns the columns
-/// even over selectable text, whose own recognizers would otherwise claim
-/// every horizontal drag before the scroll view saw it. A drag that starts
-/// mostly downwards is left alone.
+/// Drags the horizontal scroll view under [controller] with a finger, a
+/// stylus or a touchpad's two-finger pan, from the raw pointer events: a
+/// finger's sideways drag turns the columns even over selectable text, whose
+/// own recognizers would otherwise claim every horizontal drag before the
+/// scroll view saw it. A finger drag that starts mostly downwards is left
+/// alone.
 ///
-/// The scroll view under it should not take those drags itself (leave touch
-/// out of its [ScrollBehavior.dragDevices]), or they would move it twice.
+/// The scroll view under it takes no drags of its own ([ColumnSnapPhysics]
+/// refuses them), so nothing moves it twice.
 class ColumnDragListener extends StatefulWidget {
   const ColumnDragListener({
     super.key,
@@ -372,9 +380,73 @@ class _ColumnDragListenerState extends State<ColumnDragListener> {
     _drag = null;
   }
 
+  // A touchpad's two-finger pan, mostly sideways or mostly up and down: up
+  // (or towards the start of the text) reads on.
+  Offset _panLast = Offset.zero;
+  VelocityTracker? _panTracker;
+  Drag? _panDrag;
+  bool _panVertical = false;
+  bool _panReversed = false;
+
+  void _panStart(PointerPanZoomStartEvent event) {
+    if (!widget.controller.hasClients) return;
+    _panDrag?.cancel();
+    _panLast = Offset.zero;
+    _panVertical = false;
+    _panReversed = axisDirectionIsReversed(
+      widget.controller.position.axisDirection,
+    );
+    _panTracker = VelocityTracker.withKind(PointerDeviceKind.trackpad);
+    _panDrag = widget.controller.position.drag(
+      DragStartDetails(
+        globalPosition: event.position,
+        sourceTimeStamp: event.timeStamp,
+        kind: PointerDeviceKind.trackpad,
+      ),
+      () => _panDrag = null,
+    );
+  }
+
+  /// [pan] as the sideways drag that moves the columns as far.
+  double _panAlong(Offset pan) =>
+      _panVertical ? (_panReversed ? -pan.dy : pan.dy) : pan.dx;
+
+  void _panUpdate(PointerPanZoomUpdateEvent event) {
+    if (_panDrag == null) return;
+    if (_panLast == Offset.zero) {
+      _panVertical = event.pan.dy.abs() > event.pan.dx.abs();
+    }
+    final along = _panAlong(event.pan) - _panAlong(_panLast);
+    _panLast = event.pan;
+    _panTracker?.addPosition(event.timeStamp, Offset(_panAlong(event.pan), 0));
+    _panDrag?.update(
+      DragUpdateDetails(
+        globalPosition: event.position,
+        delta: Offset(along, 0),
+        primaryDelta: along,
+        sourceTimeStamp: event.timeStamp,
+      ),
+    );
+  }
+
+  void _panEnd(PointerPanZoomEndEvent event) {
+    final velocity =
+        _panTracker?.getVelocity().pixelsPerSecond.dx.clamp(-8000.0, 8000.0) ??
+        0.0;
+    _panDrag?.end(
+      DragEndDetails(
+        velocity: Velocity(pixelsPerSecond: Offset(velocity, 0)),
+        primaryVelocity: velocity,
+      ),
+    );
+    _panDrag = null;
+    _panTracker = null;
+  }
+
   @override
   void dispose() {
     _drag?.cancel();
+    _panDrag?.cancel();
     super.dispose();
   }
 
@@ -384,6 +456,9 @@ class _ColumnDragListenerState extends State<ColumnDragListener> {
     onPointerMove: _move,
     onPointerUp: _up,
     onPointerCancel: _cancel,
+    onPointerPanZoomStart: _panStart,
+    onPointerPanZoomUpdate: _panUpdate,
+    onPointerPanZoomEnd: _panEnd,
     onPointerSignal: widget.onPointerSignal,
     child: widget.child,
   );

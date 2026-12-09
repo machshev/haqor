@@ -773,6 +773,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(position.pixels, 0);
 
+    // A sideways wheel or touchpad push of part of a column settles on the
+    // next one, never half way; a touchpad's small steps turn one column a
+    // swipe.
+    await tester.sendEventToBinding(mouse.scroll(const Offset(-60, 0)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth);
+    await tester.sendEventToBinding(mouse.scroll(const Offset(40, 0)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+    for (var i = 0; i < 30; i++) {
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, 6),
+          timeStamp: Duration(milliseconds: 1000 + 16 * i),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth);
+    // A touchpad's two-finger pan up drags the columns on, settling on one.
+    final pad = TestPointer(2, PointerDeviceKind.trackpad);
+    await tester.sendEventToBinding(pad.panZoomStart(const Offset(500, 350)));
+    for (var i = 1; i <= 10; i++) {
+      await tester.sendEventToBinding(
+        pad.panZoomUpdate(
+          const Offset(500, 350),
+          pan: Offset(0, -20.0 * i),
+          timeStamp: Duration(milliseconds: 16 * i),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position.pixels, columnWidth + 200);
+    await tester.sendEventToBinding(
+      pad.panZoomEnd(timeStamp: const Duration(milliseconds: 400)),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, columnWidth * 2);
+    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+
     // Back to scrolling, at the verse the first column on screen opens with.
     await tester.tap(find.byKey(const ValueKey('reader-page-left')));
     await tester.pumpAndSettle();
