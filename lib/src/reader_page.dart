@@ -8017,7 +8017,7 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// The space between the paged columns, half of it at the window's
   /// edges.
-  static const _pagedColumnGap = 16.0;
+  static const _pagedColumnGap = 8.0;
 
   /// How wide the reader must be to offer the paged columns.
   static const _pagedMinWidth = 840.0;
