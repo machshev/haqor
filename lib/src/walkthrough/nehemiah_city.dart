@@ -642,7 +642,7 @@ final nehemiahStations = <WalkStation>[
   const WalkStation(
     title: 'The mount of Olives',
     parts: ['olives', 'kidron'],
-    eye: V3(1313, 58, -243),
+    eye: V3(1266, 58, -341),
     target: V3(-30, 10, 0),
   ),
 ];
@@ -740,12 +740,12 @@ class NehemiahCityModel extends WalkModel {
 /// Placed as Solomon's temple is, the courts and the street before the
 /// water gate kept level.
 final nehemiahSite = JerusalemSite(
-  dx: -75,
-  dz: -100,
+  dx: solomonDx,
+  dz: solomonDz,
   level: 740,
   flats: const [
     Flat(-150, -110, 220, 110, y: 0),
-    Flat(104, 833, 189, 928, margin: 10, blend: 50),
+    Flat(57, 735, 142, 830, margin: 10, blend: 50),
   ],
 );
 
@@ -1172,7 +1172,7 @@ void _broadPlace(MeshBuilder b) {
       ..ground = true
       ..tex = Tex.paving
       ..color = 0xFFEDE4D2;
-    b.rect(V3.up, V3(108, y + .05, 837), V3(185, y + .05, 924), cell: 14);
+    b.rect(V3.up, V3(61, y + .05, 739), V3(138, y + .05, 826), cell: 14);
   });
   b
     ..tex = Tex.wood

@@ -6,7 +6,7 @@
 //
 // It stands on the land of Solomon's and Herod's temples (jerusalem.dart),
 // placed as Solomon's is: x east and z south in cubits, 0 at the middle of
-// Solomon's later great court, the threshing floor about x −49, z 1.
+// Solomon's later great court, the threshing floor at x −50, z 0.
 
 import 'dart:math' as math;
 
@@ -381,19 +381,19 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'The threshing floor of Araunah',
     parts: ['threshingFloor', 'moriah'],
-    eye: _on(-50, -36, 8),
-    target: _on(-66, -52, 0),
+    eye: _on(-25, 15, 8),
+    target: _on(-41, -1, 0),
   ),
   WalkStation(
     title: 'David’s altar',
     parts: ['altar'],
-    eye: _on(-55, -46, 4),
-    target: _on(-61, -50, 2),
+    eye: _on(-31, 5, 4),
+    target: _on(-37, 1, 2),
   ),
   WalkStation(
     title: 'From the threshing floor',
     parts: ['moriah', 'cityOfDavid'],
-    eye: _on(-60, -20, 6),
+    eye: _on(-36, 31, 6),
     target: _on(20, 600, -20),
     intro:
         'From the hill’s top south over the city of David: "where Yahweh '
@@ -485,14 +485,14 @@ class DavidCityModel extends WalkModel {
 
 /// Placed as Solomon's temple is, the threshing floor kept level.
 final davidSite = JerusalemSite(
-  dx: -75,
-  dz: -100,
+  dx: solomonDx,
+  dz: solomonDz,
   level: 740,
   flats: [Flat(_floorX - 16, _floorZ - 16, _floorX + 16, _floorZ + 16)],
 );
 
 /// The threshing floor's middle, in cubits: over the rock.
-const _floorX = -49.0, _floorZ = 1.0;
+const _floorX = -50.0, _floorZ = 0.0;
 
 /// The wall round the ridge, in metres.
 const _wall = [
@@ -512,8 +512,8 @@ const _wall = [
 ];
 
 /// David's house, its middle and half-sizes in cubits.
-const _houseX = 100.0, _houseZ = 729.0, _houseHX = 24.0, _houseHZ = 18.0;
-const _tentX = 56.0, _tentZ = 633.0;
+const _houseX = 53.0, _houseZ = 631.0, _houseHX = 24.0, _houseHZ = 18.0;
+const _tentX = 9.0, _tentZ = 535.0;
 
 Mesh _build(WalkModel model) {
   final b = MeshBuilder();
@@ -570,10 +570,10 @@ bool _nearFeature(double x, double z) {
       (x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r;
   return near(_houseX, _houseZ, 45) ||
       near(_tentX, _tentZ, 26) ||
-      near(185, 729, 70) ||
-      near(284, 1005, 20) ||
+      near(138, 631, 70) ||
+      near(237, 907, 20) ||
       // Inside the north wall, kept open before the tent and house.
-      z < 680;
+      z < 582;
 }
 
 void _houses(MeshBuilder b) {
@@ -838,7 +838,7 @@ void _gihon(MeshBuilder b) {
 }
 
 void _tsinnor(MeshBuilder b) {
-  const x = 284.0, z = 1005.0;
+  const x = 237.0, z = 907.0;
   final y = davidSite.surface(x, z);
   b
     ..tex = Tex.rock

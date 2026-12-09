@@ -416,7 +416,7 @@ final hezekiahStations = <WalkStation>[
   const WalkStation(
     title: 'The mount of Olives',
     parts: ['olives', 'kidron'],
-    eye: V3(1313, 58, -243),
+    eye: V3(1266, 58, -341),
     target: V3(-30, 10, 0),
   ),
   WalkStation(
@@ -481,8 +481,8 @@ class HezekiahCityModel extends SolomonTempleModel {
 
 /// Solomon's site with the pools at the Tyropoeon's mouth kept level.
 final hezekiahSite = JerusalemSite(
-  dx: -75,
-  dz: -100,
+  dx: solomonDx,
+  dz: solomonDz,
   level: 740,
   flats: [
     const Flat(-150, -110, 220, 110, y: 0),
@@ -504,7 +504,7 @@ Flat _pit((double, double, double, double) m, double margin) {
 }
 
 (double, double) _model(double mx, double mz) =>
-    (mx / cubitMetres + 75, mz / cubitMetres + 100);
+    (mx / cubitMetres - solomonDx, mz / cubitMetres - solomonDz);
 
 /// The outer wall, from the broad wall's east end round by the north and
 /// east and south and the western hill back to its west end, in metres.
@@ -613,7 +613,7 @@ Mesh _build(WalkModel model) {
     for (final h in hezekiahSite.houses(
       _davidOutline,
       seed: 2,
-      skip: (x, z) => hezekiahSite.metres(x, z).$2 < 240,
+      skip: (x, z) => hezekiahSite.metres(x, z).$2 < 290,
     )) {
       hezekiahSite.groundedHouse(b, h);
     }

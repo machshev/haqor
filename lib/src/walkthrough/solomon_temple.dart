@@ -1104,8 +1104,8 @@ const solomonStations = <WalkStation>[
   WalkStation(
     title: 'The city of David',
     parts: ['cityOfDavid', 'gihon', 'hinnom'],
-    eye: V3(75, 120, 2400),
-    target: V3(20, -40, 500),
+    eye: V3(28, 120, 2302),
+    target: V3(-27, -40, 402),
     intro:
         'From the south, over the meeting of the Hinnom and the Kidron: the '
         'city of David on its ridge, and the house above it on the north.',
@@ -1113,7 +1113,7 @@ const solomonStations = <WalkStation>[
   WalkStation(
     title: 'The mount of Olives',
     parts: ['olives', 'kidron'],
-    eye: V3(1313, 58, -243),
+    eye: V3(1266, 58, -341),
     target: V3(-30, 10, 0),
     intro:
         'The mount "which is before Jerusalem on the east" (Zechariah '
@@ -1378,8 +1378,8 @@ List<V3> tablePositions() => [
 /// Where the house stands in Jerusalem: its oracle over the rock, the great
 /// court kept level on the hill's top, 740 metres above the sea.
 final solomonSite = JerusalemSite(
-  dx: -75,
-  dz: -100,
+  dx: solomonDx,
+  dz: solomonDz,
   level: 740,
   flats: const [
     Flat(-150, -110, 220, 110, y: 0),
@@ -1437,7 +1437,7 @@ void _city(MeshBuilder b) {
   b.tex = Tex.ashlar;
   for (final h in solomonSite.houses(
     _cityWall,
-    skip: (x, z) => solomonSite.metres(x, z).$2 < 240,
+    skip: (x, z) => solomonSite.metres(x, z).$2 < 290,
   )) {
     solomonSite.groundedHouse(b, h);
   }

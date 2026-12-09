@@ -286,7 +286,7 @@ void main() {
     test('the eye walks over the ground', () {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));
-      expect(solomonModel.floorAt(1313, -243), greaterThan(25));
+      expect(solomonModel.floorAt(1266, -341), greaterThan(25));
     });
   });
 
@@ -329,6 +329,19 @@ void main() {
         insideOracle(V3(threshingFloorAt.x, floor + 1, threshingFloorAt.z)),
         isTrue,
       );
+    });
+
+    test('the oracle and the floor are over the rock where it is', () {
+      // The rock under the Dome of the Rock, mapped from the Haram's
+      // outline onto Herod's mount: about 41 m west of its middle.
+      for (final site in [solomonSite, davidSite, hezekiahSite, nehemiahSite]) {
+        final (mx, mz) = site.metres(-50, 0);
+        expect(mx, closeTo(-41, 1));
+        expect(mz, closeTo(-1, 1));
+      }
+      final (fx, fz) = davidSite.metres(threshingFloorAt.x, threshingFloorAt.z);
+      expect(fx, closeTo(-41, 1));
+      expect(fz, closeTo(-1, 1));
     });
   });
 

@@ -223,7 +223,10 @@ Herod's mount. The valleys lay deeper before the city's ruins filled them;
 that is not modelled.
 
 - Solomon's oracle stands over the rock, the great court kept level on the
-  hill's top at 740 m. The city of David is walled with the house's hill
+  hill's top at 740 m. The rock is placed where it is, under the Dome of the
+  Rock: OpenStreetMap's outline of the Haram mapped onto Herod's mount puts
+  it 41 m west of the mount's middle and 1 m north, and the ridge's top is
+  drawn there (`solomonDx`, `solomonDz` in `jerusalem.dart`). The city of David is walled with the house's hill
   inside it; the line is not given. Solomon's palace buildings (1 Kings
   7:1–12) are not drawn.
 - Herod's court is at 737 m, the ground kept level at the walls' foot. The
@@ -267,7 +270,9 @@ Features set on the land:
 
 Three more models stand on the same land, placed as Solomon's temple is
 (x east and z south in cubits from the middle of its great court), so a
-place is at the same spot in each. Scripture names their works but seldom
+place is at the same spot in each. What is tied to the land rather than
+to the house (Gihon, the pools, the tunnel, the walls, David's house) is
+given in metres or set where the ground has it. Scripture names their works but seldom
 places or measures them; where it is silent each part says what was
 found in the ground or which source is followed.
 

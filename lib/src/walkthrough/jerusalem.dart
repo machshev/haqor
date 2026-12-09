@@ -70,14 +70,14 @@ const _ridges = [
   // Siloam.
   _Line(
     Land.north,
-    [(-100, -1600, 790), (-80, -900, 770), (-60, -60, 744)],
+    [(-100, -1600, 790), (-80, -900, 770), (-41, -1, 744)],
     slope: .28,
     round: 80,
   ),
   _Line(
     Land.cityOfDavid,
     [
-      (-60, -60, 744),
+      (-41, -1, 744),
       (40, 280, 718),
       (60, 550, 695),
       (20, 800, 672),
@@ -224,6 +224,12 @@ class House {
   final double halfX, halfZ, height;
   final int color;
 }
+
+/// Added to the x and z of Solomon's model, and of David's, Hezekiah's and
+/// Nehemiah's placed as it is, to give cubits east and south of the middle
+/// of Herod's mount: their x −50, z 0, the oracle's middle, falls over the
+/// rock under the Dome of the Rock.
+const solomonDx = -28.0, solomonDz = -2.0;
 
 /// Where a model stands in the land.
 class JerusalemSite {
