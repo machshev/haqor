@@ -261,6 +261,11 @@ abstract class WalkModel {
   /// ground there.
   double floorAt(double x, double z) => 0;
 
+  /// Parts walked through as if not there, besides the doors, hangings,
+  /// the veil and the figures at events, which are always passed
+  /// (collision.dart).
+  Set<String> get passableParts => const {};
+
   /// Builds the mesh; [mesh] keeps it.
   Mesh buildMesh();
   late final Mesh mesh = buildMesh();

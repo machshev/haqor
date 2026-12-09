@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../bible_data.dart';
 import '../study_workspace.dart';
+import '../walkthrough/collision.dart';
 import '../walkthrough/scene.dart';
 import '../walkthrough/models.dart';
 import '../walkthrough/textures.dart';
@@ -318,6 +319,8 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     }
     forward -= _stick.dy;
     strafe += _stick.dx;
+    // Rising or going down takes the walker off their feet.
+    if (rise != 0 && _walking) setState(() => _walking = false);
     if (forward != 0 || strafe != 0 || turn != 0 || rise != 0) {
       _cancelFlight();
       _heldFor += dt;
@@ -333,6 +336,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     } else {
       _heldFor = 0;
     }
+    if (_walking && _to == null && _settle(dt)) moved = true;
     if (_pieces.isNotEmpty) {
       if (_atStation && _to == null) _arrived ??= now;
       final arrived = _arrived;
@@ -361,10 +365,47 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// crossed from above, and up to three times as fast after two seconds'
   /// holding.
   double _walkSpeed() {
+    final gather = 1 + 2 * (_heldFor / 2).clamp(0.0, 1.0);
+    // On foot: a brisk walk, gathering to a run.
+    if (_walking) return 6 * gather;
     final p = _camera.position;
     final height = math.max(0.0, p.y - _m.floorAt(p.x, p.z));
-    final gather = 1 + 2 * (_heldFor / 2).clamp(0.0, 1.0);
     return 8 * (1 + height / 8) * gather;
+  }
+
+  /// Whether the reader walks on the floors of what is built, climbing its
+  /// stairs and stopped by its walls, rather than flying.
+  bool _walking = false;
+
+  /// The reader on foot, built when first walking: the model's floors and
+  /// walls are read from its mesh then.
+  late final Walker _walker = Walker(_m);
+
+  /// [_walker] seeing what the reader sees: what is lifted away is not
+  /// walked on or stopped at.
+  Walker get _feet => _walker
+    ..hiddenLayers = _hidden
+    ..hiddenParts = _hiddenParts;
+
+  /// Stands on the floor beneath the eye, at eye height, and walks on: the
+  /// building's floor where the eye is within one, the ground elsewhere.
+  void _stand() {
+    _cancelFlight();
+    _camera
+      ..position = _feet.stand(_camera.position)
+      ..pitch = 0;
+    setState(() => _walking = true);
+    _redraw();
+  }
+
+  void _walk(V3 by) => _camera.position = _feet.walk(_camera.position, by);
+
+  /// Lets the walker fall to the floor beneath them; whether they moved.
+  bool _settle(double dt) {
+    final to = _feet.settle(_camera.position, dt);
+    if (to == null) return false;
+    _camera.position = to;
+    return true;
   }
 
   void _cancelFlight() {
@@ -375,6 +416,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   }
 
   void _move(V3 by) {
+    if (_walking) return _walk(by);
     final p = _camera.position + by;
     final x = p.x.clamp(-_m.extent, _m.extent);
     final z = p.z.clamp(-_m.extent, _m.extent);
@@ -389,6 +431,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   void _goTo(int station, {int? tour}) {
     final s = _m.stations[station];
     setState(() {
+      _walking = false;
       _station = station;
       if (tour != null) {
         _tour = tour;
@@ -940,20 +983,16 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                 ),
                 const SizedBox(height: 8),
                 _RoundButton(
-                  icon: Icons.accessibility_new,
-                  tooltip: 'Stand at eye height',
+                  icon: Icons.directions_walk,
+                  tooltip: _walking ? 'Fly' : 'Walk on the floor at eye height',
+                  selected: _walking,
                   onHeld: (held) {
                     if (!held) return;
-                    _cancelFlight();
-                    final p = _camera.position;
-                    _camera
-                      ..position = V3(
-                        p.x,
-                        math.min(_m.floorAt(p.x, p.z) + eyeHeight, _m.ceiling),
-                        p.z,
-                      )
-                      ..pitch = 0;
-                    _redraw();
+                    if (_walking) {
+                      setState(() => _walking = false);
+                    } else {
+                      _stand();
+                    }
                   },
                 ),
               ],
@@ -1246,11 +1285,15 @@ class _RoundButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onHeld,
+    this.selected = false,
   });
 
   final IconData icon;
   final String tooltip;
   final ValueChanged<bool> onHeld;
+
+  /// Shown as on: a mode the button turns on and off.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -1266,9 +1309,15 @@ class _RoundButton extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: scheme.surface.withValues(alpha: .7),
+            color: selected
+                ? scheme.primaryContainer.withValues(alpha: .9)
+                : scheme.surface.withValues(alpha: .7),
           ),
-          child: Icon(icon, semanticLabel: tooltip),
+          child: Icon(
+            icon,
+            semanticLabel: tooltip,
+            color: selected ? scheme.onPrimaryContainer : null,
+          ),
         ),
       ),
     );
