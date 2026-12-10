@@ -739,6 +739,24 @@ void main() {
       find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
     );
     expect(700 / flow.columnWidth, 2);
+
+    // Wider columns once the window widens: the view settles on one of
+    // them, not where the narrower ones lay.
+    final position = tester
+        .state<ScrollableState>(
+          find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.left,
+          ),
+        )
+        .position;
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 700);
+    tester.view.physicalSize = const Size(760, 700);
+    await tester.pumpAndSettle();
+    expect(flow.columnWidth, 380);
+    final columns = position.pixels / flow.columnWidth;
+    expect(columns, columns.roundToDouble());
   });
 
   testWidgets('paged columns turn a column at a time and keep the verse', (

@@ -8098,7 +8098,7 @@ class _ReaderSessionState extends State<_ReaderSession>
               controller: _scrollController,
               scrollDirection: Axis.horizontal,
               reverse: rtl,
-              physics: ColumnSnapPhysics(columnWidth: columnWidth),
+              physics: ColumnSnapPhysics.tracking(() => _pagedColumnWidth),
               center: _centerKey,
               slivers: [
                 SliverToBoxAdapter(

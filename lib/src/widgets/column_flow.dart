@@ -702,15 +702,35 @@ class RenderColumnFlow extends RenderBox
 /// Settles a scroll on the nearest multiple of [columnWidth], and a flick on
 /// the next one in the direction flicked: one column a flick.
 class ColumnSnapPhysics extends ScrollPhysics {
-  const ColumnSnapPhysics({required this.columnWidth, super.parent});
+  const ColumnSnapPhysics({required double columnWidth, super.parent})
+    : _columnWidth = columnWidth,
+      _columnWidthOf = null;
 
-  final double columnWidth;
+  /// Snaps to columns as wide as [columnWidth] says at the time. A scroll
+  /// position keeps the physics it was made with while their type stays the
+  /// same, so physics given a new fixed width as the window or the text
+  /// changes would go on snapping to the old one, part way across a column.
+  const ColumnSnapPhysics.tracking(
+    double Function() columnWidth, {
+    super.parent,
+  }) : _columnWidth = 0,
+       _columnWidthOf = columnWidth;
+
+  final double _columnWidth;
+  final double Function()? _columnWidthOf;
+
+  double get columnWidth => _columnWidthOf?.call() ?? _columnWidth;
 
   @override
-  ColumnSnapPhysics applyTo(ScrollPhysics? ancestor) => ColumnSnapPhysics(
-    columnWidth: columnWidth,
-    parent: buildParent(ancestor),
-  );
+  ColumnSnapPhysics applyTo(ScrollPhysics? ancestor) => _columnWidthOf != null
+      ? ColumnSnapPhysics.tracking(
+          _columnWidthOf,
+          parent: buildParent(ancestor),
+        )
+      : ColumnSnapPhysics(
+          columnWidth: _columnWidth,
+          parent: buildParent(ancestor),
+        );
 
   /// The column edge a scroll at [pixels] moving at [velocity] settles on.
   double targetFor(ScrollMetrics position, double velocity) {
