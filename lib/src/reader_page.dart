@@ -2428,6 +2428,10 @@ class _ReaderSessionState extends State<_ReaderSession>
   // [_seamChild] of the center section (its heading 0, its verses from 1).
   int _seamChild = 0;
 
+  // Where the verse at the seam is cut, if it is: its start ends the columns
+  // before the center, the rest starts those after.
+  double _seamEdge = 0;
+
   // The paged flows, and which chapter and child each of their places held
   // when last built.
   final _backFlowKey = GlobalKey();
@@ -3069,6 +3073,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         _sections.add(section);
         _centerIndex = 0;
         _seamChild = 0;
+        _seamEdge = 0;
         _initialLoading = false;
         _loadingPrev = false;
         _loadingNext = false;
@@ -3241,7 +3246,9 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (currentIdx == null) return;
 
     // Before the center: the first chapter, while it lies wholly there.
-    final backColumns = back.filledColumns;
+    // A child's parts may share columns with its neighbours': what a chapter
+    // takes is where the next child's furthest part ends.
+    final backColumns = [for (final c in back.childColumns) c.last];
     var room = position.pixels - position.minScrollExtent;
     var start = 0;
     while (_sections.length > _chapterWindow &&
@@ -3268,7 +3275,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     }
 
     // From the center on: the last chapter, while it lies wholly there.
-    final forwardColumns = forward.filledColumns;
+    final forwardColumns = [for (final c in forward.childColumns) c.last];
     room = position.maxScrollExtent - position.pixels;
     var end = _forwardSlots.length;
     while (_sections.length > _chapterWindow &&
@@ -3304,14 +3311,16 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (pixels > 0) {
       final passed = (pixels / width + 1e-6).floor() - margin;
       if (passed < 1) return false;
-      final columns = forward.filledColumns;
-      final at = columns.indexWhere((column) => column >= passed);
-      if (at <= 0) return false;
-      final (section, child) = _forwardSlots[at];
+      // Where that column starts: a child, perhaps part way down it.
+      final starts = forward.columnStarts;
+      if (passed >= starts.length) return false;
+      final start = starts[passed];
+      final (section, child) = _forwardSlots[start.child];
       final index = _sections.indexOf(section);
       if (index < 0) return false;
       _centerIndex = index;
       _seamChild = child;
+      _seamEdge = start.whole ? 0 : start.at;
       _shiftScroll(-passed * width);
       return true;
     }
@@ -3319,14 +3328,19 @@ class _ReaderSessionState extends State<_ReaderSession>
         ((-pixels - position.viewportDimension) / width + 1e-6).floor() -
         margin;
     if (ahead < 1) return false;
-    final columns = back.filledColumns;
-    final at = columns.indexWhere((column) => column < ahead);
-    if (at < 0) return false;
-    final (section, child) = _backSlots[at];
+    // Where that column's filling starts, at its bottom: the end of a child,
+    // or part way down one.
+    final starts = back.columnStarts;
+    if (ahead >= starts.length) return false;
+    final start = starts[ahead];
+    final slot = start.whole ? start.child + 1 : start.child;
+    if (slot >= _backSlots.length) return false;
+    final (section, child) = _backSlots[slot];
     final index = _sections.indexOf(section);
     if (index < 0) return false;
     _centerIndex = index;
     _seamChild = child;
+    _seamEdge = start.whole ? 0 : start.at;
     _shiftScroll(ahead * width);
     return true;
   }
@@ -6611,6 +6625,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       _fetchTimeouts.clear();
       _centerIndex = 0;
       _seamChild = 0;
+      _seamEdge = 0;
       _lastChromeScrollPixels = null;
       _chromeScrollDelta = 0;
       _bookIndex = bookIndex;
@@ -8051,6 +8066,9 @@ class _ReaderSessionState extends State<_ReaderSession>
         _fontFamily,
       );
       if (_pagedGeometry != null && _pagedGeometry != geometry) {
+        // A cut made at other sizes falls elsewhere now: the seam's verse
+        // goes whole after it.
+        _seamEdge = 0;
         // Columns of another size, or text set another way, hold other
         // verses: keep the one being read at the start of the screen.
         final verse = _visibleVerse;
@@ -8094,7 +8112,10 @@ class _ReaderSessionState extends State<_ReaderSession>
                       gap: _pagedColumnGap,
                       textDirection: direction,
                       fromEnd: true,
-                      children: flows.before,
+                      canSplit: (i) => flows.before.splits[i],
+                      pieceBuilder: (i) => flows.before.copies[i](),
+                      edge: _seamEdge > 0 ? _seamEdge : null,
+                      children: flows.before.children,
                     ),
                   ),
                 ),
@@ -8114,7 +8135,10 @@ class _ReaderSessionState extends State<_ReaderSession>
                       columnWidth: columnWidth,
                       gap: _pagedColumnGap,
                       textDirection: direction,
-                      children: flows.after,
+                      canSplit: (i) => flows.after.splits[i],
+                      pieceBuilder: (i) => flows.after.copies[i](),
+                      edge: _seamEdge > 0 ? _seamEdge : null,
+                      children: flows.after.children,
                     ),
                   ),
                 ),
@@ -8128,30 +8152,58 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// The text's children either side of the paged seam: each chapter's
   /// heading, verses and closing control, in order, the chapters before the
-  /// seam's and the seam chapter's first [_seamChild] before it. Records
-  /// which chapter and child each place holds, for [_trimPaged].
-  ({List<Widget> before, List<Widget> after}) _pagedFlows() {
-    final before = <Widget>[];
-    final after = <Widget>[];
+  /// seam's and the seam chapter's first [_seamChild] before it; with each, a
+  /// copy for a part running on into another column, and whether it may be
+  /// cut (only verses). A verse cut at the seam ([_seamEdge]) is in both, a
+  /// copy before. Records which chapter and child each place holds, for
+  /// [_trimPaged].
+  ({_PagedFlow before, _PagedFlow after}) _pagedFlows() {
+    final before = (
+      children: <Widget>[],
+      copies: <Widget Function()>[],
+      splits: <bool>[],
+    );
+    final after = (
+      children: <Widget>[],
+      copies: <Widget Function()>[],
+      splits: <bool>[],
+    );
     _backSlots = [];
     _forwardSlots = [];
     for (var i = 0; i < _sections.length; i++) {
       final section = _sections[i];
       final verseItem = _verseItemBuilder(section);
-      final children = [
-        _sectionDivider(section),
-        for (var v = 0; v < section.verses.length; v++) verseItem(v),
-        _completePlanChapterControl(section.bookIndex, section.chapter),
-      ];
-      for (var c = 0; c < children.length; c++) {
-        final child = KeyedSubtree(
-          key: ValueKey(('paged', section.bookIndex, section.chapter, c)),
-          child: children[c],
-        );
-        final isBefore =
-            i < _centerIndex || (i == _centerIndex && c < _seamChild);
-        (isBefore ? before : after).add(child);
-        (isBefore ? _backSlots : _forwardSlots).add((section, c));
+      final count = section.verses.length + 2;
+      for (var c = 0; c < count; c++) {
+        final isVerse = c > 0 && c < count - 1;
+        Widget build({bool copy = false}) => c == 0
+            ? _sectionDivider(section, copy: copy)
+            : isVerse
+            ? verseItem(c - 1, copy: copy)
+            : _completePlanChapterControl(section.bookIndex, section.chapter);
+        Widget copy() => build(copy: true);
+        void add(_PagedFlow flow, List<(_Section, int)> slots, Widget child) {
+          flow.children.add(
+            KeyedSubtree(
+              key: ValueKey(('paged', section.bookIndex, section.chapter, c)),
+              child: child,
+            ),
+          );
+          flow.copies.add(copy);
+          flow.splits.add(isVerse);
+          slots.add((section, c));
+        }
+
+        final seam = i == _centerIndex && c == _seamChild;
+        if (i < _centerIndex || (i == _centerIndex && c < _seamChild)) {
+          add(before, _backSlots, build());
+        } else {
+          // The verse cut at the seam: its start ends the columns before.
+          if (seam && _seamEdge > 0 && isVerse) {
+            add(before, _backSlots, copy());
+          }
+          add(after, _forwardSlots, build());
+        }
       }
     }
     return (before: before, after: after);
@@ -8342,7 +8394,7 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   /// The heading [section] opens with, marked when a study bookmarks the
   /// whole chapter.
-  Widget _sectionDivider(_Section section) {
+  Widget _sectionDivider(_Section section, {bool copy = false}) {
     final b = section.bookIndex;
     final c = section.chapter;
     final workspace = _activeStudyWorkspace;
@@ -8355,7 +8407,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         ? chapterBookmarks.where((p) => p.highlightEnabled).lastOrNull
         : null;
     return _ChapterDivider(
-      key: section.key,
+      key: copy ? null : section.key,
       bookIndex: b,
       chapter: c,
       highlightColor: chapterHighlight == null
@@ -8369,7 +8421,9 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// Builds the row of each verse of [section] by its index there, with any
   /// study headings standing before it and commentary in its margin; what the
   /// rows share is worked out once.
-  Widget Function(int verseIndex) _verseItemBuilder(_Section section) {
+  Widget Function(int verseIndex, {bool copy}) _verseItemBuilder(
+    _Section section,
+  ) {
     final b = section.bookIndex;
     final c = section.chapter;
     final workspace = _activeStudyWorkspace;
@@ -8391,7 +8445,9 @@ class _ReaderSessionState extends State<_ReaderSession>
       );
       if (index >= 0) (headingsBefore[index] ??= []).add(heading);
     }
-    return (verseIndex) {
+    // A copy, for a paged verse running on into another column, is the same
+    // row without its key, which the row itself keeps.
+    return (verseIndex, {copy = false}) {
       final entry = section.verses[verseIndex];
       final isSelected =
           entry.verse == _selectedVerse &&
@@ -8439,7 +8495,7 @@ class _ReaderSessionState extends State<_ReaderSession>
       final walkItems = walkItemsAt(b, c, entry.verse);
       final parallels = _gospelParallels.startingAt(b + 1, c, entry.verse);
       final verseRow = VerseRow(
-        key: section.verseKeys[entry.verse],
+        key: copy ? null : section.verseKeys[entry.verse],
         entry: entry,
         isSelected: isSelected,
         hebrewNumerals: _hebrewNumerals,
@@ -9143,3 +9199,11 @@ class _ChapterDivider extends StatelessWidget {
     );
   }
 }
+
+/// One of the paged view's flows of children: each child, a copy of it for a
+/// part running on into another column, and whether it may be cut.
+typedef _PagedFlow = ({
+  List<Widget> children,
+  List<Widget Function()> copies,
+  List<bool> splits,
+});

@@ -92,7 +92,7 @@ void main() {
     );
     final flow = tester.renderObject<RenderColumnFlow>(find.byType(ColumnFlow));
     expect(flow.columnCount, 2);
-    expect(flow.filledColumns, [1, 1, 0, 0, 0]);
+    expect(flow.childColumns.map((c) => c.first), [1, 1, 0, 0, 0]);
     // Read in order, each column down to its bottom: the first has 50 to
     // spare above.
     expect(
@@ -118,6 +118,93 @@ void main() {
     final flow = tester.renderObject<RenderColumnFlow>(find.byType(ColumnFlow));
     expect(flow.columnCount, 0);
     expect(flow.size.width, 0);
+  });
+
+  group('a child that can split', () {
+    const lines = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj';
+    const style = TextStyle(fontSize: 10, height: 1);
+    Widget text({Key? key}) => Text(lines, key: key, style: style);
+    Widget flow({required bool fromEnd}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          height: 300,
+          child: UnconstrainedBox(
+            constrainedAxis: Axis.vertical,
+            alignment: Alignment.topLeft,
+            child: ColumnFlow(
+              columnWidth: 200,
+              gap: 20,
+              textDirection: TextDirection.ltr,
+              fromEnd: fromEnd,
+              canSplit: (index) => index == (fromEnd ? 0 : 1),
+              pieceBuilder: (index) => text(),
+              children: fromEnd
+                  ? [
+                      text(key: const ValueKey('text')),
+                      const SizedBox(height: 250),
+                    ]
+                  : [
+                      const SizedBox(height: 250),
+                      text(key: const ValueKey('text')),
+                    ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('runs on at the top of the next column, cut between lines', (
+      tester,
+    ) async {
+      await tester.pumpWidget(flow(fromEnd: false));
+      final render = tester.renderObject<RenderColumnFlow>(
+        find.byType(ColumnFlow),
+      );
+      expect(render.columnCount, 2);
+      expect(render.childColumns[1], (first: 0, last: 1));
+      // Five lines fit under the box; the rest is a copy in the next column,
+      // moved up by the five lines it does not show.
+      expect(find.text(lines), findsNWidgets(2));
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('text'))),
+        const Offset(10, 250),
+      );
+      final copy = find
+          .text(lines)
+          .evaluate()
+          .firstWhere((e) => e.widget.key == null);
+      expect(
+        (copy.renderObject! as RenderBox).localToGlobal(Offset.zero),
+        const Offset(210, -50),
+      );
+      expect(render.columnStarts[1], (child: 1, at: 50.0, whole: false));
+    });
+
+    testWidgets('filled from the end, its start runs back into the column '
+        'before', (tester) async {
+      await tester.pumpWidget(flow(fromEnd: true));
+      final render = tester.renderObject<RenderColumnFlow>(
+        find.byType(ColumnFlow),
+      );
+      expect(render.columnCount, 2);
+      // The last column is full: the box at its bottom, the text's last five
+      // lines above it; the first five end at the bottom of the column before.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('text'))),
+        const Offset(10, 250),
+      );
+      final copy = find
+          .text(lines)
+          .evaluate()
+          .firstWhere((e) => e.widget.key == null);
+      expect(
+        (copy.renderObject! as RenderBox).localToGlobal(Offset.zero),
+        const Offset(210, -50),
+      );
+      expect(render.columnStarts[1], (child: 0, at: 50.0, whole: false));
+    });
   });
 
   test('a flick settles one column on, a slow release on the nearest', () {

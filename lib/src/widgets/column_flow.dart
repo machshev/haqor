@@ -9,17 +9,26 @@ import 'package:flutter/widgets.dart';
 /// like the pages of a book; it is as wide as the columns it fills, and no
 /// width at all with no children.
 ///
-/// Columns run in [textDirection]: right to left puts the first column at the
-/// right. A child is never split between columns: one that does not fit the
-/// rest of a column starts the next, and one taller than a whole column is
+/// A child that [canSplit] and does not fit the rest of a column is cut
+/// between two of its lines (never through a line of text, nor between the
+/// stacked parts of a child of a [Wrap], such as an interlinear word), the
+/// rest running on at the top of the next column, as a book's paragraph runs
+/// on over the page. Each further part is another copy of the child, built
+/// by [pieceBuilder] when it is needed and shown only its part. A child that
+/// cannot split starts the next column; one taller than a whole column is
 /// laid out wider and scaled down to fit it.
 ///
-/// The columns are filled greedily, so each one starts afresh with a child at
-/// its top: the columns from any one on are laid out the same whatever came
-/// before them. [fromEnd] fills them from the last child back instead, each
-/// column's children down to its bottom and any shortfall in its first
-/// column, which is how content that grows at its start keeps everything
-/// already laid out where it was.
+/// Columns run in [textDirection]: right to left puts the first column at the
+/// right. They are filled greedily, so each starts afresh where the one
+/// before ended: the columns from any one on are laid out the same whatever
+/// came before them ([columnStarts] says where each starts). [fromEnd] fills
+/// them from the last child back instead, each up from its bottom, any
+/// shortfall in the first column; content added at the start then leaves
+/// everything laid out where it was.
+///
+/// [edge] shows only part of the child at the edge the columns are filled
+/// from: the first child from that height down, or with [fromEnd] the last
+/// child down to that height, moved to the nearest place it can be cut.
 ///
 /// Meant for a horizontal scroll view, which gives it a fixed height and lets
 /// it be as wide as it needs.
@@ -30,6 +39,9 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
     this.gap = 32,
     required this.textDirection,
     this.fromEnd = false,
+    this.canSplit,
+    this.pieceBuilder,
+    this.edge,
     super.children,
   });
 
@@ -45,12 +57,28 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
   /// Whether the columns are filled from the last child back.
   final bool fromEnd;
 
+  /// Whether the child at an index may be cut across columns; none may
+  /// without [pieceBuilder].
+  final bool Function(int index)? canSplit;
+
+  /// Another copy of the child at an index, for a part of it running on into
+  /// another column: the same child without its keys.
+  final Widget Function(int index)? pieceBuilder;
+
+  /// Where the edge child is cut, if it is.
+  final double? edge;
+
+  @override
+  MultiChildRenderObjectElement createElement() => _ColumnFlowElement(this);
+
   @override
   RenderColumnFlow createRenderObject(BuildContext context) => RenderColumnFlow(
     columnWidth: columnWidth,
     gap: gap,
     textDirection: textDirection,
     fromEnd: fromEnd,
+    edge: edge,
+    canSplit: pieceBuilder == null ? null : canSplit,
   );
 
   @override
@@ -59,18 +87,169 @@ class ColumnFlow extends MultiChildRenderObjectWidget {
       ..columnWidth = columnWidth
       ..gap = gap
       ..textDirection = textDirection
-      ..fromEnd = fromEnd;
+      ..fromEnd = fromEnd
+      ..edge = edge
+      ..canSplit = pieceBuilder == null ? null : canSplit;
+  }
+}
+
+/// Where a further part of a child goes: the child's index and which of its
+/// parts, the first being the child itself.
+@immutable
+class _PieceSlot {
+  const _PieceSlot(this.index, this.part);
+
+  final int index;
+  final int part;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _PieceSlot && other.index == index && other.part == part;
+
+  @override
+  int get hashCode => Object.hash(index, part);
+}
+
+/// Builds the copies of children that run on into further columns while the
+/// columns are laid out, as a [LayoutBuilder] builds while it is laid out.
+class _ColumnFlowElement extends MultiChildRenderObjectElement {
+  _ColumnFlowElement(ColumnFlow super.widget);
+
+  final Map<_PieceSlot, Element> _pieces = {};
+
+  @override
+  RenderColumnFlow get renderObject => super.renderObject as RenderColumnFlow;
+
+  @override
+  void mount(Element? parent, Object? newSlot) {
+    super.mount(parent, newSlot);
+    renderObject._buildPieces = _buildPieces;
+  }
+
+  @override
+  void update(ColumnFlow newWidget) {
+    super.update(newWidget);
+    renderObject._buildPieces = _buildPieces;
+    // The children may have changed: the parts shown follow them, and the
+    // columns are laid out again to see which are wanted.
+    final builder = newWidget.pieceBuilder;
+    for (final slot in _pieces.keys.toList()) {
+      final keep = builder != null && slot.index < newWidget.children.length;
+      final element = updateChild(
+        _pieces[slot],
+        keep ? builder(slot.index) : null,
+        slot,
+      );
+      if (element == null) {
+        _pieces.remove(slot);
+      } else {
+        _pieces[slot] = element;
+      }
+    }
+    renderObject.markNeedsLayout();
+  }
+
+  @override
+  void unmount() {
+    renderObject._buildPieces = null;
+    super.unmount();
+  }
+
+  void _buildPieces(Set<_PieceSlot> wanted) {
+    owner!.buildScope(this, () {
+      final builder = (widget as ColumnFlow).pieceBuilder;
+      for (final slot in {..._pieces.keys, ...wanted}) {
+        final element = updateChild(
+          _pieces[slot],
+          builder != null && wanted.contains(slot) ? builder(slot.index) : null,
+          slot,
+        );
+        if (element == null) {
+          _pieces.remove(slot);
+        } else {
+          _pieces[slot] = element;
+        }
+      }
+    });
+  }
+
+  @override
+  void visitChildren(ElementVisitor visitor) {
+    super.visitChildren(visitor);
+    _pieces.values.forEach(visitor);
+  }
+
+  @override
+  void forgetChild(Element child) {
+    final slot = _pieces.entries
+        .where((entry) => identical(entry.value, child))
+        .firstOrNull
+        ?.key;
+    if (slot != null) {
+      _pieces.remove(slot);
+    }
+    super.forgetChild(child);
+  }
+
+  @override
+  void insertRenderObjectChild(RenderObject child, Object? slot) {
+    if (slot is _PieceSlot) {
+      renderObject._adoptPiece(slot, child as RenderBox);
+    } else {
+      super.insertRenderObjectChild(child, slot as IndexedSlot<Element?>);
+    }
+  }
+
+  @override
+  void moveRenderObjectChild(
+    RenderObject child,
+    Object? oldSlot,
+    Object? newSlot,
+  ) {
+    if (oldSlot is _PieceSlot || newSlot is _PieceSlot) {
+      if (oldSlot is _PieceSlot) renderObject._dropPiece(oldSlot);
+      if (newSlot is _PieceSlot) {
+        renderObject._adoptPiece(newSlot, child as RenderBox);
+      }
+      return;
+    }
+    super.moveRenderObjectChild(
+      child,
+      oldSlot as IndexedSlot<Element?>,
+      newSlot as IndexedSlot<Element?>,
+    );
+  }
+
+  @override
+  void removeRenderObjectChild(RenderObject child, Object? slot) {
+    if (slot is _PieceSlot) {
+      renderObject._dropPiece(slot);
+    } else {
+      super.removeRenderObjectChild(child, slot as IndexedSlot<Element?>);
+    }
   }
 }
 
 class ColumnFlowParentData extends ContainerBoxParentData<RenderBox> {
   /// The scale the child is painted at: below one only for a child taller
-  /// than a column.
+  /// than a column that cannot be cut.
   double scale = 1;
 
-  /// The column the child is in, counted from the end it was filled from:
-  /// the first column 0, or with [ColumnFlow.fromEnd] the last.
-  int column = 0;
+  /// The part of the column it shows, in the flow's own coordinates; null
+  /// when it shows the whole of itself.
+  Rect? clip;
+}
+
+/// One part of a child, as laid out: the column it is in (counted from the
+/// end the columns were filled from), the part of the child it shows, and
+/// where in the column that goes.
+class _Part {
+  _Part(this.column, this.start, this.end, this.top);
+
+  final int column;
+  final double start;
+  final double end;
+  final double top;
 }
 
 class RenderColumnFlow extends RenderBox
@@ -82,10 +261,14 @@ class RenderColumnFlow extends RenderBox
     required double gap,
     required TextDirection textDirection,
     bool fromEnd = false,
+    double? edge,
+    bool Function(int index)? canSplit,
   }) : _columnWidth = columnWidth,
        _gap = gap,
        _textDirection = textDirection,
-       _fromEnd = fromEnd;
+       _fromEnd = fromEnd,
+       _edge = edge,
+       _canSplit = canSplit;
 
   double get columnWidth => _columnWidth;
   double _columnWidth;
@@ -119,16 +302,80 @@ class RenderColumnFlow extends RenderBox
     markNeedsLayout();
   }
 
+  double? get edge => _edge;
+  double? _edge;
+  set edge(double? value) {
+    if (value == _edge) return;
+    _edge = value;
+    markNeedsLayout();
+  }
+
+  bool Function(int index)? _canSplit;
+  set canSplit(bool Function(int index)? value) {
+    _canSplit = value;
+    markNeedsLayout();
+  }
+
+  // The copies showing the further parts of children, by where they go.
+  void Function(Set<_PieceSlot> wanted)? _buildPieces;
+  final Map<_PieceSlot, RenderBox> _pieces = {};
+
+  void _adoptPiece(_PieceSlot slot, RenderBox piece) {
+    final old = _pieces[slot];
+    if (old != null) dropChild(old);
+    _pieces[slot] = piece;
+    adoptChild(piece);
+  }
+
+  void _dropPiece(_PieceSlot slot) {
+    final piece = _pieces.remove(slot);
+    if (piece != null) dropChild(piece);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    for (final piece in _pieces.values) {
+      piece.attach(owner);
+    }
+  }
+
+  @override
+  void detach() {
+    super.detach();
+    for (final piece in _pieces.values) {
+      piece.detach();
+    }
+  }
+
+  @override
+  void redepthChildren() {
+    super.redepthChildren();
+    _pieces.values.forEach(redepthChild);
+  }
+
+  @override
+  void visitChildren(RenderObjectVisitor visitor) {
+    super.visitChildren(visitor);
+    _pieces.values.forEach(visitor);
+  }
+
   /// How many columns the children fill.
   int get columnCount => _columnCount;
   int _columnCount = 0;
 
-  /// The column each child is in, in the children's order, counted from the
-  /// end the columns were filled from (see [ColumnFlowParentData.column]).
-  List<int> get filledColumns => [
-    for (var child = firstChild; child != null; child = childAfter(child))
-      (child.parentData! as ColumnFlowParentData).column,
-  ];
+  /// The columns each child's parts are in, in the children's order, counted
+  /// from the end the columns were filled from: from the first column, or
+  /// with [fromEnd] from the last.
+  List<({int first, int last})> get childColumns => _childColumns;
+  List<({int first, int last})> _childColumns = const [];
+
+  /// Where each column's filling starts, counted as [childColumns] count:
+  /// the child and the height in it the column starts from (with [fromEnd],
+  /// the column's bottom, so the height the child's part there ends at), and
+  /// whether that is the whole child's start (or end).
+  List<({int child, double at, bool whole})> get columnStarts => _columnStarts;
+  List<({int child, double at, bool whole})> _columnStarts = const [];
 
   @override
   void setupParentData(RenderBox child) {
@@ -137,78 +384,264 @@ class RenderColumnFlow extends RenderBox
     }
   }
 
-  /// Lays [child] out a column wide, or wider and scaled down when it is
-  /// taller than [height], and gives the height it shows at.
-  double _layoutChild(RenderBox child, double inner, double height) {
-    final data = child.parentData! as ColumnFlowParentData;
-    child.layout(BoxConstraints.tightFor(width: inner), parentUsesSize: true);
-    var scale = 1.0;
-    if (child.size.height > height && height > 0) {
-      // Too tall for any column: lay it out wider, so its lines reflow into
-      // fewer, then scale it down to the column.
-      final width = math.min(inner * child.size.height / height, inner * 4);
-      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-      scale = math.min(inner / child.size.width, height / child.size.height);
-    }
-    data.scale = scale;
-    return child.size.height * scale;
-  }
-
   @override
   void performLayout() {
     final height = constraints.maxHeight;
     assert(height.isFinite, 'ColumnFlow needs a bounded height.');
     final inner = math.max(0.0, columnWidth - gap);
-    if (childCount == 0) {
-      _columnCount = 0;
-      size = constraints.constrain(Size(0, height));
-      return;
-    }
-    // Which column each child goes in, filling from the chosen end.
+    final children = getChildrenAsList();
+    final parts = List<List<_Part>>.generate(children.length, (_) => []);
+    final starts = <({int child, double at, bool whole})>[];
     var column = 0;
     var used = 0.0;
-    var child = fromEnd ? lastChild : firstChild;
-    while (child != null) {
-      final shown = _layoutChild(child, inner, height);
-      if (used > 0 && used + shown > height) {
-        column++;
-        used = 0;
-      }
-      final data = child.parentData! as ColumnFlowParentData;
-      data.column = column;
-      used += shown;
-      child = fromEnd ? data.previousSibling : data.nextSibling;
+    void nextColumn() {
+      column++;
+      used = 0;
     }
-    _columnCount = column + 1;
+
+    // Each child's parts, filling the columns from the chosen end.
+    for (var n = 0; n < children.length; n++) {
+      final i = fromEnd ? children.length - 1 - n : n;
+      final child = children[i];
+      final data = child.parentData! as ColumnFlowParentData;
+      child.layout(BoxConstraints.tightFor(width: inner), parentUsesSize: true);
+      data.scale = 1;
+      final full = child.size.height;
+      final split = _canSplit?.call(i) ?? false;
+      List<double>? cuts;
+      // Read in a layout callback, where the sizes of a child's own
+      // descendants may be read.
+      List<double> cutsOf() {
+        if (cuts == null) {
+          invokeLayoutCallback<BoxConstraints>((_) => cuts = _safeCuts(child));
+        }
+        return cuts!;
+      }
+
+      // The part of the child still to place: [low, high).
+      var low = 0.0;
+      var high = full;
+      final atEdge = edge != null && n == 0;
+      if (atEdge && split) {
+        final at = edge!.clamp(0.0, full);
+        if (fromEnd) {
+          high = cutsOf().firstWhere((c) => c >= at - 0.5, orElse: () => full);
+        } else {
+          low = cutsOf().lastWhere((c) => c <= at + 0.5, orElse: () => 0);
+        }
+      }
+      if (!split && full > height && height > 0) {
+        // Too tall for any column and not to be cut: lay it out wider, so
+        // its lines reflow into fewer, then scale it down to the column.
+        final width = math.min(inner * full / height, inner * 4);
+        child.layout(
+          BoxConstraints.tightFor(width: width),
+          parentUsesSize: true,
+        );
+        data.scale = math.min(
+          inner / child.size.width,
+          height / child.size.height,
+        );
+        high = child.size.height;
+      }
+      final shown = data.scale;
+      while (true) {
+        if (used == 0) {
+          starts.add((
+            child: i,
+            at: fromEnd ? high : low,
+            whole: fromEnd ? high == full : low == 0,
+          ));
+        }
+        final remaining = height - used;
+        final rest = (high - low) * shown;
+        if (rest <= remaining + 0.01 || height <= 0) {
+          parts[i].add(
+            _Part(column, low, high, fromEnd ? height - used - rest : used),
+          );
+          used += rest;
+          break;
+        }
+        // Cut where the column ends, at a line between.
+        double? cut;
+        if (split) {
+          if (fromEnd) {
+            cut = cutsOf()
+                .where((c) => c >= high - remaining - 0.01 && c < high - 0.5)
+                .firstOrNull;
+          } else {
+            cut = cutsOf()
+                .where((c) => c > low + 0.5 && c <= low + remaining + 0.01)
+                .lastOrNull;
+          }
+        }
+        if (cut == null) {
+          if (used > 0) {
+            nextColumn();
+            continue;
+          }
+          // A fresh column and still no line between: cut where it ends.
+          cut = fromEnd ? high - remaining : low + remaining;
+        }
+        final piece = fromEnd ? high - cut : cut - low;
+        parts[i].add(
+          _Part(
+            column,
+            fromEnd ? cut : low,
+            fromEnd ? high : cut,
+            fromEnd ? height - used - piece : used,
+          ),
+        );
+        used += piece;
+        if (fromEnd) {
+          high = cut;
+        } else {
+          low = cut;
+        }
+        nextColumn();
+      }
+      // In the child's own order, top first.
+      if (fromEnd) {
+        final reversed = parts[i].reversed.toList();
+        parts[i]
+          ..clear()
+          ..addAll(reversed);
+      }
+    }
+    _columnCount = children.isEmpty
+        ? 0
+        : parts.expand((list) => list).map((p) => p.column).reduce(math.max) +
+              1;
+    _columnStarts = starts.take(_columnCount).toList();
+    _childColumns = [
+      for (final list in parts)
+        (
+          first: list.map((p) => p.column).reduce(math.min),
+          last: list.map((p) => p.column).reduce(math.max),
+        ),
+    ];
     size = constraints.constrain(Size(_columnCount * columnWidth, height));
 
-    // Each column's children in their order, from its top; filled from the
-    // end, up from its bottom, so children joining a column at its start
-    // take the space above and none already there moves (each placed by what
-    // lies below it alone, to the last bit).
-    final rtl = textDirection == TextDirection.rtl;
-    var lastColumn = -1;
-    var y = 0.0;
-    child = fromEnd ? lastChild : firstChild;
-    while (child != null) {
-      final data = child.parentData! as ColumnFlowParentData;
-      final shown = child.size.height * data.scale;
-      if (data.column != lastColumn) {
-        lastColumn = data.column;
-        y = fromEnd ? height : 0;
-      }
-      if (fromEnd) y -= shown;
-      // The column's place counting from the first, the way the text reads.
-      final place = fromEnd ? _columnCount - 1 - data.column : data.column;
-      final start = rtl
-          ? size.width - (place + 1) * columnWidth
-          : place * columnWidth;
-      // A scaled child is centred in its column.
-      final slack = inner - child.size.width * data.scale;
-      data.offset = Offset(start + gap / 2 + slack / 2, y);
-      if (!fromEnd) y += shown;
-      child = fromEnd ? data.previousSibling : data.nextSibling;
+    // The copies for the parts after each child's first.
+    final wanted = {
+      for (var i = 0; i < parts.length; i++)
+        for (var part = 1; part < parts[i].length; part++) _PieceSlot(i, part),
+    };
+    if (_buildPieces != null &&
+        (wanted.length != _pieces.length ||
+            !wanted.every(_pieces.containsKey))) {
+      invokeLayoutCallback<BoxConstraints>((_) => _buildPieces!(wanted));
     }
+
+    final rtl = textDirection == TextDirection.rtl;
+    void place(RenderBox box, _Part part, double scale) {
+      final data = box.parentData! as ColumnFlowParentData;
+      final placeIndex = fromEnd ? _columnCount - 1 - part.column : part.column;
+      final start = rtl
+          ? size.width - (placeIndex + 1) * columnWidth
+          : placeIndex * columnWidth;
+      // A scaled child is centred in its column.
+      final slack = inner - box.size.width * scale;
+      final x = start + gap / 2 + slack / 2;
+      data
+        ..scale = scale
+        ..offset = Offset(x, part.top - part.start * scale);
+      final whole = part.start == 0 && part.end >= box.size.height - 0.01;
+      data.clip = whole
+          ? null
+          : Rect.fromLTWH(
+              start + gap / 2,
+              part.top,
+              inner,
+              (part.end - part.start) * scale,
+            );
+    }
+
+    for (var i = 0; i < children.length; i++) {
+      final child = children[i];
+      final data = child.parentData! as ColumnFlowParentData;
+      place(child, parts[i].first, data.scale);
+      for (var part = 1; part < parts[i].length; part++) {
+        final piece = _pieces[_PieceSlot(i, part)];
+        if (piece == null) continue;
+        piece.layout(
+          BoxConstraints.tightFor(width: inner),
+          parentUsesSize: true,
+        );
+        place(piece, parts[i][part], 1);
+      }
+    }
+  }
+
+  /// The heights [child] can be cut at without cutting through a line of its
+  /// text, or between the stacked parts of a child of a [Wrap] (an
+  /// interlinear word and its gloss), in order, its top and bottom among
+  /// them.
+  static List<double> _safeCuts(RenderBox child) {
+    final spans = <(double, double)>[];
+    void add(RenderBox box, Rect rect) {
+      final r = MatrixUtils.transformRect(box.getTransformTo(child), rect);
+      if (r.height > 0) spans.add((r.top, r.bottom));
+    }
+
+    void visit(RenderObject node) {
+      if (node is! RenderBox || !node.hasSize) {
+        node.visitChildren(visit);
+        return;
+      }
+      if (node is RenderParagraph || node is RenderEditable) {
+        final boxes = node is RenderParagraph
+            ? node.getBoxesForSelection(
+                TextSelection(
+                  baseOffset: 0,
+                  extentOffset: node.text
+                      .toPlainText(includeSemanticsLabels: false)
+                      .length,
+                ),
+              )
+            : (node as RenderEditable).getBoxesForSelection(
+                TextSelection(
+                  baseOffset: 0,
+                  extentOffset: node.plainText.length,
+                ),
+              );
+        for (final box in boxes) {
+          add(node, box.toRect());
+        }
+        if (boxes.isEmpty) add(node, Offset.zero & node.size);
+        return;
+      }
+      var leaf = true;
+      node.visitChildren((_) => leaf = false);
+      if (node.parent is RenderWrap || leaf) {
+        // A thin rule beside the text runs its whole height: not a line.
+        if (node.size.width > 4) add(node, Offset.zero & node.size);
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(child);
+    final full = child.size.height;
+    final candidates = <double>{
+      0,
+      full,
+      for (final (top, bottom) in spans) ...[top, bottom],
+    }.where((c) => c >= 0 && c <= full).toList()..sort();
+    return [
+      for (final c in candidates)
+        if (!spans.any((s) => s.$1 < c - 0.5 && s.$2 > c + 0.5)) c,
+    ];
+  }
+
+  /// Every box shown, the children and the copies of their further parts.
+  Iterable<RenderBox> get _shown sync* {
+    var child = firstChild;
+    while (child != null) {
+      yield child;
+      child = childAfter(child);
+    }
+    yield* _pieces.values;
   }
 
   Matrix4 _transformOf(ColumnFlowParentData data) =>
@@ -217,38 +650,41 @@ class RenderColumnFlow extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    var child = firstChild;
-    while (child != null) {
-      final data = child.parentData! as ColumnFlowParentData;
-      if (data.scale == 1) {
-        context.paintChild(child, offset + data.offset);
-      } else {
-        final paintee = child;
-        context.pushTransform(
-          needsCompositing,
-          offset,
-          _transformOf(data),
-          (context, offset) => context.paintChild(paintee, offset),
-        );
+    for (final box in _shown) {
+      final data = box.parentData! as ColumnFlowParentData;
+      void paintBox(PaintingContext context, Offset offset) {
+        if (data.scale == 1) {
+          context.paintChild(box, offset + data.offset);
+        } else {
+          context.pushTransform(
+            needsCompositing,
+            offset,
+            _transformOf(data),
+            (context, offset) => context.paintChild(box, offset),
+          );
+        }
       }
-      child = data.nextSibling;
+
+      final clip = data.clip;
+      if (clip == null) {
+        paintBox(context, offset);
+      } else {
+        context.pushClipRect(needsCompositing, offset, clip, paintBox);
+      }
     }
   }
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    var child = lastChild;
-    while (child != null) {
-      final data = child.parentData! as ColumnFlowParentData;
-      final paintee = child;
+    for (final box in _shown.toList().reversed) {
+      final data = box.parentData! as ColumnFlowParentData;
+      if (data.clip != null && !data.clip!.contains(position)) continue;
       final hit = result.addWithPaintTransform(
         transform: _transformOf(data),
         position: position,
-        hitTest: (result, position) =>
-            paintee.hitTest(result, position: position),
+        hitTest: (result, position) => box.hitTest(result, position: position),
       );
       if (hit) return true;
-      child = data.previousSibling;
     }
     return false;
   }

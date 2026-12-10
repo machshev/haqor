@@ -112,9 +112,12 @@ class _FakeRust {
   }
 }
 
+/// The row of a verse; not a paged copy showing the part of it run on into
+/// another column, which has no key.
 Finder _verse(int book, int chapter, int verse) => find.byWidgetPredicate(
   (w) =>
       w is VerseRow &&
+      w.key != null &&
       w.entry.text.startsWith('ספר$book פרק$chapter פסוק$verse '),
 );
 
@@ -828,6 +831,7 @@ void main() {
     VerseRow? leading;
     var leadingTop = double.infinity;
     for (final element in find.byType(VerseRow).evaluate()) {
+      if (element.widget.key == null) continue;
       final box = element.renderObject! as RenderBox;
       final rect = box.localToGlobal(Offset.zero) & box.size;
       if (rect.center.dx < 1000 - columnWidth) continue;
@@ -843,7 +847,10 @@ void main() {
     rust.deliverAll();
     await tester.pumpAndSettle();
     expect(find.byType(ColumnFlow), findsNothing);
-    final kept = _verse(1, 5, leading.entry.verse);
+    final kept = find.byWidgetPredicate(
+      (w) =>
+          w is VerseRow && w.key != null && w.entry.text == leading!.entry.text,
+    );
     expect(kept, findsOneWidget);
     expect(tester.getTopLeft(kept).dy, lessThan(200));
     expect(
@@ -897,6 +904,7 @@ void main() {
     (VerseEntry, Rect)? leading() {
       (VerseEntry, Rect)? best;
       for (final element in find.byType(VerseRow).evaluate()) {
+        if (element.widget.key == null) continue;
         final box = element.renderObject! as RenderBox;
         final rect = box.localToGlobal(Offset.zero) & box.size;
         if (rect.center.dx < 2400 - columnWidth || rect.center.dx > 2400) {
@@ -925,7 +933,7 @@ void main() {
         // leading column stays exactly where it was.
         if (shown == null) continue;
         final kept = find.byWidgetPredicate(
-          (w) => w is VerseRow && identical(w.entry, shown.$1),
+          (w) => w is VerseRow && w.key != null && identical(w.entry, shown.$1),
         );
         expect(kept, findsOneWidget, reason: 'turn $i');
         expect(tester.getRect(kept), shown.$2, reason: 'turn $i');
@@ -973,6 +981,7 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is VerseRow &&
+            w.key != null &&
             w.entry.text.startsWith('ספר1 פרק$chapter פסוק$verse '),
         skipOffstage: false,
       ),
@@ -984,6 +993,48 @@ void main() {
     // Before it, the same: chapter 4 below the end of chapter 3.
     expect(verse(4, 1).center.dx, verse(3, 3).center.dx);
     expect(verse(4, 1).top, greaterThan(verse(3, 3).bottom));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a paged verse runs on over the column break, as on a page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      // Narrow columns: each verse wraps over several lines.
+      prefs: {
+        'reader_layout_mode': 'focus',
+        'reader_paged_columns': true,
+        'column_width': 8.0,
+      },
+    );
+    for (var i = 0; i < 20; i++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
+    // A verse cut at a column's foot: its rest is a copy of the row at the
+    // top of the next column, the two showing different lines.
+    final copies = find.byWidgetPredicate(
+      (w) => w is VerseRow && w.key == null,
+    );
+    expect(copies, findsWidgets);
+    final copy = tester.widget<VerseRow>(copies.first);
+    final whole = find.byWidgetPredicate(
+      (w) => w is VerseRow && w.key != null && identical(w.entry, copy.entry),
+    );
+    expect(whole, findsOneWidget);
+    final copyRect = tester.getRect(copies.first);
+    final wholeRect = tester.getRect(whole);
+    // Laid out the same, in the next column on (to the left, for Hebrew),
+    // moved up by the lines shown before the break.
+    expect(copyRect.size, wholeRect.size);
+    expect(copyRect.left, lessThan(wholeRect.left));
+    expect(copyRect.top, lessThan(wholeRect.top));
     expect(tester.takeException(), isNull);
   });
 
