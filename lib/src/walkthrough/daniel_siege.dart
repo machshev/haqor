@@ -255,7 +255,7 @@ const _herodPart = {
 /// The layers the temple's are drawn in.
 int _layerOf(HerodLayer l) => switch (l) {
   HerodLayer.ground => DanielLayer.ground.index,
-  HerodLayer.within || HerodLayer.vessels => DanielLayer.within.index,
+  HerodLayer.within || HerodLayer.doors || HerodLayer.vessels => DanielLayer.within.index,
   HerodLayer.below => DanielLayer.below.index,
   HerodLayer.causeway => DanielLayer.causeway.index,
   _ => DanielLayer.city.index,

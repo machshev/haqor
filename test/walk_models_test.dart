@@ -284,6 +284,8 @@ void main() {
       expect(insideHouse(front + const V3(-32, houseFloor + 2, 0)), isTrue);
       expect(insideHouse(front + const V3(-90, houseFloor + 59, 9)), isTrue);
       expect(insideHouse(front + const V3(-20, houseFloor + 2, 0)), isFalse);
+      // In the doorway, past the curtain.
+      expect(insideHouse(front + const V3(-28, houseFloor + 2, 0)), isTrue);
       expect(onMount(front + const V3(0, 1, 0)), isTrue);
     });
   });

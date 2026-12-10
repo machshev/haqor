@@ -54,6 +54,10 @@ enum HerodLayer implements WalkLayer {
 
   /// The inside of the holy place and the holy of holies.
   within('Within the house', menu: false),
+
+  /// The golden doors standing open within, drawn over the walls they lie
+  /// against.
+  doors('The doors within', menu: false),
   vessels('Lampstand, table, altar, veil'),
 
   /// What stands below the mount's top outside it, which the paving hides
@@ -1331,14 +1335,13 @@ const herodStations = <WalkStation>[
 /// Whether [p] is on the mount or above it.
 bool onMount(V3 p) => p.y > -1 && p.x.abs() < _px && p.z > _pzN && p.z < _pzS;
 
-/// Whether [p] is inside the holy house, past its doors.
+/// Whether [p] is inside the holy house, or in its doorway past the
+/// curtain.
 bool insideHouse(V3 p) {
   final x = p.x - _ox, z = p.z - _oz;
-  return x > -91 &&
-      x < -31 &&
-      z.abs() < 10 &&
-      p.y > houseFloor &&
-      p.y < houseFloor + 60;
+  if (p.y <= houseFloor) return false;
+  if (x >= -31 && x < -25 && z.abs() < 8) return p.y < houseFloor + 55;
+  return x > -91 && x < -31 && z.abs() < 10 && p.y < houseFloor + 60;
 }
 
 const _lampLight = V3(_ox - 51, houseFloor + 4, _oz + 6);
@@ -1404,16 +1407,20 @@ class HerodTempleModel extends WalkModel {
         HerodLayer.mount,
         HerodLayer.cloisters,
         HerodLayer.antonia,
-        HerodLayer.courts,
-        HerodLayer.altar,
-        HerodLayer.house,
         HerodLayer.below,
         HerodLayer.city,
         HerodLayer.causeway,
       ]) {
         mask |= l.bit;
       }
-      backdrop = HerodLayer.within.bit;
+      // Out through the doors the porch, the court and the altar through
+      // its gate, and the olives beyond, sorted with the walls within.
+      backdrop =
+          HerodLayer.within.bit |
+          HerodLayer.ground.bit |
+          HerodLayer.house.bit |
+          HerodLayer.courts.bit |
+          HerodLayer.altar.bit;
     } else {
       hideIndoor = mask & HerodLayer.house.bit == 0;
     }
@@ -1567,6 +1574,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   inner('curtain', HerodLayer.house, () => _curtain(b));
   b.indoor = true;
   inner('holyPlace', HerodLayer.within, () => _holyPlace(b));
+  inner('holyPlace', HerodLayer.doors, () => _doors(b));
   inner('holyOfHolies', HerodLayer.within, () => _holyOfHolies(b));
   inner('lampstand', HerodLayer.vessels, () {
     HolyVessels.lampstand(b, const V3(-50, houseFloor, 6));
@@ -4644,9 +4652,13 @@ void _holyPlace(MeshBuilder b) {
     const V3(-31, _lowerTop, 10),
     cell: 6,
   );
-  // The golden doors, standing open within.
+}
+
+/// The golden doors, standing open within against the walls.
+void _doors(MeshBuilder b) {
   b
     ..tex = Tex.goldCarved
+    ..color = TempleColor.white
     ..doubleSided = true;
   for (final s in [-1.0, 1.0]) {
     final hinge = V3(-31, houseFloor, s * 8);
