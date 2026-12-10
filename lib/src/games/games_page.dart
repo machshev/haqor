@@ -59,10 +59,14 @@ class GamesPage extends StatefulWidget {
     this.random,
     this.verseTexts,
     this.initialChapter,
+    this.readerChapter,
   });
 
   /// Open on the quiz of this chapter, as the reader's menu does.
   final QuizChapter? initialChapter;
+
+  /// The chapter being read, which a game on one chapter starts on.
+  final QuizChapter? readerChapter;
 
   /// The games, by default the app's.
   final GamesStore? store;
@@ -78,11 +82,13 @@ class GamesPage extends StatefulWidget {
     BuildContext context, {
     bool useEnglishBookNames = true,
     QuizChapter? chapter,
+    QuizChapter? readerChapter,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => GamesPage(
         useEnglishBookNames: useEnglishBookNames,
         initialChapter: chapter,
+        readerChapter: readerChapter,
       ),
     ),
   );
@@ -108,6 +114,10 @@ class _GamesPageState extends State<GamesPage> {
   /// The chapter the quiz is drawn from; null for the topics.
   QuizChapter? _chapter;
 
+  /// The chapter "where in the land?" draws its places from; null for the
+  /// grades' own.
+  QuizChapter? _placeChapter;
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +134,9 @@ class _GamesPageState extends State<GamesPage> {
       _verseSource = last.verseSource;
       _verseLevel = last.verseLevel;
       _chapter = last.chapter;
+      _placeChapter = last.placeChapter == null
+          ? null
+          : widget.readerChapter ?? last.placeChapter;
       if (last.solo) {
         _soloGrade = last.teams.first.grade;
       } else {
@@ -179,6 +192,8 @@ class _GamesPageState extends State<GamesPage> {
             .where((s) => s.grade == grade && within(s.category))
             .length,
       GameKind.order => _store.events.where((e) => e.grade == grade).length,
+      GameKind.map when _placeChapter != null =>
+        _store.chapterPlaces(_placeChapter!)?.length ?? 0,
       GameKind.map => _store.places.where((p) => p.grade == grade).length,
       GameKind.family => _store.family.where((f) => f.grade == grade).length,
       GameKind.promise => _store.promises.length,
@@ -188,9 +203,13 @@ class _GamesPageState extends State<GamesPage> {
 
   void _start() {
     final chapter = _kind == GameKind.quiz ? _chapter : null;
+    final placeChapter = _kind == GameKind.map ? _placeChapter : null;
     // A chapter has few questions for a grade: ask each once at most.
     final grades = _teamsMode ? _teams.map((t) => t.grade) : [_defaultGrade];
-    final rounds = chapter == null
+    final rounds = placeChapter != null
+        // Every team draws from the one chapter: share its places out.
+        ? math.max(1, math.min(_rounds, _available('') ~/ grades.length))
+        : chapter == null
         ? _rounds
         : math.max(
             1,
@@ -210,6 +229,10 @@ class _GamesPageState extends State<GamesPage> {
       verseSource: _verseSource,
       verseLevel: _verseLevel,
       chapter: chapter,
+      placeChapter: placeChapter,
+      chapterPlaces: placeChapter == null
+          ? null
+          : _store.chapterPlaces(placeChapter),
     );
     _lastSetup = setup;
     _lastRounds = _rounds;
@@ -230,6 +253,92 @@ class _GamesPageState extends State<GamesPage> {
   QuizChapter? _firstChapter() {
     final first = _store.quizChapters.entries.firstOrNull;
     return first == null ? null : QuizChapter(first.key, first.value.first);
+  }
+
+  /// "Where in the land?": the grades' own places, or those one chapter
+  /// names, of any book.
+  Widget _placeSource(ThemeData theme) {
+    final chosen = _placeChapter;
+    String name(int book) =>
+        bookDisplayName(book - 1, useEnglish: widget.useEnglishBookNames);
+    final places = chosen == null ? null : _store.chapterPlaces(chosen);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Drawn from', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            key: const Key('place-source'),
+            segments: const [
+              ButtonSegment(value: false, label: Text('Each age\'s places')),
+              ButtonSegment(value: true, label: Text('A chapter')),
+            ],
+            selected: {chosen != null},
+            onSelectionChanged: (s) => setState(() {
+              _placeChapter = s.first
+                  ? widget.readerChapter ?? const QuizChapter(1, 2)
+                  : null;
+            }),
+          ),
+          if (chosen != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DropdownButton<int>(
+                  key: const Key('place-book'),
+                  value: chosen.book,
+                  onChanged: (b) => b == null
+                      ? null
+                      : setState(() => _placeChapter = QuizChapter(b, 1)),
+                  items: [
+                    for (var b = 1; b <= kVerseCounts.length; b++)
+                      DropdownMenuItem(value: b, child: Text(name(b))),
+                  ],
+                ),
+                DropdownButton<int>(
+                  key: const Key('place-chapter'),
+                  value: chosen.chapter,
+                  onChanged: (c) => c == null
+                      ? null
+                      : setState(
+                          () => _placeChapter = QuizChapter(chosen.book, c),
+                        ),
+                  items: [
+                    for (
+                      var c = 1;
+                      c <= kVerseCounts[chosen.book - 1].length;
+                      c++
+                    )
+                      DropdownMenuItem(value: c, child: Text('Chapter $c')),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              places == null
+                  ? 'Finding the places this chapter names…'
+                  : places.isEmpty
+                  ? 'This chapter names no place whose site is known.'
+                  : places.length == 1
+                  ? 'One place this chapter names: ${places.first.answer}.'
+                  : '${places.length} places this chapter names, for every '
+                        'age.',
+              key: const Key('place-count'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: places != null && places.isEmpty
+                    ? theme.colorScheme.error
+                    : null,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   /// The book and chapter the quiz is drawn from: only those with
@@ -586,7 +695,11 @@ class _GamesPageState extends State<GamesPage> {
                   'Very hard: the book, the chapter, then the verse.',
               }, style: theme.textTheme.bodySmall),
             ]),
-          if (!_kind.categorised && _kind != GameKind.verse && short.isNotEmpty)
+          if (_kind == GameKind.map) _placeSource(theme),
+          if (!_kind.categorised &&
+              _kind != GameKind.verse &&
+              (_kind != GameKind.map || _placeChapter == null) &&
+              short.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
@@ -653,7 +766,12 @@ class _GamesPageState extends State<GamesPage> {
           FilledButton.icon(
             icon: const Icon(Icons.play_arrow),
             label: const Text('Start'),
-            onPressed: _start,
+            onPressed:
+                _kind == GameKind.map &&
+                    _placeChapter != null &&
+                    _available('') == 0
+                ? null
+                : _start,
           ),
         ],
       ),

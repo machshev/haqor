@@ -7872,12 +7872,17 @@ class _ReaderSessionState extends State<_ReaderSession>
               _navigateTo(book, chapter, verse: verse),
         );
       case _ReaderMenuAction.games:
-        GamesPage.open(context, useEnglishBookNames: _englishBookNames);
+        GamesPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          readerChapter: QuizChapter(_bookIndex + 1, _chapter),
+        );
       case _ReaderMenuAction.chapterQuiz:
         GamesPage.open(
           context,
           useEnglishBookNames: _englishBookNames,
           chapter: QuizChapter(_bookIndex + 1, _chapter),
+          readerChapter: QuizChapter(_bookIndex + 1, _chapter),
         );
       case _ReaderMenuAction.questionReview:
         QuestionReviewPage.open(

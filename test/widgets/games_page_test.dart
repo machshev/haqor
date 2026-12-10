@@ -671,6 +671,7 @@ void main() {
     expect(find.text('John 3:16'), findsOneWidget);
     texts.dispose();
   });
+  chapterPlaces();
 }
 
 GameSession _solo(
@@ -963,6 +964,105 @@ void mapFills() {
       ),
     );
     expect(tester.getSize(find.byType(PlaceMap)).height, greaterThan(1800));
+    texts.dispose();
+  });
+}
+
+ChapterPlaceEntry _chapterPlace(
+  int id,
+  String name, {
+  int confidence = 800,
+  bool estimated = false,
+  List<int> verses = const [1],
+}) => ChapterPlaceEntry(
+  place: NameSummaryEntry(
+    id: id,
+    key: 'p$id@Gen.12.1',
+    name: name,
+    kind: 'place',
+    description: '',
+    origin: '',
+    occurrences: 1,
+  ),
+  location: PlaceLocationEntry(
+    latitude: 31 + id / 10,
+    longitude: 35,
+    confidence: confidence,
+    kind: 'settlement',
+    label: '',
+    area: const [],
+    line: const [],
+    estimated: estimated,
+  ),
+  verses: [for (final v in verses) ChapterVerseEntry(chapter: 12, verse: v)],
+);
+
+ChapterPlaces _gen12() => ChapterPlaces(
+  requestId: 0,
+  book: 1,
+  chapter: 12,
+  lastChapter: 12,
+  places: [
+    _chapterPlace(1, 'Haran', verses: [4, 5]),
+    _chapterPlace(2, 'Shechem', verses: [6]),
+    _chapterPlace(3, 'Bethel', confidence: -1, verses: [8]),
+    _chapterPlace(4, 'Ai', confidence: 300),
+    _chapterPlace(5, 'Somewhere', estimated: true),
+    _chapterPlace(6, 'Shechem', verses: [7]),
+  ],
+);
+
+void chapterPlaces() {
+  test('a chapter plays the places it names whose site is known', () {
+    final qs = chapterPlaceQuestions(_gen12(), [
+      _place('x', 'adult', 0, 0),
+      _place('y', 'adult', 0, 0),
+    ]);
+    // Not the doubtful Ai, the estimated site, nor Shechem twice.
+    expect(qs.map((q) => q.answer), ['Haran', 'Shechem', 'Bethel']);
+    final haran = qs.first;
+    expect(haran.question, 'Where is Haran?');
+    expect(haran.grade, kChapterPlaceGrade);
+    expect(haran.refs.map((r) => r.verse), [4, 5]);
+    // The chapter's other places, made up to three from the grades'.
+    expect(haran.wrong, ['Shechem', 'Bethel', 'Place x']);
+  });
+
+  testWidgets('where in the land? can draw from the chapter being read', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final store = _store();
+    final asked = <GetChapterPlaces>[];
+    store.sendPlacesRequest = asked.add;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamesPage(
+          store: store,
+          random: math.Random(3),
+          verseTexts: texts,
+          readerChapter: const QuizChapter(1, 12),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('game-map')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A chapter'));
+    await tester.pumpAndSettle();
+    expect(asked.single.book, 1);
+    expect(asked.single.chapter, 12);
+    expect(find.textContaining('Finding the places'), findsOneWidget);
+    store.setChapterPlaces(_gen12());
+    await tester.pumpAndSettle();
+    expect(find.text('3 places this chapter names, for every age.'), findsOne);
+    await tester.scrollUntilVisible(find.text('Start'), 200);
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(RegExp(r'Where is (Haran|Shechem|Bethel)\?')),
+      findsOneWidget,
+    );
     texts.dispose();
   });
 }

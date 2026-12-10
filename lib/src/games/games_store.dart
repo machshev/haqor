@@ -93,9 +93,56 @@ class GamesStore extends ChangeNotifier {
   String gradeTitle(String key) =>
       grades.where((g) => g.key == key).firstOrNull?.title ?? key;
 
+  /// Stands in for the signal asking for a chapter's places, for tests.
+  void Function(GetChapterPlaces)? sendPlacesRequest;
+
+  StreamSubscription<dynamic>? _placesSub;
+  final Map<(int, int), List<GamePlaceEntry>> _chapterPlaces = {};
+  final Set<(int, int)> _asked = {};
+
+  /// "Where in the land?" on [chapter] (not a whole book): its places as
+  /// questions, or null while they are asked for.
+  List<GamePlaceEntry>? chapterPlaces(QuizChapter chapter) {
+    final at = (chapter.book, chapter.chapter);
+    final have = _chapterPlaces[at];
+    if (have != null || !_asked.add(at)) return have;
+    final request = GetChapterPlaces(
+      requestId: 0,
+      book: chapter.book,
+      chapter: chapter.chapter,
+      lastChapter: chapter.chapter,
+    );
+    final send = sendPlacesRequest;
+    if (send != null) {
+      send(request);
+    } else {
+      try {
+        _placesSub ??= ChapterPlaces.rustSignalStream.listen(
+          (pack) => setChapterPlaces(pack.message),
+        );
+        request.sendSignalToRust();
+      } on ArgumentError {
+        // No Rust library loaded (a widget test): no places.
+        _chapterPlaces[at] = const [];
+      }
+    }
+    return _chapterPlaces[at];
+  }
+
+  /// Holds a chapter's [places], as a reply from Rust does.
+  void setChapterPlaces(ChapterPlaces places) {
+    if (places.chapter != places.lastChapter) return;
+    _chapterPlaces[(places.book, places.chapter)] = chapterPlaceQuestions(
+      places,
+      this.places,
+    );
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _sub?.cancel();
+    _placesSub?.cancel();
     super.dispose();
   }
 }
@@ -220,6 +267,8 @@ class GameSetup {
     this.verseSource = VerseSource.known,
     this.verseLevel = VerseLevel.book,
     this.chapter,
+    this.placeChapter,
+    this.chapterPlaces,
   });
 
   final GameKind kind;
@@ -243,6 +292,12 @@ class GameSetup {
   /// For the quiz, the chapter its questions are on; null for the topical
   /// quiz, drawn from [categories].
   final QuizChapter? chapter;
+
+  /// For "where in the land?", the chapter its places are named in, and
+  /// those places (see [chapterPlaceQuestions]), which every grade plays;
+  /// null for the grades' own places.
+  final QuizChapter? placeChapter;
+  final List<GamePlaceEntry>? chapterPlaces;
 
   bool get solo => teams.length == 1;
 
@@ -602,7 +657,7 @@ class GameSession extends ChangeNotifier {
       _riddles = store.riddles,
       _store = store,
       _placeDeck = GameDeck(
-        store.places,
+        setup.chapterPlaces ?? store.places,
         (p) => p.grade,
         random ?? math.Random(),
       ),
@@ -790,13 +845,19 @@ class GameSession extends ChangeNotifier {
         _drawEvents(rank);
         return;
       case GameKind.map:
-        final p = _placeDeck.draw(grade);
+        final p = _placeDeck.draw(
+          setup.chapterPlaces == null ? grade : kChapterPlaceGrade,
+        );
         if (p == null) return;
         if (rank == 0) {
           item = ChoiceItem(
             prompt: p.question,
             answer: p.answer,
-            choices: placeChoices(p, _store.places, _random),
+            choices: placeChoices(
+              p,
+              setup.chapterPlaces ?? _store.places,
+              _random,
+            ),
             refs: p.refs,
             note: p.note,
           );
@@ -941,10 +1002,22 @@ class GameSession extends ChangeNotifier {
   }
 
   /// "Where in the land?": longitude, latitude corners round all the
-  /// grade's places, for a first view of the map that gives none away.
+  /// grade's places, for a first view of the map that gives none away. A
+  /// chapter's few places are shown with the whole land round them, so the
+  /// view does not point to them.
   List<double> get placeBounds {
+    const land = [34.2, 29.5, 36.4, 33.5];
+    final chapter = setup.chapterPlaces;
+    if (chapter != null) {
+      return [
+        chapter.map((p) => p.longitude).fold(land[0], math.min),
+        chapter.map((p) => p.latitude).fold(land[1], math.min),
+        chapter.map((p) => p.longitude).fold(land[2], math.max),
+        chapter.map((p) => p.latitude).fold(land[3], math.max),
+      ];
+    }
     final ps = _store.places.where((p) => p.grade == grade);
-    if (ps.isEmpty) return const [34.2, 29.5, 36.4, 33.5];
+    if (ps.isEmpty) return land;
     return [
       ps.map((p) => p.longitude).reduce(math.min),
       ps.map((p) => p.latitude).reduce(math.min),
@@ -1188,4 +1261,68 @@ class GameSession extends ChangeNotifier {
   /// The teams from first to last.
   List<GameTeam> get standings =>
       setup.teams.toList()..sort((a, b) => b.score.compareTo(a.score));
+}
+
+/// The grade a chapter's places are drawn under: every grade plays them.
+const kChapterPlaceGrade = '';
+
+/// The most verses a chapter place shows with its answer.
+const _maxPlaceRefs = 3;
+
+/// "Where in the land?" on one chapter: a question for each place it names
+/// whose site is known (not Haqor's own estimate, nor a doubtful
+/// identification), one to a name. The wrong names to choose between are
+/// the chapter's other places, made up to three from [others] (the grades'
+/// places) when it names fewer.
+List<GamePlaceEntry> chapterPlaceQuestions(
+  ChapterPlaces chapter,
+  List<GamePlaceEntry> others,
+) {
+  bool known(PlaceLocationEntry l) =>
+      !l.estimated && (l.confidence < 0 || l.confidence >= 500);
+  final seen = <String>{};
+  final kept = [
+    for (final p in chapter.places)
+      if (known(p.location) && seen.add(p.place.name.toLowerCase())) p,
+  ];
+  final names = [for (final p in kept) p.place.name];
+  return [
+    for (final p in kept)
+      GamePlaceEntry(
+        key: p.place.key,
+        grade: kChapterPlaceGrade,
+        question: 'Where is ${p.place.name}?',
+        answer: p.place.name,
+        place: p.place.key,
+        latitude: p.location.latitude,
+        longitude: p.location.longitude,
+        kind: p.location.kind,
+        area: p.location.area,
+        line: p.location.line,
+        wrong: () {
+          final wrong = [
+            for (final n in names)
+              if (n != p.place.name) n,
+          ];
+          for (final o in others) {
+            if (wrong.length >= 3) break;
+            final lower = o.answer.toLowerCase();
+            if (seen.contains(lower) || wrong.contains(o.answer)) continue;
+            wrong.add(o.answer);
+          }
+          return wrong;
+        }(),
+        refs: [
+          for (final v in p.verses.take(_maxPlaceRefs))
+            PassageSpan(
+              book: chapter.book,
+              chapter: v.chapter,
+              verse: v.verse,
+              lastChapter: v.chapter,
+              lastVerse: v.verse,
+            ),
+        ],
+        note: p.place.description,
+      ),
+  ];
 }
