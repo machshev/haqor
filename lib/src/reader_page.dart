@@ -301,7 +301,6 @@ enum _ReaderMenuAction {
   walkthroughs,
   apologetics,
   games,
-  chapterGames,
   lexiconReview,
   questionReview,
   reference,
@@ -1597,8 +1596,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
     _ReaderMenuAction.games,
-    if (_activeReader?._hasChapterGames ?? false)
-      _ReaderMenuAction.chapterGames,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
     _ReaderMenuAction.about,
     ..._pinnedWorkspaceActions,
@@ -1645,10 +1642,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.questionReview => (
       Icons.fact_check_outlined,
       'Question review',
-    ),
-    _ReaderMenuAction.chapterGames => (
-      _activeReader?._chapterGamesIcon ?? Icons.quiz_outlined,
-      'Chapter games',
     ),
     _ReaderMenuAction.reference => (Icons.local_library_outlined, 'Reference'),
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
@@ -7780,8 +7773,6 @@ class _ReaderSessionState extends State<_ReaderSession>
           useEnglishBookNames: _englishBookNames,
           readerChapter: _gamesChapter,
         );
-      case _ReaderMenuAction.chapterGames:
-        _openChapterGames();
       case _ReaderMenuAction.questionReview:
         QuestionReviewPage.open(
           context,
