@@ -29,6 +29,8 @@ import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
 import 'prefs_read.dart';
 import 'games/games_page.dart';
+import 'games/games_store.dart';
+import 'games/question_review_page.dart';
 import 'memorise/memorise_page.dart';
 import 'passage_selection.dart';
 import 'surface.dart';
@@ -302,7 +304,9 @@ enum _ReaderMenuAction {
   walkthroughs,
   apologetics,
   games,
+  chapterQuiz,
   lexiconReview,
+  questionReview,
   reference,
   tutor,
   memorise,
@@ -524,6 +528,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     adminModeChanges.addListener(_onAdminModeChanged);
     // The walk a verse was read from takes a place on the tab bar.
     leftWalk.addListener(_onAdminModeChanged);
+    // Which chapters have a quiz, for the menu.
+    GamesStore.instance.addListener(_onAdminModeChanged);
+    GamesStore.instance.load();
     unawaited(adminModeEnabled());
     _studyStore = StudyWorkspaceStore(
       sendRequest: widget.sendStudyStateRequest,
@@ -795,6 +802,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   void dispose() {
     adminModeChanges.removeListener(_onAdminModeChanged);
     leftWalk.removeListener(_onAdminModeChanged);
+    GamesStore.instance.removeListener(_onAdminModeChanged);
     _wordToolbarActions.dispose();
     _studyStore.dispose();
     if (elementHub.value == _elementHub) elementHub.value = null;
@@ -1592,6 +1600,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
     _ReaderMenuAction.games,
+    if (_activeReader?._hasChapterQuiz ?? false) _ReaderMenuAction.chapterQuiz,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
     _ReaderMenuAction.about,
     ..._pinnedWorkspaceActions,
@@ -1599,6 +1608,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
 
   List<_ReaderMenuAction> get _pinnedWorkspaceActions => [
     if (adminModeChanges.value) _ReaderMenuAction.lexiconReview,
+    if (adminModeChanges.value) _ReaderMenuAction.questionReview,
     _ReaderMenuAction.settings,
   ];
 
@@ -1634,6 +1644,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.idioms => (Icons.format_quote_outlined, 'Bible idioms'),
     _ReaderMenuAction.apologetics => (Icons.shield_outlined, 'Apologetics'),
     _ReaderMenuAction.lexiconReview => (Icons.translate, 'Lexicon review'),
+    _ReaderMenuAction.questionReview => (
+      Icons.fact_check_outlined,
+      'Question review',
+    ),
+    _ReaderMenuAction.chapterQuiz => (Icons.quiz_outlined, 'Chapter quiz'),
     _ReaderMenuAction.reference => (Icons.local_library_outlined, 'Reference'),
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
@@ -2320,6 +2335,10 @@ class _ReaderSessionState extends State<_ReaderSession>
   // Displayed in AppBar — tracks the chapter currently at the top of the viewport
   int _bookIndex = 0;
   int _chapter = 1;
+
+  /// Whether the chapter at the top has signed-off quiz questions.
+  bool get _hasChapterQuiz =>
+      GamesStore.instance.hasChapterQuiz(_bookIndex + 1, _chapter);
   int _visibleVerse = 1;
 
   // Gates the generic issue-report menu item, matching the word-info sheet's
@@ -7854,6 +7873,19 @@ class _ReaderSessionState extends State<_ReaderSession>
         );
       case _ReaderMenuAction.games:
         GamesPage.open(context, useEnglishBookNames: _englishBookNames);
+      case _ReaderMenuAction.chapterQuiz:
+        GamesPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          chapter: QuizChapter(_bookIndex + 1, _chapter),
+        );
+      case _ReaderMenuAction.questionReview:
+        QuestionReviewPage.open(
+          context,
+          useEnglishBookNames: _englishBookNames,
+          onNavigateToPassage: (book, chapter, verse) =>
+              _navigateTo(book, chapter, verse: verse),
+        );
       case _ReaderMenuAction.lexiconReview:
         HaqorLexiconReviewPage.open(
           context,

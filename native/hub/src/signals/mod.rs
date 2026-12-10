@@ -2917,6 +2917,10 @@ pub struct QuizQuestionEntry {
     pub wrong: Vec<String>,
     pub refs: Vec<PassageSpan>,
     pub note: String,
+    /// For a chapter question, Haqor's number of the book and the chapter;
+    /// 0 for the topical quiz.
+    pub book: u8,
+    pub chapter: u8,
 }
 
 /// One clue of a [`RiddleEntry`].
@@ -3031,6 +3035,8 @@ pub struct Games {
     pub grades: Vec<GameGradeEntry>,
     pub categories: Vec<GameCategoryEntry>,
     pub quiz: Vec<QuizQuestionEntry>,
+    /// The signed-off chapter questions (haqor-core `chapter_quiz`).
+    pub chapter_quiz: Vec<QuizQuestionEntry>,
     pub riddles: Vec<RiddleEntry>,
     /// Empty for a grade that plays verses from anywhere.
     pub verses: Vec<GameVerseEntry>,
@@ -3040,4 +3046,65 @@ pub struct Games {
     pub family: Vec<FamilyQuestionEntry>,
     pub sayings: Vec<SayingEntry>,
     pub promises: Vec<GamePromiseEntry>,
+}
+
+/// Ask for the chapter quiz questions for the review page (haqor-core
+/// `chapter_quiz`). On desktop, a sibling haqor-core checkout's
+/// `data/games` is found automatically; `HAQOR_GAMES_DIR` can name another.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetQuestionReview {
+    pub request_id: u32,
+}
+
+/// Every chapter question, drafts too. `editable` when read from a
+/// directory a save can write to (`dir`); otherwise from the bundled
+/// database, with this phone's approvals and notes.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct QuestionReview {
+    pub request_id: u32,
+    pub editable: bool,
+    pub dir: String,
+    pub error: String,
+    pub questions: Vec<ReviewQuestionText>,
+}
+
+/// One chapter question: its JSON as the file keeps it, the chapter it is
+/// on, and the text of the verses it cites.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ReviewQuestionText {
+    /// The book's abbreviation (`Rom`) and Haqor's number of it.
+    pub book_name: String,
+    pub book: u8,
+    pub chapter: u8,
+    pub json: String,
+    pub verses: Vec<HaqorLexiconVerse>,
+    /// From the bundled database only: the hash a phone review is bound to,
+    /// the day this version was approved on this phone (empty if not), and
+    /// its review notes.
+    pub source_hash: String,
+    pub approved_on: String,
+    pub notes: Vec<String>,
+}
+
+/// Save a chapter question (`action` `save`, on desktop: checked first,
+/// nothing written if that fails), or record a phone's `approve` or `note`
+/// on the bundled question `key` as shown (`source_hash`).
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct SaveChapterQuestion {
+    pub request_id: u32,
+    pub action: String,
+    pub book_name: String,
+    pub chapter: u8,
+    pub key: String,
+    pub json: String,
+    pub source_hash: String,
+    pub note: String,
+}
+
+/// Whether a chapter question save or review was kept, and if not, why.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct ChapterQuestionSaveStatus {
+    pub request_id: u32,
+    pub success: bool,
+    pub message: String,
 }

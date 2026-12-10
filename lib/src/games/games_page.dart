@@ -46,6 +46,9 @@ IconData gameIcon(GameKind k) => switch (k) {
 /// The setup a new game starts from: the last one played this session.
 GameSetup? _lastSetup;
 
+/// The questions each chosen last, which a chapter's quiz may cut short.
+int _lastRounds = 10;
+
 /// The games: a Bible quiz and "who am I?", graded by age, played alone or
 /// with teams keeping score. Every answer shows the verses that give it.
 class GamesPage extends StatefulWidget {
@@ -55,7 +58,11 @@ class GamesPage extends StatefulWidget {
     this.useEnglishBookNames = true,
     this.random,
     this.verseTexts,
+    this.initialChapter,
   });
+
+  /// Open on the quiz of this chapter, as the reader's menu does.
+  final QuizChapter? initialChapter;
 
   /// The games, by default the app's.
   final GamesStore? store;
@@ -70,9 +77,13 @@ class GamesPage extends StatefulWidget {
   static Future<void> open(
     BuildContext context, {
     bool useEnglishBookNames = true,
+    QuizChapter? chapter,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => GamesPage(useEnglishBookNames: useEnglishBookNames),
+      builder: (_) => GamesPage(
+        useEnglishBookNames: useEnglishBookNames,
+        initialChapter: chapter,
+      ),
     ),
   );
 
@@ -94,6 +105,9 @@ class _GamesPageState extends State<GamesPage> {
   VerseSource _verseSource = VerseSource.known;
   VerseLevel _verseLevel = VerseLevel.book;
 
+  /// The chapter the quiz is drawn from; null for the topics.
+  QuizChapter? _chapter;
+
   @override
   void initState() {
     super.initState();
@@ -104,11 +118,12 @@ class _GamesPageState extends State<GamesPage> {
       _kind = last.kind;
       _teamsMode = !last.solo;
       _style = last.style;
-      _rounds = last.rounds;
+      _rounds = _lastRounds;
       _categories = last.categories.toSet();
       _openGrade = last.openGrade;
       _verseSource = last.verseSource;
       _verseLevel = last.verseLevel;
+      _chapter = last.chapter;
       if (last.solo) {
         _soloGrade = last.teams.first.grade;
       } else {
@@ -116,6 +131,11 @@ class _GamesPageState extends State<GamesPage> {
           for (final t in last.teams) GameTeam(name: t.name, grade: t.grade),
         ]);
       }
+    }
+    final initial = widget.initialChapter;
+    if (initial != null) {
+      _kind = GameKind.quiz;
+      _chapter = initial;
     }
   }
 
@@ -143,6 +163,11 @@ class _GamesPageState extends State<GamesPage> {
     bool within(String c) => _categories.isEmpty || _categories.contains(c);
     return switch (_kind) {
       GameKind.verse => 1,
+      GameKind.quiz when _chapter != null =>
+        _store
+            .chapterQuestions(_chapter!)
+            .where((q) => q.grade == grade)
+            .length,
       GameKind.quiz =>
         _store.quiz.where((q) => q.grade == grade && within(q.category)).length,
       GameKind.riddle =>
@@ -162,6 +187,15 @@ class _GamesPageState extends State<GamesPage> {
   }
 
   void _start() {
+    final chapter = _kind == GameKind.quiz ? _chapter : null;
+    // A chapter has few questions for a grade: ask each once at most.
+    final grades = _teamsMode ? _teams.map((t) => t.grade) : [_defaultGrade];
+    final rounds = chapter == null
+        ? _rounds
+        : math.max(
+            1,
+            math.min(_rounds, grades.map(_available).reduce(math.min)),
+          );
     final open =
         _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
     final setup = GameSetup(
@@ -169,14 +203,16 @@ class _GamesPageState extends State<GamesPage> {
       teams: _teamsMode
           ? [for (final t in _teams) GameTeam(name: t.name, grade: t.grade)]
           : [GameTeam(name: 'You', grade: _defaultGrade)],
-      rounds: _rounds,
+      rounds: rounds,
       style: _style,
       openGrade: open ? (_openGrade ?? _defaultGrade) : null,
       categories: _categories.toSet(),
       verseSource: _verseSource,
       verseLevel: _verseLevel,
+      chapter: chapter,
     );
     _lastSetup = setup;
+    _lastRounds = _rounds;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => GamePlayPage(
@@ -187,6 +223,75 @@ class _GamesPageState extends State<GamesPage> {
           verseTexts: widget.verseTexts,
         ),
       ),
+    );
+  }
+
+  /// The first chapter with questions, to start the chapter choice on.
+  QuizChapter? _firstChapter() {
+    final first = _store.quizChapters.entries.firstOrNull;
+    return first == null ? null : QuizChapter(first.key, first.value.first);
+  }
+
+  /// The book and chapter the quiz is drawn from: only those with
+  /// questions, or a whole book.
+  Widget _chapterPicker(ThemeData theme, List<String> short) {
+    final chapters = _store.quizChapters;
+    final chosen = _chapter!;
+    final books = chapters.keys.toList();
+    if (!books.contains(chosen.book)) books.add(chosen.book);
+    final inBook = chapters[chosen.book] ?? const <int>[];
+    String name(int book) =>
+        bookDisplayName(book - 1, useEnglish: widget.useEnglishBookNames);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DropdownButton<int>(
+              key: const Key('quiz-book'),
+              value: chosen.book,
+              onChanged: (b) => b == null
+                  ? null
+                  : setState(
+                      () => _chapter = QuizChapter(
+                        b,
+                        chapters[b]?.firstOrNull ?? 0,
+                      ),
+                    ),
+              items: [
+                for (final b in books)
+                  DropdownMenuItem(value: b, child: Text(name(b))),
+              ],
+            ),
+            DropdownButton<int>(
+              key: const Key('quiz-chapter'),
+              value: chosen.chapter,
+              onChanged: (c) => c == null
+                  ? null
+                  : setState(() => _chapter = QuizChapter(chosen.book, c)),
+              items: [
+                const DropdownMenuItem(value: 0, child: Text('Whole book')),
+                for (final c in {
+                  ...inBook,
+                  if (chosen.chapter != 0) chosen.chapter,
+                })
+                  DropdownMenuItem(value: c, child: Text('Chapter $c')),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          short.isEmpty
+              ? 'Questions on what the chapter says, each asked once.'
+              : 'No questions here yet for ${short.join(', ')}.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: short.isEmpty ? null : theme.colorScheme.error,
+          ),
+        ),
+      ],
     );
   }
 
@@ -493,35 +598,56 @@ class _GamesPageState extends State<GamesPage> {
             ),
           if (_kind.categorised)
             section('Drawn from', [
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  FilterChip(
-                    label: const Text('Everything'),
-                    selected: _categories.isEmpty,
-                    onSelected: (_) => setState(() => _categories = {}),
-                  ),
-                  for (final c in _store.categories)
-                    FilterChip(
-                      label: Text(c.title),
-                      selected: _categories.contains(c.key),
-                      onSelected: (on) => setState(() {
-                        _categories = _categories.toSet();
-                        on ? _categories.add(c.key) : _categories.remove(c.key);
-                      }),
-                    ),
-                ],
-              ),
-              if (short.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Nothing here yet for ${short.join(', ')}: they will be '
-                    'asked from every category.',
-                    style: theme.textTheme.bodySmall,
-                  ),
+              if (_kind == GameKind.quiz &&
+                  (_store.chapterQuiz.isNotEmpty || _chapter != null)) ...[
+                SegmentedButton<bool>(
+                  key: const Key('quiz-source'),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Topics')),
+                    ButtonSegment(value: true, label: Text('A chapter')),
+                  ],
+                  selected: {_chapter != null},
+                  onSelectionChanged: (s) => setState(() {
+                    _chapter = s.first ? _firstChapter() : null;
+                  }),
                 ),
+                const SizedBox(height: 8),
+              ],
+              if (_kind == GameKind.quiz && _chapter != null)
+                _chapterPicker(theme, short)
+              else ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    FilterChip(
+                      label: const Text('Everything'),
+                      selected: _categories.isEmpty,
+                      onSelected: (_) => setState(() => _categories = {}),
+                    ),
+                    for (final c in _store.categories)
+                      FilterChip(
+                        label: Text(c.title),
+                        selected: _categories.contains(c.key),
+                        onSelected: (on) => setState(() {
+                          _categories = _categories.toSet();
+                          on
+                              ? _categories.add(c.key)
+                              : _categories.remove(c.key);
+                        }),
+                      ),
+                  ],
+                ),
+                if (short.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Nothing here yet for ${short.join(', ')}: they will be '
+                      'asked from every category.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+              ],
             ]),
           const SizedBox(height: 28),
           FilledButton.icon(

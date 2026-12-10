@@ -24,6 +24,9 @@ class GamesStore extends ChangeNotifier {
   List<GameGradeEntry> get grades => _games?.grades ?? const [];
   List<GameCategoryEntry> get categories => _games?.categories ?? const [];
   List<QuizQuestionEntry> get quiz => _games?.quiz ?? const [];
+
+  /// The signed-off chapter questions, in the Bible's order.
+  List<QuizQuestionEntry> get chapterQuiz => _games?.chapterQuiz ?? const [];
   List<RiddleEntry> get riddles => _games?.riddles ?? const [];
   List<GameVerseEntry> get verses => _games?.verses ?? const [];
   List<GameEventEntry> get events => _games?.events ?? const [];
@@ -47,7 +50,11 @@ class GamesStore extends ChangeNotifier {
     if (send != null) {
       send(request);
     } else {
-      request.sendSignalToRust();
+      try {
+        request.sendSignalToRust();
+      } on ArgumentError {
+        // No Rust library loaded (a widget test of the reader): no games.
+      }
     }
   }
 
@@ -57,6 +64,27 @@ class GamesStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The chapter questions on [chapter].
+  List<QuizQuestionEntry> chapterQuestions(QuizChapter chapter) => [
+    for (final q in chapterQuiz)
+      if (chapter.holds(q)) q,
+  ];
+
+  /// The chapters with questions, by book (Haqor's numbering), each
+  /// book's in order.
+  Map<int, List<int>> get quizChapters {
+    final out = <int, List<int>>{};
+    for (final q in chapterQuiz) {
+      final chapters = out.putIfAbsent(q.book, () => []);
+      if (!chapters.contains(q.chapter)) chapters.add(q.chapter);
+    }
+    return out;
+  }
+
+  /// Whether [book] [chapter] has questions for any grade.
+  bool hasChapterQuiz(int book, int chapter) =>
+      chapterQuiz.any((q) => q.book == book && q.chapter == chapter);
+
   String gradeTitle(String key) =>
       grades.where((g) => g.key == key).firstOrNull?.title ?? key;
 
@@ -65,6 +93,26 @@ class GamesStore extends ChangeNotifier {
     _sub?.cancel();
     super.dispose();
   }
+}
+
+/// The chapter a quiz is drawn from, or with [chapter] 0 the whole book.
+@immutable
+class QuizChapter {
+  const QuizChapter(this.book, [this.chapter = 0]);
+
+  /// Haqor's number of the book.
+  final int book;
+  final int chapter;
+
+  bool holds(QuizQuestionEntry q) =>
+      q.book == book && (chapter == 0 || q.chapter == chapter);
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuizChapter && other.book == book && other.chapter == chapter;
+
+  @override
+  int get hashCode => Object.hash(book, chapter);
 }
 
 enum GameKind {
@@ -166,6 +214,7 @@ class GameSetup {
     this.categories = const {},
     this.verseSource = VerseSource.known,
     this.verseLevel = VerseLevel.book,
+    this.chapter,
   });
 
   final GameKind kind;
@@ -185,6 +234,10 @@ class GameSetup {
 
   final VerseSource verseSource;
   final VerseLevel verseLevel;
+
+  /// For the quiz, the chapter its questions are on; null for the topical
+  /// quiz, drawn from [categories].
+  final QuizChapter? chapter;
 
   bool get solo => teams.length == 1;
 
@@ -569,7 +622,9 @@ class GameSession extends ChangeNotifier {
         random ?? math.Random(),
       ),
       _quizDeck = GameDeck(
-        _within(store.quiz, setup.categories, (q) => q.category),
+        setup.chapter == null
+            ? _within(store.quiz, setup.categories, (q) => q.category)
+            : store.chapterQuestions(setup.chapter!),
         (q) => q.grade,
         random ?? math.Random(),
       ),

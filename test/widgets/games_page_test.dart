@@ -28,17 +28,24 @@ PassageSpan _span(int book, int chapter, int verse) => PassageSpan(
   lastVerse: verse,
 );
 
-QuizQuestionEntry _quiz(String key, String grade, {String category = 'a'}) =>
-    QuizQuestionEntry(
-      key: key,
-      grade: grade,
-      category: category,
-      question: 'Question $key?',
-      answer: 'Answer $key',
-      wrong: ['Wrong $key 1', 'Wrong $key 2', 'Wrong $key 3'],
-      refs: [_span(1, 1, 1)],
-      note: '',
-    );
+QuizQuestionEntry _quiz(
+  String key,
+  String grade, {
+  String category = 'a',
+  int book = 0,
+  int chapter = 0,
+}) => QuizQuestionEntry(
+  key: key,
+  grade: grade,
+  category: category,
+  question: 'Question $key?',
+  answer: 'Answer $key',
+  wrong: ['Wrong $key 1', 'Wrong $key 2', 'Wrong $key 3'],
+  refs: [_span(1, 1, 1)],
+  note: '',
+  book: book,
+  chapter: chapter,
+);
 
 RiddleEntry _riddle(
   String key,
@@ -108,6 +115,11 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
         for (var i = 0; i < 4; i++) _quiz('l$i', 'little'),
         _quiz('lb', 'little', category: 'b'),
         for (var i = 0; i < 4; i++) _quiz('a$i', 'adult'),
+      ],
+      chapterQuiz: [
+        for (var i = 0; i < 3; i++)
+          _quiz('rom3-$i', 'adult', category: '', book: 45, chapter: 3),
+        _quiz('rom5-0', 'adult', category: '', book: 45, chapter: 5),
       ],
       riddles: [
         for (var i = 0; i < 4; i++) _riddle('l$i', 'little'),
@@ -384,6 +396,64 @@ void main() {
     expect(find.textContaining('Question a'), findsOneWidget);
     texts.dispose();
   });
+  testWidgets('a chapter quiz asks only that chapter, each question once', (
+    tester,
+  ) async {
+    _tall(tester);
+    final texts = _texts();
+    final store = _store();
+    expect(store.hasChapterQuiz(45, 3), isTrue);
+    expect(store.hasChapterQuiz(45, 4), isFalse);
+    expect(store.quizChapters, {
+      45: [3, 5],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamesPage(
+          store: store,
+          random: math.Random(10),
+          verseTexts: texts,
+          initialChapter: const QuizChapter(45, 3),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('quiz-chapter')), findsOneWidget);
+    // Only adults have questions on Romans 3.
+    await tester.tap(find.byKey(const Key('solo-grade')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Little ones (4–7)').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No questions here yet for Little'), findsOne);
+    await tester.tap(find.byKey(const Key('solo-grade')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adults (16+)').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('each asked once'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Start'), 200);
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Question rom3-'), findsOneWidget);
+    expect(find.textContaining('Question rom5-'), findsNothing);
+    final session = GameSession(
+      GameSetup(
+        kind: GameKind.quiz,
+        teams: [GameTeam(name: 'You', grade: 'adult')],
+        rounds: 3,
+        chapter: const QuizChapter(45, 3),
+      ),
+      store,
+      random: math.Random(1),
+    );
+    final asked = <String>{};
+    for (var i = 0; i < 3; i++) {
+      asked.add(session.question!.key);
+      session.choose(session.question!.answer);
+      session.advance();
+    }
+    expect(asked, {'rom3-0', 'rom3-1', 'rom3-2'});
+    texts.dispose();
+  });
+
   group('where is it from?', () {
     test(
       'the youngest choose between parts of the Bible, the oldest within one',
@@ -698,6 +768,7 @@ void moreGames() {
             ],
             categories: const [],
             quiz: const [],
+            chapterQuiz: const [],
             riddles: const [],
             verses: const [],
             events: const [],

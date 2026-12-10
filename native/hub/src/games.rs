@@ -26,6 +26,21 @@ fn passages(spans: Vec<VerseSpan>) -> Vec<PassageSpan> {
     spans.into_iter().map(passage).collect()
 }
 
+fn quiz_entry(q: haqor_core::games::QuizQuestion) -> QuizQuestionEntry {
+    QuizQuestionEntry {
+        key: q.key,
+        grade: q.grade,
+        category: q.category,
+        question: q.question,
+        answer: q.answer,
+        wrong: q.wrong,
+        refs: passages(q.refs),
+        note: q.note,
+        book: q.book,
+        chapter: q.chapter,
+    }
+}
+
 pub async fn get_games(bible: SharedBible) {
     let receiver = GetGames::get_dart_signal_receiver();
     while let Some(signal_pack) = receiver.recv().await {
@@ -54,20 +69,8 @@ pub async fn get_games(bible: SharedBible) {
                     title: c.title,
                 })
                 .collect(),
-            quiz: games
-                .quiz
-                .into_iter()
-                .map(|q| QuizQuestionEntry {
-                    key: q.key,
-                    grade: q.grade,
-                    category: q.category,
-                    question: q.question,
-                    answer: q.answer,
-                    wrong: q.wrong,
-                    refs: passages(q.refs),
-                    note: q.note,
-                })
-                .collect(),
+            quiz: games.quiz.into_iter().map(quiz_entry).collect(),
+            chapter_quiz: games.chapter_quiz.into_iter().map(quiz_entry).collect(),
             riddles: games
                 .riddles
                 .into_iter()

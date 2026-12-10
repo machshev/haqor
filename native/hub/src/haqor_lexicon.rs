@@ -22,10 +22,16 @@ use crate::signals::{
 /// its subdirectories.
 #[cfg(not(target_arch = "wasm32"))]
 fn sibling_review_dir(cwd: &Path) -> Option<PathBuf> {
+    sibling_data_dir(cwd, "lexicon")
+}
+
+/// `haqor-core/data/<sub>` beside the Haqor checkout `cwd` is in.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn sibling_data_dir(cwd: &Path, sub: &str) -> Option<PathBuf> {
     cwd.ancestors()
         .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "haqor"))
         .and_then(Path::parent)
-        .map(|parent| parent.join("haqor-core/data/lexicon"))
+        .map(|parent| parent.join("haqor-core/data").join(sub))
 }
 
 /// The directory entries are reviewed in. An explicit path takes precedence
@@ -57,7 +63,7 @@ fn review_dir() -> Option<PathBuf> {
 
 /// A verse's text and English: the Greek in the New Testament, the Hebrew in
 /// the Old; and in the New Testament the Peshitta, in Hebrew letters.
-fn verse(bible: &Bible, book: u8, chapter: u8, verse: u8) -> (String, String, String) {
+pub(crate) fn verse(bible: &Bible, book: u8, chapter: u8, verse: u8) -> (String, String, String) {
     let english = |spans: Vec<(u8, Vec<haqor_core::translation::TranslationSpan>)>| {
         spans
             .into_iter()
@@ -417,7 +423,7 @@ fn mobile_json(records: &[LexiconReviewRecord], kind: &str, id: &str, source: &s
     value.to_string()
 }
 
-fn chrono_day(epoch: i64) -> String {
+pub(crate) fn chrono_day(epoch: i64) -> String {
     // SQLite's date format, without pulling a date library into the hub.
     // A review's exact epoch remains in the progress record.
     let days = epoch.div_euclid(86_400);

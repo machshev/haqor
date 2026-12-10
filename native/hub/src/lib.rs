@@ -11,6 +11,7 @@ mod idioms;
 mod memorise;
 mod outlines;
 mod prophecy;
+mod question_review;
 mod reading_plans;
 mod signals;
 mod sync_client;
@@ -245,6 +246,8 @@ async fn main() {
         games::get_games,
         haqor_lexicon::get_haqor_lexicon,
         haqor_lexicon::save_haqor_lexicon_entry,
+        question_review::get_question_review,
+        question_review::save_chapter_question,
         outlines::get_outlines,
         archaeology::get_artifacts,
         archaeology::get_chapter_artifacts,
