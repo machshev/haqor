@@ -59,11 +59,16 @@ class GamesPage extends StatefulWidget {
     this.random,
     this.verseTexts,
     this.initialChapter,
+    this.initialPlaceChapter,
     this.readerChapter,
   });
 
   /// Open on the quiz of this chapter, as the reader's menu does.
   final QuizChapter? initialChapter;
+
+  /// Open on "where in the land?" drawn from this chapter's places, as the
+  /// reader's menu does.
+  final QuizChapter? initialPlaceChapter;
 
   /// The chapter being read, which a game on one chapter starts on.
   final QuizChapter? readerChapter;
@@ -82,12 +87,14 @@ class GamesPage extends StatefulWidget {
     BuildContext context, {
     bool useEnglishBookNames = true,
     QuizChapter? chapter,
+    QuizChapter? placeChapter,
     QuizChapter? readerChapter,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => GamesPage(
         useEnglishBookNames: useEnglishBookNames,
         initialChapter: chapter,
+        initialPlaceChapter: placeChapter,
         readerChapter: readerChapter,
       ),
     ),
@@ -149,6 +156,11 @@ class _GamesPageState extends State<GamesPage> {
     if (initial != null) {
       _kind = GameKind.quiz;
       _chapter = initial;
+    }
+    final places = widget.initialPlaceChapter;
+    if (places != null) {
+      _kind = GameKind.map;
+      _placeChapter = places;
     }
   }
 

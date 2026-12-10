@@ -274,7 +274,7 @@ class _SelectedWord {
 enum _ReaderBarAction {
   chapterContext,
   parallels,
-  chapterQuiz,
+  chapterGames,
   text,
   ntText,
   interlinear,
@@ -301,7 +301,7 @@ enum _ReaderMenuAction {
   walkthroughs,
   apologetics,
   games,
-  chapterQuiz,
+  chapterGames,
   lexiconReview,
   questionReview,
   reference,
@@ -1597,7 +1597,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
     _ReaderMenuAction.games,
-    if (_activeReader?._hasChapterQuiz ?? false) _ReaderMenuAction.chapterQuiz,
+    if (_activeReader?._hasChapterGames ?? false)
+      _ReaderMenuAction.chapterGames,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
     _ReaderMenuAction.about,
     ..._pinnedWorkspaceActions,
@@ -1645,7 +1646,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       Icons.fact_check_outlined,
       'Question review',
     ),
-    _ReaderMenuAction.chapterQuiz => (Icons.quiz_outlined, 'Chapter quiz'),
+    _ReaderMenuAction.chapterGames => (
+      _activeReader?._chapterGamesIcon ?? Icons.quiz_outlined,
+      'Chapter games',
+    ),
     _ReaderMenuAction.reference => (Icons.local_library_outlined, 'Reference'),
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
@@ -2333,9 +2337,95 @@ class _ReaderSessionState extends State<_ReaderSession>
   int _bookIndex = 0;
   int _chapter = 1;
 
-  /// Whether the chapter at the top has signed-off quiz questions.
+  /// The chapter at the top, as the games know it.
+  QuizChapter get _gamesChapter => QuizChapter(_bookIndex + 1, _chapter);
+
+  /// Whether the chapter at the top has quiz questions to play.
   bool get _hasChapterQuiz =>
       GamesStore.instance.hasChapterQuiz(_bookIndex + 1, _chapter);
+
+  /// The places the chapter at the top names whose site is known, for
+  /// "where in the land?"; none until they have been found.
+  int get _chapterGamePlaces =>
+      GamesStore.instance.chapterPlaces(_gamesChapter)?.length ?? 0;
+
+  /// Whether the chapter at the top has a game of its own: its quiz, or
+  /// finding its places.
+  bool get _hasChapterGames => _hasChapterQuiz || _chapterGamePlaces > 0;
+
+  IconData get _chapterGamesIcon => _hasChapterQuiz || _chapterGamePlaces == 0
+      ? Icons.quiz_outlined
+      : Icons.pin_drop_outlined;
+
+  void _openChapterQuiz() => GamesPage.open(
+    context,
+    useEnglishBookNames: _englishBookNames,
+    chapter: _gamesChapter,
+    readerChapter: _gamesChapter,
+  );
+
+  void _openChapterPlaceGame() => GamesPage.open(
+    context,
+    useEnglishBookNames: _englishBookNames,
+    placeChapter: _gamesChapter,
+    readerChapter: _gamesChapter,
+  );
+
+  /// The games on the chapter at the top: the one it has, or a choice
+  /// between its quiz and finding its places.
+  Future<void> _openChapterGames() async {
+    final places = _chapterGamePlaces;
+    if (!_hasChapterQuiz) return _openChapterPlaceGame();
+    if (places == 0) return _openChapterQuiz();
+    final questions = GamesStore.instance
+        .chapterQuestions(_gamesChapter)
+        .length;
+    final name =
+        '${bookDisplayName(_bookIndex, useEnglish: _englishBookNames)} '
+        '$_chapter';
+    final map = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                'Games on $name',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('chapter-game-quiz'),
+              leading: const Icon(Icons.quiz_outlined),
+              title: const Text('Chapter quiz'),
+              subtitle: Text(
+                questions == 1
+                    ? 'One question on the chapter'
+                    : '$questions questions on the chapter',
+              ),
+              onTap: () => Navigator.of(context).pop(false),
+            ),
+            ListTile(
+              key: const ValueKey('chapter-game-places'),
+              leading: const Icon(Icons.pin_drop_outlined),
+              title: const Text('Where in the land?'),
+              subtitle: Text(
+                places == 1
+                    ? 'Find the one place the chapter names'
+                    : 'Find the $places places the chapter names',
+              ),
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (map == null || !mounted) return;
+    map ? _openChapterPlaceGame() : _openChapterQuiz();
+  }
+
   int _visibleVerse = 1;
 
   // Gates the generic issue-report menu item, matching the word-info sheet's
@@ -2762,8 +2852,8 @@ class _ReaderSessionState extends State<_ReaderSession>
           _ReaderBarAction.ntText => _isOldTestament,
           // Only a Gospel chapter telling an event another Gospel tells.
           _ReaderBarAction.parallels => _chapterParallels.isEmpty,
-          // Only a chapter with quiz questions.
-          _ReaderBarAction.chapterQuiz => !_hasChapterQuiz,
+          // Only a chapter with a quiz, or places to find.
+          _ReaderBarAction.chapterGames => !_hasChapterGames,
           // Marking commentary means nothing until there is some.
           _ReaderBarAction.commentary => widget.commentaryStore.notes.isEmpty,
           // Columns only where there is room for them.
@@ -2823,7 +2913,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _ReaderBarAction.ntText,
     _ReaderBarAction.back,
     _ReaderBarAction.forward,
-    _ReaderBarAction.chapterQuiz,
+    _ReaderBarAction.chapterGames,
     _ReaderBarAction.parallels,
     _ReaderBarAction.columns,
   ];
@@ -2831,12 +2921,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   void _runBarAction(_ReaderBarAction action) => switch (action) {
     _ReaderBarAction.chapterContext => _showChapterContext(),
     _ReaderBarAction.parallels => _showChapterParallels(),
-    _ReaderBarAction.chapterQuiz => GamesPage.open(
-      context,
-      useEnglishBookNames: _englishBookNames,
-      chapter: QuizChapter(_bookIndex + 1, _chapter),
-      readerChapter: QuizChapter(_bookIndex + 1, _chapter),
-    ),
+    _ReaderBarAction.chapterGames => _openChapterGames(),
     _ReaderBarAction.text => _cycleReaderText(),
     _ReaderBarAction.ntText => _toggleNtGreek(),
     _ReaderBarAction.interlinear => _toggleInterlinear(),
@@ -2858,11 +2943,11 @@ class _ReaderSessionState extends State<_ReaderSession>
       onPressed: () => _runBarAction(action),
       tooltip: 'Cross references, places, people and archaeology',
     ),
-    _ReaderBarAction.chapterQuiz => IconButton(
-      key: const ValueKey('reader-chapter-quiz'),
-      icon: const Icon(Icons.quiz_outlined),
+    _ReaderBarAction.chapterGames => IconButton(
+      key: const ValueKey('reader-chapter-games'),
+      icon: Icon(_chapterGamesIcon),
       onPressed: () => _runBarAction(action),
-      tooltip: 'Chapter quiz',
+      tooltip: 'Chapter games',
     ),
     _ReaderBarAction.parallels => IconButton(
       key: const ValueKey('reader-gospel-parallels'),
@@ -2969,8 +3054,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       _ReaderBarAction.parallels => [
         item(Icons.view_column_outlined, 'Parallel accounts'),
       ],
-      _ReaderBarAction.chapterQuiz => [
-        item(Icons.quiz_outlined, 'Chapter quiz'),
+      _ReaderBarAction.chapterGames => [
+        item(_chapterGamesIcon, 'Chapter games'),
       ],
       _ReaderBarAction.text => [
         for (final text in ReaderText.values)
@@ -7693,15 +7778,10 @@ class _ReaderSessionState extends State<_ReaderSession>
         GamesPage.open(
           context,
           useEnglishBookNames: _englishBookNames,
-          readerChapter: QuizChapter(_bookIndex + 1, _chapter),
+          readerChapter: _gamesChapter,
         );
-      case _ReaderMenuAction.chapterQuiz:
-        GamesPage.open(
-          context,
-          useEnglishBookNames: _englishBookNames,
-          chapter: QuizChapter(_bookIndex + 1, _chapter),
-          readerChapter: QuizChapter(_bookIndex + 1, _chapter),
-        );
+      case _ReaderMenuAction.chapterGames:
+        _openChapterGames();
       case _ReaderMenuAction.questionReview:
         QuestionReviewPage.open(
           context,

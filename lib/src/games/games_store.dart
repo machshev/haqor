@@ -66,6 +66,13 @@ class GamesStore extends ChangeNotifier {
   /// Holds [games], as a reply from Rust does.
   void set(Games games) {
     _games = games;
+    // The chapters' places borrow wrong names from the grades' places.
+    for (final reply in _placeReplies.values) {
+      _chapterPlaces[(reply.book, reply.chapter)] = chapterPlaceQuestions(
+        reply,
+        places,
+      );
+    }
     notifyListeners();
   }
 
@@ -100,6 +107,10 @@ class GamesStore extends ChangeNotifier {
   final Map<(int, int), List<GamePlaceEntry>> _chapterPlaces = {};
   final Set<(int, int)> _asked = {};
 
+  /// The replies as they came, to be made questions of again when the
+  /// games arrive after them.
+  final Map<(int, int), ChapterPlaces> _placeReplies = {};
+
   /// "Where in the land?" on [chapter] (not a whole book): its places as
   /// questions, or null while they are asked for.
   List<GamePlaceEntry>? chapterPlaces(QuizChapter chapter) {
@@ -132,6 +143,7 @@ class GamesStore extends ChangeNotifier {
   /// Holds a chapter's [places], as a reply from Rust does.
   void setChapterPlaces(ChapterPlaces places) {
     if (places.chapter != places.lastChapter) return;
+    _placeReplies[(places.book, places.chapter)] = places;
     _chapterPlaces[(places.book, places.chapter)] = chapterPlaceQuestions(
       places,
       this.places,
