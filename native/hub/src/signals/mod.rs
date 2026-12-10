@@ -2818,6 +2818,27 @@ pub struct HaqorLexicon {
     pub names: Vec<HaqorLexiconNameText>,
 }
 
+/// Ask which of the lexicon's entries bear on one chapter (Haqor's book
+/// number, 1-based): those whose words are used in it or that cite a verse
+/// of it, for the review page's chapter filter. Read from the same place as
+/// [`GetHaqorLexicon`].
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetHaqorLexiconChapter {
+    pub request_id: u32,
+    pub book: u32,
+    pub chapter: u32,
+}
+
+/// The ids of the entries bearing on the chapter asked for: root entries and
+/// name entries apart, as their ids can be the same.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct HaqorLexiconChapter {
+    pub request_id: u32,
+    pub error: String,
+    pub entries: Vec<String>,
+    pub names: Vec<String>,
+}
+
 /// One entry: its JSON as written (the schema is haqor-core's
 /// `haqor_lexicon`), with the text of every verse it cites.
 #[derive(Debug, Serialize, SignalPiece)]

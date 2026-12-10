@@ -16,9 +16,14 @@ class HaqorLexiconReviewPage extends StatefulWidget {
     this.onNavigateToPassage,
     this.today,
     this.initialEntry,
+    this.readerChapter,
   });
 
   final HaqorLexiconStore? store;
+
+  /// The chapter being read (Haqor's book number, 1-based), with its name:
+  /// the list can be narrowed to the entries bearing on it.
+  final LexiconReaderChapter? readerChapter;
   final LexiconNavigate? onNavigateToPassage;
 
   /// The day a save or sign-off is dated, `YYYY-MM-DD`; today if null.
@@ -32,11 +37,13 @@ class HaqorLexiconReviewPage extends StatefulWidget {
     BuildContext context, {
     LexiconNavigate? onNavigateToPassage,
     LexiconEntryDraft? initialEntry,
+    LexiconReaderChapter? readerChapter,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => HaqorLexiconReviewPage(
         onNavigateToPassage: onNavigateToPassage,
         initialEntry: initialEntry,
+        readerChapter: readerChapter,
       ),
     ),
   );
@@ -44,6 +51,10 @@ class HaqorLexiconReviewPage extends StatefulWidget {
   @override
   State<HaqorLexiconReviewPage> createState() => _HaqorLexiconReviewPageState();
 }
+
+/// A chapter the review list can be narrowed to: Haqor's book number
+/// (1-based), the chapter, and how the reader names it (`Genesis 2`).
+typedef LexiconReaderChapter = ({int book, int chapter, String label});
 
 /// Which entries the review list shows.
 enum _ListFilter {
@@ -294,11 +305,35 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   String _query = '';
   final TextEditingController _searchController = TextEditingController();
 
+  /// Whether the list shows only the entries bearing on the reader's chapter
+  /// ([_chapterEntries], once they are fetched).
+  bool _inChapter = false;
+  LexiconChapterEntries? _chapterEntries;
+  Object? _chapterError;
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadChapter());
   }
+
+  Future<void> _loadChapter() async {
+    final chapter = widget.readerChapter;
+    if (chapter == null) return;
+    try {
+      final entries = await _store.chapterEntries(
+        chapter.book,
+        chapter.chapter,
+      );
+      if (mounted) setState(() => _chapterEntries = entries);
+    } catch (error) {
+      if (mounted) setState(() => _chapterError = error);
+    }
+  }
+
+  bool _showsInChapter(LexiconEntryDraft entry) =>
+      !_inChapter || (_chapterEntries?.holds(entry) ?? false);
 
   @override
   void dispose() {
@@ -444,6 +479,7 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             _doctrine.shows(e) &&
             _cognates.shows(e) &&
             _origins.shows(e) &&
+            _showsInChapter(e) &&
             (query.isEmpty || _matches(e, query)))
           (i, e),
     ];
@@ -1100,6 +1136,38 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
             ],
           ),
         ),
+        if (widget.readerChapter case final chapter?)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Tooltip(
+                message: _chapterError != null
+                    ? 'Could not find the entries in ${chapter.label}: '
+                          '$_chapterError'
+                    : 'Only the entries whose words are used in '
+                          '${chapter.label}, or that cite it',
+                child: FilterChip(
+                  key: const ValueKey('lexicon-filter-chapter'),
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.menu_book_outlined, size: 18),
+                  label: Text(switch (_chapterEntries) {
+                    final found? =>
+                      'In ${chapter.label} '
+                          '${review.entries.where(found.holds).length}',
+                    null => 'In ${chapter.label}',
+                  }),
+                  selected: _inChapter,
+                  onSelected: _chapterEntries == null
+                      ? null
+                      : (selected) {
+                          setState(() => _inChapter = selected);
+                          _keepSelectionVisible();
+                        },
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: Column(
@@ -1320,7 +1388,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                               _evidence == _EvidenceFilter.any &&
                               _doctrine == _DoctrineFilter.any &&
                               _cognates == _CognateFilter.any &&
-                              _origins == _OriginFilter.any
+                              _origins == _OriginFilter.any &&
+                              !_inChapter
                           ? 'Every entry is signed off.'
                           : 'No entries match.',
                       textAlign: TextAlign.center,

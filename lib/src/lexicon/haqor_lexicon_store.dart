@@ -257,6 +257,19 @@ class LexiconReview {
   final String error;
 }
 
+/// The ids of the entries bearing on one chapter, root entries and name
+/// entries apart, as their ids can be the same.
+@immutable
+class LexiconChapterEntries {
+  const LexiconChapterEntries({required this.roots, required this.names});
+
+  final Set<String> roots;
+  final Set<String> names;
+
+  bool holds(LexiconEntryDraft entry) =>
+      (entry.isName ? names : roots).contains(entry.id);
+}
+
 /// Asks the hub for the lexicon under review and saves entries back.
 class HaqorLexiconStore {
   HaqorLexiconStore({
@@ -286,6 +299,28 @@ class HaqorLexiconStore {
       editable: message.editable,
       dir: message.dir,
       error: message.error,
+    );
+  }
+
+  /// The entries bearing on [chapter] of Haqor's [book] (1-based): those
+  /// whose words, or for a name entry the name, are used there, or that cite
+  /// a verse of it.
+  Future<LexiconChapterEntries> chapterEntries(int book, int chapter) async {
+    final requestId = _nextRequestId++;
+    final reply = HaqorLexiconChapter.rustSignalStream
+        .map((pack) => pack.message)
+        .firstWhere((m) => m.requestId == requestId)
+        .timeout(requestTimeout);
+    GetHaqorLexiconChapter(
+      requestId: requestId,
+      book: book,
+      chapter: chapter,
+    ).sendSignalToRust();
+    final message = await reply;
+    if (message.error.isNotEmpty) throw StateError(message.error);
+    return LexiconChapterEntries(
+      roots: message.entries.toSet(),
+      names: message.names.toSet(),
     );
   }
 

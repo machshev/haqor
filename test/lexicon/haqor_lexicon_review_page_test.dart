@@ -163,6 +163,19 @@ class _FakeStore extends HaqorLexiconStore {
     error: '',
   );
 
+  /// The chapters asked about, as (book, chapter).
+  final chapters = <(int, int)>[];
+
+  /// Genesis 2 bears on `ashar` and `changed`, and on the name Shiphrah.
+  @override
+  Future<LexiconChapterEntries> chapterEntries(int book, int chapter) async {
+    chapters.add((book, chapter));
+    return const LexiconChapterEntries(
+      roots: {'ashar', 'changed'},
+      names: {'shifrah'},
+    );
+  }
+
   @override
   Future<LexiconEntryDraft> loadEntry(LexiconEntryDraft entry) async {
     loaded.add(entry.id);
@@ -244,6 +257,7 @@ Future<void> _pump(
   WidgetTester tester,
   HaqorLexiconStore store, {
   LexiconEntryDraft? initialEntry,
+  LexiconReaderChapter? readerChapter,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
@@ -254,6 +268,7 @@ Future<void> _pump(
         store: store,
         today: () => '2026-11-08',
         initialEntry: initialEntry,
+        readerChapter: readerChapter,
       ),
     ),
   );
@@ -628,6 +643,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(count(), '0 of 4 entries');
     expect(find.text('No entries match.'), findsOneWidget);
+  });
+
+  testWidgets('narrows the list to the entries in the reader\'s chapter', (
+    tester,
+  ) async {
+    final store = _FakeStore(includeName: true);
+    await _pump(tester, store);
+    expect(store.chapters, isEmpty);
+    expect(find.byKey(const ValueKey('lexicon-filter-chapter')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      store,
+      readerChapter: (book: 1, chapter: 2, label: 'Genesis 2'),
+    );
+    expect(store.chapters, [(1, 2)]);
+    expect(find.text('In Genesis 2 3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-all')));
+    await tester.pumpAndSettle();
+    expect(_listed('amar'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-chapter')));
+    await tester.pumpAndSettle();
+    expect(_listed('amar'), findsNothing);
+    expect(_listed('ashar'), findsOneWidget);
+    expect(_listed('changed'), findsOneWidget);
+    expect(_listed('shifrah', name: true), findsOneWidget);
+
+    // With the other filters: only the chapter's entries still to review.
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-toReview')));
+    await tester.pumpAndSettle();
+    expect(_listed('ashar'), findsNothing);
+    expect(_listed('changed'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-filter-chapter')));
+    await tester.pumpAndSettle();
+    expect(_listed('amar'), findsOneWidget);
   });
 
   testWidgets('a name and a root entry may share an id', (tester) async {

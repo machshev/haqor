@@ -245,6 +245,7 @@ async fn main() {
         apologetics::get_apologetics,
         games::get_games,
         haqor_lexicon::get_haqor_lexicon,
+        haqor_lexicon::get_haqor_lexicon_chapter,
         haqor_lexicon::save_haqor_lexicon_entry,
         question_review::get_question_review,
         question_review::save_chapter_question,

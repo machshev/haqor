@@ -14,8 +14,9 @@ use serde_json::{Value, json};
 
 use crate::functions::{SharedBible, lock};
 use crate::signals::{
-    GetHaqorLexicon, HaqorLexicon, HaqorLexiconEntryText, HaqorLexiconNameRoot,
-    HaqorLexiconNameText, HaqorLexiconSaveStatus, HaqorLexiconVerse, SaveHaqorLexiconEntry,
+    GetHaqorLexicon, GetHaqorLexiconChapter, HaqorLexicon, HaqorLexiconChapter,
+    HaqorLexiconEntryText, HaqorLexiconNameRoot, HaqorLexiconNameText, HaqorLexiconSaveStatus,
+    HaqorLexiconVerse, SaveHaqorLexiconEntry,
 };
 
 /// Find a sibling checkout when running from the Haqor repository or one of
@@ -641,6 +642,64 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
             dir: dir
                 .map(|path| path.display().to_string())
                 .unwrap_or_else(|| "bundled database".into()),
+            error,
+            entries,
+            names,
+        }
+        .send_signal_to_dart();
+    }
+}
+
+/// The ids of the root entries and of the name entries bearing on `chapter`
+/// of `book`, read from `dir` where there is a review directory, else from
+/// the bundled database.
+fn chapter_entries(
+    bible: &Bible,
+    dir: Option<&Path>,
+    book: u8,
+    chapter: u8,
+) -> anyhow::Result<(Vec<String>, Vec<String>)> {
+    let (roots, names) = match dir {
+        Some(dir) => (
+            haqor_lexicon::read_entry_texts(dir)?,
+            haqor_lexicon::read_name_texts(dir)?,
+        ),
+        None => bible.haqor_lexicon_review_index()?,
+    };
+    let bearing = |texts: Vec<(String, String)>| -> Vec<String> {
+        texts
+            .into_iter()
+            .filter(|(_, json)| haqor_lexicon::entry_in_chapter(bible, json, book, chapter))
+            .map(|(id, _)| id)
+            .collect()
+    };
+    Ok((bearing(roots), bearing(names)))
+}
+
+pub async fn get_haqor_lexicon_chapter(bible: SharedBible) {
+    let receiver = GetHaqorLexiconChapter::get_dart_signal_receiver();
+    while let Some(signal_pack) = receiver.recv().await {
+        let GetHaqorLexiconChapter {
+            request_id,
+            book,
+            chapter,
+        } = signal_pack.message;
+        let dir = review_dir();
+        let read = match (u8::try_from(book), u8::try_from(chapter)) {
+            (Ok(book), Ok(chapter)) => {
+                chapter_entries(&lock(&bible), dir.as_deref(), book, chapter)
+            }
+            _ => Err(anyhow::anyhow!("no chapter {chapter} of book {book}")),
+        };
+        let ((entries, names), error) = match read {
+            Ok(read) => (read, String::new()),
+            Err(error) => {
+                debug_print!("get_haqor_lexicon_chapter error: {error:?}");
+                ((Vec::new(), Vec::new()), format!("{error:#}"))
+            }
+        };
+        HaqorLexiconChapter {
+            request_id,
             error,
             entries,
             names,

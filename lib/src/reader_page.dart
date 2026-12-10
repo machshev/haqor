@@ -7785,6 +7785,13 @@ class _ReaderSessionState extends State<_ReaderSession>
           context,
           onNavigateToPassage: (book, chapter, verse) =>
               _navigateTo(book, chapter, verse: verse),
+          readerChapter: (
+            book: _bookIndex + 1,
+            chapter: _chapter,
+            label:
+                '${bookDisplayName(_bookIndex, useEnglish: _englishBookNames)} '
+                '$_chapter',
+          ),
         );
       case _ReaderMenuAction.reference:
         ReferencePage.open(
