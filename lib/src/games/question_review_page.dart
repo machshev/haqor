@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../bible_data.dart';
 import '../lexicon/haqor_lexicon_store.dart' show LexiconSignOff;
@@ -440,10 +441,22 @@ class _QuestionReviewPageState extends State<QuestionReviewPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            q == null ? 'Question review' : '${q.id}${q.dirty ? ' •' : ''}',
-            overflow: TextOverflow.ellipsis,
-          ),
+          title: q == null
+              ? const Text('Question review')
+              : Tooltip(
+                  message: 'Copy id',
+                  child: InkWell(
+                    key: const ValueKey('question-copy-id'),
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: q.id));
+                      _say('Copied ${q.id}');
+                    },
+                    child: Text(
+                      '${q.id}${q.dirty ? ' •' : ''}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
           actions: [
             if (q != null && (review?.editable ?? false)) ...[
               _signOffButton(q),

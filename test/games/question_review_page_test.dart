@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/games/question_review_page.dart';
@@ -146,6 +147,30 @@ void main() {
     expect(store.saved.single['updated'], '2026-12-10');
     // On to the next to review: the one changed since its sign-off.
     expect(find.text('rom3-adult-c'), findsOneWidget);
+  });
+
+  testWidgets('tapping the id in the title copies it', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(tester, _FakeStore());
+    await tester.tap(find.byKey(const ValueKey('question-copy-id')));
+    await tester.pumpAndSettle();
+    expect(copied, 'rom3-little-a');
+    expect(find.text('Copied rom3-little-a'), findsOneWidget);
   });
 
   testWidgets('an edit is saved dated today, and a refusal keeps nothing', (
