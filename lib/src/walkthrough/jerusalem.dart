@@ -681,9 +681,12 @@ class JerusalemSite {
     const sides = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
     for (var i = 0; i < 4; i++) {
       final a = c + sides[i] * r, d = c + sides[(i + 1) % 4] * r;
-      final out = sides[i] + sides[(i + 1) % 4];
-      b.tri(top, d, a, normal: (out + V3.up).unit);
-      b.tri(foot, a, d, normal: (out - V3.up * .6).unit);
+      // Each face's own normal, outward: seen from under the crown, the
+      // near faces of its underside are not taken for its far side.
+      final up = (d - top).cross(a - top).unit;
+      final down = (a - foot).cross(d - foot).unit;
+      b.tri(top, d, a, normal: up.y > 0 ? up : -up);
+      b.tri(foot, a, d, normal: down.y < 0 ? down : -down);
     }
   }
 

@@ -2063,11 +2063,7 @@ void _arcadeRow(
       );
     } else {
       b.cylinder(V3(x, 0, z), V3(x, spring - .8, z), pier, segments: 10);
-      b.box(
-        V3(x - .9, spring - .8, z - .9),
-        V3(x + .9, spring, z + .9),
-        open: {'bottom'},
-      );
+      b.box(V3(x - .9, spring - .8, z - .9), V3(x + .9, spring, z + .9));
     }
   }
   if (pier > 1) {
@@ -2125,6 +2121,7 @@ void _qadima(MeshBuilder b) {
     18,
     rise: -aqsaQadimaTop / 18,
     sides: false,
+    end: false,
   );
   b
     ..rect(
@@ -2240,6 +2237,7 @@ void _goldenGate(MeshBuilder b) {
     rise: -f / 14,
     run: (_gCourtX0 - _gStairX0) / 14,
     sides: false,
+    end: false,
   );
   b
     ..color = 0xFFE0D6C2
@@ -2392,7 +2390,6 @@ void _goldenGate(MeshBuilder b) {
     b.box(
       V3(x - 1.1, spring - .8, _gMid - 1.1),
       V3(x + 1.1, spring, _gMid + 1.1),
-      open: {'bottom'},
     );
   }
   for (final (x0, x1) in const [(_gIn0, _gIn0 + 1), (_gIn1 - 1, _gIn1)]) {
@@ -2914,6 +2911,7 @@ void _stables(MeshBuilder b) {
     48,
     run: (_stStairS - _stStairN) / 48,
     sides: false,
+    end: false,
   );
   b
     ..rect(

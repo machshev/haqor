@@ -17,7 +17,9 @@ abstract final class TempleColor {
 
 /// A flight of [count] steps of [rise] by [run], [width] across, its foot's
 /// middle at [foot], going up toward [dir] (level, unit). Only the faces
-/// that can be seen are built: treads, risers and the two sides.
+/// that can be seen are built: treads, risers and the two sides. With
+/// [end], the face under the top step closes the hollow beneath: not for a
+/// flight going down into the ground.
 void stairs(
   MeshBuilder b,
   V3 foot,
@@ -27,6 +29,7 @@ void stairs(
   double rise = .5,
   double run = 1,
   bool sides = true,
+  bool end = true,
   double piece = 12,
 }) {
   final across = dir.cross(V3.up).unit * (width / 2);
@@ -67,6 +70,18 @@ void stairs(
         normal: across.unit * s,
       );
     }
+  }
+  // The end under the top step, so the hollow under the flight is not
+  // seen through from behind.
+  if (end && count > 0) {
+    final e = foot + dir * (count * run);
+    b.quad(
+      e + across,
+      e - across,
+      e - across + V3(0, count * rise, 0),
+      e + across + V3(0, count * rise, 0),
+      normal: dir,
+    );
   }
 }
 

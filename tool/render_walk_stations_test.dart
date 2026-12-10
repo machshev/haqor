@@ -16,6 +16,7 @@ import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/textures.dart';
 
 const width = 960, height = 600;
+var _paintMs = 0.0;
 
 void main() {
   final id = Platform.environment['WALK_MODEL'] ?? 'herod';
@@ -49,6 +50,7 @@ void main() {
       for (final (i, s) in stations.indexed) {
         if (eye == null && only.isNotEmpty && !only.contains(s.title)) continue;
         final rec = ui.PictureRecorder();
+        final clock = Stopwatch()..start();
         SceneRenderer(m.mesh).paint(
           ui.Canvas(rec),
           const ui.Size(width + 0.0, height + 0.0),
@@ -60,6 +62,7 @@ void main() {
           ),
           atlas: atlas,
         );
+        _paintMs += clock.elapsedMicroseconds / 1000;
         final image = await rec.endRecording().toImage(width, height);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         final name = s.title.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
@@ -67,6 +70,8 @@ void main() {
           '$out/${id}_${i.toString().padLeft(2, '0')}_$name.png',
         ).writeAsBytesSync(png!.buffer.asUint8List());
       }
+      // ignore: avoid_print
+      print('paint: ${_paintMs.toStringAsFixed(0)} ms');
     });
   });
 }

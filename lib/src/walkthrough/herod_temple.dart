@@ -1378,6 +1378,7 @@ class HerodTempleModel extends WalkModel {
   @override
   double floorAt(double x, double z) =>
       passageFloor(x, z) ??
+      _eastDoorFloor(x, z) ??
       (x.abs() <= _px &&
               z >= _antoniaN &&
               z <= _pzS &&
@@ -3083,6 +3084,7 @@ void _robinsonsArch(MeshBuilder b) {
     sides: false,
   );
   // Its sides on the vaults, in courses.
+  _stairSideSteps(b, x, z1, count, run);
   for (var k = 0; k < count; k += 6) {
     final za = z1 + (count - k) * run, zc = z1 + (count - k - 6) * run;
     final ya = _ground + (k + 1) * .5, yc = _ground + (k + 6) * .5;
@@ -3203,6 +3205,7 @@ void _eastArch(MeshBuilder b) {
     run: run,
     sides: false,
   );
+  _stairSideSteps(b, x, z1, count, run);
   for (var k = 0; k < count; k += 6) {
     final kc = math.min(count, k + 6);
     final za = z1 + (count - k) * run, zc = z1 + (count - kc) * run;
@@ -3318,7 +3321,7 @@ void _eastGate(MeshBuilder b) {
     b,
     const V3(_px, _ground, _eastZ - 12),
     const V3(_gateOut, 36, _eastZ + 12),
-    open: {'-x'},
+    from: {'-x': _parapet},
     holes: {
       '+x': [
         (const V3(_gateOut, 0, _eastZ - 5), const V3(_gateOut, 20, _eastZ + 5)),
@@ -3553,7 +3556,6 @@ void _column(MeshBuilder b, V3 foot, double height, double r) {
     b.box(
       foot + V3(-r * 1.4, height - 1.2, -r * 1.4),
       foot + V3(r * 1.4, height, r * 1.4),
-      open: {'bottom'},
       cell: 9,
     );
   });
@@ -3693,6 +3695,13 @@ void _eastHerodCloister(MeshBuilder b) {
         V3(0, 0, n),
         V3(_px - _pw - 31.5, _porchTop, z),
         V3(_px - _pw, _roofTop, z),
+        cell: 6,
+      );
+      // And within Herod's cloister, from the porch's ceiling to its own.
+      b.rect(
+        V3(0, 0, -n),
+        V3(_px - _pw - 31.5, _porchLow, z),
+        V3(_px - _pw, _roofLow, z),
         cell: 6,
       );
     }
@@ -4846,6 +4855,14 @@ void _sanhedrinApse(MeshBuilder b) => b.scoped(() {
         at(r, i, y1),
         normal: inward,
       );
+      // And its back, in the corners behind it.
+      b.quad(
+        at(r, i + 1, y),
+        at(r, i, y),
+        at(r, i, y1),
+        at(r, i + 1, y1),
+        normal: -inward,
+      );
     }
   }
   // The seats, the highest at the back.
@@ -4927,3 +4944,43 @@ void eastSeam(MeshBuilder b, double top) => b.scoped(() {
     cell: 4,
   );
 });
+
+/// The floor within the double doorway over the eastern arch: its deck,
+/// in the wall's thickness, though the mount's top is above.
+double? _eastDoorFloor(double x, double z) =>
+    x >= _px - _pw && x <= _px && z >= _eastArchZ0 && z <= _eastArchZ1
+    ? _eastArchDeck
+    : null;
+
+/// The sides of a stair on vaults going down toward +z from [z1], its middle
+/// at [x], ten cubits broad, [count] half-cubit steps of [run]: built in
+/// courses of six steps sloping under the steps, here filled up to each
+/// step where the slope runs under it.
+void _stairSideSteps(
+  MeshBuilder b,
+  double x,
+  double z1,
+  int count,
+  double run,
+) {
+  for (var j = 0; j < count; j++) {
+    final k = j - j % 6, kc = math.min(count, k + 6);
+    final za = z1 + (count - k) * run, zc = z1 + (count - kc) * run;
+    final ya = _ground + (k + 1) * .5, yc = _ground + kc * .5;
+    double line(double z) => ya + (yc - ya) * (za - z) / (za - zc);
+    final s0 = z1 + (count - j) * run, s1 = s0 - run;
+    final top = _ground + (j + 1) * .5;
+    final l0 = line(s0), l1 = line(s1);
+    if (top - math.min(l0, l1) < 1e-3) continue;
+    for (final side in [-1.0, 1.0]) {
+      final sx = x + side * 5;
+      b.quad(
+        V3(sx, math.min(l0, top), s0),
+        V3(sx, math.min(l1, top), s1),
+        V3(sx, top, s1),
+        V3(sx, top, s0),
+        normal: V3(side, 0, 0),
+      );
+    }
+  }
+}
