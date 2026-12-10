@@ -2766,7 +2766,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           // Marking commentary means nothing until there is some.
           _ReaderBarAction.commentary => widget.commentaryStore.notes.isEmpty,
           // Columns only where there is room for them.
-          _ReaderBarAction.columns => width < _pagedMinWidth,
+          _ReaderBarAction.columns => !_pagedFits(width),
           _ReaderBarAction.interlinear ||
           _ReaderBarAction.rapidReading => englishOnly,
           _ => false,
@@ -7902,7 +7902,7 @@ class _ReaderSessionState extends State<_ReaderSession>
 
   Widget _sessionScaffold(BuildContext context, {required double width}) {
     final theme = Theme.of(context);
-    final paged = _pagedColumns && width >= _pagedMinWidth;
+    final paged = _pagedColumns && _pagedFits(width);
     if (paged != _pagedLayout) {
       _pagedLayout = paged;
       _pagedGeometry = null;
@@ -8034,8 +8034,10 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// edges.
   static const _pagedColumnGap = 8.0;
 
-  /// How wide the reader must be to offer the paged columns.
-  static const _pagedMinWidth = 840.0;
+  /// Whether a reader [width] wide has room for two paged columns at the
+  /// least, the fewest worth offering them for.
+  bool _pagedFits(double width) =>
+      pagedColumnCount(width, _readingSettings) >= 2;
 
   /// The text laid out down columns that fill the screen, flicked left and
   /// right a column at a time like the pages of a book. The columns run the

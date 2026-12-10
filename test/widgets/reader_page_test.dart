@@ -719,6 +719,28 @@ void main() {
     );
   });
 
+  testWidgets('paged columns are offered as soon as two columns fit', (
+    tester,
+  ) async {
+    // The default columns are about 288px: two fit 700px, though three do
+    // not.
+    tester.view.physicalSize = const Size(700, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      prefs: {'reader_layout_mode': 'focus', 'reader_paged_columns': true},
+    );
+    rust.deliverAll();
+    await tester.pumpAndSettle();
+    final flow = tester.renderObject<RenderColumnFlow>(
+      find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
+    );
+    expect(700 / flow.columnWidth, 2);
+  });
+
   testWidgets('paged columns turn a column at a time and keep the verse', (
     tester,
   ) async {
