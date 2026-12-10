@@ -759,6 +759,76 @@ void main() {
     expect(columns, columns.roundToDouble());
   });
 
+  testWidgets('a fast fling over paged columns turns them, not the panels', (
+    tester,
+  ) async {
+    // Narrow enough for the phone layout, where the reader is one of the
+    // panels a sideways swipe otherwise moves between.
+    tester.view.physicalSize = const Size(700, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final rust = await _pumpReader(
+      tester,
+      chapter: 5,
+      prefs: {'reader_layout_mode': 'focus', 'reader_paged_columns': true},
+      verses: 6,
+    );
+    rust.deliverAll();
+    await tester.pumpAndSettle();
+    // Read on a way first, where the flings land on gaps and headings as
+    // well as text.
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      for (var k = 0; k < 5; k++) {
+        rust.deliverAll();
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+    final panels = tester.widget<PageView>(find.byType(PageView)).controller!;
+    final panel = panels.page;
+    final columnWidth = tester
+        .renderObject<RenderColumnFlow>(find.byType(ColumnFlow).first)
+        .columnWidth;
+    // The verse at the top of the rightmost column, where Hebrew starts.
+    VerseEntry? leading() {
+      (VerseEntry, double)? best;
+      for (final element in find.byType(VerseRow).evaluate()) {
+        if (element.widget.key == null) continue;
+        final box = element.renderObject! as RenderBox;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        if (rect.center.dx < 700 - columnWidth || rect.center.dx > 700) {
+          continue;
+        }
+        if (best == null || rect.top < best.$2) {
+          best = ((element.widget as VerseRow).entry, rect.top);
+        }
+      }
+      return best?.$1;
+    }
+
+    Future<VerseEntry?> fling(double dx) async {
+      await tester.flingFrom(const Offset(400, 300), Offset(dx, 0), 1500);
+      await tester.pumpAndSettle();
+      for (var k = 0; k < 5; k++) {
+        rust.deliverAll();
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(panels.page, panel);
+      return leading();
+    }
+
+    for (var i = 0; i < 4; i++) {
+      final before = leading();
+      final on = await fling(200);
+      expect(on, isNot(before));
+      expect(await fling(200), isNot(on));
+      expect(await fling(-200), on);
+    }
+  });
+
   testWidgets('paged columns turn a column at a time and keep the verse', (
     tester,
   ) async {

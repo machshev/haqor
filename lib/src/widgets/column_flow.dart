@@ -971,6 +971,29 @@ class _ColumnDragListenerState extends State<ColumnDragListener> {
     onPointerPanZoomUpdate: _panUpdate,
     onPointerPanZoomEnd: _panEnd,
     onPointerSignal: widget.onPointerSignal,
-    child: widget.child,
+    // Claims the sideways drags it moves the columns with, which otherwise
+    // go to a scroll view around it, such as the phone layout's panels,
+    // whenever nothing under the pointer claims them first. The drag itself
+    // comes from the raw events above.
+    child: RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      gestures: {
+        HorizontalDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<
+              HorizontalDragGestureRecognizer
+            >(
+              () => HorizontalDragGestureRecognizer(
+                supportedDevices: {
+                  ...ColumnDragListener.kinds,
+                  PointerDeviceKind.trackpad,
+                },
+              ),
+              (recognizer) => recognizer.onUpdate = _claimed,
+            ),
+      },
+      child: widget.child,
+    ),
   );
+
+  static void _claimed(DragUpdateDetails _) {}
 }
