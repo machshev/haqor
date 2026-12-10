@@ -75,6 +75,7 @@
           buildInputs = with pkgs; [
             sqlitebrowser
             jq # scripts/sync-flutter-preferences-to-android.sh
+            git-lfs # haqor-core's push hooks, when it is pushed from this shell
 
             # Flutter deps
             flutter
