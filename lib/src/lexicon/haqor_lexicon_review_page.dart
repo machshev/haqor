@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'haqor_lexicon_store.dart';
 import 'haqor_lexicon_view.dart';
@@ -883,11 +884,25 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            entry == null
-                ? 'Lexicon review'
-                : 'Lexicon: ${entry.id}${entry.dirty ? ' •' : ''}',
-          ),
+          title: entry == null
+              ? const Text('Lexicon review')
+              : Tooltip(
+                  message: 'Copy id',
+                  child: InkWell(
+                    key: const ValueKey('lexicon-copy-id'),
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: entry.id));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Copied ${entry.id}')),
+                      );
+                    },
+                    child: Text(
+                      'Lexicon: ${entry.id}${entry.dirty ? ' •' : ''}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
           actions: [
             if ((review?.editable ?? false) &&
                 entry != null &&

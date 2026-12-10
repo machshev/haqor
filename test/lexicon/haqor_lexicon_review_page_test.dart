@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/lexicon/haqor_lexicon_review_page.dart';
@@ -681,6 +682,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('lexicon-filter-chapter')));
     await tester.pumpAndSettle();
     expect(_listed('amar'), findsOneWidget);
+  });
+
+  testWidgets('tapping the id in the title copies it', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pump(tester, _FakeStore());
+    await tester.tap(find.byKey(const ValueKey('lexicon-copy-id')));
+    await tester.pumpAndSettle();
+    expect(copied, 'amar');
+    expect(find.text('Copied amar'), findsOneWidget);
   });
 
   testWidgets('a name and a root entry may share an id', (tester) async {
