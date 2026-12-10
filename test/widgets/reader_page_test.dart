@@ -16,7 +16,7 @@ import 'package:haqor/src/passage_selection.dart';
 import 'package:haqor/src/reader_page.dart';
 import 'package:haqor/src/study_workspace.dart' as study;
 import 'package:haqor/src/widgets/chapter_context_sheet.dart';
-import 'package:haqor/src/widgets/column_flow.dart';
+import 'package:haqor/src/widgets/paged_columns.dart';
 import 'package:haqor/src/widgets/commentary_view.dart';
 import 'package:haqor/src/widgets/cross_references_sheet.dart';
 import 'package:haqor/src/widgets/event_parallels_page.dart';
@@ -122,6 +122,28 @@ Finder _verse(int book, int chapter, int verse) => find.byWidgetPredicate(
 );
 
 Finder _anyVisibleVerse(WidgetTester tester) => find.byType(VerseRow).first;
+
+RenderPagedColumns _paged(WidgetTester tester) =>
+    tester.renderObject<RenderPagedColumns>(find.byType(PagedColumns));
+
+/// The verse the first paged column opens with, where the text runs right to
+/// left: the highest in the rightmost column, or the one running on into it.
+VerseEntry? _leadingVerse(WidgetTester tester) {
+  final area = tester.getRect(find.byType(PagedColumns));
+  final width = _paged(tester).columnWidth;
+  (VerseEntry, double)? best;
+  for (final element in find.byType(VerseRow).evaluate()) {
+    final box = element.renderObject! as RenderBox;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    if (rect.center.dx < area.right - width || rect.center.dx > area.right) {
+      continue;
+    }
+    if (best == null || rect.top < best.$2) {
+      best = ((element.widget as VerseRow).entry, rect.top);
+    }
+  }
+  return best?.$1;
+}
 
 Future<_FakeRust> _pumpReader(
   WidgetTester tester, {
@@ -735,28 +757,19 @@ void main() {
     );
     rust.deliverAll();
     await tester.pumpAndSettle();
-    final flow = tester.renderObject<RenderColumnFlow>(
-      find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
-    );
-    expect(700 / flow.columnWidth, 2);
+    expect(700 / _paged(tester).columnWidth, 2);
 
-    // Wider columns once the window widens: the view settles on one of
-    // them, not where the narrower ones lay.
-    final position = tester
-        .state<ScrollableState>(
-          find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.left,
-          ),
-        )
-        .position;
+    // Wider columns once the window widens, the verse being read still the
+    // first in them.
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
-    expect(position.pixels, 700);
+    final reading = _leadingVerse(tester);
+    expect(reading, isNotNull);
     tester.view.physicalSize = const Size(760, 700);
     await tester.pumpAndSettle();
-    expect(flow.columnWidth, 380);
-    final columns = position.pixels / flow.columnWidth;
-    expect(columns, columns.roundToDouble());
+    expect(_paged(tester).columnWidth, 380);
+    expect(_leadingVerse(tester), reading);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a fast fling over paged columns turns them, not the panels', (
@@ -774,7 +787,11 @@ void main() {
       prefs: {'reader_layout_mode': 'focus', 'reader_paged_columns': true},
       verses: 6,
     );
-    rust.deliverAll();
+    // Short chapters: several load before the columns are full.
+    for (var k = 0; k < 10; k++) {
+      rust.deliverAll();
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     // Read on a way first, where the flings land on gaps and headings as
     // well as text.
@@ -788,45 +805,27 @@ void main() {
     }
     final panels = tester.widget<PageView>(find.byType(PageView)).controller!;
     final panel = panels.page;
-    final columnWidth = tester
-        .renderObject<RenderColumnFlow>(find.byType(ColumnFlow).first)
-        .columnWidth;
-    // The verse at the top of the rightmost column, where Hebrew starts.
-    VerseEntry? leading() {
-      (VerseEntry, double)? best;
-      for (final element in find.byType(VerseRow).evaluate()) {
-        if (element.widget.key == null) continue;
-        final box = element.renderObject! as RenderBox;
-        final rect = box.localToGlobal(Offset.zero) & box.size;
-        if (rect.center.dx < 700 - columnWidth || rect.center.dx > 700) {
-          continue;
-        }
-        if (best == null || rect.top < best.$2) {
-          best = ((element.widget as VerseRow).entry, rect.top);
-        }
-      }
-      return best?.$1;
-    }
 
     Future<VerseEntry?> fling(double dx) async {
       await tester.flingFrom(const Offset(400, 300), Offset(dx, 0), 1500);
-      await tester.pumpAndSettle();
+      await tester.pump();
       for (var k = 0; k < 5; k++) {
         rust.deliverAll();
         await tester.pump();
       }
       await tester.pumpAndSettle();
       expect(panels.page, panel);
-      return leading();
+      return _leadingVerse(tester);
     }
 
     for (var i = 0; i < 4; i++) {
-      final before = leading();
+      final before = _leadingVerse(tester);
       final on = await fling(200);
       expect(on, isNot(before));
       expect(await fling(200), isNot(on));
       expect(await fling(-200), on);
     }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('paged columns turn a column at a time and keep the verse', (
@@ -843,61 +842,68 @@ void main() {
     );
     rust.deliverAll();
     await tester.pumpAndSettle();
-    expect(find.byType(ColumnFlow), findsNothing);
+    expect(find.byType(PagedColumns), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('reader-columns-toggle')));
     await tester.pump();
     await tester.pump();
     rust.deliverAll();
     await tester.pumpAndSettle();
-    expect(find.byType(ColumnFlow), findsWidgets);
-    final scrollable = tester.state<ScrollableState>(
-      find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axisDirection == AxisDirection.left,
-      ),
-    );
-    final position = scrollable.position;
-    expect(position.pixels, 0);
+    expect(find.byType(PagedColumns), findsOneWidget);
     // Hebrew runs right to left: the chapter's first verse is in the
-    // rightmost column.
+    // rightmost column, and the text fills the columns to their foot.
     final first = tester.getRect(_verse(1, 5, 1));
     expect(first.right, greaterThan(500));
-    final flow = tester.renderObject<RenderColumnFlow>(
-      find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
-    );
-    final columnWidth = flow.columnWidth;
-    expect(1000 / columnWidth, 3);
-    expect(flow.columnCount, greaterThan(1));
+    expect(1000 / _paged(tester).columnWidth, 3);
+    final area = tester.getRect(find.byType(PagedColumns));
+    final lowest = find
+        .byType(VerseRow)
+        .evaluate()
+        .map((e) => tester.getRect(find.byWidget(e.widget)).bottom)
+        .reduce(math.max);
+    expect(lowest, greaterThan(area.bottom - 40));
+    final v0 = _leadingVerse(tester);
+    expect(v0!.verse, 1);
 
     // A flick to the right (on, for Hebrew) moves one column.
     await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth);
+    final v1 = _leadingVerse(tester);
+    expect(v1!.verse, greaterThan(1));
 
     // The wheel turns one column a notch; so do the arrows and buttons.
     final mouse = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(mouse.hover(const Offset(500, 350)));
     await tester.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth * 2);
+    final v2 = _leadingVerse(tester);
+    expect(v2!.verse, greaterThan(v1.verse));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth);
-    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
-    await tester.pumpAndSettle();
-    expect(position.pixels, 0);
+    expect(_leadingVerse(tester), v1);
+    // The buttons show while the mouse is over their edge.
+    Future<void> press(String key) async {
+      final button = find.byKey(ValueKey(key));
+      await tester.sendEventToBinding(mouse.hover(tester.getCenter(button)));
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.sendEventToBinding(mouse.hover(const Offset(500, 350)));
+      await tester.pumpAndSettle();
+    }
 
-    // A sideways wheel or touchpad push of part of a column settles on the
-    // next one, never half way; a touchpad's small steps turn one column a
-    // swipe.
+    await press('reader-page-right');
+    expect(_leadingVerse(tester), v0);
+
+    // A sideways wheel or touchpad push turns a column; a touchpad's small
+    // steps turn one column a swipe.
     await tester.sendEventToBinding(mouse.scroll(const Offset(-60, 0)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth);
+    expect(_leadingVerse(tester), v1);
     await tester.sendEventToBinding(mouse.scroll(const Offset(40, 0)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(position.pixels, 0);
+    expect(_leadingVerse(tester), v0);
     for (var i = 0; i < 30; i++) {
       await tester.sendEventToBinding(
         mouse.scroll(
@@ -908,8 +914,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth);
-    // A touchpad's two-finger pan up drags the columns on, settling on one.
+    expect(_leadingVerse(tester), v1);
+    // A touchpad's two-finger pan up reads on, one column a swipe.
     final pad = TestPointer(2, PointerDeviceKind.trackpad);
     await tester.sendEventToBinding(pad.panZoomStart(const Offset(500, 350)));
     for (var i = 1; i <= 10; i++) {
@@ -922,44 +928,26 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(position.pixels, columnWidth + 200);
     await tester.sendEventToBinding(
       pad.panZoomEnd(timeStamp: const Duration(milliseconds: 400)),
     );
     await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth * 2);
-    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('reader-page-right')));
-    await tester.pumpAndSettle();
-    expect(position.pixels, 0);
+    expect(_leadingVerse(tester), v2);
+    await press('reader-page-right');
+    await press('reader-page-right');
+    expect(_leadingVerse(tester), v0);
 
     // Back to scrolling, at the verse the first column on screen opens with.
-    await tester.tap(find.byKey(const ValueKey('reader-page-left')));
-    await tester.pumpAndSettle();
-    expect(position.pixels, columnWidth);
-    VerseRow? leading;
-    var leadingTop = double.infinity;
-    for (final element in find.byType(VerseRow).evaluate()) {
-      if (element.widget.key == null) continue;
-      final box = element.renderObject! as RenderBox;
-      final rect = box.localToGlobal(Offset.zero) & box.size;
-      if (rect.center.dx < 1000 - columnWidth) continue;
-      if (rect.top < leadingTop) {
-        leadingTop = rect.top;
-        leading = element.widget as VerseRow;
-      }
-    }
-    expect(leading!.entry.verse, greaterThan(1));
+    await press('reader-page-left');
+    expect(_leadingVerse(tester), v1);
     await tester.tap(find.byKey(const ValueKey('reader-columns-toggle')));
     await tester.pump();
     await tester.pump();
     rust.deliverAll();
     await tester.pumpAndSettle();
-    expect(find.byType(ColumnFlow), findsNothing);
+    expect(find.byType(PagedColumns), findsNothing);
     final kept = find.byWidgetPredicate(
-      (w) =>
-          w is VerseRow && w.key != null && w.entry.text == leading!.entry.text,
+      (w) => w is VerseRow && w.key != null && w.entry.text == v1.text,
     );
     expect(kept, findsOneWidget);
     expect(tester.getTopLeft(kept).dy, lessThan(200));
@@ -1004,52 +992,45 @@ void main() {
     expect(rust.chapterRequests.length, settled);
     // Settled: nothing left asking for another frame.
     expect(tester.binding.hasScheduledFrame, isFalse);
+    // The columns are full, to the last of them.
+    expect(
+      find
+          .byType(VerseRow)
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)).left)
+          .reduce(math.min),
+      lessThan(_paged(tester).columnWidth),
+    );
 
-    // Reading on through many chapters loads and trims as it goes, the
-    // chapters left far behind dropped once each turn comes to rest, without
-    // moving what is on screen.
-    final columnWidth = tester
-        .renderObject<RenderColumnFlow>(find.byType(ColumnFlow).first)
-        .columnWidth;
-    (VerseEntry, Rect)? leading() {
-      (VerseEntry, Rect)? best;
-      for (final element in find.byType(VerseRow).evaluate()) {
-        if (element.widget.key == null) continue;
-        final box = element.renderObject! as RenderBox;
-        final rect = box.localToGlobal(Offset.zero) & box.size;
-        if (rect.center.dx < 2400 - columnWidth || rect.center.dx > 2400) {
-          continue;
-        }
-        if (best == null || rect.top < best.$2.top) {
-          best = ((element.widget as VerseRow).entry, rect);
-        }
-      }
-      return best;
-    }
-
-    // On, then back again, which drops the chapters ahead instead.
+    // Reading on through many chapters loads and drops them as it goes,
+    // without moving what is on screen. On, then back again.
     for (var i = 0; i < 100; i++) {
       await tester.sendKeyEvent(
         i < 60 ? LogicalKeyboardKey.pageDown : LogicalKeyboardKey.pageUp,
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // At rest: chapters arrive and are dropped, the text standing still.
       for (var j = 0; j < 4; j++) {
-        final shown = leading();
+        final shown = _leadingVerse(tester);
+        final rect = shown == null
+            ? null
+            : tester.getRect(
+                find.byWidgetPredicate(
+                  (w) =>
+                      w is VerseRow &&
+                      w.key != null &&
+                      identical(w.entry, shown),
+                ),
+              );
         rust.deliverAll();
         await tester.pump();
-        // Text may arrive in the space above it, but what was first in the
-        // leading column stays exactly where it was.
         if (shown == null) continue;
         final kept = find.byWidgetPredicate(
-          (w) => w is VerseRow && w.key != null && identical(w.entry, shown.$1),
+          (w) => w is VerseRow && w.key != null && identical(w.entry, shown),
         );
         expect(kept, findsOneWidget, reason: 'turn $i');
-        expect(tester.getRect(kept), shown.$2, reason: 'turn $i');
+        expect(tester.getRect(kept), rect, reason: 'turn $i');
       }
     }
-    await tester.pumpAndSettle();
     for (var i = 0; i < 80; i++) {
       rust.deliverAll();
       await tester.pump();
@@ -1061,8 +1042,8 @@ void main() {
       await tester.pump();
     }
     expect(rust.chapterRequests.length, later);
-    // Only the chapters near the screen are kept, not all those read.
-    expect(find.byType(ColumnFlow).evaluate().length, lessThan(60));
+    // Only what the columns show is built, not all that was read.
+    expect(find.byType(VerseRow).evaluate().length, lessThan(400));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(find.text('Bereshit 5'), findsNothing);
@@ -1086,23 +1067,21 @@ void main() {
       rust.deliverAll();
       await tester.pump();
     }
-    // Chapters before the screen are laid out off it, to its right.
-    Rect verse(int chapter, int verse) => tester.getRect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is VerseRow &&
-            w.key != null &&
-            w.entry.text.startsWith('ספר1 פרק$chapter פסוק$verse '),
-        skipOffstage: false,
-      ),
+    // Chapter 6 starts below the end of chapter 5, in the same column.
+    expect(
+      tester.getRect(_verse(1, 6, 1)).center.dx,
+      tester.getRect(_verse(1, 5, 3)).center.dx,
     );
-    // From the center on: chapter 6 starts below the end of chapter 5, in
-    // the same column.
-    expect(verse(6, 1).center.dx, verse(5, 3).center.dx);
-    expect(verse(6, 1).top, greaterThan(verse(5, 3).bottom));
-    // Before it, the same: chapter 4 below the end of chapter 3.
-    expect(verse(4, 1).center.dx, verse(3, 3).center.dx);
-    expect(verse(4, 1).top, greaterThan(verse(3, 3).bottom));
+    expect(
+      tester.getRect(_verse(1, 6, 1)).top,
+      greaterThan(tester.getRect(_verse(1, 5, 3)).bottom),
+    );
+    // The chapter being read opens the first column, hard against its top.
+    final area = tester.getRect(find.byType(PagedColumns));
+    final heading = tester.getRect(
+      find.byKey(const ValueKey('chapter-heading-0-5')),
+    );
+    expect(heading.top - area.top, lessThan(8));
     expect(tester.takeException(), isNull);
   });
 
@@ -1145,6 +1124,18 @@ void main() {
     expect(copyRect.size, wholeRect.size);
     expect(copyRect.left, lessThan(wholeRect.left));
     expect(copyRect.top, lessThan(wholeRect.top));
+    // Every column but the last is full to within a line of its foot.
+    final area = tester.getRect(find.byType(PagedColumns));
+    final width = _paged(tester).columnWidth;
+    final feet = <int, double>{};
+    for (final element in find.byType(VerseRow).evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      final column = ((area.right - rect.center.dx) / width).floor();
+      feet[column] = math.max(feet[column] ?? 0, rect.bottom);
+    }
+    for (var column = 0; column < feet.length - 1; column++) {
+      expect(feet[column], greaterThan(area.bottom - 40), reason: '$column');
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -1176,10 +1167,11 @@ void main() {
       );
       rust.deliverAll();
       await tester.pumpAndSettle();
-      final flow = tester.renderObject<RenderColumnFlow>(
-        find.ancestor(of: _verse(1, 5, 1), matching: find.byType(ColumnFlow)),
+      expect(
+        1000 / _paged(tester).columnWidth,
+        columns,
+        reason: '$text $width',
       );
-      expect(1000 / flow.columnWidth, columns, reason: '$text $width');
       await tester.pumpWidget(const SizedBox());
     }
   });
