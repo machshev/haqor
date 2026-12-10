@@ -2921,6 +2921,9 @@ pub struct QuizQuestionEntry {
     /// 0 for the topical quiz.
     pub book: u8,
     pub chapter: u8,
+    /// False for a chapter question still in draft, played only in admin
+    /// mode.
+    pub signed_off: bool,
 }
 
 /// One clue of a [`RiddleEntry`].
@@ -3035,7 +3038,7 @@ pub struct Games {
     pub grades: Vec<GameGradeEntry>,
     pub categories: Vec<GameCategoryEntry>,
     pub quiz: Vec<QuizQuestionEntry>,
-    /// The signed-off chapter questions (haqor-core `chapter_quiz`).
+    /// The chapter questions, drafts too (haqor-core `chapter_quiz`).
     pub chapter_quiz: Vec<QuizQuestionEntry>,
     pub riddles: Vec<RiddleEntry>,
     /// Empty for a grade that plays verses from anywhere.

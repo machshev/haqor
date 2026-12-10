@@ -1079,6 +1079,17 @@ class _QuizCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!q.signedOff)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Draft question',
+              key: const Key('quiz-draft'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
         Text(q.question, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 16),
         for (final c in s.choices)

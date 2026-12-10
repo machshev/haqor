@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:haqor/src/app_settings.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/games/games_page.dart';
 import 'package:haqor/src/games/games_store.dart';
@@ -34,6 +35,7 @@ QuizQuestionEntry _quiz(
   String category = 'a',
   int book = 0,
   int chapter = 0,
+  bool signedOff = true,
 }) => QuizQuestionEntry(
   key: key,
   grade: grade,
@@ -45,6 +47,7 @@ QuizQuestionEntry _quiz(
   note: '',
   book: book,
   chapter: chapter,
+  signedOff: signedOff,
 );
 
 RiddleEntry _riddle(
@@ -119,6 +122,14 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
       chapterQuiz: [
         for (var i = 0; i < 3; i++)
           _quiz('rom3-$i', 'adult', category: '', book: 45, chapter: 3),
+        _quiz(
+          'rom4-draft',
+          'adult',
+          category: '',
+          book: 45,
+          chapter: 4,
+          signedOff: false,
+        ),
         _quiz('rom5-0', 'adult', category: '', book: 45, chapter: 5),
       ],
       riddles: [
@@ -451,6 +462,41 @@ void main() {
       session.advance();
     }
     expect(asked, {'rom3-0', 'rom3-1', 'rom3-2'});
+    texts.dispose();
+  });
+
+  testWidgets('a draft chapter question plays only in admin mode', (
+    tester,
+  ) async {
+    _tall(tester);
+    addTearDown(() => adminModeChanges.value = false);
+    final store = _store();
+    expect(store.hasChapterQuiz(45, 4), isFalse);
+    adminModeChanges.value = true;
+    expect(store.hasChapterQuiz(45, 4), isTrue);
+    expect(store.quizChapters, {
+      45: [3, 4, 5],
+    });
+    final texts = _texts();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamesPage(
+          store: store,
+          random: math.Random(10),
+          verseTexts: texts,
+          initialChapter: const QuizChapter(45, 4),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('solo-grade')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adults (16+)').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Start'), 200);
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.text('Question rom4-draft?'), findsOneWidget);
+    expect(find.byKey(const Key('quiz-draft')), findsOneWidget);
     texts.dispose();
   });
 

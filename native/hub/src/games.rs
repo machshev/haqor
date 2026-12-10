@@ -38,6 +38,7 @@ fn quiz_entry(q: haqor_core::games::QuizQuestion) -> QuizQuestionEntry {
         note: q.note,
         book: q.book,
         chapter: q.chapter,
+        signed_off: q.signed_off,
     }
 }
 

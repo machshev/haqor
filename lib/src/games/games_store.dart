@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../app_settings.dart';
 import '../bindings/bindings.dart';
 import '../verse_counts.dart';
 
@@ -25,8 +26,12 @@ class GamesStore extends ChangeNotifier {
   List<GameCategoryEntry> get categories => _games?.categories ?? const [];
   List<QuizQuestionEntry> get quiz => _games?.quiz ?? const [];
 
-  /// The signed-off chapter questions, in the Bible's order.
-  List<QuizQuestionEntry> get chapterQuiz => _games?.chapterQuiz ?? const [];
+  /// The chapter questions, in the Bible's order: the signed-off ones, and
+  /// in admin mode the drafts too.
+  List<QuizQuestionEntry> get chapterQuiz => [
+    for (final q in _games?.chapterQuiz ?? const <QuizQuestionEntry>[])
+      if (q.signedOff || adminModeChanges.value) q,
+  ];
   List<RiddleEntry> get riddles => _games?.riddles ?? const [];
   List<GameVerseEntry> get verses => _games?.verses ?? const [];
   List<GameEventEntry> get events => _games?.events ?? const [];
