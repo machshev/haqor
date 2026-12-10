@@ -278,6 +278,7 @@ class _SelectedWord {
 enum _ReaderBarAction {
   chapterContext,
   parallels,
+  chapterQuiz,
   text,
   ntText,
   interlinear,
@@ -2519,6 +2520,9 @@ class _ReaderSessionState extends State<_ReaderSession>
     super.initState();
     _scrollController.addListener(_onScroll);
     ApologeticsStore.instance.addListener(_apologeticsChanged);
+    // The bar's chapter quiz, once the games are in (drafts in admin mode).
+    GamesStore.instance.addListener(_apologeticsChanged);
+    adminModeChanges.addListener(_apologeticsChanged);
     _sub = ChapterText.rustSignalStream.listen((pack) {
       final msg = pack.message;
       final fetchKey = (
@@ -2782,6 +2786,8 @@ class _ReaderSessionState extends State<_ReaderSession>
           _ReaderBarAction.ntText => _isOldTestament,
           // Only a Gospel chapter telling an event another Gospel tells.
           _ReaderBarAction.parallels => _chapterParallels.isEmpty,
+          // Only a chapter with quiz questions.
+          _ReaderBarAction.chapterQuiz => !_hasChapterQuiz,
           // Marking commentary means nothing until there is some.
           _ReaderBarAction.commentary => widget.commentaryStore.notes.isEmpty,
           // Columns only where there is room for them.
@@ -2841,6 +2847,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _ReaderBarAction.ntText,
     _ReaderBarAction.back,
     _ReaderBarAction.forward,
+    _ReaderBarAction.chapterQuiz,
     _ReaderBarAction.parallels,
     _ReaderBarAction.columns,
   ];
@@ -2848,6 +2855,12 @@ class _ReaderSessionState extends State<_ReaderSession>
   void _runBarAction(_ReaderBarAction action) => switch (action) {
     _ReaderBarAction.chapterContext => _showChapterContext(),
     _ReaderBarAction.parallels => _showChapterParallels(),
+    _ReaderBarAction.chapterQuiz => GamesPage.open(
+      context,
+      useEnglishBookNames: _englishBookNames,
+      chapter: QuizChapter(_bookIndex + 1, _chapter),
+      readerChapter: QuizChapter(_bookIndex + 1, _chapter),
+    ),
     _ReaderBarAction.text => _cycleReaderText(),
     _ReaderBarAction.ntText => _toggleNtGreek(),
     _ReaderBarAction.interlinear => _toggleInterlinear(),
@@ -2868,6 +2881,12 @@ class _ReaderSessionState extends State<_ReaderSession>
       selectedIcon: const Icon(Icons.explore),
       onPressed: () => _runBarAction(action),
       tooltip: 'Cross references, places, people and archaeology',
+    ),
+    _ReaderBarAction.chapterQuiz => IconButton(
+      key: const ValueKey('reader-chapter-quiz'),
+      icon: const Icon(Icons.quiz_outlined),
+      onPressed: () => _runBarAction(action),
+      tooltip: 'Chapter quiz',
     ),
     _ReaderBarAction.parallels => IconButton(
       key: const ValueKey('reader-gospel-parallels'),
@@ -2973,6 +2992,9 @@ class _ReaderSessionState extends State<_ReaderSession>
       ],
       _ReaderBarAction.parallels => [
         item(Icons.view_column_outlined, 'Parallel accounts'),
+      ],
+      _ReaderBarAction.chapterQuiz => [
+        item(Icons.quiz_outlined, 'Chapter quiz'),
       ],
       _ReaderBarAction.text => [
         for (final text in ReaderText.values)
@@ -7122,6 +7144,8 @@ class _ReaderSessionState extends State<_ReaderSession>
   void dispose() {
     _positionSaveTimer?.cancel();
     ApologeticsStore.instance.removeListener(_apologeticsChanged);
+    GamesStore.instance.removeListener(_apologeticsChanged);
+    adminModeChanges.removeListener(_apologeticsChanged);
     _scrollController.dispose();
     _sub?.cancel();
     _lexiconOverrideSub?.cancel();
