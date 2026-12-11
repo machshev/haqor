@@ -408,6 +408,19 @@ Features set on the land:
   above, the wall with towers, the two great houses each about a court
   with a cloister, and the garden between with walks, canals, a basin,
   cloisters and dovecotes. Where each stood is not given.
+  Two houses dug in the upper city (Avigad) stand where they were found,
+  placed from OpenStreetMap by the Dome of the Rock: the great house of
+  the Herodian quarter (about 600 m² about a court of 8 m; 262 m west and
+  330 m south of the mount's middle) and the burnt house (287 m west, 268
+  south). Only their ground floors remain, so above that they are drawn as
+  the other houses are; the smoothed land puts them lower than they
+  stand. The upper market place (War 5.4.1; 2.14.9) is drawn east of the
+  palace as a paved square with a cloister and shops round it: nothing of
+  it has been found, and its part says so.
+  Antonia has, besides its rock and towers, the rock's facing of smooth
+  slabs, a breastwork round its roof, battlements, and a court with a
+  cloister within (War 5.5.8); the Struthion pool (52 m by 14, open then)
+  lies north-west of it, drawn north to south.
   The bridge at Wilson's arch is drawn as it stood about AD 30: mortar
   from the arch dates the first bridge, 7.5 m broad, to 20 BC–AD 20 and
   its widening to AD 30–60 (Regev, Uziel and others, PLOS ONE 2020); the
@@ -416,8 +429,7 @@ Features set on the land:
   2011), so past the one arch it is solid. The pool of Israel is kept,
   though some date it after AD 70; the paving of the street under the west
   wall may be later than AD 30 (its latest coin beneath is Pilate's).
-  Not drawn: the lower aqueduct's channel over the bridge, the Struthion
-  pool at Antonia, the tombs in the Kidron, the upper aqueduct and the
+  Not drawn: the lower aqueduct's channel over the bridge, the tombs in the Kidron, the upper aqueduct and the
   Mamilla pool (both later). Herod's palace and its three towers
   (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
   across the middle (John 5:2).

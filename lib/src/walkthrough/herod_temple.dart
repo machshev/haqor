@@ -812,10 +812,109 @@ const herodParts = <WalkPart>[
     ],
     sources: ['$_war 5.5.8', '$_ant 15.11.4', _ritmeyer],
     notStated:
-        'Its plan: drawn plainly, on the plateau of the rock scarp at the '
-        'mount’s north-west, 120 metres by 45, as Ritmeyer finds it; the '
-        'stairs down from the north cloister’s roof. The soldiers’ camp on '
-        'the rock north of it is not drawn.',
+        'Its plan. What is left is the rock scarp at the mount’s north-west, '
+        'with the sockets of its beams: drawn on that plateau, 120 metres '
+        'by 45, as Ritmeyer finds it. Josephus gives the rest: the rock '
+        'faced from its foot with smooth slabs, a breastwork of three '
+        'cubits, and within "all kinds of rooms", courts, baths and broad '
+        'spaces for the soldiers, so one court with a cloister is drawn in '
+        'its midst; the stairs down from the north cloister’s roof. The '
+        'pavement shown as Pilate’s under the convent north of it is of '
+        'Hadrian’s day. The soldiers’ camp on the rock north of it is not '
+        'drawn.',
+  ),
+  WalkPart(
+    id: 'struthion',
+    name: 'The pool Struthion',
+    hebrew: 'Στρουθίον',
+    transliteration: 'Strouthion',
+    text:
+        'When Titus raised his banks against Antonia, one was "at the middle '
+        'of the pool called Struthion" (War 5.11.4). It lies north-west of '
+        'the castle, cut in the rock of its moat, 52 metres by 14 and five '
+        'or six deep, with steps cut down its long sides. It was open to '
+        'the sky then: the vaults over it now are Hadrian’s.',
+    passages: [],
+    sources: [
+      '$_war 5.11.4',
+      'The pool under the convent of the sisters of Zion',
+    ],
+    notStated:
+        'It runs from north-west to south-east; drawn north to south, '
+        'beside the mount’s line.',
+  ),
+  WalkPart(
+    id: 'palatialMansion',
+    name: 'A great house of the upper city',
+    hebrew: 'בַּיִת',
+    transliteration: 'bayit',
+    text:
+        'Where the rich and the chief priests lived, across the valley from '
+        'the temple: Peter followed "afar off unto the high priest’s palace, '
+        'and went in" to its court, where a fire was kindled (Matthew 26:58; '
+        'Luke 22:55). This house was dug by Avigad in the Jewish quarter and '
+        'can be gone into today: about 600 square metres on terraces down '
+        'the slope, of two storeys, its rooms about a paved court eight '
+        'metres square, with a hall eleven metres long plastered white, '
+        'painted rooms and mosaic floors, and in its basement cisterns and '
+        'four baths for purifying. It was burnt in AD 70.',
+    passages: [
+      ScripturePassage(_mt, 26, 57, 58),
+      ScripturePassage(_lk, 22, 54, 55),
+      ScripturePassage(_mk, 14, 15),
+    ],
+    sources: ['Avigad, Discovering Jerusalem (1983)'],
+    notStated:
+        'Whose it was. Its walls stand two or three metres: its height, '
+        'roof and windows are drawn as the city’s other houses are. Placed '
+        'from the map, where it was found.',
+  ),
+  WalkPart(
+    id: 'burntHouse',
+    name: 'The burnt house',
+    hebrew: 'בֵּית קַתְרוֹס',
+    transliteration: 'beit qatros',
+    text:
+        'A house of the upper city found as it fell, a month after the '
+        'temple, when the Romans "set fire to the houses" (War 6.8.5): the '
+        'ground floor of a small court, four rooms, a kitchen and a little '
+        'bath, under ash and fallen beams, with coins of the revolt’s '
+        'years, a spear, and the arm of a young woman. A stone weight in '
+        'it reads "of Bar Kathros", a house of high priests.',
+    passages: [ScripturePassage(_lk, 21, 20, 24)],
+    sources: [
+      '$_war 6.8.5',
+      'Avigad, Discovering Jerusalem (1983)',
+      'Babylonian Talmud, Pesachim 57a',
+    ],
+    notStated:
+        'Only part of its ground floor was dug, some 55 square metres: its '
+        'whole size and what stood above are drawn as a small house about '
+        'its court. Placed from the map, where it was found.',
+  ),
+  WalkPart(
+    id: 'upperAgora',
+    name: 'The upper market place',
+    hebrew: 'ἡ ἄνω ἀγορά',
+    transliteration: 'hē anō agora',
+    text:
+        'Josephus calls the upper city "the upper market place" (War '
+        '5.4.1), and tells how Florus sent his soldiers to plunder "what '
+        'is called the upper market place", who slew all they met (War '
+        '2.14.9). Jesus saw the children "sitting in the markets, and '
+        'calling unto their fellows" (Matthew 11:16), and the scribes who '
+        'loved "greetings in the markets" (Mark 12:38).',
+    passages: [
+      ScripturePassage(_mt, 11, 16, 17),
+      ScripturePassage(_mk, 12, 38),
+      ScripturePassage(_mk, 7, 4),
+    ],
+    sources: ['$_war 5.4.1', '$_war 2.14.9'],
+    notStated:
+        'Where it stood, its size and its form: nothing of it has been '
+        'found. Drawn east of the palace as a paved square with a cloister '
+        'round it and shops behind, as the markets of the day were built, '
+        'the shops as those found along the streets.',
   ),
   WalkPart(
     id: 'city',
@@ -1339,7 +1438,7 @@ const herodStations = <WalkStation>[
   ),
   WalkStation(
     title: 'The tower of Antonia',
-    parts: ['antonia'],
+    parts: ['antonia', 'struthion'],
     eye: V3(-110, 46, -290),
     target: V3(-195, 26, -440),
   ),
@@ -1362,6 +1461,21 @@ const herodStations = <WalkStation>[
         'At the Tyropoeon’s mouth: the great stepped pool and its plaza, the '
         'covered pool at the tunnel’s outlet beyond, and the stepped street '
         'up the valley to the mount.',
+  ),
+  WalkStation(
+    title: 'A great house of the upper city',
+    parts: ['palatialMansion', 'burntHouse'],
+    eye: V3(_mansionX + 75, _mansionTop + 45, _mansionZ + 80),
+    target: V3(_mansionX, _mansionTop - 8, _mansionZ),
+    intro:
+        'The upper city, looking down on a house dug in the Jewish quarter '
+        'and open today, and beyond it the burnt house.',
+  ),
+  WalkStation(
+    title: 'The upper market place',
+    parts: ['upperAgora'],
+    eye: V3(_agoraX1 + 70, 110, _agoraZ1 + 90),
+    target: V3((_agoraX0 + _agoraX1) / 2, 30, (_agoraZ0 + _agoraZ1) / 2),
   ),
   WalkStation(
     title: 'Herod’s palace',
@@ -1603,6 +1717,15 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('tunnelPool', HerodLayer.city, () => _tunnelPool(b));
   part('street', HerodLayer.city, () => _streetUp(b));
   part('herodsPalace', HerodLayer.city, () => _palace(b));
+  final lamps = _layerOf == _ownLayer ? herodLampLayer : null;
+  part('palatialMansion', HerodLayer.city, () {
+    herodSite.house(b, herodMansion, lampLayer: lamps);
+  });
+  part('burntHouse', HerodLayer.city, () {
+    herodSite.house(b, herodBurntHouse, lampLayer: lamps);
+  });
+  part('upperAgora', HerodLayer.city, () => _agora(b));
+  part('struthion', HerodLayer.city, () => _struthion(b));
   part('bethesda', HerodLayer.city, () => _bethesda(b));
   part('poolIsrael', HerodLayer.city, () => _poolOfIsrael(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
@@ -1733,6 +1856,16 @@ final herodSite = JerusalemSite(
       margin: 40,
       blend: 100,
     ),
+    Flat(_agoraX0, _agoraZ0, _agoraX1, _agoraZ1, margin: 34, blend: 70),
+    Flat(
+      _struthionX0,
+      _struthionZ0,
+      _struthionX1,
+      _struthionZ1,
+      y: _ground,
+      margin: 34,
+      blend: 60,
+    ),
     Flat(-_px, -545, _px, _pzS, y: _ground),
   ],
   // The streets' beds, level across.
@@ -1740,6 +1873,12 @@ final herodSite = JerusalemSite(
   // The city and its pools in finer cells.
   fine: const (-1750, -1200, 620, 2050),
   holes: const [
+    [
+      (_struthionX0, _struthionZ0),
+      (_struthionX1, _struthionZ0),
+      (_struthionX1, _struthionZ1),
+      (_struthionX0, _struthionZ1),
+    ],
     [(-152.4, 1761.9), (-19.0, 1761.9), (-12.4, 1866.7), (-159.0, 1866.7)],
     _tunnelFoot,
     [
@@ -1756,6 +1895,50 @@ final herodSite = JerusalemSite(
     ],
     [(_israelX0, _israelZ0), (_px, _israelZ0), (_px, _pzN), (_israelX0, _pzN)],
   ],
+);
+
+/// The upper market place (War 5.4.1), in the upper city east of the
+/// palace: its place is not known.
+const _agoraX0 = -1055.0, _agoraX1 = -925.0;
+const _agoraZ0 = 30.0, _agoraZ1 = 210.0;
+
+/// The Struthion pool, north-west of Antonia across its moat: 52 metres
+/// by 14, drawn north to south.
+const _struthionX0 = -_px + 22, _struthionX1 = _struthionX0 + 14 / cubitMetres;
+const _struthionZ1 = _antoniaN - 20;
+const _struthionZ0 = _struthionZ1 - 52 / cubitMetres;
+
+/// The houses dug in the upper city, where they were found (from
+/// OpenStreetMap, by the Dome of the Rock): the great house of the
+/// Herodian quarter, about 600 square metres about a court of eight, and
+/// the burnt house north-east of it.
+const _mansionX = -262 / cubitMetres, _mansionZ = 330 / cubitMetres;
+
+/// About the top of the great house, for the station that looks on it.
+const _mansionTop = -49.0;
+const _burntX = -287 / cubitMetres, _burntZ = 268 / cubitMetres;
+
+final House herodMansion = herodSite.houseAt(
+  _mansionX,
+  _mansionZ,
+  23,
+  23.5,
+  15,
+  court: .33,
+  upper: 0,
+  lit: true,
+  seed: 6,
+);
+final House herodBurntHouse = herodSite.houseAt(
+  _burntX,
+  _burntZ,
+  12,
+  11,
+  8.5,
+  court: .28,
+  upper: 3,
+  lit: true,
+  seed: 9,
 );
 
 /// The ground the tunnel pool's building stands on: the pool, the walk
@@ -1865,7 +2048,7 @@ void _land(MeshBuilder b, WalkModel model, String cityGround) {
 /// about the mount, the pools and the palace, or on the walls.
 bool _noHouse(double x, double z) {
   if (x > -332 && x < _px + 20 && z > -640 && z < _stepsFoot + 30) return true;
-  for (final f in herodSite.flats.take(4)) {
+  for (final f in herodSite.flats.take(herodSite.flats.length - 1)) {
     if (f.distance(x, z) < 16) return true;
   }
   // Under and beside the bridge, as far as the upper city's ground comes
@@ -1888,6 +2071,13 @@ bool _noHouse(double x, double z) {
 /// dug in the Herodian quarter (Avigad), the lower city's and the northern
 /// quarter's small and close.
 final List<House> herodCityHouses = () {
+  // Not where a house that was dug is drawn in its own place.
+  final dug = [herodMansion, herodBurntHouse];
+  bool found(double x, double z) => dug.any(
+    (h) =>
+        (x - h.foot.x).abs() < h.halfX + 30 &&
+        (z - h.foot.z).abs() < h.halfZ + 30,
+  );
   final great = herodSite.blocks(
     _cityOutline,
     size: 42,
@@ -1896,15 +2086,25 @@ final List<House> herodCityHouses = () {
     courts: .8,
     steep: 14,
     skip: (x, z) =>
-        herodSite.landOf(x, z) != Land.westernHill || _noHouse(x, z),
+        herodSite.landOf(x, z) != Land.westernHill ||
+        _noHouse(x, z) ||
+        found(x, z),
   );
   // Small houses everywhere else, and on the western hill where the
   // ground is too steep for a great one.
-  bool taken(double x, double z) => great.any(
-    (h) =>
-        (x - h.foot.x).abs() < h.halfX + 4 &&
-        (z - h.foot.z).abs() < h.halfZ + 4,
-  );
+  // A small house may be broader than one that was dug: kept a small
+  // house's breadth off those, so none lies over one.
+  bool taken(double x, double z) =>
+      great.any(
+        (h) =>
+            (x - h.foot.x).abs() < h.halfX + 4 &&
+            (z - h.foot.z).abs() < h.halfZ + 4,
+      ) ||
+      dug.any(
+        (h) =>
+            (x - h.foot.x).abs() < h.halfX + 18 &&
+            (z - h.foot.z).abs() < h.halfZ + 18,
+      );
   return [
     ...great,
     ...herodSite.blocks(
@@ -2099,7 +2299,9 @@ void _streetShops(MeshBuilder b, Paved run) {
       if (JerusalemSite.chance(k, side.round(), 41) < .16) continue;
       final out = d.cross(V3.up).unit * side;
       final o = p + out * (_streetHalf + .4), far = o + out * deep;
-      if (herodSite.flats.take(4).any((f) => f.distance(far.x, far.z) < 6) ||
+      if (herodSite.flats
+              .take(herodSite.flats.length - 1)
+              .any((f) => f.distance(far.x, far.z) < 6) ||
           herodSite.near(far.x, far.z, _streetBranch, 9) ||
           herodSite.near(far.x, far.z, _westStreet, 8) ||
           far.z < _stepsFoot + 30) {
@@ -2188,6 +2390,116 @@ const _towers = [
   (-655.0, -117.0, 20.0, 20.0, 50.0),
 ];
 
+/// A plain column on [foot], [high] to the top of its capital.
+void _plainColumn(MeshBuilder b, V3 foot, double high) => b.scoped(() {
+  b
+    ..tex = Tex.marble
+    ..color = TempleColor.white
+    ..maxSegments = 8;
+  b.cylinder(foot, foot + V3(0, high - .8, 0), .9, piece: 30);
+  b.box(foot + V3(-1.2, high - .8, -1.2), foot + V3(1.2, high, 1.2), cell: 4);
+});
+
+/// The upper market place: a paved square with a cloister round it and
+/// shops behind, a way in at the middle of each side.
+void _agora(MeshBuilder b) {
+  const x0 = _agoraX0, x1 = _agoraX1, z0 = _agoraZ0, z1 = _agoraZ1;
+  final y = herodSite.flats[4].y!;
+  const shop = 10.0, walk = 9.0, high = 12.0, gate = 12.0;
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  b.rect(V3.up, V3(x0, y + .15, z0), V3(x1, y + .15, z1), cell: 10);
+  // One half of a side from [a] to [c], [inward] toward the square: the
+  // shops' range, the columns before it, and the cloister's roof.
+  void range(V3 a, V3 c, V3 inward) {
+    final lo = V3(
+      [a.x, c.x, a.x + inward.x * shop].reduce(math.min),
+      y,
+      [a.z, c.z, a.z + inward.z * shop].reduce(math.min),
+    );
+    final hi = V3(
+      [a.x, c.x, a.x + inward.x * shop].reduce(math.max),
+      y + high,
+      [a.z, c.z, a.z + inward.z * shop].reduce(math.max),
+    );
+    b
+      ..tex = Tex.houseStone
+      ..color = 0xFFE8DFCC;
+    b.box(lo, hi, cell: 6, open: const {'bottom'});
+    final n = math.max(1, ((c - a).length / 9).round());
+    for (var i = 0; i <= n; i++) {
+      final p = a + (c - a) * (i / n) + inward * (shop + walk);
+      _plainColumn(b, V3(p.x, y, p.z), high - 1.5);
+      // A shop's door between each pair of columns.
+      if (i == n) continue;
+      final d = a + (c - a) * ((i + .5) / n) + inward * (shop + .06);
+      final along = (c - a).unit * 1.6;
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF2A241C;
+      b.quad(
+        V3(d.x - along.x, y + 5, d.z - along.z),
+        V3(d.x + along.x, y + 5, d.z + along.z),
+        V3(d.x + along.x, y + .15, d.z + along.z),
+        V3(d.x - along.x, y + .15, d.z - along.z),
+        normal: inward,
+      );
+    }
+    final e = inward * (shop + walk + 1.2), s = inward * shop;
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    b.box(
+      V3(
+        [a.x + s.x, c.x + s.x, a.x + e.x].reduce(math.min),
+        y + high - 1.5,
+        [a.z + s.z, c.z + s.z, a.z + e.z].reduce(math.min),
+      ),
+      V3(
+        [a.x + s.x, c.x + s.x, a.x + e.x].reduce(math.max),
+        y + high,
+        [a.z + s.z, c.z + s.z, a.z + e.z].reduce(math.max),
+      ),
+      cell: 10,
+    );
+  }
+
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  for (final (a, c, inward) in [
+    (V3(x0, 0, z0), V3(mx - gate, 0, z0), const V3(0, 0, 1)),
+    (V3(mx + gate, 0, z0), V3(x1, 0, z0), const V3(0, 0, 1)),
+    (V3(x0, 0, z1), V3(mx - gate, 0, z1), const V3(0, 0, -1)),
+    (V3(mx + gate, 0, z1), V3(x1, 0, z1), const V3(0, 0, -1)),
+    (V3(x0, 0, z0 + shop), V3(x0, 0, mz - gate), const V3(1, 0, 0)),
+    (V3(x0, 0, mz + gate), V3(x0, 0, z1 - shop), const V3(1, 0, 0)),
+    (V3(x1, 0, z0 + shop), V3(x1, 0, mz - gate), const V3(-1, 0, 0)),
+    (V3(x1, 0, mz + gate), V3(x1, 0, z1 - shop), const V3(-1, 0, 0)),
+  ]) {
+    range(a, c, inward);
+  }
+}
+
+/// The Struthion pool, open to the sky, with steps cut down its sides.
+void _struthion(MeshBuilder b) {
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFD8C8A8;
+  JerusalemSite.steppedPool(
+    b,
+    _struthionX0,
+    _struthionZ0,
+    _struthionX1,
+    _struthionZ1,
+    _ground,
+    steps: 4,
+    run: 1.6,
+    rise: 2.2,
+    water: 0xFF6E98C2,
+    cut: true,
+  );
+}
+
 void _palace(MeshBuilder b) {
   final y = herodSite.surface(
     (_palaceX0 + _palaceX1) / 2,
@@ -2264,18 +2576,8 @@ void _palace(MeshBuilder b) {
   }
   const mid = (_palaceX0 + _palaceX1) / 2;
 
-  // A plain column, [high] to the top of its capital.
-  void column(double x, double z, double high) {
-    b
-      ..tex = Tex.marble
-      ..color = TempleColor.white;
-    b.cylinder(V3(x, y, z), V3(x, y + high - .8, z), .9, piece: 30);
-    b.box(
-      V3(x - 1.2, y + high - .8, z - 1.2),
-      V3(x + 1.2, y + high, z + 1.2),
-      cell: 4,
-    );
-  }
+  void column(double x, double z, double high) =>
+      _plainColumn(b, V3(x, y, z), high);
 
   // The two great houses (War 5.4.4), each four ranges of two storeys
   // about a paved court with a cloister round it, its banqueting hall
@@ -4404,8 +4706,9 @@ void _antonia(MeshBuilder b) {
   b.scoped(() {
     b
       ..layer = _layerOf(HerodLayer.below)
-      ..tex = Tex.rock
-      ..color = 0xFFD8C8A8;
+      // Faced from its foot with smooth slabs of stone.
+      ..tex = Tex.paving
+      ..color = 0xFFE4DAC6;
     block(
       b,
       const V3(x0, _ground, z0),
@@ -4421,6 +4724,7 @@ void _antonia(MeshBuilder b) {
     b,
     const V3(x0, 0, z0),
     const V3(x1, 40, z1),
+    open: {'top'},
     from: {'+z': _roofTop},
     holes: {
       '+z': [(const V3(-200, _roofTop, z1), const V3(-190, 36, z1))],
@@ -4433,14 +4737,77 @@ void _antonia(MeshBuilder b) {
     }),
     cell: 10,
   );
-  // Four towers, the south-east one seventy cubits.
+  // Within, a court open to the sky with a cloister round it (it had
+  // "courts, and places for bathing, and broad spaces for camps"): the
+  // roof round it, its walls, its paving and columns.
+  const cx0 = x0 + 34, cx1 = x1 - 34, cz0 = z0 + 24, cz1 = z1 - 24;
+  b
+    ..tex = Tex.plaster
+    ..color = _white;
+  b
+    ..rect(V3.up, const V3(x0, 40, z0), const V3(x1, 40, cz0), cell: 12)
+    ..rect(V3.up, const V3(x0, 40, cz1), const V3(x1, 40, z1), cell: 12)
+    ..rect(V3.up, const V3(x0, 40, cz0), const V3(cx0, 40, cz1), cell: 12)
+    ..rect(V3.up, const V3(cx1, 40, cz0), const V3(x1, 40, cz1), cell: 12);
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  b
+    ..rect(
+      const V3(0, 0, 1),
+      const V3(cx0, 0, cz0),
+      const V3(cx1, 40, cz0),
+      cell: 10,
+    )
+    ..rect(
+      const V3(0, 0, -1),
+      const V3(cx0, 0, cz1),
+      const V3(cx1, 40, cz1),
+      cell: 10,
+    )
+    ..rect(
+      const V3(1, 0, 0),
+      const V3(cx0, 0, cz0),
+      const V3(cx0, 40, cz1),
+      cell: 10,
+    )
+    ..rect(
+      const V3(-1, 0, 0),
+      const V3(cx1, 0, cz0),
+      const V3(cx1, 40, cz1),
+      cell: 10,
+    );
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  b.rect(V3.up, const V3(cx0, .1, cz0), const V3(cx1, .1, cz1), cell: 8);
+  for (var i = 0; i <= 18; i++) {
+    final x = cx0 + 7 + (cx1 - cx0 - 14) * i / 18;
+    _plainColumn(b, V3(x, 0, cz0 + 7), 12);
+    _plainColumn(b, V3(x, 0, cz1 - 7), 12);
+  }
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  b
+    ..box(const V3(cx0, 12, cz0), const V3(cx1, 13.5, cz0 + 8.2), cell: 10)
+    ..box(const V3(cx0, 12, cz1 - 8.2), const V3(cx1, 13.5, cz1), cell: 10);
+  // The breastwork round the roof, three cubits.
+  b
+    ..box(const V3(x0, 40, z0), const V3(x1, 43, z0 + 1.5), cell: 8)
+    ..box(const V3(x0, 40, z1 - 1.5), const V3(x1, 43, z1), cell: 8)
+    ..box(const V3(x0, 40, z0), const V3(x0 + 1.5, 43, z1), cell: 8)
+    ..box(const V3(x1 - 1.5, 40, z0), const V3(x1, 43, z1), cell: 8);
+  // Four towers, the south-east one seventy cubits, each under its
+  // battlements.
   for (final (x, z, h) in const [
     (x0, z0, 50.0),
     (x1 - 16, z0, 50.0),
     (x0, z1 - 16, 50.0),
     (x1 - 16, z1 - 16, 70.0),
   ]) {
-    block(b, V3(x, 40, z), V3(x + 16, h, z + 16), cell: 8);
+    block(b, V3(x, 40, z), V3(x + 16, h - 3, z + 16), cell: 8);
+    block(b, V3(x - 1, h - 3, z - 1), V3(x + 17, h, z + 17), cell: 8);
   }
   // The stairs down from the north cloister's roof into the court (Acts
   // 21:35, 40).

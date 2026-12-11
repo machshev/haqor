@@ -208,6 +208,10 @@ const danielSiegeParts = <WalkPart>[
 /// The temple's own parts, as the siege gathers them.
 const _herodPart = {
   'city': 'razed',
+  'palatialMansion': 'razed',
+  'burntHouse': 'razed',
+  'upperAgora': 'razed',
+  'struthion': 'razed',
   'cloisters': 'razed',
   'altar': 'razed',
   'corinthianGate': 'razed',

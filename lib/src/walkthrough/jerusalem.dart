@@ -1144,6 +1144,40 @@ class JerusalemSite {
     return out;
   }
 
+  /// A house about ([x], [z]) of the half-sizes given, its walls [walls]
+  /// cubits high above the terrace it stands on, set on the ground as
+  /// [blocks] sets its houses.
+  House houseAt(
+    double x,
+    double z,
+    double halfX,
+    double halfZ,
+    double walls, {
+    int color = 0xFFEDE6D6,
+    double court = 0,
+    int upper = -1,
+    bool lit = false,
+    int seed = 0,
+  }) {
+    final ys = [
+      for (final (dx, dz) in [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, 0)])
+        surface(x + dx * halfX, z + dz * halfZ),
+    ];
+    final lo = ys.reduce(math.min), hi = ys.reduce(math.max);
+    return House(
+      V3(x, lo - 1, z),
+      halfX,
+      halfZ,
+      hi - lo + 1 + walls,
+      color,
+      court: court,
+      upper: upper,
+      lit: lit,
+      rise: hi - lo,
+      seed: seed,
+    );
+  }
+
   /// How high a house's wall stands above its roof, as a battlement for
   /// the roof (Deuteronomy 22:8).
   static const parapet = 1.2;

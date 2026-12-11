@@ -387,6 +387,46 @@ void main() {
       }
     });
 
+    test('the houses dug in the upper city stand where they were found', () {
+      // West of the mount's south-west corner, the burnt house north-east
+      // of the great house, in metres from the mount's middle.
+      final (mx, mz) = herodSite.metres(
+        herodMansion.foot.x,
+        herodMansion.foot.z,
+      );
+      final (bx, bz) = herodSite.metres(
+        herodBurntHouse.foot.x,
+        herodBurntHouse.foot.z,
+      );
+      expect(mx, closeTo(-262, 1));
+      expect(mz, closeTo(330, 1));
+      expect(bx, closeTo(-287, 1));
+      expect(bz, closeTo(268, 1));
+      // The great house about 600 square metres, its court about eight.
+      final area =
+          herodMansion.halfX *
+          2 *
+          herodMansion.halfZ *
+          2 *
+          cubitMetres *
+          cubitMetres;
+      expect(area, closeTo(600, 20));
+      expect(
+        herodMansion.halfX * 2 * herodMansion.court * cubitMetres,
+        closeTo(8, .5),
+      );
+      // No other house stands in either.
+      for (final h in herodCityHouses) {
+        for (final d in [herodMansion, herodBurntHouse]) {
+          expect(
+            (h.foot.x - d.foot.x).abs() < h.halfX + d.halfX &&
+                (h.foot.z - d.foot.z).abs() < h.halfZ + d.halfZ,
+            isFalse,
+          );
+        }
+      }
+    });
+
     test('the eye walks over the ground', () {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));
