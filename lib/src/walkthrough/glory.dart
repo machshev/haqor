@@ -537,31 +537,68 @@ void _man(MeshBuilder b, GloryStyle style) {
       });
       return;
     }
+    // Ḥashmal from the loins up, metal glowing with a light of its own;
+    // the legs burning.
     scaledInto(b, k, glow: true, (inner) {
       robedFigure(
         inner,
-        robe: 0xFFF6C858,
+        robe: 0xFFFFCC66,
         hair: 0xFFFFE08A,
         skin: 0xFFFFE6A0,
-        legs: 0xFFFF6A1A,
+        legs: 0xFFFF8A24,
         seated: true,
         lit: true,
         beard: false,
       );
     });
-    // Fire from the loins down, about the lap and the legs.
-    for (var i = 0; i < 12; i++) {
-      final z = (i % 4 - 1.5) * .3 * k;
-      final x = (-.1 + (i ~/ 4) * .35) * k;
+    V3 at2(double x, double y, double z) => V3(x, y, z) * k;
+    // "As the appearance of fire round about within it" (1:27): a glow
+    // about the body, thin, through which the metal shows.
+    b.scoped(() {
+      b
+        ..emissive = true
+        ..color = 0x30FFC050
+        ..puff(at2(0, 1.75, 0), .62 * k, segments: 10, squash: 1.35)
+        ..puff(at2(.02, 2.5, 0), .4 * k, segments: 8);
+    });
+    // Fire from the loins down: tongues rising close about the lap, the
+    // knees and the shins, small and many, and the fire they burn in.
+    final r = math.Random(31);
+    for (var i = 0; i < 52; i++) {
+      // Along the lap, then down the shins to the feet.
+      final t = i / 52;
+      final onLap = t < .4;
+      final x = onLap ? -.05 + t / .4 * .7 : .5 + r.nextDouble() * .34;
+      final y = onLap ? .95 + r.nextDouble() * .12 : r.nextDouble() * .75;
+      final z = (r.nextDouble() - .5) * (onLap ? .78 : .9);
       flameTongue(
         b,
-        V3(x, .1, z),
-        height: (1.3 + math.sin(i * 1.9) * .3) * k,
-        width: .3 * k,
-        lean: const V3(.1, 0, 0),
+        at2(x, y, z),
+        height: (.45 + r.nextDouble() * (onLap ? .5 : .8)) * k,
+        width: (.11 + r.nextDouble() * .07) * k,
+        lean: V3(.08, 0, z.sign * .05),
+        sway: .22,
         phase: i * 1.7,
+        detail: 5,
       );
     }
+    b.scoped(() {
+      b.emissive = true;
+      for (final (x, y, z, size, squash, colour) in [
+        (.3, 1.05, 0.0, .5, .7, 0x70FF8A20),
+        (.62, .55, 0.0, .42, 1.5, 0x70FF7A1C),
+        (.3, 1.3, .2, .3, 1.2, 0x60FFB040),
+        (.3, 1.3, -.2, .3, 1.2, 0x60FFB040),
+      ]) {
+        b
+          ..color = colour
+          ..puff(at2(x, y, z), size * k, segments: 8, squash: squash);
+      }
+      // "And it had brightness round about" (1:27).
+      b
+        ..color = 0x1CFFE0A0
+        ..puff(at2(.15, 1.5, 0), 1.5 * k, segments: 12, squash: 1.2);
+    });
   });
 }
 
@@ -685,7 +722,8 @@ void robedFigure(
 
 /// Runs [build], which draws into the builder it is given at a man's size,
 /// and lays what it drew into [b] at [k] times the size, with [b]'s part,
-/// layer, motion, origin and turn; [glow] gives it all light of its own.
+/// layer, motion, origin and turn; [glow] gives it all light of its own,
+/// a little less where it faces down and away, so its form shows.
 /// With [keepTags] the parts and motions [build] gives its triangles are
 /// kept, starting from [b]'s.
 void scaledInto(
@@ -715,8 +753,34 @@ void scaledInto(
           ) *
           k;
       final f = m.flags[t];
+      // Its texture, and where in it each corner lies: which a flame, a
+      // puff of cloud and water tell their shape by.
+      final cell =
+          (m.uvs[t * 6 + 1] ~/ atlasCell) * atlasColumns +
+          (m.uvs[t * 6] ~/ atlasCell);
+      // A tongue of flame tells how tall it is, which is [k] times less.
+      final tall = Tex.values[cell] == Tex.flame ? k : 1.0;
+      (double, double) uv(int i) => (
+        (m.uvs[t * 6 + i * 2] % atlasCell - 3) / (atlasCell - 6) * tall,
+        (m.uvs[t * 6 + i * 2 + 1] % atlasCell - 3) / (atlasCell - 6),
+      );
+      // What glows is not lit, and would show flat: its form is put in
+      // its colour.
+      var colour = m.colors[t];
+      if (glow && f & TriFlag.emissive == 0) {
+        final facing =
+            (m.normals[t * 3] * .55 +
+                    m.normals[t * 3 + 1] * .75 +
+                    m.normals[t * 3 + 2] * .36) *
+                .5 +
+            .5;
+        final by = .5 + .5 * facing;
+        int ch(int shift) => (((colour >> shift) & 0xFF) * by).round();
+        colour = colour & 0xFF000000 | ch(16) << 16 | ch(8) << 8 | ch(0);
+      }
       b
-        ..color = m.colors[t]
+        ..tex = Tex.values[cell]
+        ..color = colour
         ..emissive = glow || f & TriFlag.emissive != 0
         ..doubleSided = f & TriFlag.doubleSided != 0
         ..part = keepTags ? m.parts[t] : b.part
@@ -730,6 +794,9 @@ void scaledInto(
             m.normals[t * 3 + 1],
             m.normals[t * 3 + 2],
           ),
+          ua: uv(0),
+          ub: uv(1),
+          uc: uv(2),
         );
     }
   });

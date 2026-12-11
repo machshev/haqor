@@ -385,7 +385,7 @@ class EzekielVisionModel extends WalkModel {
     glow: night && hidden & EzekielVisionLayer.chariot.bit == 0
         ? const V3(0, 16, 0)
         : null,
-    glowAcross: 44,
+    glowAcross: 62,
     fogStart: 300,
     fogRange: 2500,
     fogMost: .4,
