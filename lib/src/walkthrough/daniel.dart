@@ -437,8 +437,8 @@ class DanielWeeksModel extends WalkModel {
     WalkStation(
       title: 'Seventy sevens',
       parts: const ['decree', 'sevenSevens', 'sixtyTwo', 'lastSeven'],
-      eye: V3(roadX(16), 80, roadZ + 110),
-      target: V3(roadX(200), 0, roadZ),
+      eye: V3(roadX(-19), 52, roadZ + 47),
+      target: V3(roadX(45), 0, roadZ),
       intro:
           '"Seventy weeks are determined upon thy people and upon thy holy '
           'city" (Daniel 9:24): 490 years, a road of seventy stretches, '
@@ -1008,6 +1008,8 @@ void _road(MeshBuilder b, int Function(String) p) {
     final seven = p('sevenSevens');
     final sixty = p('sixtyTwo');
     final last = p('lastSeven');
+    // Separate the road, year marks and plain for the GPU depth buffer.
+    const surface = .02, mark = .04;
     const z0 = roadZ - roadHalf, z1 = roadZ + roadHalf;
     for (var w = 0; w < sevens; w++) {
       final x0 = roadX(w * yearsPerSeven.toDouble());
@@ -1015,26 +1017,26 @@ void _road(MeshBuilder b, int Function(String) p) {
       final (part, color) = w < 7
           ? (seven, w.isEven ? 0xFFE8D9AE : 0xFFDCCB9C)
           : w < 69
-          ? (sixty, w.isEven ? 0xFFBDA67A : 0xFFB09A70)
+          ? (sixty, w.isEven ? 0xFF948372 : 0xFF837463)
           : (last, 0xFFE6BE5E);
       b
         ..part = part
         ..color = color
         ..quad(
-          V3(x0 + .4, 0, z0),
-          V3(x0 + .4, 0, z1),
-          V3(x1 - .4, 0, z1),
-          V3(x1 - .4, 0, z0),
+          V3(x0 + .4, surface, z0),
+          V3(x0 + .4, surface, z1),
+          V3(x1 - .4, surface, z1),
+          V3(x1 - .4, surface, z0),
           normal: V3.up,
         );
-      b.color = 0xFF7E6A4A;
+      b.color = w >= 7 && w < 69 ? 0xFFE7DABC : 0xFF7E6A4A;
       for (var y = 1; y < yearsPerSeven; y++) {
         final x = x0 + y * cubitsPerYear;
         b.quad(
-          V3(x - .15, 0, z0 + .6),
-          V3(x - .15, 0, z1 - .6),
-          V3(x + .15, 0, z1 - .6),
-          V3(x + .15, 0, z0 + .6),
+          V3(x - .15, mark, z0 + .6),
+          V3(x - .15, mark, z1 - .6),
+          V3(x + .15, mark, z1 - .6),
+          V3(x + .15, mark, z0 + .6),
           normal: V3.up,
         );
       }
@@ -1045,10 +1047,10 @@ void _road(MeshBuilder b, int Function(String) p) {
       ..color = 0xFFCFC2A2;
     for (var y = endYear + 1.0; y < desolationYear; y += 2) {
       b.quad(
-        V3(roadX(y), 0, roadZ - 2.5),
-        V3(roadX(y), 0, roadZ + 2.5),
-        V3(roadX(y + 1), 0, roadZ + 2.5),
-        V3(roadX(y + 1), 0, roadZ - 2.5),
+        V3(roadX(y), surface, roadZ - 2.5),
+        V3(roadX(y), surface, roadZ + 2.5),
+        V3(roadX(y + 1), surface, roadZ + 2.5),
+        V3(roadX(y + 1), surface, roadZ - 2.5),
         normal: V3.up,
       );
     }

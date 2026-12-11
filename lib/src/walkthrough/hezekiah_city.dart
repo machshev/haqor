@@ -337,7 +337,7 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Jerusalem in Hezekiah’s day',
     parts: ['wall', 'mishneh', 'cityOfDavid'],
-    eye: _on(-850, -450, 140),
+    eye: _on(-790, -340, 265),
     target: _on(-248, 371, 0),
     intro:
         'The city has spread west over the second hill and is walled in: '
@@ -647,7 +647,13 @@ Mesh _build(WalkModel model) {
     b
       ..tex = Tex.ashlar
       ..color = 0xFFE0D2B4;
-    hezekiahSite.wall(b, _broadWall, height: 18, thickness: 13, towers: false);
+    hezekiahSite.wall(
+      b,
+      _broadWall,
+      height: 18,
+      thickness: 7 / cubitMetres,
+      towers: false,
+    );
   });
   part('kingsHouse', SolomonLayer.city, () => buildKingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => buildForestHouse(b));

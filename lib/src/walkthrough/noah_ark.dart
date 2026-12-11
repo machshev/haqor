@@ -372,12 +372,13 @@ class ArkModel extends WalkModel {
       WalkStation(
         title: 'Upon the mountains of Ararat',
         parts: ['restingPlace', 'mountains', 'ark'],
-        eye: land.over(-420, 1250, 260),
+        eye: land.over(-355, 310, 128),
         target: const V3(0, 8, 0),
         intro:
             '"And the ark rested in the seventh month, on the seventeenth day '
             'of the month, upon the mountains of Ararat" (Genesis 8:4). The '
-            'south slope of Aragats, drawn from satellite heights.',
+            'south slope of Aragats is one proposed location. Genesis names '
+            'the mountain region without identifying a peak.',
       ),
       WalkStation(
         title: 'The ark',

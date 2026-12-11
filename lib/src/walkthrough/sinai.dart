@@ -228,11 +228,11 @@ final sinaiStations = <WalkStation>[
     title: 'Before the mount',
     parts: ['sinai', 'wilderness'],
     eye: const V3(700, 400, 200),
-    target: _over(SinaiLand.maqla.$1, SinaiLand.maqla.$2, -300),
+    target: const V3(0, 195, 0),
     intro:
         '"And there Israel camped before the mount" (Exodus 19:2). The land '
-        'is drawn from satellite heights about Jabal al-Lawz in north-west '
-        'Arabia, the mishkan pitched on the plain east of Jabal Maqla.',
+        'is drawn from satellite heights at one proposed site, Jabal '
+        'al-Lawz in north-west Arabia. The camp lies east of Jabal Maqla.',
   ),
   WalkStation(
     title: 'The mount from the gate',

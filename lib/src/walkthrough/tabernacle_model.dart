@@ -1528,7 +1528,17 @@ void _courtPillars(MeshBuilder b) {
       r2: .27,
       segments: 8,
     );
-    // Hooks and fillets.
+    // A silver hook reaching inward over the linen. At a corner it
+    // reaches diagonally to the junction of the two hangings.
+    final inward = V3(
+      p.x.abs() == 50 ? -p.x.sign : 0,
+      0,
+      p.z.abs() == 25 ? -p.z.sign : 0,
+    );
+    final tip = p + inward * (_hangingInset + .045) + const V3(0, 4.97, 0);
+    b.cylinder(p + const V3(0, 4.97, 0), tip, .032, segments: 4, caps: false);
+    b.cylinder(tip, tip - const V3(0, .16, 0), .032, segments: 4, caps: false);
+    // Fillets.
     final next = at[(i + 1) % at.length];
     b.cylinder(
       p + const V3(0, 4.9, 0),

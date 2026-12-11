@@ -141,6 +141,8 @@ enum Tex {
   // [waterMost] cubits): it is clear where it is shallow, ripples, and
   // mirrors the sky and the fires.
   water,
+  tiledBay,
+  blindBay,
 }
 
 /// The tallest tongue of flame [Tex.flame] can tell of, in cubits.
@@ -1248,9 +1250,11 @@ class SceneRenderer {
       _maxOut = mesh.length * 2 + 32768 {
     _outPos = Float32List(_maxOut * 6);
     _outUv = Float32List(_maxOut * 6);
-    _outColor = Int32List(_maxOut * 3);
+    _outColor = Int32List(_maxOut);
     _outPart = Int16List(_maxOut);
-    _keys = Float64List(_maxOut);
+    _keys = Uint32List(_maxOut);
+    _scratch = Uint32List(_maxOut);
+    _order = Uint32List(_maxOut);
     _sortedPos = Float32List(_maxOut * 6);
     _sortedUv = Float32List(_maxOut * 6);
     _sortedColor = Int32List(_maxOut * 3);
@@ -1265,7 +1269,33 @@ class SceneRenderer {
   late final Float32List _outPos, _outUv, _sortedPos, _sortedUv;
   late final Int32List _outColor, _sortedColor;
   late final Int16List _outPart, _sortedPart;
-  late final Float64List _keys;
+  late final Uint32List _keys, _scratch, _order;
+  final _bins = Uint32List(1024);
+
+  // Depth keys are in 0..1,000,000. Two stable ten-bit passes preserve
+  // insertion order for ties without packing a triangle index into a double
+  // (the largest city scenes can emit more than 2^20 triangles).
+  void _sortDepth(int start, int end) {
+    if (start == end) return;
+    for (var shift = 0; shift <= 10; shift += 10) {
+      _bins.fillRange(0, 1024, 0);
+      for (var i = start; i < end; i++) {
+        _bins[(_keys[i] >> shift) & 1023]++;
+      }
+      var offset = start;
+      for (var i = 0; i < 1024; i++) {
+        final count = _bins[i];
+        _bins[i] = offset;
+        offset += count;
+      }
+      final dest = shift == 0 ? _scratch : _order;
+      for (var i = start; i < end; i++) {
+        final src = shift == 0 ? i : _scratch[i];
+        dest[_bins[(_keys[src] >> shift) & 1023]++] = src;
+      }
+    }
+  }
+
   int _drawn = 0;
   static final _glowColumn = Tex.lamplight.index % atlasColumns;
   static final _glowRow = Tex.lamplight.index ~/ atlasColumns;
@@ -1339,18 +1369,21 @@ class SceneRenderer {
     final dark = options.dark;
     final skyTop = dark ? 0xFF0B1426 : 0xFF6E9FD0;
     final haze = dark ? 0xFF2A2C3A : 0xFFE9DFCB;
+    final f = camera.forward, r = camera.right, u = r.cross(f);
+    final focal = (h / 2) / math.tan(camera.fovY / 2);
+    // Keep the haze on the horizon as the camera pitches.
+    final horizon = h / 2 + focal * f.y / math.max(.01, u.y);
     canvas.drawRect(
       ui.Offset.zero & size,
       ui.Paint()
-        ..shader = ui.Gradient.linear(ui.Offset.zero, ui.Offset(0, h), [
-          ui.Color(skyTop),
-          ui.Color(haze),
-        ]),
+        ..shader = ui.Gradient.linear(
+          ui.Offset(0, horizon - focal * .58),
+          ui.Offset(0, horizon),
+          [ui.Color(skyTop), ui.Color(haze)],
+        ),
     );
 
-    final f = camera.forward, r = camera.right, u = r.cross(f);
     final eye = camera.position;
-    final focal = (h / 2) / math.tan(camera.fovY / 2);
     if (dark) _stars(canvas, w, h, f, r, u, focal);
     final m = mesh, n = m.length;
     final pos = m.positions, nor = m.normals;
@@ -1441,7 +1474,22 @@ class SceneRenderer {
         light = .32 + 1.05 * (.35 + .65 * lambert) / (1 + d2 * .006);
       } else {
         final lambert = math.max(0.0, nx * _sun.x + ny * _sun.y + nz * _sun.z);
-        light = dark ? .2 + .22 * lambert : .52 + .58 * lambert;
+        // Skylight above and weaker reflected light under eaves.
+        light = dark
+            ? .19 + .055 * ny + .22 * lambert
+            : .49 + .11 * ny + .49 * lambert;
+        if (!dark && flags & TriFlag.metal != 0 && lambert > 0) {
+          // Broad sun reflection on polished metal, fading at grazing angles.
+          final reflected =
+              2 * lambert * facing.abs() -
+              (_sun.x * tx + _sun.y * ty + _sun.z * tz);
+          if (reflected > 0) {
+            final d2 = tx * tx + ty * ty + tz * tz;
+            final gloss = reflected * reflected / d2;
+            final g4 = gloss * gloss;
+            light += .42 * g4 * g4 * g4 * g4;
+          }
+        }
         final g = options.glow;
         if (g != null) {
           final gx = g.x - cx, gy = g.y - cy, gz = g.z - cz;
@@ -1484,38 +1532,6 @@ class SceneRenderer {
             : flags & TriFlag.ground;
         if (kind != pass) continue;
         final o = t * 9, uo = t * 6;
-        // Sutherland–Hodgman against z = near.
-        var count = 0;
-        for (var k = 0; k < 3; k++) {
-          final k2 = (k + 1) % 3;
-          final az = _cam[o + k * 3 + 2], bz = _cam[o + k2 * 3 + 2];
-          final aIn = az >= near, bIn = bz >= near;
-          if (aIn) {
-            cxs[count] = _cam[o + k * 3];
-            cys[count] = _cam[o + k * 3 + 1];
-            czs[count] = az;
-            us[count] = m.uvs[uo + k * 2];
-            vs[count] = m.uvs[uo + k * 2 + 1];
-            count++;
-          }
-          if (aIn != bIn) {
-            final s = (near - az) / (bz - az);
-            cxs[count] =
-                _cam[o + k * 3] + (_cam[o + k2 * 3] - _cam[o + k * 3]) * s;
-            cys[count] =
-                _cam[o + k * 3 + 1] +
-                (_cam[o + k2 * 3 + 1] - _cam[o + k * 3 + 1]) * s;
-            czs[count] = near;
-            us[count] =
-                m.uvs[uo + k * 2] +
-                (m.uvs[uo + k2 * 2] - m.uvs[uo + k * 2]) * s;
-            vs[count] =
-                m.uvs[uo + k * 2 + 1] +
-                (m.uvs[uo + k2 * 2 + 1] - m.uvs[uo + k * 2 + 1]) * s;
-            count++;
-          }
-        }
-        if (count < 3) continue;
         final depth = (_cam[o + 2] + _cam[o + 5] + _cam[o + 8]) / 3;
         // What lies near the eye is cut finer as it is drawn: the texture
         // is laid flat on the screen, not in depth, and across a triangle
@@ -1591,12 +1607,10 @@ class SceneRenderer {
           _outUv[p + 3] = v1;
           _outUv[p + 4] = u2;
           _outUv[p + 5] = v2;
-          for (var k = 0; k < 3; k++) {
-            _outColor[out * 3 + k] = _shade[t];
-          }
+          _outColor[out] = _shade[t];
           _outPart[out] = m.parts[t];
           if (pass == TriFlag.ground) {
-            _keys[out] = out.toDouble();
+            _order[out] = out;
           } else if (pass == TriFlag.terrain) {
             // Far first, with depth kept as far as the mountains go; what
             // lies on the land a little nearer than it is. A piece of land
@@ -1605,8 +1619,8 @@ class SceneRenderer {
             final d = flags & TriFlag.overlay != 0
                 ? math.max(0.0, own - TriFlag.overlayLead)
                 : own;
-            final q = (1e6 - math.min(d, 1.2e5) * 8).floorToDouble();
-            _keys[out] = q * 1048576 + out;
+            final q = (1e6 - math.min(d, 1.2e5) * 8).floor();
+            _keys[out] = q;
           } else {
             // Far first: a larger key sorts later, so key on nearness.
             // A backdrop keys below everything else.
@@ -1618,12 +1632,67 @@ class SceneRenderer {
             final near = biased < 1500
                 ? biased * 64
                 : 96000 + math.min(biased - 1500, 10000.0) * 4;
-            final q = ((backdrop ? 7e5 : 1e6) - near).floorToDouble();
-            _keys[out] = q * 1048576 + out;
+            final q = ((backdrop ? 7e5 : 1e6) - near).floor();
+            _keys[out] = q;
           }
           out++;
         }
 
+        // Most triangles are entirely in front. Pass their vertices
+        // straight through without copying to the clipping polygon.
+        if (_cam[o + 2] >= near && _cam[o + 5] >= near && _cam[o + 8] >= near) {
+          put(
+            _cam[o],
+            _cam[o + 1],
+            _cam[o + 2],
+            m.uvs[uo],
+            m.uvs[uo + 1],
+            _cam[o + 3],
+            _cam[o + 4],
+            _cam[o + 5],
+            m.uvs[uo + 2],
+            m.uvs[uo + 3],
+            _cam[o + 6],
+            _cam[o + 7],
+            _cam[o + 8],
+            m.uvs[uo + 4],
+            m.uvs[uo + 5],
+            0,
+          );
+          continue;
+        }
+        // Sutherland–Hodgman against z = near.
+        var count = 0;
+        for (var k = 0; k < 3; k++) {
+          final k2 = (k + 1) % 3;
+          final az = _cam[o + k * 3 + 2], bz = _cam[o + k2 * 3 + 2];
+          final aIn = az >= near, bIn = bz >= near;
+          if (aIn) {
+            cxs[count] = _cam[o + k * 3];
+            cys[count] = _cam[o + k * 3 + 1];
+            czs[count] = az;
+            us[count] = m.uvs[uo + k * 2];
+            vs[count] = m.uvs[uo + k * 2 + 1];
+            count++;
+          }
+          if (aIn != bIn) {
+            final s = (near - az) / (bz - az);
+            cxs[count] =
+                _cam[o + k * 3] + (_cam[o + k2 * 3] - _cam[o + k * 3]) * s;
+            cys[count] =
+                _cam[o + k * 3 + 1] +
+                (_cam[o + k2 * 3 + 1] - _cam[o + k * 3 + 1]) * s;
+            czs[count] = near;
+            us[count] =
+                m.uvs[uo + k * 2] +
+                (m.uvs[uo + k2 * 2] - m.uvs[uo + k * 2]) * s;
+            vs[count] =
+                m.uvs[uo + k * 2 + 1] +
+                (m.uvs[uo + k2 * 2 + 1] - m.uvs[uo + k * 2 + 1]) * s;
+            count++;
+          }
+        }
+        if (count < 3) continue;
         for (var fan = 1; fan + 1 < count; fan++) {
           final i = fan, j = fan + 1;
           put(
@@ -1651,16 +1720,16 @@ class SceneRenderer {
     }
 
     // Sort the land and the rest far to near; the ground keeps its order.
-    Float64List.sublistView(_keys, 0, terrainEnd).sort();
-    Float64List.sublistView(_keys, groundEnd, out).sort();
+    _sortDepth(0, terrainEnd);
+    _sortDepth(groundEnd, out);
     for (var i = 0; i < out; i++) {
-      final src = (_keys[i] % 1048576).toInt();
+      final src = _order[i];
       for (var k = 0; k < 6; k++) {
         _sortedPos[i * 6 + k] = _outPos[src * 6 + k];
         _sortedUv[i * 6 + k] = _outUv[src * 6 + k];
       }
       for (var k = 0; k < 3; k++) {
-        _sortedColor[i * 3 + k] = _outColor[src * 3 + k];
+        _sortedColor[i * 3 + k] = _outColor[src];
       }
       _sortedPart[i] = _outPart[src];
     }

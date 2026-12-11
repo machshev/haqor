@@ -475,7 +475,7 @@ class EdenModel extends WalkModel {
         target: summit - const V3(0, 900, 0),
         intro:
             '"And Yahweh Elohim planted a garden eastward in Eden" (Genesis '
-            '2:8). Mount Aragats from the south-east, the garden on its '
+            '2:8). Here we imagine Eden on Mount Aragats, the garden on its '
             'eastern slope. The land is drawn from satellite heights, as it '
             'is today.',
       ),

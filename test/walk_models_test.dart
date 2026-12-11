@@ -18,6 +18,7 @@ import 'package:haqor/src/walkthrough/ezekiel_land.dart';
 import 'package:haqor/src/walkthrough/ezekiel_land_data.dart';
 import 'package:haqor/src/walkthrough/ezekiel_temple.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
+import 'package:haqor/src/walkthrough/herod_today.dart' show rockAt;
 import 'package:haqor/src/walkthrough/hezekiah_city.dart';
 import 'package:haqor/src/walkthrough/nehemiah_city.dart';
 import 'package:haqor/src/walkthrough/noah_ark.dart';
@@ -28,6 +29,42 @@ import 'package:haqor/src/walkthrough/today_city.dart';
 import 'package:haqor/src/walkthrough/today_gates.dart';
 
 void main() {
+  test('picking respects depth, equal-depth order and ground passes', () {
+    final b = MeshBuilder()..doubleSided = true;
+    void face(int part, double x) {
+      b.part = part;
+      b.tri(V3(x, -1, -1), V3(x, 1, 0), V3(x, -1, 1));
+    }
+
+    face(0, 5);
+    face(1, 5);
+    face(2, 5.5);
+    face(3, 120);
+    b.ground = true;
+    face(4, 3);
+    b.ground = false;
+    b.terrain = true;
+    face(5, 2);
+    final renderer = SceneRenderer(b.build());
+    for (final x in [0.0, 5.1, 6.0, 0.0]) {
+      final recorder = ui.PictureRecorder();
+      renderer.paint(
+        ui.Canvas(recorder),
+        const ui.Size(200, 200),
+        Camera(position: V3(x, 0, 0), yaw: 0),
+      );
+      recorder.endRecording().dispose();
+      expect(
+        renderer.pick(const ui.Offset(100, 100)),
+        x == 0
+            ? 1
+            : x < 6
+            ? 2
+            : 3,
+      );
+    }
+  });
+
   test(
     'every model in the index has its thumbnail (tool/build-walk-thumbnails.sh)',
     () {
@@ -565,6 +602,27 @@ void main() {
 
   group('Jerusalem as it is today', () {
     final today = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+    test('Dome centre agrees with the modern map within three metres', () {
+      final (x, z) = mountMetres(31.77802, 35.23530);
+      final (mx, mz) = herodSite.metres(rockAt.x, rockAt.z);
+      expect(math.sqrt(math.pow(x - mx, 2) + math.pow(z - mz, 2)), lessThan(3));
+    });
+
+    test('five screens and two blind bays per face, sixteen drum screens', () {
+      final mesh = today.mesh;
+      final part = today.partIndex('domeOfTheRock');
+      var screened = 0, blind = 0;
+      for (var i = 0; i < mesh.length; i++) {
+        if (mesh.parts[i] != part) continue;
+        final cell =
+            mesh.uvs[i * 6] ~/ atlasCell +
+            atlasColumns * (mesh.uvs[i * 6 + 1] ~/ atlasCell);
+        if (cell == Tex.tiledBay.index) screened++;
+        if (cell == Tex.blindBay.index) blind++;
+      }
+      expect(screened, 8 * 5 * 2 + 16 * 4);
+      expect(blind, 8 * 2 * 2);
+    });
 
     test('the ground lies against the mount on the north and west', () {
       // As high as the court on the north; the street some eleven metres
@@ -958,6 +1016,12 @@ void main() {
     });
   });
   group("the temple of Ezekiel's vision", () {
+    test('the frame of the city lies south of the observer (40:2)', () {
+      final station = ezekielModel.stations.first;
+      expect(station.eye.z, lessThan(-frameHalf));
+      expect(station.target.z, greaterThan(station.eye.z));
+    });
+
     test('five hundred cubits from wall to wall, by the measures', () {
       // Gate 50, court 100, gate 50, then half the inner court (40:15,
       // 19, 23, 27, 47), each way from the altar.

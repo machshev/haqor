@@ -889,7 +889,7 @@ final ezekielStations = <WalkStation>[
   WalkStation(
     title: 'Upon a very high mountain',
     parts: ['wall', 'cityFrame'],
-    eye: V3(500, ezekielLand.surface(500, 5200) + 640, 5200),
+    eye: V3(480, ezekielLand.surface(480, -2250) + 770, -2250),
     target: const V3(-60, 0, 0),
     intro:
         '"In the visions of God brought he me into the land of Israel, and '

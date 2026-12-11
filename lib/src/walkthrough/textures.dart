@@ -242,6 +242,8 @@ void _noise(ui.Canvas canvas, int seed, ui.Color c, int count, double size) {
 
 void _paintCell(ui.Canvas canvas, Tex tex) {
   switch (tex) {
+    case Tex.tiledBay || Tex.blindBay:
+      _tiledBay(canvas, tex == Tex.tiledBay);
     case Tex.solid || Tex.flame || Tex.cloud || Tex.water:
       canvas.drawRect(
         const ui.Rect.fromLTWH(0, 0, 256, 256),
@@ -335,11 +337,40 @@ void _paintCell(ui.Canvas canvas, Tex tex) {
         const ui.Rect.fromLTWH(0, 0, 256, 256),
         _fill(const ui.Color(0xFF9A6B3F)),
       );
-      final grain = ui.Paint()
-        ..color = const ui.Color(0x33331A08)
-        ..strokeWidth = 2;
-      for (var x = 4.0; x < 256; x += 11) {
-        canvas.drawLine(ui.Offset(x, 0), ui.Offset(x + 6, 256), grain);
+      // Annual growth lines bend around a knot. Match the ends of the
+      // grain where the next panel repeats, with no runtime noise shader.
+      final rnd = math.Random(67);
+      final grain = ui.Paint()..style = ui.PaintingStyle.stroke;
+      for (var x = 2.0; x < 256; x += 1.5 + rnd.nextDouble() * 4) {
+        final dx = x - 102;
+        final bend = dx.sign * 12 * math.exp(-dx.abs() / 21);
+        final wave = 1 + rnd.nextDouble();
+        final line = ui.Path()..moveTo(x, 0);
+        for (var y = 4.0; y <= 256; y += 4) {
+          final dy = (y - 146) / 32;
+          line.lineTo(
+            x + bend * math.exp(-dy * dy) + wave * math.sin(y * math.pi / 64),
+            y,
+          );
+        }
+        grain
+          ..strokeWidth = .5 + rnd.nextDouble() * 2
+          ..color = rnd.nextBool()
+              ? const ui.Color(0x3D391C09)
+              : const ui.Color(0x29FFE2AC);
+        canvas.drawPath(line, grain);
+      }
+      for (final r in [3.0, 6.0, 9.0]) {
+        canvas.drawOval(
+          ui.Rect.fromCenter(
+            center: const ui.Offset(102, 146),
+            width: 2 * r,
+            height: 4 * r,
+          ),
+          grain
+            ..color = const ui.Color(0x66391C09)
+            ..strokeWidth = 1.4,
+        );
       }
     case Tex.bronzeNet:
       // A network of bronze (Exodus 27:4): open lattice.
@@ -1350,4 +1381,63 @@ void _wave(ui.Canvas c, double y, double amplitude, double width) {
       ..quadraticBezierTo(x + 39, y + amplitude, x + 52, y);
   }
   c.drawPath(path, _stroke(width));
+}
+
+// One bay of the Dome of the Rock. The tile colours and lattice suggest
+// the surface at walking distance without reproducing inscriptions.
+void _tiledBay(ui.Canvas c, bool window) {
+  void band(double y, double h, int color) =>
+      c.drawRect(ui.Rect.fromLTWH(0, y, 256, h), _fill(ui.Color(color)));
+  band(0, 256, 0xff24508c);
+  final turquoise = _fill(const ui.Color(0xff48a7ac));
+  final ivory = _fill(const ui.Color(0xffe2dfc9));
+  for (var x = 0.0; x <= 256; x += 16) {
+    for (var y = 0.0; y <= 256; y += 8) {
+      c.drawOval(
+        ui.Rect.fromCenter(center: ui.Offset(x, y), width: 12, height: 6),
+        turquoise,
+      );
+      c.drawOval(
+        ui.Rect.fromCenter(center: ui.Offset(x, y), width: 5, height: 2.5),
+        ivory,
+      );
+    }
+  }
+  band(10, 27, 0xff17386f);
+  band(7, 3, 0xffe5d3a4);
+  band(37, 3, 0xffe5d3a4);
+  band(235, 8, 0xff17386f);
+  for (var x = 8.0; x < 256; x += 16) {
+    c.drawOval(
+      ui.Rect.fromCenter(center: ui.Offset(x, 24), width: 11, height: 11),
+      turquoise,
+    );
+  }
+  void arch(double inset, int color) {
+    final left = 30 + inset, right = 256 - left;
+    c.drawPath(
+      ui.Path()
+        ..moveTo(left, 224 - inset / 2)
+        ..lineTo(left, 107)
+        ..quadraticBezierTo(left, 74 + inset / 2, 128, 51 + inset / 2)
+        ..quadraticBezierTo(right, 74 + inset / 2, right, 107)
+        ..lineTo(right, 224 - inset / 2)
+        ..close(),
+      _fill(ui.Color(color)),
+    );
+  }
+
+  arch(0, 0xff17386f);
+  arch(7, 0xffe4d9b8);
+  arch(14, 0xff348a9c);
+  arch(22, window ? 0xff172c45 : 0xff24508c);
+  for (var y = 78.0; y < 210; y += 7) {
+    final span = math.min(69.0, (y - 67) * 1.8);
+    for (var x = 128 - span; x <= 128 + span; x += 14) {
+      c.drawOval(
+        ui.Rect.fromCenter(center: ui.Offset(x, y), width: 6, height: 3),
+        window ? ivory : turquoise,
+      );
+    }
+  }
 }

@@ -69,15 +69,21 @@ const herodTodayParts = <WalkPart>[
     text:
         'An eight-sided shrine built over the rock by the caliph Abd '
         'al-Malik, finished in AD 691, its dome about twenty metres across, '
-        'gilded. Within, two rings of piers and columns go round the rock, '
+        'gilded. Five of the seven bays on each side have window screens. '
+        'Within, two rings of piers and columns go round the rock, '
         'the top of the hill. Haqor’s model of Herod’s temple stands its '
         'holy of holies on the rock’s western part.',
     passages: [ScripturePassage(ScripturePassage.chronicles2, 3, 1)],
-    sources: ['OpenStreetMap', 'Ritmeyer, The Quest (2006)'],
+    sources: [
+      'OpenStreetMap',
+      'Ritmeyer, The Quest (2006)',
+      'Kenyon College, Baly Gallery A.006',
+      'Enjoy Jerusalem, Qubbat al-Sakhra',
+    ],
     notStated:
         'Whether the holy of holies stood on the rock: others put the '
-        'altar on it, or the temple north or south of it. Its tiles and '
-        'windows are drawn plainly.',
+        'altar on it, or the temple north or south of it. The tile '
+        'pattern is illustrative.',
   ),
   WalkPart(
     id: 'rock',
@@ -612,7 +618,7 @@ final herodTodayStations = <WalkStation>[
   WalkStation(
     title: 'The Dome of the Rock',
     parts: ['domeOfTheRock', 'upperPlatform', 'domeOfTheChain'],
-    eye: V3(110, 40, 150),
+    eye: V3(43, 31, 72),
     target: V3(-70, 30, -2),
   ),
   WalkStation(
@@ -1299,7 +1305,7 @@ void _trees(MeshBuilder b) {
 /// The Dome of the Rock: eight sides, two rings within about the rock, the
 /// drum and the gilded dome.
 void _domeOfTheRock(MeshBuilder b) => b.scoped(() {
-  b.origin = const V3(-78, _platform, -2);
+  b.origin = rockAt + const V3(0, _platform, 0);
   const r = 51.3, wallTop = 21.0, drumR = 21.0, drumTop = 38.0;
   final corners = [
     for (var i = 0; i < 8; i++)
@@ -1343,23 +1349,13 @@ void _domeOfTheRock(MeshBuilder b) => b.scoped(() {
     } else {
       panel(0, len, 0, 10);
     }
-    b
-      ..tex = Tex.solid
-      ..color = 0xFF2F64A8;
-    panel(0, len, 10, wallTop);
-    // Its windows.
-    b.color = 0xFF1B2F4E;
-    for (var k = 0; k < 5; k++) {
-      final s = len * (k + .5) / 5;
-      final p = a + u * (s - 1.4) + n * .1, q = a + u * (s + 1.4) + n * .1;
-      b.quad(
-        p + const V3(0, 13, 0),
-        q + const V3(0, 13, 0),
-        q + const V3(0, 18, 0),
-        p + const V3(0, 18, 0),
-        normal: n,
-      );
+    // Paint the windows into the wall to keep them from sorting behind it.
+    b.color = 0xFFFFFFFF;
+    for (var k = 0; k < 7; k++) {
+      b.tex = k == 0 || k == 6 ? Tex.blindBay : Tex.tiledBay;
+      panel(len * k / 7, len * (k + 1) / 7, wallTop, 10);
     }
+    b.tex = Tex.solid;
     // The parapet.
     b.color = 0xFF2F64A8;
     panel(0, len, wallTop, wallTop + 1.5);
@@ -1394,10 +1390,13 @@ void _domeOfTheRock(MeshBuilder b) => b.scoped(() {
   }
   // Within: the octagonal arcade and the round one about the rock.
   b.color = 0xFFE6E0D4;
-  for (var i = 0; i < 24; i++) {
-    final t = (i + .5) * math.pi * 2 / 24;
-    final p = V3(math.cos(t), 0, math.sin(t)) * 35;
-    b.cylinder(p, p + const V3(0, 14, 0), .9, segments: 8);
+  // Eight corner piers with two columns on each straight side.
+  for (var i = 0; i < 8; i++) {
+    final a = corners[i].unit * 35, c = corners[(i + 1) % 8].unit * 35;
+    for (var j = 0; j < 3; j++) {
+      final p = lerp3(a, c, j / 3);
+      b.cylinder(p, p + const V3(0, 14, 0), j == 0 ? 1.6 : .9, segments: 8);
+    }
   }
   for (var i = 0; i < 16; i++) {
     final t = (i + .5) * math.pi * 2 / 16;
@@ -1414,27 +1413,36 @@ void _domeOfTheRock(MeshBuilder b) => b.scoped(() {
     ..color = 0xFFE8E2D4;
   b.annulus(const V3(0, .02, 0), drumR, r, segments: 8);
   // The drum, its windows, and the dome.
+  // Wrap each screen over two facets so the drum meets the dome exactly.
   b
-    ..tex = Tex.solid
-    ..color = 0xFF2F64A8;
-  b.cylinder(
-    const V3(0, wallTop + 4, 0),
-    const V3(0, drumTop, 0),
-    drumR,
-    segments: 32,
-    caps: false,
-  );
-  b.color = 0xFF1B2F4E;
-  for (var k = 0; k < 16; k++) {
-    final t = (k + .5) * math.pi * 2 / 16;
-    final n = V3(math.cos(t), 0, math.sin(t));
-    final p = n * (drumR + .1), s = n.cross(V3.up) * 1.6;
-    b.quad(
-      p - s + const V3(0, 29, 0),
-      p + s + const V3(0, 29, 0),
-      p + s + const V3(0, 35, 0),
-      p - s + const V3(0, 35, 0),
+    ..tex = Tex.tiledBay
+    ..color = 0xFFFFFFFF;
+  V3 rim(int k) {
+    final t = k * math.pi / 16;
+    return V3(math.cos(t), 0, math.sin(t)) * drumR;
+  }
+
+  for (var k = 0; k < 32; k++) {
+    final a = rim(k), c = rim(k + 1), n = (a + c).unit;
+    final u = k.isEven ? 0.0 : .5;
+    const top = V3(0, drumTop, 0), bottom = V3(0, wallTop + 4, 0);
+    b.tri(
+      a + top,
+      c + top,
+      c + bottom,
       normal: n,
+      ua: (u, 0),
+      ub: (u + .5, 0),
+      uc: (u + .5, 1),
+    );
+    b.tri(
+      a + top,
+      c + bottom,
+      a + bottom,
+      normal: n,
+      ua: (u, 0),
+      ub: (u + .5, 1),
+      uc: (u, 1),
     );
   }
   b
