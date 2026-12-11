@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../bible_data.dart';
 import '../study_workspace.dart';
 import '../walkthrough/collision.dart';
+import '../walkthrough/gpu_walk.dart';
 import '../walkthrough/scene.dart';
 import '../walkthrough/models.dart';
 import '../walkthrough/textures.dart';
@@ -154,6 +156,13 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   late final SceneRenderer _renderer = SceneRenderer(_m.mesh);
   ui.Image? _atlas;
 
+  /// The GPU renderer, while it is drawing in place of [_renderer]: a
+  /// spike, toggled with G (and its ray tracing with T) on Linux.
+  GpuWalkRenderer? _gpu;
+
+  /// How long the Dart renderer took over its last frame.
+  final _dartMillis = ValueNotifier<double>(0);
+
   final _frame = ValueNotifier<int>(0);
   late int _station = (widget.initialStation ?? 0).clamp(
     0,
@@ -253,11 +262,16 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   void initState() {
     super.initState();
     if (widget.textured) _atlas = walkAtlas();
+    if (gpuWalkAvailable && gpuWalkFirst) {
+      _gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
+    }
     _ticker.start();
   }
 
   @override
   void dispose() {
+    _gpu?.dispose();
+    _dartMillis.dispose();
     _restPieces();
     _ticker.dispose();
     _focus.dispose();
@@ -357,6 +371,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         if (ever != null) pose = ever(pose, clock);
         if (piece.set(pose)) moved = true;
       }
+      if (moved) _gpu?.moved();
     }
     if (moved) _redraw();
   }
@@ -586,7 +601,60 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   /// Keeps the movement keys from moving focus or scrolling; what is held
   /// is read in [_tick].
-  KeyEventResult _onKey(FocusNode node, KeyEvent e) =>
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (gpuWalkAvailable && e is KeyDownEvent) {
+      if (e.logicalKey == LogicalKeyboardKey.keyG) {
+        _toggleGpu();
+        return KeyEventResult.handled;
+      }
+      final gpu = _gpu;
+      if (gpu != null && e.logicalKey == LogicalKeyboardKey.keyT) {
+        final on = !gpu.shadows;
+        gpu
+          ..shadows = on
+          ..aoRays = on ? 8 : 0
+          ..invalidate();
+        setState(() {});
+        _redraw();
+        return KeyEventResult.handled;
+      }
+    }
+    return _movementKey(e);
+  }
+
+  void _toggleGpu() {
+    setState(() {
+      if (_gpu == null) {
+        _gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
+      } else {
+        _gpu!.dispose();
+        _gpu = null;
+      }
+    });
+  }
+
+  RenderOptions _viewOptions() => _m
+      .view(_camera.position, _hidden, highlightPart: _highlight, night: _night)
+      .withHiddenParts(_hiddenParts);
+
+  /// Which renderer draws and how long it takes: G to switch, T for rays.
+  String _rendererLabel() {
+    final gpu = _gpu;
+    if (gpu == null) {
+      return 'Dart ${_dartMillis.value.toStringAsFixed(1)} ms · G: GPU';
+    }
+    if (gpu.error != null) return 'GPU failed: ${gpu.error} · G: Dart';
+    final rays = !gpu.rayTracing
+        ? 'no ray tracing'
+        : gpu.shadows
+        ? 'ray traced${gpu.occluded ? ' + AO' : ''} · T: off'
+        : 'T: ray trace';
+    return 'GPU ${gpu.adapter}, $rays · '
+        '${gpu.gpuMillis.toStringAsFixed(1)} ms drawn, '
+        '${gpu.roundTripMillis.toStringAsFixed(1)} ms to screen · G: Dart';
+  }
+
+  KeyEventResult _movementKey(KeyEvent e) =>
       _movementKeys.contains(e.logicalKey)
       ? KeyEventResult.handled
       : KeyEventResult.ignored;
@@ -599,6 +667,18 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   }
 
   void _tap(Offset at) {
+    // The GPU draws no frame here to pick from: draw one, unseen.
+    if (_gpu != null) {
+      final recorder = ui.PictureRecorder();
+      _renderer.paint(
+        ui.Canvas(recorder),
+        context.size ?? Size.zero,
+        _camera,
+        options: _viewOptions(),
+        atlas: _atlas,
+      );
+      recorder.endRecording().dispose();
+    }
     final part = _renderer.pick(at);
     setState(() => _selected = part);
     _redraw();
@@ -857,24 +937,43 @@ class _WalkthroughPageState extends State<WalkthroughPage>
               onTapUp: (d) => _tap(d.localPosition),
               child: ClipRect(
                 child: CustomPaint(
-                  painter: WalkScenePainter(
-                    renderer: _renderer,
-                    camera: () => _camera,
-                    options: () => _m
-                        .view(
-                          _camera.position,
-                          _hidden,
-                          highlightPart: _highlight,
-                          night: _night,
+                  painter: _gpu != null
+                      ? GpuWalkPainter(
+                          renderer: _gpu!,
+                          camera: () => _camera,
+                          options: _viewOptions,
+                          pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                          repaint: _frame,
                         )
-                        .withHiddenParts(_hiddenParts),
-                    atlas: _atlas,
-                    repaint: _frame,
-                  ),
+                      : WalkScenePainter(
+                          renderer: _renderer,
+                          camera: () => _camera,
+                          options: _viewOptions,
+                          atlas: _atlas,
+                          repaint: _frame,
+                          timing: gpuWalkAvailable ? _dartMillis : null,
+                        ),
                 ),
               ),
             ),
           ),
+          if (gpuWalkAvailable)
+            Positioned(
+              left: 8,
+              bottom: 8,
+              child: IgnorePointer(
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_dartMillis, ?_gpu]),
+                  builder: (context, _) => Text(
+                    _rendererLabel(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white,
+                      shadows: const [Shadow(blurRadius: 3)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 8,
             right: 8,
@@ -1229,6 +1328,7 @@ class WalkScenePainter extends CustomPainter {
     required this.options,
     required this.atlas,
     required Listenable repaint,
+    this.timing,
   }) : super(repaint: repaint);
 
   final SceneRenderer renderer;
@@ -1236,10 +1336,19 @@ class WalkScenePainter extends CustomPainter {
   final RenderOptions Function() options;
   final ui.Image? atlas;
 
+  /// Given the milliseconds each frame took, when wanted.
+  final ValueNotifier<double>? timing;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final clock = timing == null ? null : (Stopwatch()..start());
     renderer.paint(canvas, size, camera(), options: options(), atlas: atlas);
+    if (clock != null) {
+      final ms = clock.elapsedMicroseconds / 1000;
+      // Told after the frame, not during its paint.
+      scheduleMicrotask(() => timing!.value = ms);
+    }
   }
 
   @override

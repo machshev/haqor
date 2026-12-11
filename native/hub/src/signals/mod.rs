@@ -3132,3 +3132,71 @@ pub struct ChapterQuestionSaveStatus {
     pub success: bool,
     pub message: String,
 }
+
+/// Load a walkthrough scene into the GPU renderer (Linux; a spike beside the
+/// Dart renderer). The binary holds, little-endian and in this order, the
+/// mesh's arrays for [triangles]: positions (9 f32 each), uvs (6 f32),
+/// normals (3 f32), colours (u32 ARGB), parts (i16), layers (u8), flags
+/// (u8), motions (u8); then the texture atlas as RGBA, if [atlas_width] is
+/// not 0.
+#[derive(Debug, Deserialize, DartSignalBinary)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct GpuWalkLoad {
+    pub triangles: u32,
+    pub atlas_width: u32,
+    pub atlas_height: u32,
+}
+
+/// Where the loaded scene's moving triangles are now. The binary holds their
+/// positions (9 f32 each) then normals (3 f32 each), in mesh order.
+#[derive(Debug, Deserialize, DartSignalBinary)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct GpuWalkMoved {}
+
+/// Ask for a frame of the loaded scene; answered by [`GpuWalkFrameDone`].
+/// Mirrors the Dart `Camera` and `RenderOptions`. `highlight_part` is -1
+/// for none; `hidden_parts` is a flag per part index.
+#[derive(Debug, Deserialize, DartSignal)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct GpuWalkFrame {
+    pub width: u32,
+    pub height: u32,
+    pub eye_x: f64,
+    pub eye_y: f64,
+    pub eye_z: f64,
+    pub yaw: f64,
+    pub pitch: f64,
+    pub fov_y: f64,
+    pub hidden_layers_lo: u32,
+    pub hidden_layers_hi: u32,
+    pub hidden_parts: Vec<u8>,
+    pub highlight_part: i32,
+    pub has_lamp: bool,
+    pub lamp_x: f64,
+    pub lamp_y: f64,
+    pub lamp_z: f64,
+    pub has_glow: bool,
+    pub glow_x: f64,
+    pub glow_y: f64,
+    pub glow_z: f64,
+    pub dark: bool,
+    pub hide_indoor: bool,
+    pub fog_start: f64,
+    pub fog_range: f64,
+    pub fog_most: f64,
+    pub shadows: bool,
+    pub ao_rays: u32,
+}
+
+/// A drawn frame: RGBA rows in the binary, or `error` set and no binary.
+#[derive(Debug, Serialize, RustSignalBinary)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct GpuWalkFrameDone {
+    pub width: u32,
+    pub height: u32,
+    /// Drawing and reading back, in milliseconds.
+    pub millis: f64,
+    pub ray_tracing: bool,
+    pub adapter: String,
+    pub error: String,
+}

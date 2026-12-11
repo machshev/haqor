@@ -106,6 +106,7 @@
             libepoxy
             libGL
             libGLU
+            vulkan-loader # the walkthroughs' GPU renderer (wgpu), for Vulkan and its ray queries
 
             # audioplayers (Linux): GStreamer, with the good plugins for MP3
             gst_all_1.gstreamer
