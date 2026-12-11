@@ -327,13 +327,17 @@ void main() {
         final p = m.positions;
         final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
         final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
-        expect(x > -148 && x < -22 && z > 1764 && z < 1865, isFalse);
-        expect(x > -200 && x < -162 && z > 1658 && z < 1694, isFalse);
+        expect(x > -373 && x < -247 && z > 1592 && z < 1693, isFalse);
+        expect(x > -425 && x < -387 && z > 1486 && z < 1522, isFalse);
       }
       expect(land, greaterThan(10000));
       // The ground at the great pool's rim is its plaza's, all round.
       final rim = herodSite.flats.first.y!;
-      for (final (x, z) in [(-85.0, 1740.0), (-170.0, 1810.0), (0.0, 1810.0)]) {
+      for (final (x, z) in [
+        (-310.0, 1568.0),
+        (-395.0, 1638.0),
+        (-225.0, 1638.0),
+      ]) {
         expect(herodSite.surface(x, z), closeTo(rim, 1e-6));
       }
     });
@@ -394,7 +398,7 @@ void main() {
       // edge, and comes square onto the street under the west wall.
       expect(run.at(0).y, plaza);
       expect(run.dir(0).x.abs(), lessThan(1e-9));
-      expect(run.at(0).z, closeTo(1723.8, .1));
+      expect(run.at(0).z, closeTo(1551.8, .1));
       final end = run.at(run.length);
       expect(end.y, closeTo(-44.95, 1e-9));
       expect(run.dir(run.length).x.abs(), lessThan(1e-9));
@@ -411,9 +415,13 @@ void main() {
       // 53 metres broad; 40, a dam of 6, and 47 from north to south.
       expect((beth.x1 - beth.x0) * cubitMetres, closeTo(52.5, .6));
       expect((beth.z1 - beth.z0) * cubitMetres, closeTo(93, .1));
-      // North of the mount's wall, west of its east wall's line.
+      // North of the mount's wall, west of its east wall's line; the dam
+      // where the map has the middle of the dig, within fifteen metres.
       expect((-445 - beth.z1) * cubitMetres, inInclusiveRange(80, 95));
-      expect((285 - beth.x1) * cubitMetres, inInclusiveRange(105, 125));
+      expect((285 - beth.x1) * cubitMetres, inInclusiveRange(65, 85));
+      final (dx, dz) = mountMetres(31.78147, 35.23599);
+      expect(bethesdaX1 * cubitMetres - dx, inInclusiveRange(-15, 15));
+      expect((bethesdaDamN + bethesdaDamS) / 2 * cubitMetres, closeTo(dz, 15));
     });
 
     test('the lights by night stand on a floor, and are out by day', () {
@@ -488,7 +496,7 @@ void main() {
         (s) => s.parts.first == 'davidTombs',
       );
       final (mx, mz) = herodSite.metres(tombs.target.x, tombs.target.z);
-      final (px, pz) = herodSite.metres(-181, 1676);
+      final (px, pz) = herodSite.metres(-406, 1504);
       final away = math.sqrt((mx - px) * (mx - px) + (mz - pz) * (mz - pz));
       expect(away, inInclusiveRange(100, 150));
       expect(mz, lessThan(pz));
@@ -504,9 +512,8 @@ void main() {
     });
 
     test('the houses dug in the upper city stand where they were found', () {
-      // West of the mount's south-west corner, the burnt house north of
-      // the great house, in metres from the mount's middle, turned as
-      // the mount is drawn.
+      // West of the mount's south-west corner, where the map has their
+      // museums, the burnt house north-east of the great house.
       final (mx, mz) = herodSite.metres(
         herodMansion.foot.x,
         herodMansion.foot.z,
@@ -515,10 +522,14 @@ void main() {
         herodBurntHouse.foot.x,
         herodBurntHouse.foot.z,
       );
-      expect(mx, closeTo(-304, 1));
-      expect(mz, closeTo(292, 1));
-      expect(bx, closeTo(-320, 1));
-      expect(bz, closeTo(227, 1));
+      final (qx, qz) = mountMetres(31.77520, 35.23214);
+      final (hx, hz) = mountMetres(31.77559, 35.23270);
+      expect(mx, closeTo(qx, 10));
+      expect(mz, closeTo(qz, 10));
+      expect(bx, closeTo(hx, 2));
+      expect(bz, closeTo(hz, 2));
+      expect(bx, greaterThan(mx));
+      expect(bz, lessThan(mz));
       // The great house about 600 square metres, its court about eight.
       final area =
           herodMansion.halfX *
@@ -592,17 +603,17 @@ void main() {
         final p = m.positions;
         final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
         final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
-        expect(x > -148 && x < -22 && z > 1764 && z < 1865, isFalse);
-        expect(x > 30 && x < 110 && z > -768 && z < -648, isFalse);
+        expect(x > -373 && x < -247 && z > 1592 && z < 1693, isFalse);
+        expect(x > 102 && x < 170 && z > -768 && z < -648, isFalse);
       }
-      expect(todaySite.surface(-85, 1740), closeTo(siloamY, 1e-6));
-      expect(today.floorAt(-85, 1810), closeTo(siloamY - 7.5, 1e-6));
+      expect(todaySite.surface(-310, 1568), closeTo(siloamY, 1e-6));
+      expect(today.floorAt(-310, 1638), closeTo(siloamY - 7.5, 1e-6));
       // The pit at Bethesda: over the east of both pools and the dam,
       // deeper in the pools than east of them.
-      expect(today.floorAt(50, bethesdaDamN - 10), bethesdaRim - 15);
-      expect(today.floorAt(50, bethesdaDamS + 30), bethesdaRim - 15);
-      expect(today.floorAt(90, -700), bethesdaRim + 3);
-      expect(todaySite.surface(50, -700), greaterThan(bethesdaRim + 30));
+      expect(today.floorAt(120, bethesdaDamN - 10), bethesdaRim - 15);
+      expect(today.floorAt(120, bethesdaDamS + 30), bethesdaRim - 15);
+      expect(today.floorAt(160, -700), bethesdaRim + 3);
+      expect(todaySite.surface(120, -700), greaterThan(bethesdaRim + 30));
       // The houses of the upper city, some metres under the quarter.
       for (final h in [herodBurntHouse, herodMansion]) {
         final floor = today.floorAt(h.foot.x, h.foot.z);
@@ -620,7 +631,13 @@ void main() {
       final (mx, mz) = todaySite.metres(towerOfDavidAt.x, towerOfDavidAt.z);
       final (gx, gz) = todayCityWalls[1].first;
       expect(mz - gz, inInclusiveRange(10, 40));
-      expect(mx - gx, inInclusiveRange(0, 40));
+      expect(mx - gx, inInclusiveRange(0, 80));
+      // Within the citadel as the map bounds it, where Herod's model
+      // draws Phasael.
+      final (wx, sz) = mountMetres(31.77554, 35.22762);
+      final (ex, nz) = mountMetres(31.77660, 35.22854);
+      expect(mx, inInclusiveRange(wx, ex));
+      expect(mz, inInclusiveRange(nz, sz));
       // Its stones stand some twenty metres over the court.
       final c = WalkCollider.of(today);
       final top = c.floorBelow(towerOfDavidAt.x, towerOfDavidAt.z, 200)!;

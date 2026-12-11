@@ -320,9 +320,8 @@ rectangle, as the rock is:
   at the corner are dug to the street, with Robinson's springing and pier,
   the stones thrown down in AD 70, and the Davidson centre.
 - **The old city** (`today_city.dart`) is in Suleiman's walls, from
-  OpenStreetMap in metres, turned with the mount (the mount stands 7.7°
-  west of north and is drawn square, so what is near it is turned with
-  it). Its houses are `JerusalemSite.blocks`, built close as Herod's
+  OpenStreetMap's own outline of them, set in the mount's frame
+  (`mountMetres`, below). Its houses are `JerusalemSite.blocks`, built close as Herod's
   city's are, some with a small dome, with lamps by night; four great
   streets are left between them (`todayStreets`). Silwan is built the
   same way; graves on the mount of Olives.
@@ -344,12 +343,11 @@ rectangle, as the rock is:
   quarter in pits nine cubits under the Jewish quarter, drawn open
   though they lie under buildings; the tombs in the Kidron as they
   stand.
-- **The citadel** is by the breach at the Jaffa gate, the city wall its
-  west side: Herod's tower (22 m by 18, his stones 20 m high) at its
-  north-east, a gate tower and bridge over the moat on the east, the
-  minaret at the south. Herod's model still sets the three towers and
-  the palace by Josephus's words some 190 m north-east of it: they are
-  not yet in one place.
+- **The citadel** is by the breach at the Jaffa gate, within the bounds
+  OpenStreetMap gives it, the city wall its west side: Herod's tower (22 m
+  by 18, his stones 20 m high) at its north-east, where Herod's model
+  draws Phasael; a gate tower and bridge over the moat on the east, the
+  minaret at the south.
 
 ## The land about them
 
@@ -360,6 +358,37 @@ as it is today, smoothed: each hill a ridge line falling away on either
 side, each valley a bed rising on either side, in metres from the middle of
 Herod's mount. The valleys lay deeper before the city's ruins filled them;
 that is not modelled.
+
+The mount as it stands is turned 7.68° west of north, and the models draw
+it square, its walls along x and z. So the land's metres run along the
+drawn mount's sides, not the map's north, and a place taken from the map
+is turned with the mount about its middle: `mountMetres(lat, lon)` in
+`jerusalem.dart`, the rigid turn that best lays the four corners of the
+Haram (OpenStreetMap) on the drawn mount's, within nine metres. What lies
+off the mount is placed by it, in every model that stands on this land:
+
+- the land's lines south of the mount: the Kidron past the tombs and
+  below Gihon (31.77324 N, 35.23683 E), the city of David's crest a
+  hundred metres west of the spring, the Tyropoeon under the west wall
+  and down to the pools, Hinnom by the Sultan's pool;
+- the pools at Siloam (the pool laid bare, 31.7704 N, 35.2351 E, and the
+  tunnel's mouth north-west of it), with the streets up from them;
+- the tombs in the Kidron, Bethesda and St Anne's, the Struthion pool,
+  the two houses dug in the upper city;
+- the citadel, with Herod's three towers on its north (Phasael on the
+  tower that stands) and his palace south of them along the west wall,
+  over the Kishle and the Armenian garden; the first wall from the bridge
+  to the towers and round by the west, the second from Gennath east of
+  the Holy Sepulchre to Antonia;
+- Suleiman's walls and the old city's great streets.
+
+The cities of David, Hezekiah and Nehemiah, and Solomon's, were first
+drawn on a land whose south was sketched: the ridge twice too broad and
+Siloam a hundred metres off. Their walls, tunnel, pools and gates south
+of the mount were moved with the land, each kept in its place between
+the Tyropoeon, the crest and the Kidron. Hezekiah's tunnel keeps its 533
+metres, and Nehemiah's valley gate its thousand cubits from the dung
+gate.
 
 - Solomon's oracle stands over the rock, the great court kept level on the
   hill's top at 740 m. The rock is placed where it is, under the Dome of the
@@ -476,10 +505,10 @@ Features set on the land:
   with a cloister, and the garden between with walks, canals, a basin,
   cloisters and dovecotes. Where each stood is not given.
   Two houses dug in the upper city (Avigad) stand where they were found,
-  placed from OpenStreetMap and turned with the mount (which stands 7.7°
-  west of north and is drawn square): the great house of the Herodian
-  quarter (about 600 m² about a court of 8 m; 304 m west and 292 m south
-  of the mount's middle) and the burnt house (320 m west, 227 south). Only their ground floors remain, so above that they are drawn as
+  where OpenStreetMap has their museums (`mountMetres`): the great house
+  of the Herodian quarter (about 600 m² about a court of 8 m; 372 m west
+  and 268 m south of the mount's middle) and the burnt house north-east
+  of it (322 m west, 233 south). Only their ground floors remain, so above that they are drawn as
   the other houses are; the smoothed land puts them lower than they
   stand. The upper market place (War 5.4.1; 2.14.9) is drawn east of the
   palace as a paved square with a cloister and shops round it: nothing of
@@ -502,7 +531,8 @@ Features set on the land:
   after Van der Vliet; von Wahlde 2011): the northern 53 × 40 m, a
   reservoir with sheer walls, the southern 52 × 47 m, a dam of about 6 m
   between, the southern's south side some 88 m north of the mount's wall
-  and its east about 115 m west of the east wall's line (from
+  and its east about 75 m west of the east wall's line, the dam in the
+  middle of the dig as OpenStreetMap outlines it (from
   OpenStreetMap). Steps cross the southern pool's whole breadth in
   flights with landings (four, three and two found), so Gibson takes it
   for a great immersion pool; which side they go down from is not

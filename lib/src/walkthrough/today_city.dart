@@ -24,15 +24,15 @@ const todayPlazaW = -451.0;
 
 /// The citadel by the Jaffa gate, in cubits: its court, kept level, and
 /// the moat on its east.
-const _citW = -838 * _m;
-const _citN = 76 * _m, _citS = 214 * _m;
-const _citY = 56.0;
-const _moatX0 = -747 * _m, _moatX1 = -733 * _m;
-const _moatZ0 = 84 * _m, _moatZ1 = 212 * _m, _moatY = _citY - 15;
+const _citW = -805 * _m;
+const _citN = 60 * _m, _citS = 186 * _m;
+const _citY = 60.0;
+const _moatX0 = -698 * _m, _moatX1 = -684 * _m;
+const _moatZ0 = 96 * _m, _moatZ1 = 178 * _m, _moatY = _citY - 15;
 
-/// Herod's tower in it, the tower of David: about 22 metres by 18, his
-/// stones standing some 20 metres.
-const _towerX = -761 * _m, _towerZ = 88.5 * _m;
+/// Herod's tower in it, the tower of David, where his model sets Phasael:
+/// about 22 metres by 18, his stones standing some 20 metres.
+const _towerX = -712 * _m, _towerZ = 84 * _m;
 const _towerHalfX = 11 * _m, _towerHalfZ = 9 * _m, _towerHerod = 20 * _m;
 
 /// Where the citadel's tower stands, for the station that looks on it.
@@ -40,20 +40,21 @@ const towerOfDavidAt = V3(_towerX, _citY, _towerZ);
 
 /// The dig at Bethesda: the east of both pools and the ground east of
 /// them; the ground about it today, and the floors dug to.
-const _digX0 = 28.0, _digX1 = 112.0, _digZ0 = -770.0, _digZ1 = -646.0;
+const _digX0 = 100.0, _digX1 = 172.0, _digZ0 = -770.0, _digZ1 = -646.0;
 const _bethY = -10.0;
 const _digFloor = bethesdaRim - 15, _bathFloor = bethesdaRim + 3;
 
-/// St Anne's, south-east of the dig: about 34 metres by 20.
-const _anneX0 = 100.0, _anneX1 = 158.0, _anneZ0 = -636.0, _anneZ1 = -599.0;
+/// St Anne's, east of the dig (31.78139 N, 35.23643 E): about 34 metres by
+/// 20.
+const _anneX0 = 185.0, _anneX1 = 250.0, _anneZ0 = -699.0, _anneZ1 = -662.0;
 
 /// The stair down into the dig, against its east side.
-const _digStairX0 = 106.5, _digStairX1 = 111.5, _digStairN = -703.0;
+const _digStairX0 = 166.5, _digStairX1 = 171.5, _digStairN = -703.0;
 const _digStairS = -650.0;
 
 /// The pool at the tunnel's mouth as it is: about sixteen metres by five
 /// and a half, sunk below the ground about it.
-const _byzX0 = -186.5, _byzX1 = -176.0, _byzZ0 = 1661.0, _byzZ1 = 1691.5;
+const _byzX0 = -411.5, _byzX1 = -401.0, _byzZ0 = 1489.0, _byzZ1 = 1519.5;
 const _byzY = -196.0, _byzWater = _byzY - 5;
 
 /// The floor of the great pool of Siloam, below its fifteen steps.
@@ -106,10 +107,10 @@ final todaySite = JerusalemSite(
     // Where two meet the earlier is kept whole.
     _about((_byzX0, _byzZ0, _byzX1, _byzZ1), _byzY, margin: 24, blend: 40),
     const Flat(
-      -159,
+      -384,
       siloamPlazaZ0,
-      -12.4,
-      1866.7,
+      -237.4,
+      1694.7,
       y: siloamY,
       margin: 36,
       blend: 70,
@@ -118,7 +119,7 @@ final todaySite = JerusalemSite(
       _digX0 - 8,
       _digZ0 - 8,
       _anneX1 + 15,
-      _anneZ1 + 4,
+      _digZ1 + 8,
       y: _bethY,
       margin: 34,
       blend: 90,
@@ -293,7 +294,7 @@ const todayCityParts = <WalkPart>[
     hebrew: 'הָרֹבַע הַהֵרוֹדְיָנִי',
     transliteration: 'harovaʿ hahherodyani',
     text:
-        'South of the burnt house, some metres under the houses and '
+        'South-west of the burnt house, some metres under the houses and '
         'a school of the Jewish quarter, the great houses of the upper '
         'city that Avigad dug in 1969–83: the greatest about six hundred '
         'square metres round a paved court, with a hall of painted '
@@ -329,8 +330,9 @@ const todayCityParts = <WalkPart>[
       'Josephus, Jewish War 7.1.1',
     ],
     notStated:
-        'Its plan is drawn plainly, from the city wall on its west: four '
-        'sides and three towers, the moat on the east only.',
+        'Its place and size are OpenStreetMap’s; its plan is drawn '
+        'plainly, from the city wall on its west: four sides and three '
+        'towers, the moat on the east only.',
   ),
   WalkPart(
     id: 'towerOfDavid',
@@ -351,8 +353,8 @@ const todayCityParts = <WalkPart>[
       'Wikipedia, “Tower of David”',
     ],
     notStated:
-        'Herod’s model sets the three towers and the palace by Josephus’s '
-        'words, not at the citadel: they are not yet in one place.',
+        'Which of the three it is. Herod’s model draws Phasael on it, '
+        'Hippicus at the citadel’s north-west and Mariamne east of it.',
   ),
   WalkPart(
     id: 'kidronTombsToday',
@@ -386,8 +388,8 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Siloam, laid bare',
     parts: ['siloamToday', 'silwan'],
-    eye: V3(-90, -150, 1640),
-    target: V3(-85, -212, 1810),
+    eye: V3(-315, -150, 1468),
+    target: V3(-310, -212, 1638),
     intro:
         'The great pool of Herod’s day, found in 2004 and now dug out: the '
         'steps on its north, the paved place before it.',
@@ -395,29 +397,29 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'The pool at the tunnel’s mouth',
     parts: ['tunnelPoolToday'],
-    eye: V3(-150, -180, 1722),
-    target: V3(-181, -200, 1672),
+    eye: V3(-375, -180, 1550),
+    target: V3(-406, -200, 1500),
   ),
   WalkStation(
     title: 'The tombs in the Kidron today',
     parts: ['kidronTombsToday', 'kidron'],
-    eye: V3(532, -64, 268),
-    target: V3(644, -90, 274),
+    eye: V3(431, -64, 293),
+    target: V3(543, -90, 299),
   ),
   WalkStation(
     title: 'Bethesda and St Anne’s',
     parts: ['bethesdaToday', 'stAnne'],
-    eye: V3(-30, 44, -830),
-    target: V3(80, -45, -700),
+    eye: V3(78, 76, -812),
+    target: V3(150, -45, -705),
     intro:
-        'North of the mount, by the Lions’ gate: the church the Crusaders '
-        'built, and the pit where the pools have been dug.',
+        'North of the mount, by the Lions’ gate: the pit where the pools '
+        'have been dug, and east of it the church the Crusaders built.',
   ),
   WalkStation(
     title: 'Down in the pools of Bethesda',
     parts: ['bethesdaToday'],
-    eye: V3(78, _bathFloor + eyeHeight, -658),
-    target: V3(40, _digFloor + 8, -706),
+    eye: V3(150, _bathFloor + eyeHeight, -658),
+    target: V3(112, _digFloor + 8, -706),
     intro:
         'The dam between the pools, the steps of the southern one going '
         'down from it, and the piers of the church built over them.',
@@ -425,8 +427,8 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'The burnt house',
     parts: ['burntHouseToday', 'herodianQuarter'],
-    eye: V3(-582, -30, 472),
-    target: V3(-609.5, -69, 432),
+    eye: V3(-586, -30, 484),
+    target: V3(-613, -69, 444),
     intro:
         'Under the Jewish quarter, as the fire of AD 70 left it; beyond '
         'it to the south, the great house of the upper city.',
@@ -434,14 +436,14 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'The Herodian quarter',
     parts: ['herodianQuarter'],
-    eye: V3(-532, -24, 617),
-    target: V3(-579, -75, 556),
+    eye: V3(-662, -24, 572),
+    target: V3(-709, -75, 511),
   ),
   WalkStation(
     title: 'The citadel',
     parts: ['citadel', 'towerOfDavid'],
-    eye: V3(-1290, 150, 120),
-    target: V3(-1500, 60, 290),
+    eye: V3(-1200, 150, 40),
+    target: V3(-1420, 60, 240),
     intro:
         'By the Jaffa gate, where Herod’s towers stood at the head of his '
         'palace.',
@@ -457,102 +459,68 @@ const todayCityStations = <WalkStation>[
 
 // --- The houses ---------------------------------------------------------------
 
-/// Suleiman's walls, in metres: from the mount's north-east corner round by
-/// the north, the west and the south to the mount's south wall. The gap
-/// is the breach by the Jaffa gate.
+/// Suleiman's walls, in metres along the mount's sides, from OpenStreetMap
+/// ([mountMetres]): from the mount's north-east corner round by the north,
+/// the west and the south to the mount's south wall. The gap is the
+/// breach by the Jaffa gate.
 const todayCityWalls = [
   [
     (150.0, -234.0),
-    (149.0, -281.0),
-    (148.0, -296.0),
-    (149.0, -357.0),
-    (156.0, -373.0),
-    (152.0, -393.0),
-    (155.0, -423.0),
-    (157.0, -456.0),
-    (154.0, -524.0),
-    (155.0, -559.0),
-    (152.0, -613.0),
-    (122.0, -613.0),
-    (88.0, -607.0),
-    (50.0, -599.0),
-    (24.0, -593.0),
-    (7.0, -588.0),
-    (-14.0, -576.0),
-    (-29.0, -571.0),
-    (-95.0, -558.0),
-    (-153.0, -544.0),
-    (-202.0, -534.0),
-    (-206.0, -518.0),
-    (-231.0, -515.0),
-    (-257.0, -519.0),
-    (-274.0, -526.0),
-    (-303.0, -521.0),
-    (-327.0, -503.0),
-    (-338.0, -490.0),
-    (-360.0, -470.0),
-    (-380.0, -451.0),
-    (-400.0, -440.0),
-    (-420.0, -432.0),
-    (-447.0, -404.0),
-    (-463.0, -404.0),
-    (-483.0, -395.0),
-    (-490.0, -379.0),
-    (-587.0, -310.0),
-    (-602.0, -304.0),
-    (-634.0, -280.0),
-    (-675.0, -253.0),
-    (-690.0, -286.0),
-    (-751.0, -255.0),
-    (-798.0, -239.0),
-    (-817.0, -232.0),
-    (-834.0, -225.0),
-    (-853.0, -225.0),
-    (-839.0, -192.0),
-    (-867.0, -169.0),
-    (-897.0, -147.0),
-    (-887.0, -135.0),
-    (-887.0, -118.0),
-    (-802.0, 32.0),
-    (-792.0, 47.0),
+    (173.0, -415.0),
+    (171.0, -602.0),
+    (180.0, -613.0),
+    (21.0, -597.0),
+    (2.0, -590.0),
+    (4.0, -579.0),
+    (-194.0, -563.0),
+    (-194.0, -552.0),
+    (-237.0, -549.0),
+    (-241.0, -533.0),
+    (-323.0, -550.0),
+    (-351.0, -543.0),
+    (-398.0, -514.0),
+    (-409.0, -490.0),
+    (-464.0, -465.0),
+    (-475.0, -457.0),
+    (-469.0, -450.0),
+    (-500.0, -429.0),
+    (-508.0, -438.0),
+    (-539.0, -422.0),
+    (-542.0, -400.0),
+    (-726.0, -277.0),
+    (-749.0, -314.0),
+    (-809.0, -282.0),
+    (-910.0, -253.0),
+    (-888.0, -215.0),
+    (-938.0, -166.0),
+    (-925.0, -153.0),
+    (-925.0, -126.0),
+    (-786.0, 50.0),
   ],
   [
-    (-782.0, 64.0),
-    (-794.0, 75.0),
-    (-783.0, 87.0),
-    (-805.0, 127.0),
-    (-827.0, 150.0),
-    (-812.0, 155.0),
-    (-817.0, 173.0),
-    (-835.0, 212.0),
-    (-844.0, 231.0),
-    (-856.0, 259.0),
-    (-871.0, 270.0),
-    (-886.0, 318.0),
-    (-893.0, 361.0),
-    (-906.0, 373.0),
-    (-912.0, 400.0),
-    (-925.0, 416.0),
-    (-837.0, 431.0),
-    (-748.0, 446.0),
-    (-727.0, 457.0),
-    (-629.0, 460.0),
-    (-623.0, 463.0),
-    (-589.0, 458.0),
-    (-534.0, 454.0),
-    (-444.0, 442.0),
-    (-418.0, 401.0),
-    (-401.0, 384.0),
-    (-321.0, 368.0),
-    (-277.0, 325.0),
-    (-262.0, 325.0),
-    (-219.0, 326.0),
-    (-68.0, 329.0),
-    (-47.0, 329.0),
-    (-47.0, 299.0),
-    (-47.0, 269.0),
-    (-28.0, 261.0),
-    (-30.0, 243.0),
+    (-773.0, 69.0),
+    (-783.0, 81.0),
+    (-769.0, 94.0),
+    (-798.0, 165.0),
+    (-777.0, 177.0),
+    (-801.0, 286.0),
+    (-811.0, 285.0),
+    (-811.0, 401.0),
+    (-818.0, 401.0),
+    (-827.0, 464.0),
+    (-662.0, 488.0),
+    (-641.0, 500.0),
+    (-542.0, 499.0),
+    (-471.0, 486.0),
+    (-472.0, 477.0),
+    (-389.0, 473.0),
+    (-361.0, 404.0),
+    (-291.0, 383.0),
+    (-254.0, 336.0),
+    (-42.0, 331.0),
+    (-44.0, 271.0),
+    (-26.0, 262.0),
+    (-28.0, 244.0),
   ],
 ];
 
@@ -567,14 +535,16 @@ final _cityOutline = [
 /// Silwan, on the ridge south of the mount and the Kidron's west slope, in
 /// metres.
 const _silwan = [
-  (-20.0, 330.0),
-  (120.0, 300.0),
-  (260.0, 520.0),
-  (240.0, 900.0),
-  (60.0, 1010.0),
-  (-130.0, 1010.0),
-  (-180.0, 880.0),
-  (-120.0, 700.0),
+  (-110.0, 300.0),
+  (60.0, 300.0),
+  (240.0, 420.0),
+  (260.0, 700.0),
+  (120.0, 900.0),
+  (-60.0, 1000.0),
+  (-260.0, 980.0),
+  (-280.0, 780.0),
+  (-200.0, 640.0),
+  (-130.0, 450.0),
 ];
 
 /// The old city's great streets, in metres, drawn as ways left between
@@ -583,18 +553,24 @@ const _silwan = [
 /// from the Jaffa gate to the gate of the chain, and the street in from
 /// the Lions' gate.
 const todayStreets = [
-  [(-265.0, -520.0), (-232.0, -380.0), (-205.0, -200.0), (-200.0, -40.0)],
-  [(-200.0, -40.0), (-215.0, 78.0)],
   [
-    (-265.0, -520.0),
+    (-452.0, -466.0),
     (-380.0, -330.0),
-    (-440.0, -150.0),
-    (-468.0, 50.0),
-    (-480.0, 220.0),
-    (-520.0, 448.0),
+    (-300.0, -200.0),
+    (-240.0, -60.0),
+    (-215.0, 78.0),
   ],
-  [(-780.0, 57.0), (-468.0, 50.0), (-160.0, 92.0)],
-  [(150.0, -290.0), (-150.0, -284.0), (-212.0, -270.0)],
+  [
+    (-452.0, -466.0),
+    (-490.0, -300.0),
+    (-512.0, -110.0),
+    (-505.0, 60.0),
+    (-499.0, 271.0),
+    (-560.0, 400.0),
+    (-645.0, 485.0),
+  ],
+  [(-786.0, 60.0), (-505.0, 60.0), (-300.0, 80.0), (-152.0, 92.0)],
+  [(151.0, -291.0), (-100.0, -290.0), (-285.0, -225.0)],
 ];
 
 /// Whether no house of the old city stands at ([x], [z]): on the mount,
@@ -605,7 +581,7 @@ bool _noHouse(double x, double z) {
   if (x > todayPlazaW - 20 && z > 140) return true;
   const out = 8.0;
   for (final r in [
-    (_citW - 30, _citN - 14, _moatX1 + 10, _citS + 14),
+    (_citW, _citN, _moatX1, _citS),
     (_digX0, _digZ0, _digX1, _digZ1),
     (_anneX0, _anneZ0, _anneX1 + 8, _anneZ1),
     _burntPit,
@@ -999,15 +975,15 @@ void _bethesda(MeshBuilder b) {
   for (final z in const [damN - 14.0, damS + 14.0]) {
     b.box(
       V3(px + 3, high, z - 1),
-      V3(x1 - 14, high + 4, z + 1),
+      V3(x1 - 15, high + 4, z + 1),
       cell: 6,
       open: const {'bottom'},
     );
   }
   b.cylinder(
-    const V3(x1 - 14, high, (damN + damS) / 2),
-    const V3(x1 - 14, high + 5, (damN + damS) / 2),
-    9,
+    const V3(x1 - 15, high, (damN + damS) / 2),
+    const V3(x1 - 15, high + 5, (damN + damS) / 2),
+    7,
     segments: 12,
     caps: false,
     piece: 8,
@@ -1015,7 +991,7 @@ void _bethesda(MeshBuilder b) {
   b
     ..tex = Tex.rock
     ..color = 0xFFC9BC9E;
-  for (final (x, z) in const [(px + 12.0, z0 + 14.0), (px + 24.0, z0 + 22.0)]) {
+  for (final (x, z) in const [(px + 8.0, z0 + 12.0), (px + 19.0, z0 + 24.0)]) {
     // A bath: a kerb about a little water.
     b.box(
       V3(x - 4, high, z - 3),
@@ -1224,17 +1200,17 @@ void _citadel(MeshBuilder b) {
     ..color = 0xFFD9CDB4;
   // Its north, east and south walls; the city's wall is its west.
   for (final line in const [
-    [(-794.0, 75.0), (-772.0, 77.0)],
-    [(-750.0, 97.5), (-750.0, 214.0)],
-    [(-750.0, 214.0), (-835.0, 212.0)],
+    [(-773.0, 69.0), (-723.0, 76.0)],
+    [(-703.0, 93.0), (-714.0, 180.0)],
+    [(-714.0, 180.0), (-777.0, 177.0)],
   ]) {
     todaySite.wall(b, line, height: curtain, thickness: 6, towers: false);
   }
   // The towers at the south-east and over the gate on the east, and the
   // bridge to it over the moat.
-  const gateX = -756 * _m, gateZ = 150 * _m;
+  const gateX = -711 * _m, gateZ = 137 * _m;
   for (final (x, z, hx, hz, high) in const [
-    (-757 * _m, 207 * _m, 13.0, 13.0, 36.0),
+    (-717 * _m, 176 * _m, 12.0, 12.0, 36.0),
     (gateX, gateZ, 11.0, 15.0, 34.0),
   ]) {
     todaySite.groundedBox(
@@ -1285,14 +1261,14 @@ void _citadel(MeshBuilder b) {
   b
     ..tex = Tex.herodian
     ..color = 0xFFCFC3A8;
-  const wallX = -790 * _m;
+  const wallX = -742 * _m;
   b.box(
-    const V3(wallX - 3, y, 106 * _m),
-    const V3(wallX + 3, y + 5, 196 * _m),
+    const V3(wallX - 3, y, 98 * _m),
+    const V3(wallX + 3, y + 5, 166 * _m),
     cell: 8,
     open: const {'bottom'},
   );
-  for (final z in const [128 * _m, 176 * _m]) {
+  for (final z in const [112 * _m, 150 * _m]) {
     b.box(
       V3(wallX - 19, y, z - 9),
       V3(wallX - 3, y + 6.5, z + 9),
@@ -1306,7 +1282,7 @@ void _citadel(MeshBuilder b) {
     ..tex = Tex.ashlar
     ..color = 0xFFE2D8C2
     ..maxSegments = 12;
-  const mx = -812 * _m, mz = 203 * _m;
+  const mx = -772 * _m, mz = 168 * _m;
   b.box(
     const V3(mx - 4.5, y, mz - 4.5),
     const V3(mx + 4.5, y + 30, mz + 4.5),

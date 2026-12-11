@@ -424,8 +424,8 @@ class DanielSiegeModel extends WalkModel {
     WalkStation(
       title: _towersStation,
       parts: ['towers', 'ruin'],
-      eye: V3(-980, 150, -600),
-      target: V3(-1310, 20, -120),
+      eye: V3(-1000, 150, -250),
+      target: V3(-1390, 30, 170),
       intro:
           'Titus left standing the three highest towers, Phasaelus, Hippicus '
           'and Mariamne, and the wall on the city\'s west, to show what a '

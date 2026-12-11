@@ -5,9 +5,12 @@
 // with a [JerusalemSite].
 //
 // The land is laid out in metres east (X) and south (Z) of the middle of
-// Herod's mount, in metres above the sea. Each hill is a ridge line falling
-// away on either side, each valley a bed rising on either side; the land is
-// the highest ridge, cut down by the lowest valley.
+// Herod's mount, along the drawn mount's sides ([mountMetres] gives a place
+// on the map in them), in metres above the sea. South of the mount its
+// lines are set by the map: Gihon, the pools at Siloam, the Sultan's pool.
+// Each hill is a ridge line falling away on either side, each valley a bed
+// rising on either side; the land is the highest ridge, cut down by the
+// lowest valley.
 
 import 'dart:math' as math;
 
@@ -76,12 +79,15 @@ const _ridges = [
   ),
   _Line(
     Land.cityOfDavid,
+    // Its crest some hundred metres west of Gihon, its point over the
+    // tunnel's mouth.
     [
       (-41, -1, 744),
-      (40, 280, 718),
-      (60, 550, 695),
-      (20, 800, 672),
-      (-40, 960, 640),
+      (-15, 285, 718),
+      (-55, 480, 700),
+      (-95, 640, 682),
+      (-140, 760, 660),
+      (-150, 800, 648),
     ],
     slope: .3,
     round: 70,
@@ -123,10 +129,16 @@ const _valleys = [
       (350, -1500, 725),
       (280, -700, 705),
       (255, -200, 685),
-      (240, 250, 660),
-      (200, 550, 640),
-      (120, 1050, 612),
-      (250, 1600, 585),
+      // Past the tombs, then south-west below Gihon and round the point
+      // of the ridge, to where the valleys meet below Siloam.
+      (248, 128, 668),
+      (215, 300, 655),
+      (130, 470, 646),
+      (88, 543, 640),
+      (20, 700, 628),
+      (-55, 850, 618),
+      (-110, 960, 612),
+      (160, 1600, 585),
       (500, 2200, 555),
     ],
     slope: .32,
@@ -138,10 +150,14 @@ const _valleys = [
       (-420, -1100, 765),
       (-330, -500, 738),
       (-230, -150, 715),
-      (-190, 200, 698),
-      (-130, 550, 675),
-      (-60, 950, 628),
-      (120, 1050, 612),
+      // Under the mount's west wall and on south, as the stepped street
+      // and its drain run, to the pools.
+      (-172, 200, 698),
+      (-160, 400, 684),
+      (-162, 600, 662),
+      (-190, 790, 636),
+      (-165, 870, 626),
+      (-110, 960, 612),
     ],
     slope: .3,
     round: 40,
@@ -151,11 +167,12 @@ const _valleys = [
     [
       (-1150, -600, 770),
       (-1080, 0, 745),
-      (-950, 550, 715),
+      // By the Sultan's pool.
+      (-983, 569, 715),
       (-700, 950, 680),
-      (-350, 1080, 650),
-      (-50, 1100, 625),
-      (120, 1050, 612),
+      (-350, 1060, 650),
+      (-200, 1010, 628),
+      (-110, 960, 612),
     ],
     slope: .3,
     round: 50,
@@ -355,6 +372,41 @@ class Paved {
   }
 }
 
+/// The mount as it stands is turned west of north, and the models draw it
+/// square: its walls run along x and z. So the land is laid out along the
+/// drawn mount's sides, and a place taken from the map is turned with the
+/// mount about its middle, by the angle that best lays the four corners of
+/// the Haram (from OpenStreetMap) on the drawn mount's: they fall within
+/// nine metres of them.
+const mountTurn = 7.678 * math.pi / 180;
+
+/// Where the middle of the drawn mount falls on the map, and how far the
+/// turned corners' middle lies from it, in metres.
+const mountLat = 31.77801, mountLon = 35.23576;
+const _turnX = .70, _turnZ = 5.34;
+final _turnCos = math.cos(mountTurn), _turnSin = math.sin(mountTurn);
+
+/// Metres east and south of the mount's middle by the map's north, at a
+/// latitude and longitude.
+(double, double) mapMetres(double lat, double lon) => (
+  (lon - mountLon) * 111320 * math.cos(mountLat * math.pi / 180),
+  (mountLat - lat) * 110900,
+);
+
+/// Metres along the drawn mount's east and south from its middle, from
+/// metres east and south by the map's north.
+(double, double) toMount(double mx, double mz) => (
+  mx * _turnCos - mz * _turnSin + _turnX,
+  mx * _turnSin + mz * _turnCos + _turnZ,
+);
+
+/// Metres along the drawn mount's east and south from its middle, at a
+/// latitude and longitude: where a place on the map falls in the models.
+(double, double) mountMetres(double lat, double lon) {
+  final (mx, mz) = mapMetres(lat, lon);
+  return toMount(mx, mz);
+}
+
 /// A house: its middle at the foot, its half-sizes, and its colour.
 class House {
   const House(
@@ -457,14 +509,20 @@ class JerusalemSite {
     for (final w in ways) _WayProfile(this, w),
   ];
 
-  /// Metres east and south of the middle of Herod's mount, from the
-  /// model's x and z.
+  /// Metres east and south of the middle of Herod's mount, along the
+  /// drawn mount's sides, from the model's x and z.
   (double, double) metres(double x, double z) =>
       ((x + dx) * cubitMetres, (z + dz) * cubitMetres);
 
   /// The model's x and z at [mx], [mz] metres.
   (double, double) model(double mx, double mz) =>
       (mx / cubitMetres - dx, mz / cubitMetres - dz);
+
+  /// The model's x and z at a latitude and longitude ([mountMetres]).
+  (double, double) at(double lat, double lon) {
+    final (mx, mz) = mountMetres(lat, lon);
+    return model(mx, mz);
+  }
 
   /// The land's own height, as the model's y.
   double natural(double x, double z) {

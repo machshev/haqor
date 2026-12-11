@@ -543,8 +543,8 @@ final nehemiahStations = <WalkStation>[
   WalkStation(
     title: 'Jerusalem rebuilt',
     parts: ['wall', 'ruins'],
-    eye: _on(480, 760, 170),
-    target: _on(-20, 300, 0),
+    eye: _on(447, 750, 170),
+    target: _on(-62, 315, 0),
     intro:
         '"So the wall was finished... in fifty and two days" (Nehemiah 6:15). '
         'The wall takes in the temple hill and the city of David; the old '
@@ -555,8 +555,8 @@ final nehemiahStations = <WalkStation>[
     title: 'The valley gate by night',
     parts: ['valleyGate'],
     night: true,
-    eye: _on(-175, 455, 5),
-    target: _on(-110, 430, 8),
+    eye: _on(-215, 372, 5),
+    target: _on(-150, 345, 8),
     intro:
         '"And I went out by night by the gate of the valley... and viewed '
         'the walls of Jerusalem" (Nehemiah 2:13).',
@@ -564,26 +564,26 @@ final nehemiahStations = <WalkStation>[
   WalkStation(
     title: 'The dung gate',
     parts: ['dungGate'],
-    eye: _on(-150, 965, 8),
-    target: _on(-78, 945, 6),
+    eye: _on(-236, 905, 8),
+    target: _on(-182, 859, 6),
   ),
   WalkStation(
     title: 'The fountain gate and the pool',
     parts: ['fountainGate', 'poolOfShelah'],
-    eye: _on(130, 1080, 40),
-    target: _on(-10, 960, 0),
+    eye: _on(-95, 992, 40),
+    target: _on(-130, 870, 0),
   ),
   WalkStation(
     title: 'The stairs of the city of David',
     parts: ['stairs', 'sepulchres'],
-    eye: _on(25, 945, 8),
-    target: _on(48, 820, 0),
+    eye: _on(-114, 855, 8),
+    target: _on(-104, 750, 0),
   ),
   WalkStation(
     title: 'The street before the water gate',
     parts: ['broadPlace', 'waterGate'],
-    eye: _on(-5, 420, 14),
-    target: _on(55, 410, 4),
+    eye: _on(-82, 467, 14),
+    target: _on(-44, 454, 4),
     intro:
         '"And Ezra opened the book in the sight of all the people... and when '
         'he opened it, all the people stood up" (Nehemiah 8:5).',
@@ -615,7 +615,7 @@ final nehemiahStations = <WalkStation>[
   WalkStation(
     title: 'The tower of the furnaces',
     parts: ['furnaces', 'ruins'],
-    eye: _on(-290, 230, 70),
+    eye: _on(-287, 230, 70),
     target: _on(-170, 160, 0),
   ),
   const WalkStation(
@@ -747,7 +747,7 @@ final nehemiahSite = JerusalemSite(
   level: 740,
   flats: const [
     Flat(-150, -110, 220, 110, y: 0),
-    Flat(57, 735, 142, 830, margin: 10, blend: 50),
+    Flat(-124, 819, -39, 914, margin: 10, blend: 50),
   ],
 );
 
@@ -774,20 +774,20 @@ const _ring = [
   _Pt(-200, -20, _Kind.gate, 'oldGate'),
   _Pt(-200, 40, _Kind.tower),
   _Pt(-165, 180, _Kind.tower, 'furnaces'),
-  _Pt(-150, 300, _Kind.tower),
-  _Pt(-110, 430, _Kind.gate, 'valleyGate'),
-  _Pt(-80, 600, _Kind.tower),
-  _Pt(-55, 780, _Kind.tower),
-  _Pt(-78, 945, _Kind.gate, 'dungGate'),
-  _Pt(-85, 985, _Kind.tower),
-  _Pt(0, 995, _Kind.tower),
-  _Pt(40, 960, _Kind.gate, 'fountainGate'),
-  _Pt(55, 860, _Kind.tower),
-  _Pt(55, 700, _Kind.tower),
-  _Pt(60, 560, _Kind.tower),
-  _Pt(65, 470, _Kind.tower),
-  _Pt(70, 410, _Kind.gate, 'waterGate'),
-  _Pt(80, 340, _Kind.tower),
+  _Pt(-158, 270, _Kind.tower),
+  _Pt(-150, 345, _Kind.gate, 'valleyGate'),
+  _Pt(-150, 520, _Kind.tower),
+  _Pt(-160, 700, _Kind.tower),
+  _Pt(-182, 859, _Kind.gate, 'dungGate'),
+  _Pt(-199, 918, _Kind.tower),
+  _Pt(-155, 910, _Kind.tower),
+  _Pt(-107, 870, _Kind.gate, 'fountainGate'),
+  _Pt(-96, 775, _Kind.tower),
+  _Pt(-90, 677, _Kind.tower),
+  _Pt(-81, 592, _Kind.tower),
+  _Pt(-56, 530, _Kind.tower),
+  _Pt(-27, 454, _Kind.gate, 'waterGate'),
+  _Pt(10, 366, _Kind.tower),
   _Pt(140, 120, _Kind.gate, 'horseGate'),
   _Pt(155, -50, _Kind.gate, 'eastGate'),
   _Pt(150, -140, _Kind.gate, 'miphkadGate'),
@@ -806,13 +806,13 @@ const _westRuin = [
   (-780.0, 600.0),
   (-620.0, 900.0),
   (-320.0, 1010.0),
-  (-90.0, 1005.0),
+  (-201.0, 948.0),
 ];
 const _eastRuin = [
-  (150.0, 250.0),
-  (130.0, 560.0),
-  (90.0, 860.0),
-  (40.0, 985.0),
+  (127.0, 251.0),
+  (-6.0, 592.0),
+  (-67.0, 775.0),
+  (-123.0, 895.0),
 ];
 
 Mesh _build(WalkModel model) {
@@ -1085,8 +1085,8 @@ void _birah(MeshBuilder b) {
 void _pool(MeshBuilder b) {
   // The great pool at the Tyropoeon's mouth, in metres (as Herod's model
   // has its remains), a reservoir walled within the city's south end.
-  final (x0, z0) = nehemiahSite.model(-78, 928);
-  final (x1, z1) = nehemiahSite.model(-8, 978);
+  final (x0, z0) = nehemiahSite.model(-198, 837);
+  final (x1, z1) = nehemiahSite.model(-128, 887);
   final y = nehemiahSite.surface((x0 + x1) / 2, (z0 + z1) / 2);
   b
     ..tex = Tex.ashlar
@@ -1106,7 +1106,7 @@ void _pool(MeshBuilder b) {
 }
 
 void _sepulchres(MeshBuilder b) {
-  final (x, z) = nehemiahSite.model(30, 815);
+  final (x, z) = nehemiahSite.model(-121, 747);
   final y = nehemiahSite.surface(x, z);
   b
     ..tex = Tex.rock
@@ -1167,14 +1167,14 @@ void _booth(MeshBuilder b, V3 at, {double size = 3}) {
 void _broadPlace(MeshBuilder b) {
   // The pulpit of wood (Nehemiah 8:4), its stair on the west, and the
   // street's paving.
-  final (px, pz) = nehemiahSite.model(40, 410);
+  final (px, pz) = nehemiahSite.model(-55, 454);
   final y = nehemiahSite.surface(px, pz);
   b.scoped(() {
     b
       ..ground = true
       ..tex = Tex.paving
       ..color = 0xFFEDE4D2;
-    b.rect(V3.up, V3(61, y + .05, 739), V3(138, y + .05, 826), cell: 14);
+    b.rect(V3.up, V3(-120, y + .05, 823), V3(-43, y + .05, 910), cell: 14);
   });
   b
     ..tex = Tex.wood

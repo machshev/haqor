@@ -338,7 +338,7 @@ final hezekiahStations = <WalkStation>[
     title: 'Jerusalem in Hezekiah’s day',
     parts: ['wall', 'mishneh', 'cityOfDavid'],
     eye: _on(-850, -450, 140),
-    target: _on(-250, 350, 0),
+    target: _on(-248, 371, 0),
     intro:
         'The city has spread west over the second hill and is walled in: '
         '"the houses have ye broken down to fortify the wall" (Isaiah 22:10). '
@@ -394,14 +394,14 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Gihon',
     parts: ['gihon', 'cityOfDavid'],
-    eye: _on(235, 505, 10),
-    target: _on(140, 478, 2),
+    eye: _on(119, 554, 10),
+    target: _on(18, 540, 2),
   ),
   WalkStation(
     title: 'The conduit',
     parts: ['tunnel'],
-    eye: _on(320, 560, 260),
-    target: _on(30, 690, 0),
+    eye: _on(228, 582, 260),
+    target: _on(-110, 671, 0),
     shown: {SolomonLayer.tunnel},
     intro:
         'Under the city of David from Gihon to the pool, about 533 metres: '
@@ -410,8 +410,8 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Between the two walls',
     parts: ['pool', 'lowerPool'],
-    eye: _on(40, 1080, 70),
-    target: _on(-60, 920, 0),
+    eye: _on(-137, 1011, 70),
+    target: _on(-174, 829, 0),
   ),
   const WalkStation(
     title: 'The mount of Olives',
@@ -423,7 +423,7 @@ final hezekiahStations = <WalkStation>[
     title: 'The valley of Hinnom',
     parts: ['hinnom'],
     eye: _on(-420, 1160, 20),
-    target: _on(-100, 1060, 0),
+    target: _on(-185, 1027, 0),
   ),
 ];
 
@@ -496,8 +496,8 @@ final hezekiahSite = JerusalemSite(
 
 /// Metres (x0, z0, x1, z1) of the pool at the tunnel's outlet and of the
 /// lower pool.
-const _poolM = (-106.4, 869.2, -83.6, 890.8);
-const _lowerPoolM = (-78.0, 928.0, -8.0, 978.0);
+const _poolM = (-224.4, 776.2, -201.6, 797.8);
+const _lowerPoolM = (-198.0, 837.0, -128.0, 887.0);
 
 Flat _pit((double, double, double, double) m, double margin) {
   final (x0, z0) = _model(m.$1, m.$2);
@@ -517,11 +517,11 @@ const _outerWall = [
   (-200.0, -190.0),
   (140.0, -190.0),
   (160.0, 60.0),
-  (150.0, 300.0),
-  (130.0, 560.0),
-  (90.0, 860.0),
-  (30.0, 995.0),
-  (-90.0, 1005.0),
+  (108.0, 315.0),
+  (-6.0, 592.0),
+  (-67.0, 775.0),
+  (-133.0, 905.0),
+  (-201.0, 948.0),
   (-320.0, 1010.0),
   (-620.0, 900.0),
   (-780.0, 600.0),
@@ -534,12 +534,12 @@ const _broadWall = [(-470.0, -110.0), (-445.0, -65.0), (-420.0, -20.0)];
 
 /// The city of David's old wall on its west, inside the outer wall.
 const _oldWall = [
-  (90.0, 860.0),
-  (-5.0, 915.0),
-  (-75.0, 915.0),
-  (-150.0, 900.0),
-  (-130.0, 600.0),
-  (-160.0, 300.0),
+  (-67.0, 775.0),
+  (-136.0, 823.0),
+  (-186.0, 826.0),
+  (-239.0, 829.0),
+  (-172.0, 616.0),
+  (-156.0, 315.0),
   (-200.0, 40.0),
   (-200.0, -30.0),
 ];
@@ -549,14 +549,14 @@ const _davidOutline = [
   (-200.0, -190.0),
   (140.0, -190.0),
   (160.0, 60.0),
-  (150.0, 300.0),
-  (130.0, 560.0),
-  (90.0, 860.0),
-  (-5.0, 915.0),
-  (-75.0, 915.0),
-  (-150.0, 900.0),
-  (-130.0, 600.0),
-  (-160.0, 300.0),
+  (108.0, 315.0),
+  (-6.0, 592.0),
+  (-67.0, 775.0),
+  (-136.0, 823.0),
+  (-186.0, 826.0),
+  (-239.0, 829.0),
+  (-172.0, 616.0),
+  (-156.0, 315.0),
   (-200.0, 40.0),
 ];
 const _mishnehOutline = [
@@ -568,24 +568,26 @@ const _mishnehOutline = [
   (-780.0, 600.0),
   (-620.0, 900.0),
   (-320.0, 1010.0),
-  (-160.0, 990.0),
-  (-150.0, 900.0),
-  (-130.0, 600.0),
-  (-160.0, 300.0),
+  (-241.0, 944.0),
+  (-239.0, 829.0),
+  (-172.0, 616.0),
+  (-156.0, 315.0),
   (-200.0, 40.0),
 ];
 
 /// The tunnel's course from Gihon to the pool, in metres.
 const _tunnel = [
-  (145.0, 482.0),
-  (100.0, 478.0),
-  (78.0, 540.0),
-  (102.0, 620.0),
-  (85.0, 700.0),
-  (40.0, 765.0),
-  (-20.0, 815.0),
-  (-70.0, 860.0),
-  (-95.0, 875.0),
+  (25.0, 545.0),
+  (-5.0, 520.0),
+  (-40.0, 535.0),
+  (-62.0, 590.0),
+  (-8.0, 645.0),
+  (-30.0, 712.0),
+  (-88.0, 752.0),
+  (-138.0, 776.0),
+  (-178.0, 750.0),
+  (-197.0, 792.0),
+  (-213.0, 786.0),
 ];
 
 /// The upper pool's middle, in metres.

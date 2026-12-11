@@ -1395,13 +1395,13 @@ const _cityWall = [
   (-200.0, -190.0),
   (140.0, -190.0),
   (160.0, 60.0),
-  (150.0, 300.0),
-  (130.0, 560.0),
-  (90.0, 860.0),
-  (-60.0, 990.0),
-  (-150.0, 900.0),
-  (-130.0, 600.0),
-  (-160.0, 300.0),
+  (108.0, 315.0),
+  (-6.0, 592.0),
+  (-67.0, 775.0),
+  (-186.0, 919.0),
+  (-239.0, 829.0),
+  (-172.0, 616.0),
+  (-156.0, 315.0),
   (-200.0, 40.0),
   (-200.0, -190.0),
 ];
@@ -2630,7 +2630,7 @@ void _forestHouse(MeshBuilder b) {
 
 void _gihon(MeshBuilder b) {
   // At the foot of the city of David's eastern slope.
-  final (x, z) = solomonSite.model(150, 480);
+  final (x, z) = solomonSite.model(27, 543);
   final y = solomonSite.surface(x, z);
   b
     ..tex = Tex.ashlar

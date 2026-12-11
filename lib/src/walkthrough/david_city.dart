@@ -336,8 +336,8 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'The stronghold of Zion',
     parts: ['stronghold', 'cityOfDavid'],
-    eye: _on(330, 880, 70),
-    target: _on(10, 520, 0),
+    eye: _on(237, 830, 70),
+    target: _on(-98, 567, 0),
     intro:
         '"David took the strong hold of Zion: the same is the city of David" '
         '(2 Samuel 5:7). From the south-east, over the Kidron: the narrow '
@@ -347,26 +347,26 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'Gihon and the watercourse',
     parts: ['gihon', 'tsinnor'],
-    eye: _on(225, 510, 10),
-    target: _on(135, 478, 4),
+    eye: _on(106, 559, 10),
+    target: _on(13, 540, 4),
   ),
   WalkStation(
     title: 'Millo',
     parts: ['millo'],
-    eye: _on(140, 290, 14),
-    target: _on(45, 335, 0),
+    eye: _on(100, 302, 14),
+    target: _on(-29, 359, 0),
   ),
   WalkStation(
     title: 'David’s house of cedar',
     parts: ['davidsHouse'],
-    eye: _on(40, 270, 6),
-    target: _on(13, 330, 8),
+    eye: _on(-13, 277, 6),
+    target: _on(-48, 353, 8),
   ),
   WalkStation(
     title: 'From the roof',
     parts: ['davidsHouse', 'cityOfDavid'],
     eye: V3(_houseX - 6, _houseRoof + eyeHeight, _houseZ + 14),
-    target: _on(-20, 560, -10),
+    target: _on(-116, 592, -10),
     intro:
         '"David arose from off his bed, and walked upon the roof of the '
         'king’s house: and from the roof he saw a woman washing herself" (2 '
@@ -375,8 +375,8 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'The tent for the ark',
     parts: ['tent'],
-    eye: _on(-40, 262, 5),
-    target: _on(-10, 282, 2),
+    eye: _on(-67, 266, 5),
+    target: _on(-51, 292, 2),
   ),
   WalkStation(
     title: 'The threshing floor of Araunah',
@@ -394,7 +394,7 @@ final davidStations = <WalkStation>[
     title: 'From the threshing floor',
     parts: ['moriah', 'cityOfDavid'],
     eye: _on(-36, 31, 6),
-    target: _on(20, 600, -20),
+    target: _on(-103, 616, -20),
     intro:
         'From the hill’s top south over the city of David: "where Yahweh '
         'appeared unto David his father" (2 Chronicles 3:1).',
@@ -402,14 +402,14 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'En-rogel',
     parts: ['enRogel', 'hinnom'],
-    eye: _on(160, 1265, 5),
-    target: _on(170, 1246, 0),
+    eye: _on(-48, 1184, 5),
+    target: _on(-32, 1167, 0),
   ),
   WalkStation(
     title: 'Over the Kidron',
     parts: ['kidron', 'olives'],
-    eye: _on(620, 260, 4),
-    target: _on(0, 300, 0),
+    eye: _on(619, 260, 4),
+    target: _on(-49, 315, 0),
     intro:
         '"And David went up by the ascent of mount Olivet, and wept as he '
         'went up" (2 Samuel 15:30).',
@@ -498,24 +498,24 @@ const _floorX = -50.0, _floorZ = 0.0;
 
 /// The wall round the ridge, in metres.
 const _wall = [
-  (-90.0, 255.0),
-  (95.0, 255.0),
-  (125.0, 380.0),
-  (130.0, 480.0),
-  (115.0, 620.0),
-  (90.0, 780.0),
-  (55.0, 900.0),
-  (20.0, 960.0),
-  (-25.0, 935.0),
-  (-40.0, 800.0),
-  (-60.0, 620.0),
-  (-80.0, 430.0),
-  (-90.0, 255.0),
+  (-102.0, 257.0),
+  (61.0, 257.0),
+  (46.0, 416.0),
+  (6.0, 543.0),
+  (-24.0, 628.0),
+  (-63.0, 726.0),
+  (-97.0, 808.0),
+  (-116.0, 870.0),
+  (-142.0, 844.0),
+  (-160.0, 738.0),
+  (-140.0, 628.0),
+  (-124.0, 480.0),
+  (-102.0, 257.0),
 ];
 
 /// David's house, its middle and half-sizes in cubits.
-const _houseX = 53.0, _houseZ = 631.0, _houseHX = 24.0, _houseHZ = 18.0;
-const _tentX = 9.0, _tentZ = 535.0;
+const _houseX = -63.0, _houseZ = 674.0, _houseHX = 24.0, _houseHZ = 18.0;
+const _tentX = -69.0, _tentZ = 552.0;
 
 Mesh _build(WalkModel model) {
   final b = MeshBuilder();
@@ -798,7 +798,7 @@ void _tent(MeshBuilder b) {
 }
 
 void _gihon(MeshBuilder b) {
-  final (gx, gz) = davidSite.model(150, 480);
+  final (gx, gz) = davidSite.model(27, 543);
   final y = davidSite.surface(gx, gz);
   // The pool before the spring, eastward.
   b
@@ -863,7 +863,7 @@ void _tsinnor(MeshBuilder b) {
 }
 
 void _enRogel(MeshBuilder b) {
-  final (x, z) = davidSite.model(167, 1250);
+  final (x, z) = davidSite.model(-37, 1170);
   final y = davidSite.surface(x, z);
   b
     ..tex = Tex.ashlar

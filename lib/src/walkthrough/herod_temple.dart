@@ -1704,8 +1704,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Siloam',
     parts: ['siloam', 'tunnelPool', 'street'],
-    eye: V3(-40, -186, 1885),
-    target: V3(-175, -190, 1620),
+    eye: V3(-265, -186, 1713),
+    target: V3(-400, -190, 1448),
     intro:
         'At the Tyropoeon’s mouth: the great stepped pool and its plaza, the '
         'covered pool at the tunnel’s outlet beyond, and the stepped street '
@@ -1729,8 +1729,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'Herod’s palace',
     parts: ['herodsPalace'],
-    eye: V3(-1000, 140, 250),
-    target: V3(-1340, 80, -50),
+    eye: V3(-1030, 150, 690),
+    target: V3(-1390, 70, 300),
   ),
   WalkStation(
     title: 'The immersion pools',
@@ -1768,8 +1768,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Bethesda',
     parts: ['bethesda'],
-    eye: V3(110, -8, -575),
-    target: V3(15, -50, -690),
+    eye: V3(182, -8, -575),
+    target: V3(87, -50, -690),
     intro: 'North of the mount, by the sheep market (John 5:2).',
   ),
   WalkStation(
@@ -1986,7 +1986,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
     ), where: (l) => l == Land.olives);
   });
   part('gethsemane', HerodLayer.ground, () {
-    herodSite.olives(b, const (285, -190, 385, -60), spacing: 16, keep: .6);
+    herodSite.olives(b, const (340, -180, 440, -60), spacing: 16, keep: .6);
   });
   part('city', HerodLayer.city, () => _city(b));
   part('siloam', HerodLayer.city, () => _siloam(b));
@@ -2088,15 +2088,16 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
 const _white = 0xFFF7F3EA;
 
 /// The great stepped pool at the Tyropoeon's mouth (Birkat el-Ḥamra), in
-/// the model's cubits: a soft trapezoid, its north side 70 metres, its
+/// the model's cubits, where OpenStreetMap has the pool laid bare (31.7704
+/// N, 35.2351 E): a soft trapezoid, its north side 70 metres, its
 /// corners a little over square; and the paved plaza north of it.
 const _bigPool = [
-  V3(-152.4, 0, 1761.9),
-  V3(-19.0, 0, 1761.9),
-  V3(-12.4, 0, 1866.7),
-  V3(-159.0, 0, 1866.7),
+  V3(-377.4, 0, 1589.9),
+  V3(-244.0, 0, 1589.9),
+  V3(-237.4, 0, 1694.7),
+  V3(-384.0, 0, 1694.7),
 ];
-const _plazaZ0 = 1723.8;
+const _plazaZ0 = 1551.8;
 
 /// The plaza's level: the Tyropoeon's bed there, 628.5 metres above the
 /// sea.
@@ -2104,19 +2105,22 @@ const _siloamY = -206.6;
 
 /// The pool at the outlet of Hezekiah's tunnel: 22.8 by 21.6 metres (Bliss
 /// and Dickie).
-const _tunnelX0 = -202.7, _tunnelX1 = -159.2;
-const _tunnelZ0 = 1655.6, _tunnelZ1 = 1696.8;
+const _tunnelX0 = -427.7, _tunnelX1 = -384.2;
+const _tunnelZ0 = 1483.6, _tunnelZ1 = 1524.8;
 
-/// Herod's palace, on the upper city's north-west, south of its towers.
-const _palaceX0 = -1425.0, _palaceX1 = -1205.0;
-const _palaceZ0 = -170.0, _palaceZ1 = 380.0;
+/// Herod's palace, on the upper city's north-west, south of its towers:
+/// from the citadel south over the Kishle, where its podium was dug, and
+/// the Armenian garden, along the city's west wall.
+const _palaceX0 = -1500.0, _palaceX1 = -1280.0;
+const _palaceZ0 = 215.0, _palaceZ1 = 765.0;
 
 /// The pools of Bethesda as dug at St Anne's, north of the mount (Gibson
 /// 2011, after Van der Vliet): the northern 53 metres by 40, the southern
 /// 52 by 47, a dam of about six between them; the southern pool's south
-/// side some 88 metres north of the mount's wall, its east about 115 west
-/// of the east wall's line.
-const _bethX0 = -30.0, _bethX1 = 70.0, _bethZ1 = -613.0;
+/// side some 88 metres north of the mount's wall, its east about 75 west
+/// of the east wall's line: the dam falls in the middle of the dig as
+/// OpenStreetMap outlines it (31.7815 N, 35.2360 E), west of St Anne's.
+const _bethX0 = 42.0, _bethX1 = 142.0, _bethZ1 = -613.0;
 const _bethSouth = 47 / cubitMetres, _bethNorth = 40 / cubitMetres;
 const _bethDam = 6 / cubitMetres;
 const _bethZ0 = _bethZ1 - _bethSouth - _bethDam - _bethNorth;
@@ -2132,7 +2136,7 @@ final herodSite = JerusalemSite(
   flats: const [
     // Where two meet the earlier is kept whole: the great pool's plaza
     // before the tunnel pool above it, and the mount last.
-    Flat(-159, _plazaZ0, -12.4, 1866.7, y: _siloamY, margin: 40, blend: 80),
+    Flat(-384, _plazaZ0, -237.4, 1694.7, y: _siloamY, margin: 40, blend: 80),
     // The tunnel pool three metres above it, so the streets between
     // them climb no bank.
     Flat(
@@ -2189,7 +2193,7 @@ final herodSite = JerusalemSite(
       (_struthionX1, _struthionZ1),
       (_struthionX0, _struthionZ1),
     ],
-    [(-152.4, 1761.9), (-19.0, 1761.9), (-12.4, 1866.7), (-159.0, 1866.7)],
+    [(-377.4, 1589.9), (-244.0, 1589.9), (-237.4, 1694.7), (-384.0, 1694.7)],
     _tunnelFoot,
     [
       (_bathX0, _bathZ0),
@@ -2228,42 +2232,38 @@ const _openZ0 = 531.0, _openZ1 = _openZ0 + 10 / cubitMetres;
 /// The sepulchres of David, where Weill found the great rock-cut tunnels:
 /// on the ridge's crest some 125 metres up from the pool at the tunnel's
 /// outlet. The court before their mouths is cut level into the hill.
-const _tombX = -5 / cubitMetres, _tombZ = 769 / cubitMetres, _tombY = -141.0;
+const _tombX = -118 / cubitMetres, _tombZ = 690 / cubitMetres;
+const _tombY = -141.0;
 
-/// The tombs in the Kidron's east bank, from OpenStreetMap, set from the
-/// mount's south-east corner: Absalom's pillar about 135 metres north of
-/// it, the tomb of the sons of Hezir 78 and Zechariah's 55, some 150 to
-/// 170 east of the wall's line. The model's valley bed lies there, so they
-/// are drawn at the foot of its east bank, in a line.
-const _cliffX = 338 / cubitMetres;
-const _absalomZ = 110 / cubitMetres, _absalomY = -95.0;
-const _hezirZ = 166 / cubitMetres, _zechZ = 189 / cubitMetres;
+/// The tombs in the Kidron's east bank, where OpenStreetMap has them:
+/// Absalom's pillar 284 metres east and 128 south of the mount's middle
+/// (31.77726 N, 35.23890 E), the tomb of the sons of Hezir 274 and 179,
+/// Zechariah's 284 and 197; drawn in a line at the foot of the bank.
+const _cliffX = 285 / cubitMetres;
+const _absalomZ = 128 / cubitMetres, _absalomY = -95.0;
+const _hezirZ = 179 / cubitMetres, _zechZ = 197 / cubitMetres;
 const _cliffY = -100.0;
 
 /// The upper market place (War 5.4.1), in the upper city east of the
 /// palace: its place is not known.
-const _agoraX0 = -1055.0, _agoraX1 = -925.0;
-const _agoraZ0 = 30.0, _agoraZ1 = 210.0;
+const _agoraX0 = -1180.0, _agoraX1 = -1050.0;
+const _agoraZ0 = 260.0, _agoraZ1 = 440.0;
 
 /// The Struthion pool, north-west of Antonia across its moat: 52 metres
 /// by 14, drawn north to south.
-const _struthionX0 = -_px + 22, _struthionX1 = _struthionX0 + 14 / cubitMetres;
-const _struthionZ1 = _antoniaN - 20;
+const _struthionX0 = -326.0, _struthionX1 = _struthionX0 + 14 / cubitMetres;
+const _struthionZ1 = -471.0;
 const _struthionZ0 = _struthionZ1 - 52 / cubitMetres;
 
-/// The houses dug in the upper city, where they were found (from
-/// OpenStreetMap): the great house of the Herodian quarter, about 600
-/// square metres about a court of eight, and the burnt house north of it.
-/// The mount as it stands is turned some 7.7 degrees west of north, and is
-/// drawn square to the model: what lies near it is turned with it, as the
-/// walls of the old city are, so these stand 304 metres west and 292
-/// south of its middle, and 320 west and 227 south, not the 262 and 330,
-/// 287 and 268 of the map.
-const _mansionX = -304 / cubitMetres, _mansionZ = 292 / cubitMetres;
+/// The houses dug in the upper city, where OpenStreetMap has their
+/// museums: the great house of the Herodian quarter (31.7752 N, 35.2321
+/// E), about 600 square metres about a court of eight, and the burnt house
+/// north-east of it (31.77559 N, 35.23270 E).
+const _mansionX = -372 / cubitMetres, _mansionZ = 268 / cubitMetres;
 
 /// About the top of the great house, for the station that looks on it.
 const _mansionTop = -49.0;
-const _burntX = -320 / cubitMetres, _burntZ = 227 / cubitMetres;
+const _burntX = -322 / cubitMetres, _burntZ = 233 / cubitMetres;
 
 final House herodMansion = herodSite.houseAt(
   _mansionX,
@@ -2306,15 +2306,15 @@ const _israelX0 = _px - 110 / cubitMetres, _israelZ0 = _pzN - 38 / cubitMetres;
 /// It leaves the plaza square to its north edge, and comes square onto
 /// the street under the mount's west wall, which carries it on.
 const _street = [
-  (-45.0, 905.0),
-  (-45.0, 898.0),
-  (-50.0, 889.0),
-  (-68.0, 876.0),
-  (-72.0, 850.0),
-  (-110.0, 780.0),
-  (-150.0, 600.0),
-  (-172.0, 430.0),
-  (-170.0, 320.0),
+  (-163.1, 814.7),
+  (-163.1, 807.7),
+  (-168.1, 798.7),
+  (-186.1, 785.7),
+  (-190.1, 759.7),
+  (-190.0, 700.0),
+  (-176.0, 600.0),
+  (-166.0, 450.0),
+  (-162.0, 330.0),
   (-154.9, 293.0),
   (-154.9, 275.6),
 ];
@@ -2324,11 +2324,11 @@ const _street = [
 /// It leaves the plaza by its west side and comes into the great street
 /// above the pool.
 const _westStreet = [
-  (-80.0, 912.0),
-  (-118.0, 912.0),
-  (-118.0, 860.0),
-  (-108.0, 806.0),
-  (-102.4, 794.0),
+  (-198.1, 821.7),
+  (-236.1, 821.7),
+  (-236.1, 769.7),
+  (-222.0, 738.0),
+  (-190.05, 722.0),
 ];
 
 /// The streets' lines and breadths, for tests.
@@ -2336,40 +2336,64 @@ const herodStreetLines = [(_street, 15.0), (_westStreet, 10.0)];
 
 // The walls of the city, in metres east and south of the mount's middle
 // (War 5.4.2): the first from the temple's west cloister by Hippicus round
-// by Siloam to the east cloister; the second from Gennath to Antonia.
+// by Siloam to the east cloister; the second from Gennath to Antonia,
+// east of where the church of the Holy Sepulchre stands, which was without
+// the wall.
 const _firstWall = [
-  (-150.0, -60.0),
-  (-560.0, -115.0),
-  (-760.0, -120.0),
-  (-830.0, 150.0),
-  (-780.0, 600.0),
-  (-620.0, 900.0),
-  (-320.0, 1010.0),
-  (-70.0, 1010.0),
-  (10.0, 1000.0),
-  (110.0, 860.0),
-  (140.0, 560.0),
+  // North, above the bridge, to the three towers at the citadel.
+  (-150.0, 84.0),
+  (-400.0, 92.0),
+  (-668.0, 92.0),
+  (-712.0, 84.0),
+  (-770.0, 72.0),
+  // South along the palace, where Suleiman's wall stands on it, and on
+  // round the western hill above Hinnom.
+  (-797.0, 120.0),
+  (-803.0, 290.0),
+  (-815.0, 400.0),
+  (-822.0, 470.0),
+  (-800.0, 620.0),
+  (-700.0, 760.0),
+  (-520.0, 880.0),
+  (-320.0, 960.0),
+  // Below the pools, and up the Kidron's side of the city of David.
+  (-210.0, 960.0),
+  (-130.0, 930.0),
+  (-95.0, 860.0),
+  (-70.0, 775.0),
+  (-10.0, 592.0),
+  (70.0, 420.0),
   (150.0, 244.0),
 ];
 const _secondWall = [
-  (-560.0, -115.0),
-  (-560.0, -480.0),
-  (-300.0, -560.0),
+  (-540.0, 92.0),
+  (-500.0, -60.0),
+  (-470.0, -300.0),
+  (-430.0, -450.0),
+  (-300.0, -520.0),
   (-150.0, -286.0),
 ];
 const _cityOutline = [
   ..._secondWall,
   (150.0, -286.0),
   (150.0, 244.0),
-  (140.0, 560.0),
-  (110.0, 860.0),
-  (10.0, 1000.0),
-  (-70.0, 1010.0),
-  (-320.0, 1010.0),
-  (-620.0, 900.0),
-  (-780.0, 600.0),
-  (-830.0, 150.0),
-  (-760.0, -120.0),
+  (70.0, 420.0),
+  (-10.0, 592.0),
+  (-70.0, 775.0),
+  (-95.0, 860.0),
+  (-130.0, 930.0),
+  (-210.0, 960.0),
+  (-320.0, 960.0),
+  (-520.0, 880.0),
+  (-700.0, 760.0),
+  (-800.0, 620.0),
+  (-822.0, 470.0),
+  (-815.0, 400.0),
+  (-803.0, 290.0),
+  (-797.0, 120.0),
+  (-770.0, 72.0),
+  (-712.0, 84.0),
+  (-668.0, 92.0),
 ];
 
 void _land(MeshBuilder b, WalkModel model, String cityGround) {
@@ -2474,7 +2498,7 @@ void _city(MeshBuilder b) {
     ..tex = Tex.herodian
     ..color = 0xFFE6DCC6;
   // Hippicus stands at the first wall's bend; it is built with the palace.
-  herodSite.wall(b, _firstWall, height: 26, noTower: {2});
+  herodSite.wall(b, _firstWall, height: 26, noTower: {2, 3, 4});
   herodSite.wall(b, _secondWall, height: 24);
 }
 
@@ -2484,7 +2508,7 @@ void _siloam(MeshBuilder b) {
     ..tex = Tex.paving
     ..color = _white;
   // The plaza on its north.
-  b.rect(V3.up, V3(-152.4, y, _plazaZ0), V3(-19.0, y, 1761.9), cell: 20);
+  b.rect(V3.up, V3(-377.4, y, _plazaZ0), V3(-244.0, y, 1589.9), cell: 20);
   // Three flights of five steps, landings between, on the north, east and
   // west; the south a wall.
   JerusalemSite.flightPool(
@@ -2747,11 +2771,13 @@ void _podium(MeshBuilder b, Paved run) {
 
 /// Herod's three towers (War 5.4.3), in metres along the old wall: each
 /// its side, the height of its solid base, and its whole height, in
-/// cubits. Hippicus, Phasael and Mariamne.
+/// cubits. Hippicus, Phasael and Mariamne. Phasael is set where the tower
+/// of his stones stands in the citadel's north-east (31.7765 N, 35.2284
+/// E), Hippicus at the citadel's north-west, Mariamne east of them.
 const _towers = [
-  (-760.0, -120.0, 25.0, 30.0, 80.0),
-  (-705.0, -119.0, 40.0, 40.0, 90.0),
-  (-655.0, -117.0, 20.0, 20.0, 50.0),
+  (-770.0, 72.0, 25.0, 30.0, 80.0),
+  (-712.0, 84.0, 40.0, 40.0, 90.0),
+  (-668.0, 92.0, 20.0, 20.0, 50.0),
 ];
 
 /// A plain column on [foot], [high] to the top of its capital.
@@ -6273,13 +6299,13 @@ final Map<HerodLayer, List<HerodLight>> herodLights = {
     const HerodLight(24, 512),
     // Siloam: its plaza, and the pool's corners.
     for (final x in const [-140.0, -86.0, -31.0]) HerodLight(x, _plazaZ0 + 5),
-    const HerodLight(-164, 1768),
-    const HerodLight(-8, 1768),
-    const HerodLight(-4, 1860),
-    const HerodLight(-167, 1860),
+    const HerodLight(-389, 1596),
+    const HerodLight(-233, 1596),
+    const HerodLight(-229, 1688),
+    const HerodLight(-392, 1688),
     // The upper market place.
     for (final x in const [_agoraX0 + 14, _agoraX1 - 14])
-      for (final z in const [_agoraZ0 + 14, 120.0, _agoraZ1 - 14])
+      for (final z in const [_agoraZ0 + 14, 350.0, _agoraZ1 - 14])
         HerodLight(x, z),
     // Herod's palace, along its front toward the city.
     for (var z = _palaceZ0 + 25; z < _palaceZ1; z += 100)

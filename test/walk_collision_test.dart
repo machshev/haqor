@@ -140,8 +140,8 @@ void main() {
     // From the rim south of it, north through the gap in its wall and
     // down against the pit's east side.
     final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
-    final end = _walk(Walker(m), const V3(109, -10 + 3.24, -640), [
-      const V3(109, 0, -700),
+    final end = _walk(Walker(m), const V3(169, -10 + 3.24, -640), [
+      const V3(169, 0, -700),
     ]);
     expect(end.z, lessThan(-699));
     expect(_feet(end), lessThan(-39));
