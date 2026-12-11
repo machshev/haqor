@@ -25,6 +25,7 @@ import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
 import 'package:haqor/src/walkthrough/today_city.dart';
+import 'package:haqor/src/walkthrough/today_gates.dart';
 
 void main() {
   test(
@@ -642,6 +643,43 @@ void main() {
       final c = WalkCollider.of(today);
       final top = c.floorBelow(towerOfDavidAt.x, towerOfDavidAt.z, 200)!;
       expect((top - towerOfDavidAt.y) * cubitMetres, inInclusiveRange(20, 30));
+    });
+
+    test('the seven gates stand on the walls, where the map has them', () {
+      expect(todayGates.map((g) => g.id), [
+        'jaffaGate',
+        'newGate',
+        'damascusGate',
+        'herodsGate',
+        'lionsGate',
+        'dungGate',
+        'zionGate',
+      ]);
+      for (final g in todayGates) {
+        // Within fifteen metres of its place on the map, on the wall.
+        final (x, z) = todaySite.at(g.lat, g.lon);
+        final away = math.sqrt(
+          (g.at.x - x) * (g.at.x - x) + (g.at.z - z) * (g.at.z - z),
+        );
+        expect(away * cubitMetres, lessThan(15), reason: g.id);
+        expect(
+          todayCityWalls.any((w) => todaySite.near(g.at.x, g.at.z, w, 5)),
+          isTrue,
+          reason: g.id,
+        );
+        // No house stands in it, and it has its station.
+        for (final h in todayCityHouses) {
+          expect(
+            (h.foot.x - g.at.x).abs() < g.half &&
+                (h.foot.z - g.at.z).abs() < g.half,
+            isFalse,
+          );
+        }
+        expect(today.stations.any((s) => s.parts.first == g.id), isTrue);
+      }
+      // The Jaffa gate is by the breach, north of the citadel's tower.
+      final jaffa = todayGates.first.at;
+      expect(jaffa.z, lessThan(towerOfDavidAt.z));
     });
 
     test('the lamps in the windows are lit by night only', () {

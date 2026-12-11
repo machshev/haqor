@@ -13,6 +13,7 @@ import 'herod_temple.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'temple_common.dart';
+import 'today_gates.dart';
 import 'walk_model.dart';
 
 const _m = 1 / cubitMetres;
@@ -591,6 +592,7 @@ bool _noHouse(double x, double z) {
       return true;
     }
   }
+  if (atTodayGate(x, z)) return true;
   for (final s in todayStreets) {
     if (todaySite.near(x, z, s, 5)) return true;
   }
@@ -670,7 +672,16 @@ void _walls(MeshBuilder b) {
     ..tex = Tex.ashlar
     ..color = 0xFFD9CDB4;
   for (final line in todayCityWalls) {
-    todaySite.wall(b, line, height: 23, thickness: 6);
+    // No tower of the wall where a gate's own stands.
+    final atGate = {
+      for (final (i, (mx, mz)) in line.indexed)
+        if (() {
+          final (x, z) = todaySite.model(mx, mz);
+          return atTodayGate(x, z);
+        }())
+          i,
+    };
+    todaySite.wall(b, line, height: 23, thickness: 6, noTower: atGate);
   }
 }
 

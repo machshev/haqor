@@ -15,6 +15,7 @@ import 'jerusalem.dart';
 import 'scene.dart';
 import 'temple_common.dart';
 import 'today_city.dart';
+import 'today_gates.dart';
 import 'walk_model.dart';
 
 const _top = 0.0, _foot = mountFoot;
@@ -443,7 +444,7 @@ const herodTodayParts = <WalkPart>[
     notStated:
         'The walls are placed from OpenStreetMap; the houses are drawn in '
         'rows, and only the greatest streets are left between them. The '
-        'gates, the churches and the markets are not drawn.',
+        'churches and the markets are not drawn.',
   ),
   WalkPart(
     id: 'cemetery',
@@ -490,11 +491,12 @@ const herodTodayParts = <WalkPart>[
     sources: ['The ground as it is today'],
   ),
   ...todayCityParts,
+  ...todayGateParts,
 ];
 
 const _jn = ScripturePassage.john;
 
-const herodTodayStations = <WalkStation>[
+final herodTodayStations = <WalkStation>[
   WalkStation(
     title: 'The temple mount today',
     parts: ['haram', 'domeOfTheRock'],
@@ -663,6 +665,7 @@ const herodTodayStations = <WalkStation>[
     target: V3(-420, 0, -60),
   ),
   ...todayCityStations,
+  ...todayGateStations,
   WalkStation(
     title: 'From the mount of Olives',
     parts: ['olives', 'kidron'],
@@ -833,6 +836,7 @@ Mesh _build(WalkModel model) {
   part('goldenGate', HerodLayer.mount, () => _goldenGate(b));
   part('minarets', HerodLayer.shrines, () => _minarets(b));
   addTodayCity(b, part);
+  addTodayGates(b, part);
   return b.build();
 }
 

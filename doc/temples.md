@@ -325,6 +325,10 @@ rectangle, as the rock is:
   city's are, some with a small dome, with lamps by night; four great
   streets are left between them (`todayStreets`). Silwan is built the
   same way; graves on the mount of Olives.
+- **The gates** (`today_gates.dart`) are the seven open ones, each a
+  tower with its doorway set on the drawn wall where it passes nearest
+  the gate's place in OpenStreetMap: Jaffa, the new gate, Damascus
+  (between two towers), Herod's, the Lions', the dung gate and Zion.
 - **The ground** (`todaySite`) is Herod's on the east and south, where
   his walls stand clear to their foot. On the north it lies against the
   wall as high as the court, and on the west above the plaza at −22, the
