@@ -1491,21 +1491,17 @@ const herodParts = <WalkPart>[
       'von Wahlde, “The Puzzling Pool of Bethesda” (2011)',
     ],
     notStated:
-        'Its form is from the digging at St Anne’s church, north of the '
-        'mount: two pools end to end, the northern 53 metres by 40, the '
-        'southern 52 by 47, parted by a dam about six metres broad, and '
-        'some thirteen metres deep. Steps were found across the whole '
-        'breadth of the southern pool, flights of four, three and two with '
-        'landings between, so Gibson takes it as a great pool for washing, '
-        'filled from the northern, a reservoir, through a sluice in the '
-        'dam; Ritmeyer takes both as reservoirs. Which side the steps go '
-        'down from is not published: drawn down from the dam, three '
-        'flights of three, and only as far as the water. The pools are a '
-        'little out of square; drawn square. No column was found in place: '
-        'the five porches are John’s, drawn flat-roofed round the four '
-        'sides and on the dam (Gibson). The manuscripts spell the name '
-        'differently (Bethesda, Bethzatha); the Hebrew given reads it '
-        '"house of mercy".',
+        'At St Anne’s two plastered pools widen toward the south. A dam '
+        'about 6.5 metres wide and 13.5 metres deep separates them. A '
+        'shaft and sluice linked the northern reservoir to the southern '
+        'pool. Steps with broad landings descend eastward from the west '
+        'side of the southern pool. Gibson interprets this as a place of '
+        'ritual washing. Others take both pools as reservoirs. '
+        'The model follows von Wahlde’s account of four, three and two '
+        'steps. The water levels, exact outlines and spacing of the steps '
+        'are estimates. The northwest corner remains uncertain. John '
+        'names five porches. Their flat roofs and the placing of four '
+        'around the pools and one on the dam follow Gibson’s reconstruction.',
   ),
 ];
 
@@ -1768,9 +1764,20 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Bethesda',
     parts: ['bethesda'],
-    eye: V3(182, -8, -575),
-    target: V3(87, -50, -690),
-    intro: 'North of the mount, by the sheep market (John 5:2).',
+    eye: V3(204, 55, -566),
+    target: V3(91, -48, -697),
+    intro:
+        'From the south-east, the steps on the west of the southern '
+        'pool and the fifth porch across the dam (John 5:2).',
+  ),
+  WalkStation(
+    title: 'On the steps of Bethesda',
+    parts: ['bethesda'],
+    eye: V3(50, bethesdaRim - 4 * _bethRise + eyeHeight, -652),
+    target: V3(67, bethesdaRim - 6, -692),
+    intro:
+        'On a landing of the western steps, looking toward the dam '
+        'that separated the pools (John 5:2–9).',
   ),
   WalkStation(
     title: 'The mount of Olives',
@@ -2114,17 +2121,31 @@ const _tunnelZ0 = 1483.6, _tunnelZ1 = 1524.8;
 const _palaceX0 = -1500.0, _palaceX1 = -1280.0;
 const _palaceZ0 = 215.0, _palaceZ1 = 765.0;
 
-/// The pools of Bethesda as dug at St Anne's, north of the mount (Gibson
-/// 2011, after Van der Vliet): the northern 53 metres by 40, the southern
-/// 52 by 47, a dam of about six between them; the southern pool's south
-/// side some 88 metres north of the mount's wall, its east about 75 west
-/// of the east wall's line: the dam falls in the middle of the dig as
-/// OpenStreetMap outlines it (31.7815 N, 35.2360 E), west of St Anne's.
-const _bethX0 = 42.0, _bethX1 = 142.0, _bethZ1 = -613.0;
-const _bethSouth = 47 / cubitMetres, _bethNorth = 40 / cubitMetres;
-const _bethDam = 6 / cubitMetres;
-const _bethZ0 = _bethZ1 - _bethSouth - _bethDam - _bethNorth;
-const _bethMidZ = _bethZ1 - _bethSouth - _bethDam / 2;
+/// St Anne’s. Keep the east end of the dam registered with the modern
+/// dig (31.7815 N, 35.2360 E). Gibson 2011 pp. 23–25 gives approximate
+/// dimensions, not surveyed corners. Model the southward widening in
+/// von Wahlde's plan with a straight east edge in the mount's axes.
+const _bethX1 = 142.0, _bethMidZ = -708.0;
+const _bethDam = 6.5 / cubitMetres;
+const _bethZ0 = bethesdaDamN - 40 / cubitMetres;
+const _bethZ1 = bethesdaDamS + 52 / cubitMetres;
+const _bethNW = _bethX1 - 47 / cubitMetres;
+const _bethWestDam = _bethX1 - 50 / cubitMetres;
+const _bethX0 = _bethX1 - 53 / cubitMetres;
+
+// The land cut and the pool lining must use exactly the same corners.
+const bethesdaNorth = [
+  (_bethNW, _bethZ0),
+  (_bethX1, _bethZ0),
+  (_bethX1, bethesdaDamN),
+  (_bethWestDam, bethesdaDamN),
+];
+const bethesdaSouth = [
+  (_bethWestDam, bethesdaDamS),
+  (_bethX1, bethesdaDamS),
+  (_bethX1, _bethZ1),
+  (_bethX0, _bethZ1),
+];
 
 /// The mount in Jerusalem: its court 737 metres above the sea, the ground
 /// kept level at its foot about the walls and Antonia's rock, and about the
@@ -2207,18 +2228,8 @@ final herodSite = JerusalemSite(
       (_openX1, _openZ1),
       (_openX0, _openZ1),
     ],
-    [
-      (_bethX0, _bethZ0),
-      (_bethX1, _bethZ0),
-      (_bethX1, _bethMidZ - _bethDam / 2),
-      (_bethX0, _bethMidZ - _bethDam / 2),
-    ],
-    [
-      (_bethX0, _bethMidZ + _bethDam / 2),
-      (_bethX1, _bethMidZ + _bethDam / 2),
-      (_bethX1, _bethZ1),
-      (_bethX0, _bethZ1),
-    ],
+    bethesdaNorth,
+    bethesdaSouth,
     [(_israelX0, _israelZ0), (_px, _israelZ0), (_px, _pzN), (_israelX0, _pzN)],
   ],
 );
@@ -3471,47 +3482,85 @@ void _kidronTombs(MeshBuilder b) {
   }
 }
 
+const _bethRise = .55, _bethNorthDrop = 4.0;
+const _bethFlights = [4, 3, 2];
+final _bethSouthDrop = _bethFlights.reduce((a, b) => a + b) * _bethRise;
+
+// The general terrain is level at the rim. Within each cut, let the
+// walker stand on the mesh steps above the water instead of on that plane.
+double? _bethesdaFloor(double x, double z) {
+  if (x <= _bethX0 || x >= _bethX1 || z <= _bethZ0 || z >= _bethZ1) {
+    return null;
+  }
+  if (z >= bethesdaDamN && z <= bethesdaDamS) return null;
+  final north = z < bethesdaDamN;
+  final outline = north ? bethesdaNorth : bethesdaSouth;
+  final (x0, z0) = outline.first;
+  final (x1, z1) = outline.last;
+  final west = x0 + (x1 - x0) * (z - z0) / (z1 - z0);
+  if (x <= west) return null;
+  return bethesdaRim - (north ? _bethNorthDrop : _bethSouthDrop);
+}
+
 void _bethesda(MeshBuilder b) {
-  final y = herodSite.flats[3].y!;
-  const damN = _bethMidZ - _bethDam / 2, damS = _bethMidZ + _bethDam / 2;
+  const y = bethesdaRim, damN = bethesdaDamN, damS = bethesdaDamS;
+  List<V3> rim(List<(double, double)> outline) => [
+    for (final (x, z) in outline) V3(x, 0, z),
+  ];
+  b
+    ..tex = Tex.plaster
+    ..color = 0xFFD4C6AB;
+  // Only the lining above the assumed water level is visible.
+  JerusalemSite.flightPool(
+    b,
+    rim(bethesdaNorth),
+    y,
+    stepped: const {},
+    flights: const [1],
+    spans: 10,
+    rise: _bethNorthDrop,
+    water: 0xFF48777E,
+    cut: true,
+  );
+  // Gibson F306–309 on the west. The visible sequence of flights is
+  // after von Wahlde. Individual tread and landing sizes are estimates.
+  JerusalemSite.flightPool(
+    b,
+    rim(bethesdaSouth),
+    y,
+    stepped: const {3},
+    flights: _bethFlights,
+    spans: 24,
+    tread: 1.1,
+    rise: _bethRise,
+    landing: 5,
+    water: 0xFF568D91,
+    cut: true,
+  );
+  // Paved approach between the straight west porch and the two rims.
+  b.scoped(() {
+    b
+      ..ground = true
+      ..tex = Tex.paving
+      ..color = _white;
+    V3 at(double x, double z) => V3(x, y + .05, z);
+    b.quad(
+      at(_bethX0, _bethZ0),
+      at(_bethNW, _bethZ0),
+      at(_bethWestDam, damN),
+      at(_bethX0, damN),
+      normal: V3.up,
+    );
+    b.tri(
+      at(_bethX0, damS),
+      at(_bethWestDam, damS),
+      at(_bethX0, _bethZ1),
+      normal: V3.up,
+    );
+  });
   b
     ..tex = Tex.ashlar
     ..color = _white;
-  // The northern pool, a reservoir: sheer walls down to the water.
-  JerusalemSite.flightPool(
-    b,
-    const [
-      V3(_bethX0, 0, _bethZ0),
-      V3(_bethX1, 0, _bethZ0),
-      V3(_bethX1, 0, damN),
-      V3(_bethX0, 0, damN),
-    ],
-    y,
-    stepped: const {},
-    flights: 1,
-    perFlight: 1,
-    rise: 6,
-    water: 0xFF6E98C2,
-    cut: true,
-  );
-  // The southern, for washing: steps across its whole breadth, in flights
-  // with landings between, down from the dam.
-  JerusalemSite.flightPool(
-    b,
-    const [
-      V3(_bethX0, 0, damS),
-      V3(_bethX1, 0, damS),
-      V3(_bethX1, 0, _bethZ1),
-      V3(_bethX0, 0, _bethZ1),
-    ],
-    y,
-    stepped: const {0},
-    perFlight: 3,
-    tread: 1.1,
-    rise: .55,
-    water: 0xFF6E98C2,
-    cut: true,
-  );
   // Five porches, flat-roofed: round the four sides, and on the dam, open
   // to both pools.
   const roof = 12.0, deep = 9.0;
@@ -6188,6 +6237,7 @@ class HerodLight {
 /// The floor the eye walks on at ([x], [z]): a passage's, the mount's
 /// court, or the land.
 double herodFloorAt(double x, double z) =>
+    _bethesdaFloor(x, z) ??
     passageFloor(x, z) ??
     _eastDoorFloor(x, z) ??
     (x.abs() <= _px &&

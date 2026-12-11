@@ -419,11 +419,11 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'Down in the pools of Bethesda',
     parts: ['bethesdaToday'],
-    eye: V3(150, _bathFloor + eyeHeight, -658),
-    target: V3(112, _digFloor + 8, -706),
+    eye: V3(143, _bathFloor + eyeHeight, -663),
+    target: V3(120, _digFloor + 8, -702),
     intro:
-        'The dam between the pools, the steps of the southern one going '
-        'down from it, and the piers of the church built over them.',
+        'The dam separates the two pools. The piers carried a later '
+        'church. The steps descended from the west, beyond this cut.',
   ),
   WalkStation(
     title: 'The burnt house',
@@ -914,34 +914,15 @@ void _bethesda(MeshBuilder b) {
     cell: 8,
     open: const {'bottom', '-x', '+x'},
   );
-  // The southern pool's steps down from it, as far as they are dug, and
-  // what they stand on.
-  const steps = 9, rise = .55, run = 1.1;
-  const footY = bethesdaRim - steps * rise, footZ = damS + steps * run;
-  stairs(
-    b,
-    const V3((x0 + px) / 2, footY, footZ),
-    const V3(0, 0, -1),
-    px - x0,
-    steps,
-    rise: rise,
-    run: run,
-    sides: false,
-    end: false,
-  );
-  b.box(
-    const V3(x0, low, damS),
-    const V3(px, footY, footZ),
-    cell: 8,
-    open: const {'bottom', 'top', '-x', '+x', '-z'},
-  );
+  // This cut shows the east end. The western flight in the Herodian
+  // reconstruction is outside it. The dam has a vertical face here.
   // The piers of the church built out over the pools, one row in each,
   // an arch still across two of the northern.
   b
     ..tex = Tex.ashlar
     ..color = 0xFFCDBFA4;
   const pierTop = bethesdaRim + 21;
-  for (final z in const [damN - 18, footZ + 14]) {
+  for (final z in const [damN - 18, damS + 24]) {
     for (final x in const [x0 + 8, x0 + 22, x0 + 36]) {
       b.box(
         V3(x - 2.5, low, z - 2.5),

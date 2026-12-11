@@ -1784,7 +1784,7 @@ class JerusalemSite {
   /// A four-sided pool with its rim at [y]: [corners] going round (north-
   /// west, north-east, south-east, south-west, in the model's cubits; y is
   /// ignored). The [stepped] sides (0 north, 1 east, 2 south, 3 west) go
-  /// down in [flights] flights of [perFlight] steps of [tread] by [rise],
+  /// down in [flights] groups of steps of [tread] by [rise],
   /// with a [landing] at the head of each flight after the first; the other
   /// sides stand as walls. Water fills the floor.
   static void flightPool(
@@ -1792,8 +1792,8 @@ class JerusalemSite {
     List<V3> corners,
     double y, {
     Set<int> stepped = const {0, 1, 3},
-    int flights = 3,
-    int perFlight = 5,
+    List<int> flights = const [5, 5, 5],
+    int spans = 1,
     double tread = 1,
     double rise = .5,
     double landing = 4,
@@ -1824,21 +1824,36 @@ class JerusalemSite {
     }
 
     V3 at(V3 p, double h) => V3(p.x, h, p.z);
+    // Shorter spans keep the plaster texture and depth sorting local at
+    // eye level. Interpolate both edges as a tread can be trapezoidal.
+    void strip(V3 a, V3 c, V3 e, V3 g, {required V3 normal}) {
+      for (var k = 0; k < spans; k++) {
+        final lo = k / spans, hi = (k + 1) / spans;
+        b.quad(
+          lerp3(a, c, lo),
+          lerp3(a, c, hi),
+          lerp3(g, e, hi),
+          lerp3(g, e, lo),
+          normal: normal,
+        );
+      }
+    }
+
     var d = 0.0, h = y;
-    for (var f = 0; f < flights; f++) {
-      for (var k = 0; k < perFlight; k++) {
+    for (var f = 0; f < flights.length; f++) {
+      for (var k = 0; k < flights[f]; k++) {
         final w = k == 0 && f > 0 ? landing : tread;
         final d1 = d + w;
         for (final i in stepped) {
           final j = (i + 1) % 4;
-          b.quad(
+          strip(
             at(corner(i, d), h),
             at(corner(j, d), h),
             at(corner(j, d1), h),
             at(corner(i, d1), h),
             normal: V3.up,
           );
-          b.quad(
+          strip(
             at(corner(i, d1), h - rise),
             at(corner(j, d1), h - rise),
             at(corner(j, d1), h),
@@ -1870,7 +1885,7 @@ class JerusalemSite {
     for (var i = 0; i < 4; i++) {
       if (stepped.contains(i)) continue;
       final j = (i + 1) % 4;
-      b.quad(
+      strip(
         at(corner(i, d), h),
         at(corner(j, d), h),
         at(corner(j, d), y),
@@ -1885,16 +1900,17 @@ class JerusalemSite {
       // In small pieces, so that the Dart renderer, which leaves out or
       // keeps a whole triangle, hides what the bank before it hides.
       const n = 6;
+      final rows = stepped.contains(3) ? math.max(spans, n) : n;
       final c0 = corner(0, d), c1 = corner(1, d);
       final c2 = corner(2, d), c3 = corner(3, d);
       V3 p(int i, int j) {
         final north = c0 + (c1 - c0) * (i / n),
             south = c3 + (c2 - c3) * (i / n);
-        return at(north + (south - north) * (j / n), h);
+        return at(north + (south - north) * (j / rows), h);
       }
 
       for (var i = 0; i < n; i++) {
-        for (var j = 0; j < n; j++) {
+        for (var j = 0; j < rows; j++) {
           b.quad(
             p(i, j),
             p(i + 1, j),

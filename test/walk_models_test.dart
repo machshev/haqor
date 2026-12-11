@@ -450,9 +450,13 @@ void main() {
 
     test('the pools of Bethesda are as dug, and the land cut for them', () {
       final beth = herodSite.flats[3];
-      // 53 metres broad; 40, a dam of 6, and 47 from north to south.
-      expect((beth.x1 - beth.x0) * cubitMetres, closeTo(52.5, .6));
-      expect((beth.z1 - beth.z0) * cubitMetres, closeTo(93, .1));
+      expect(herodSite.holes, containsAll([bethesdaNorth, bethesdaSouth]));
+      for (final outline in [bethesdaNorth, bethesdaSouth]) {
+        expect(outline.first.$1, greaterThan(outline.last.$1));
+      }
+      expect((bethesdaDamN - beth.z0) * cubitMetres, closeTo(40, .01));
+      expect((bethesdaDamS - bethesdaDamN) * cubitMetres, closeTo(6.5, .01));
+      expect((beth.z1 - bethesdaDamS) * cubitMetres, closeTo(52, .01));
       // North of the mount's wall, west of its east wall's line; the dam
       // where the map has the middle of the dig, within fifteen metres.
       expect((-445 - beth.z1) * cubitMetres, inInclusiveRange(80, 95));
@@ -460,6 +464,43 @@ void main() {
       final (dx, dz) = mountMetres(31.78147, 35.23599);
       expect(bethesdaX1 * cubitMetres - dx, inInclusiveRange(-15, 15));
       expect((bethesdaDamN + bethesdaDamS) / 2 * cubitMetres, closeTo(dz, 15));
+    });
+
+    test('Bethesda descends east in flights of four, three and two', () {
+      final w = Walker(herodModel);
+      final station = herodStations.firstWhere(
+        (s) => s.title == 'On the steps of Bethesda',
+      );
+      expect(w.stand(station.eye).y, closeTo(station.eye.y, .01));
+      // Walk two cross sections from the western rim to the water.
+      for (final t in [.15, .85]) {
+        final (x0, z0) = bethesdaSouth.first;
+        final (x1, z1) = bethesdaSouth.last;
+        final west = x0 + t * (x1 - x0), z = z0 + t * (z1 - z0);
+        for (final (drop, distance) in [
+          0.5,
+          1.6,
+          2.7,
+          3.8,
+          6.5,
+          10.0,
+          11.0,
+          14.0,
+          17.1,
+          19.0,
+        ].indexed) {
+          expect(
+            w.groundAt(west + distance, z, bethesdaRim + 1),
+            closeTo(bethesdaRim - drop * .55, .01),
+            reason: 'step $drop at $z',
+          );
+        }
+      }
+      expect(
+        herodFloorAt(120, bethesdaDamS + 1),
+        closeTo(bethesdaRim - 4.95, .01),
+      );
+      expect(herodFloorAt(120, bethesdaDamS - 1), bethesdaRim);
     });
 
     test('the lights by night stand on a floor, and are out by day', () {

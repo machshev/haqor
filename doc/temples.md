@@ -340,8 +340,8 @@ rectangle, as the rock is:
   constants: the pool of Siloam laid bare and dry, its steps on the
   north; the narrow pool at the tunnel's mouth with the stumps of the
   church's columns; at Bethesda a pit over the east of both pools and
-  the ground east of them (x 28…112, z −770…−646), with the dam, the
-  southern pool's steps, the piers of the Byzantine church, the
+  the ground east of them (x 100…172, z −770…−646), with the dam, the
+  piers of the Byzantine church, the
   Crusaders' chapel on the dam and a stair down, and St Anne's
   south-east of it; the burnt house and the great house of the Herodian
   quarter in pits nine cubits under the Jewish quarter, drawn open
@@ -531,19 +531,25 @@ Features set on the land:
   wall may be later than AD 30 (its latest coin beneath is Pilate's).
   Not drawn: the lower aqueduct's channel over the bridge, the upper aqueduct and the
   Mamilla pool (both later). Herod's palace and its three towers
-  (War 5.4.3–4). The pools of Bethesda as dug at St Anne's (Gibson 2011,
-  after Van der Vliet; von Wahlde 2011): the northern 53 × 40 m, a
-  reservoir with sheer walls, the southern 52 × 47 m, a dam of about 6 m
-  between, the southern's south side some 88 m north of the mount's wall
-  and its east about 75 m west of the east wall's line, the dam in the
-  middle of the dig as OpenStreetMap outlines it (from
-  OpenStreetMap). Steps cross the southern pool's whole breadth in
-  flights with landings (four, three and two found), so Gibson takes it
-  for a great immersion pool; which side they go down from is not
-  published, and they are drawn down from the dam in three flights of
-  three. No column was found in place: the five porches are John's (5:2),
-  flat-roofed round the four sides and on the dam. Ritmeyer takes both
-  pools as reservoirs. The immersion pools south of the mount (more than
+  (War 5.4.3–4).
+- **Bethesda.** [Gibson's excavation report, pp. 23–26](https://www.academia.edu/22894959/The_Excavations_at_the_Bethesda_Pool_in_Jerusalem_Preliminary_Report_on_a_Project_of_Stratigraphic_and_Structural_Analysis_Text)
+  describes plastered trapezoidal basins (approximately 53 × 40 m and
+  47 × 52 m), the dividing wall F295 (6.5 m wide, 13.5 m deep), its
+  shaft and sluice, and steps F306–309 along the **west** side of the
+  southern basin. [Williams Reed, PDF p. 283](https://warwick.ac.uk/fac/arts/classics/intranets/staffrefresh/reed/e_williams_reed_2018_water_and_religious_life_in_the_roman_near_east.pdf#page=283)
+  also places the steps on the west. The northern basin collected water.
+  Gibson interprets the southern one as an immersion pool.
+  [Von Wahlde's plan and description, PDF pp. 4 and 7](https://www.biblosfoundation.org/wp-content/uploads/2018/01/6BAR.Article.Bethesda-1.pdf#page=4)
+  guide the southward widening and the four, three and two steps separated
+  by landings. The precise north-west corner is unknown. The drawing
+  interpolates widths of 47, 50 and 53 m from north to south and uses
+  40 and 52 m along the north–south axis. These are approximate choices
+  for the two trapezoids. Individual wall lengths remain uncertain.
+  The east end of the dam stays registered to the modern dig. Only the
+  lining above the assumed water levels is modelled. The underground
+  sluice is omitted. The five porches of John 5:2 follow Gibson's proposed
+  arrangement, four around the perimeter and one across the dam.
+- The immersion pools south of the mount (more than
   forty were dug): the bathhouse Ritmeyer puts between the two stairways,
   with one bath in its court whose steps a low wall parts, and at the
   foot of the triple gate's stair the house of three vaulted baths of
