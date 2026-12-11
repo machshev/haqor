@@ -29,6 +29,9 @@ struct Frame {
     // xy: this sample's shift within the pixel, in clip space; z: which
     // sample of the view this is, 0 the first; w: the triangles in all.
     jitter: vec4f,
+    // xy: where the flames' cell of the atlas begins, in pixels; z: 1 if
+    // there is one; w: the time, in seconds, for the flames to move by.
+    flame: vec4f,
     // xyz: toward the sun, or by night the moon; w: its breadth, radians.
     sun: vec4f,
     sun_light: vec4f,
@@ -73,7 +76,9 @@ const METAL: u32 = 128u;
 const CELL: f32 = 256.0;
 const PI: f32 = 3.14159265;
 // The least light worth reckoning: past where a flame gives this, it is left out.
-const FAINT: f32 = 0.012;
+const FAINT: f32 = 0.02;
+// The least light whose shadow is traced while the view moves.
+const GLIMMER: f32 = 0.04;
 
 struct VertexIn {
     @builtin(vertex_index) index: u32,
@@ -125,10 +130,37 @@ fn unpack_rgb(c: u32) -> vec3f {
     ) / 255.0;
 }
 
+// Whether a triangle with this corner is a tongue of flame: emissive, and
+// textured from the flames' cell, where its corners carry, in place of a
+// texture's, how tall the tongue is (x, as a part of FLAME_MOST cubits) and
+// how far up it the corner is (y, 0 at the root to 1 at the tip).
+fn is_flame(info: u32, uv: vec2f) -> bool {
+    return (flags_of(info) & EMISSIVE) != 0u && frame.flame.z != 0.0
+        && all(floor(uv / CELL) * CELL == frame.flame.xy);
+}
+
+const FLAME_MOST: f32 = 8.0;
+
+// x: the tongue's height in cubits; y: how far up it, 0…1.
+fn flame_at(uv: vec2f) -> vec2f {
+    let local = clamp((uv - frame.flame.xy - 3.0) / (CELL - 6.0), vec2f(0.0), vec2f(1.0));
+    return vec2f(max(local.x * FLAME_MOST, 0.05), local.y);
+}
+
 @vertex
 fn vs_scene(v: VertexIn) -> VertexOut {
     var out: VertexOut;
-    out.world = v.pos;
+    var pos = v.pos;
+    if is_flame(v.info, v.uv) {
+        // The tongue sways and licks upward, the more the nearer its tip;
+        // its root stays on the hearth.
+        let f = flame_at(v.uv);
+        let t = frame.flame.w;
+        let sway = drift(vec3f(pos.x * 0.6, pos.y * 0.9 - t * 2.2, pos.z * 0.6) / sqrt(f.x) + t * 0.7);
+        let reach = f.x * f.y * f.y;
+        pos += vec3f(sway.x * 0.2, sway.y * 0.12, sway.z * 0.2) * reach;
+    }
+    out.world = pos;
     out.uv = v.uv;
     out.normal = v.normal;
     out.color = to_linear(unpack_rgb(v.color));
@@ -138,7 +170,7 @@ fn vs_scene(v: VertexIn) -> VertexOut {
         out.clip = vec4f(0.0, 0.0, -1.0, 1.0);
         return out;
     }
-    let d = v.pos - frame.eye.xyz;
+    let d = pos - frame.eye.xyz;
     let x = dot(d, frame.right.xyz);
     let y = dot(d, frame.up.xyz);
     let z = dot(d, frame.forward.xyz);
@@ -253,6 +285,34 @@ fn glow(dir: vec3f, reach: f32) -> vec3f {
         c += l.power.rgb * (atan((reach - along) / h) + atan(along / h)) / h;
     }
     return c * frame.highlight.w;
+}
+
+// A tongue of flame: no surface but a glow, laid over what is behind it
+// and over the tongue's other shells, brightest and palest at its root and
+// its heart, breaking into licks toward the tip as the heat rises through
+// it, and fading out at its edge.
+@fragment
+fn fs_flame(in: VertexOut) -> @location(0) vec4f {
+    let to_eye = frame.eye.xyz - in.world;
+    let dist = length(to_eye);
+    let v = to_eye / dist;
+    let f = flame_at(in.uv);
+    let t = frame.flame.w;
+    // The heat rising: two grains of it, the finer the faster.
+    let rise = vec3f(0.0, t * (0.9 + 1.4 * sqrt(f.x)), 0.0);
+    let p = (in.world - rise) * (2.4 / f.x);
+    let churn = 0.6 * drift(p).x + 0.4 * drift(p * 2.7 + 9.0 - rise * 0.8).y;
+    // Full toward the eye, thin where the tongue turns away at its edge.
+    let face = smoothstep(0.0, 0.75, abs(dot(normalize(in.normal), v)));
+    // The inner shells are drawn paler: the hotter.
+    let shell = dot(in.color, vec3f(0.3, 0.6, 0.1));
+    var heat = (1.0 - f.y) * 0.9 + shell * 0.5 + churn * (0.35 + 0.9 * f.y);
+    heat *= face * (1.0 - smoothstep(0.8, 1.0, f.y));
+    let bright = smoothstep(0.08, 0.7, heat);
+    // Its own colour, paling toward white where it is hottest.
+    var c = mix(in.color, vec3f(1.0, 0.9, 0.62), smoothstep(0.8, 1.5, heat)) * bright * 2.6;
+    c *= 1.0 - clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
+    return vec4f(clamp(c, vec3f(0.0), vec3f(64.0)), 1.0);
 }
 
 // Lays down depth alone, leaving out the backs of one-sided triangles as
@@ -395,26 +455,11 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
                 shine += mirror * fresnel * open * 0.55;
             }
         }
-        // While the view moves, only the light strongest here casts a
-        // shadow; the rest light what is on their side of the walls, as
-        // when no rays are traced. At rest every light casts its own.
-        var first = MAX_LIGHTS;
-        if rt && !soft {
-            var most = 0.02;
-            for (var i = 0u; i < frame.count.x; i++) {
-                let l = frame.lights[i].at.xyz - in.world;
-                let d2 = dot(l, l);
-                let w = frame.lights[i].power.r / (d2 + 1.0) * max(dot(n, l), 0.0) / sqrt(d2);
-                if w > most {
-                    most = w;
-                    first = i;
-                }
-            }
-        }
         for (var i = 0u; i < frame.count.x; i++) {
             let light = frame.lights[i];
-            let traced = rt && (soft || i == first);
-            if !traced && light.power.w != 2.0 && (light.power.w == 1.0) != ((flags & INDOOR) != 0u) {
+            // Where no rays are traced, the lamps within light what is
+            // within, and the fires without what is without.
+            if !rt && light.power.w != 2.0 && (light.power.w == 1.0) != ((flags & INDOOR) != 0u) {
                 continue;
             }
             var flame = light.at.xyz;
@@ -430,11 +475,17 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
             let d2 = dot(l, l);
             let d = sqrt(d2);
             // Fading to nothing where it would hardly show.
-            let power = light.power.rgb * max(1.0 / (d2 + 1.0) - FAINT / light.power.r, 0.0);
+            var power = light.power.rgb * max(1.0 / (d2 + 1.0) - FAINT / light.power.r, 0.0);
             let facing = dot(n, l) / d;
             if facing <= 0.0 || power.r <= 0.0 { continue; }
+            // Where they are, each light casts its shadow; but while the
+            // view moves, only where its light is more than a glimmer, the
+            // shadow fading out toward where it is no more than that.
             // RT_BEGIN
-            if traced && blocked(at, l / d, max(d - 0.2 - light.at.w, 0.0), mask) { continue; }
+            let shadowed = select(smoothstep(GLIMMER, 3.0 * GLIMMER, power.r * facing), 1.0, soft);
+            if rt && shadowed > 0.0 && blocked(at, l / d, max(d - 0.2 - light.at.w, 0.0), mask) {
+                power *= 1.0 - shadowed;
+            }
             // RT_END
             diffuse += power * facing;
             if metal { shine += gleam(n, v, l / d, albedo, rough, power * PI); }

@@ -114,7 +114,16 @@ enum Tex {
   stony,
   gravel,
   silt,
+
+  // A tongue of flame: plain, as [solid], to the Dart renderer. To the GPU
+  // renderer the cell marks the tongue, whose corners then carry, in place
+  // of a texture's, how tall it is (u, as a part of [flameMost] cubits)
+  // and how far up it each corner is (v), for it to move and glow by.
+  flame,
 }
+
+/// The tallest tongue of flame [Tex.flame] can tell of, in cubits.
+const flameMost = 8.0;
 
 const atlasCell = 256;
 const atlasColumns = 6;

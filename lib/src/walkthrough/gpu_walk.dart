@@ -84,6 +84,12 @@ class GpuWalkRenderer extends ChangeNotifier {
   bool _disposed = false;
   int _sentThrough = 0;
 
+  // By which the flames move; and whether the last frame had a fire
+  // burning in it, to be drawn again as time goes on.
+  final _time = Stopwatch()..start();
+  bool _burning = false;
+  Timer? _again;
+
   Future<void> _load(ui.Image? atlas) async {
     final rgba = atlas == null
         ? null
@@ -124,6 +130,8 @@ class GpuWalkRenderer extends ChangeNotifier {
       triangles: m.length,
       atlasWidth: rgba == null ? 0 : atlas!.width,
       atlasHeight: rgba == null ? 0 : atlas!.height,
+      flameCellX: (Tex.flame.index % atlasColumns) * atlasCell,
+      flameCellY: (Tex.flame.index ~/ atlasColumns) * atlasCell,
     ).sendSignalToRust(b.takeBytes());
   }
 
@@ -221,6 +229,7 @@ class GpuWalkRenderer extends ChangeNotifier {
       aoRays: shadows ? 1 : 0,
       sample: sample,
       samples: samples,
+      time: _time.elapsedMicroseconds / 1e6,
     );
   }
 
@@ -244,6 +253,7 @@ class GpuWalkRenderer extends ChangeNotifier {
     }
     error = null;
     gpuMillis = d.millis;
+    _burning = d.burning;
     rayTracing = d.rayTracing;
     adapter = d.adapter;
     ui.decodeImageFromPixels(
@@ -281,19 +291,34 @@ class GpuWalkRenderer extends ChangeNotifier {
       final most = rayTracing && shadows
           ? restSamples
           : math.min(restSamples, 8);
-      if (_asked >= most) return;
-      final n = math.min(_asked < 2 ? 2 : 4, most - _asked);
-      _send(_frame(view.$1, view.$2, view.$3, _asked + 1, n));
-      _asked += n;
+      if (_asked < most) {
+        final n = math.min(_asked < 2 ? 2 : 4, most - _asked);
+        _send(_frame(view.$1, view.$2, view.$3, _asked + 1, n));
+        _asked += n;
+      }
+    }
+    if (!_inFlight && view != null && _burning) {
+      // A fire burns in the view: drawn again a little later, at most
+      // twenty-five times a second, for its flames to move.
+      final wait = _frameEvery - _clock.elapsed;
+      _again?.cancel();
+      _again = Timer(wait.isNegative ? Duration.zero : wait, () {
+        if (_disposed || _inFlight) return;
+        final v = _view;
+        if (v != null) _send(_frame(v.$1, v.$2, v.$3, 0, 1));
+      });
     }
   }
 
   /// Asks again for the last view, as after changing [shadows].
   void invalidate() => _lastKey = null;
 
+  static const _frameEvery = Duration(milliseconds: 40);
+
   @override
   void dispose() {
     _disposed = true;
+    _again?.cancel();
     _sub.cancel();
     image?.dispose();
     super.dispose();

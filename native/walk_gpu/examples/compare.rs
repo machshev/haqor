@@ -61,6 +61,12 @@ fn main() -> Result<(), String> {
             layers: take(n).to_vec(),
             flags: take(n).to_vec(),
             motions: take(n).to_vec(),
+            flame_cell: meta["flameCell"].as_array().map(|c| {
+                [
+                    c[0].as_f64().unwrap_or(0.0) as f32,
+                    c[1].as_f64().unwrap_or(0.0) as f32,
+                ]
+            }),
         };
         let aw = meta["atlas"][0].as_u64().unwrap_or(0) as u32;
         let ah = meta["atlas"][1].as_u64().unwrap_or(0) as u32;
@@ -109,6 +115,7 @@ fn main() -> Result<(), String> {
                 ao_rays: 0,
                 sample: 0,
                 samples: 1,
+                time: 1.3,
             };
             // Best of a few, once warm.
             let mut time = |p: &FrameParams, name: &str| -> Result<f32, String> {

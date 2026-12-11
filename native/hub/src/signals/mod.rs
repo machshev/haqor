@@ -3145,6 +3145,10 @@ pub struct GpuWalkLoad {
     pub triangles: u32,
     pub atlas_width: u32,
     pub atlas_height: u32,
+    /// Where in the atlas, in pixels, the cell begins that marks tongues
+    /// of flame; -1 if the scene's have none.
+    pub flame_cell_x: i32,
+    pub flame_cell_y: i32,
 }
 
 /// Where the loaded scene's moving triangles are now. The binary holds their
@@ -3192,6 +3196,8 @@ pub struct GpuWalkFrame {
     /// many: from 1 on, those gathered while the view rests.
     pub sample: u32,
     pub samples: u32,
+    /// Seconds, by which the flames move and their light wavers.
+    pub time: f64,
 }
 
 /// A drawn frame: RGBA rows in the binary, or `error` set and no binary.
@@ -3202,6 +3208,9 @@ pub struct GpuWalkFrameDone {
     pub height: u32,
     /// Drawing and reading back, in milliseconds.
     pub millis: f64,
+    /// Whether a fire burns in the frame, which a later time would show
+    /// moved.
+    pub burning: bool,
     pub ray_tracing: bool,
     pub adapter: String,
     pub error: String,

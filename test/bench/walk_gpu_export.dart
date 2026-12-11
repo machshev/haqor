@@ -97,6 +97,10 @@ void main() {
           jsonEncode({
             'triangles': mesh.length,
             'atlas': [atlas.width, atlas.height],
+            'flameCell': [
+              (Tex.flame.index % atlasColumns) * atlasCell,
+              (Tex.flame.index ~/ atlasColumns) * atlasCell,
+            ],
             'width': width,
             'height': height,
             'views': views,

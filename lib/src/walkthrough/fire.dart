@@ -24,7 +24,7 @@ void flameTongue(
   b.scoped(() {
     b
       ..emissive = true
-      ..tex = Tex.solid
+      ..tex = Tex.flame
       ..doubleSided = false;
     final across =
         (lean.length < 1e-6 ? const V3(0, 0, 1) : V3.up.cross(lean)).unit;
@@ -45,6 +45,10 @@ void flameTongue(
       (height * .55, width * .45, core),
     ]) {
       b.color = colour;
+      // For the GPU renderer ([Tex.flame]): how tall the tongue is, and
+      // how far up it each ring.
+      final tall = (h / flameMost).clamp(.01, 1.0);
+      (double, double) up(int j) => (tall, j / rings);
       V3 at(int j, int i) {
         final t = j / rings;
         final c = spine(t, h);
@@ -62,10 +66,10 @@ void flameTongue(
           final d = at(j + 1, i + 1), e = at(j + 1, i);
           final mid = spine((j + .5) / rings, h);
           final nrm = ((a + c + d + e) * .25 - mid).unit;
-          if (j + 1 == rings) {
-            b.tri(a, c, d, normal: nrm);
-          } else {
-            b.quad(a, c, d, e, normal: nrm);
+          final lo = up(j), hi = up(j + 1);
+          b.tri(a, c, d, normal: nrm, ua: lo, ub: lo, uc: hi);
+          if (j + 1 < rings) {
+            b.tri(a, d, e, normal: nrm, ua: lo, ub: hi, uc: hi);
           }
         }
       }

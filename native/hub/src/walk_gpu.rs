@@ -41,6 +41,7 @@ fn fail(error: String) {
         width: 0,
         height: 0,
         millis: 0.0,
+        burning: false,
         ray_tracing: false,
         adapter: String::new(),
         error,
@@ -81,6 +82,7 @@ fn render_loop(inbox: mpsc::Receiver<Job>) {
                 width: frame.width,
                 height: frame.height,
                 millis: frame.millis as f64,
+                burning: frame.burning,
                 ray_tracing: r.ray_tracing(),
                 adapter: r.adapter_name().to_string(),
                 error: String::new(),
@@ -134,6 +136,7 @@ fn params(f: &GpuWalkFrame) -> FrameParams {
         ao_rays: f.ao_rays,
         sample: f.sample,
         samples: f.samples,
+        time: f.time as f32,
     }
 }
 
@@ -191,6 +194,8 @@ fn load(r: &mut Renderer, head: &GpuWalkLoad, b: &[u8]) -> Result<(), String> {
         layers,
         flags,
         motions,
+        flame_cell: (head.flame_cell_x >= 0)
+            .then_some([head.flame_cell_x as f32, head.flame_cell_y as f32]),
     };
     r.load(&mesh, atlas.as_ref())
 }

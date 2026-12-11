@@ -35,6 +35,9 @@ pub struct MeshData {
     pub flags: Vec<u8>,
     /// 0 for still.
     pub motions: Vec<u8>,
+    /// Where in the atlas, in pixels, the cell begins that marks tongues
+    /// of flame (`Tex.flame` in scene.dart), if the scene's have one.
+    pub flame_cell: Option<[f32; 2]>,
 }
 
 impl MeshData {
@@ -88,6 +91,8 @@ pub struct FrameParams {
     pub sample: u32,
     /// How many samples to draw; 0 as 1.
     pub samples: u32,
+    /// Seconds, by which the flames move and their light wavers.
+    pub time: f32,
 }
 
 pub struct Frame {
@@ -96,6 +101,9 @@ pub struct Frame {
     pub rgba: Vec<u8>,
     /// Drawing and reading back, in milliseconds.
     pub millis: f32,
+    /// Whether a fire burns in the frame, which a later time would show
+    /// moved.
+    pub burning: bool,
 }
 
 // Triangle flags, as `TriFlag` in scene.dart.
@@ -142,6 +150,7 @@ struct FrameUniform {
     eye: [f32; 4],
     lens: [f32; 4],
     jitter: [f32; 4],
+    flame: [f32; 4],
     sun: [f32; 4],
     sun_light: [f32; 4],
     sky_light: [f32; 4],
@@ -179,7 +188,12 @@ enum Pass {
     Terrain,
     Ground,
     Rest,
+    /// Tongues of flame: laid over all the rest as light.
+    Flame,
 }
+
+/// A cell of the atlas, in pixels: as `atlasCell` in scene.dart.
+const CELL: f32 = 256.0;
 
 /// What a pass does with the stencil.
 #[derive(Clone, Copy)]
@@ -189,8 +203,12 @@ enum Stencil {
     Plain,
 }
 
-fn pass_of(flags: u8) -> Pass {
-    if flags & TERRAIN != 0 {
+fn pass_of(flags: u8, uv: [f32; 2], flame_cell: Option<[f32; 2]>) -> Pass {
+    if flags & EMISSIVE != 0
+        && flame_cell.is_some_and(|c| (0..2).all(|k| (uv[k] / CELL).floor() * CELL == c[k]))
+    {
+        Pass::Flame
+    } else if flags & TERRAIN != 0 {
         Pass::Terrain
     } else if flags & GROUND != 0 {
         Pass::Ground
@@ -300,12 +318,13 @@ struct Scene {
     vertices: Vec<Vertex>,
     vertex_buffer: wgpu::Buffer,
     /// Per [Pass], its triangles.
-    passes: [Run; 4],
+    passes: [Run; 5],
     /// Per [Pass], the moving triangles at its end.
-    moving: [Run; 4],
+    moving: [Run; 5],
     /// For the k-th moving triangle in mesh order, its slot.
     moving_slots: Vec<u32>,
     flames: Vec<Flame>,
+    flame_cell: Option<[f32; 2]>,
     atlas_size: (u32, u32),
     bind_group: wgpu::BindGroup,
     hidden_parts: wgpu::Buffer,
@@ -345,6 +364,8 @@ pub struct Renderer {
     /// Per [Stencil], depth and shading at once: when no rays are traced,
     /// for which shading what is then covered costs little.
     direct: [wgpu::RenderPipeline; 3],
+    /// The flames, added to what is drawn behind them.
+    flame: wgpu::RenderPipeline,
     gather: wgpu::RenderPipeline,
     tone: wgpu::RenderPipeline,
     uniform: wgpu::Buffer,
@@ -682,6 +703,45 @@ impl Renderer {
         let [depth, shade, direct] = [Stage::Depth, Stage::Shade, Stage::Direct].map(|stage| {
             stencils.map(|(label, compare, op)| scene_pipeline(label, compare, op, stage))
         });
+        let flame = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("flame"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_scene"),
+                compilation_options: Default::default(),
+                buffers: &vertex_buffers,
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            // Behind what stands before them, but hiding nothing.
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: depth_format,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample,
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_flame"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: LIGHT_FORMAT,
+                    blend: Some(wgpu::BlendState {
+                        color: wgpu::BlendComponent {
+                            src_factor: wgpu::BlendFactor::One,
+                            dst_factor: wgpu::BlendFactor::One,
+                            operation: wgpu::BlendOperation::Add,
+                        },
+                        alpha: wgpu::BlendComponent::REPLACE,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
         let sky = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky"),
             layout: Some(&pipeline_layout),
@@ -791,6 +851,7 @@ impl Renderer {
             depth,
             shade,
             direct,
+            flame,
             gather,
             tone,
             uniform,
@@ -825,19 +886,23 @@ impl Renderer {
         }
         // Grouped by pass, the moving triangles last in each; within that,
         // in the mesh's order.
+        let pass = |t: usize| {
+            pass_of(
+                mesh.flags[t],
+                [mesh.uvs[t * 6], mesh.uvs[t * 6 + 1]],
+                mesh.flame_cell,
+            )
+        };
         let mut order: Vec<u32> = (0..n as u32).collect();
-        order.sort_by_key(|&t| {
-            let t = t as usize;
-            (pass_of(mesh.flags[t]), mesh.motions[t] != 0)
-        });
+        order.sort_by_key(|&t| (pass(t as usize), mesh.motions[t as usize] != 0));
         let mut slot_of = vec![0u32; n];
         let mut vertices = Vec::with_capacity(n * 3);
-        let mut passes = [Run { first: 0, count: 0 }; 4];
-        let mut moving = [Run { first: 0, count: 0 }; 4];
+        let mut passes = [Run { first: 0, count: 0 }; 5];
+        let mut moving = [Run { first: 0, count: 0 }; 5];
         for (slot, &t) in order.iter().enumerate() {
             let t = t as usize;
             slot_of[t] = slot as u32;
-            let p = pass_of(mesh.flags[t]) as usize;
+            let p = pass(t) as usize;
             if passes[p].count == 0 {
                 passes[p].first = slot as u32;
             }
@@ -1002,6 +1067,7 @@ impl Renderer {
 
         self.scene = Some(Scene {
             flames: flames(&vertices),
+            flame_cell: mesh.flame_cell,
             vertices,
             vertex_buffer,
             passes,
@@ -1160,7 +1226,12 @@ impl Renderer {
             .map(|f| {
                 (
                     f.strength / (far(f.at, p.eye) + 400.0),
-                    light(f.at, f.size, f.strength, if f.indoor { 1.0 } else { 0.0 }),
+                    light(
+                        f.at,
+                        f.size,
+                        f.strength * waver(p.time, f.at),
+                        if f.indoor { 1.0 } else { 0.0 },
+                    ),
                 )
             })
             .collect();
@@ -1258,6 +1329,11 @@ impl Renderer {
             eye: [p.eye[0], p.eye[1], p.eye[2], 1.0],
             lens: [focal_x, focal_y, NEAR, height as f32],
             jitter: [0.0, 0.0, 0.0, triangles as f32],
+            flame: {
+                let cell = scene.and_then(|s| s.flame_cell);
+                let at = cell.unwrap_or_default();
+                [at[0], at[1], cell.is_some() as u32 as f32, p.time]
+            },
             // The sun's disc drawn a little broad, for a softer shadow's edge.
             sun: [sun[0], sun[1], sun[2], 0.012],
             sun_light: rgb(sun_light),
@@ -1416,6 +1492,11 @@ impl Renderer {
                             pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
                         }
                     }
+                    let run = scene.passes[Pass::Flame as usize];
+                    if run.count > 0 {
+                        pass.set_pipeline(&self.flame);
+                        pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
+                    }
                 }
             }
             {
@@ -1448,6 +1529,7 @@ impl Renderer {
             }
             self.queue.submit([encoder.finish()]);
         }
+        let burning = light_count > 0;
 
         let targets = self.targets.as_ref().expect("made above");
         self.queue.write_buffer(
@@ -1525,8 +1607,18 @@ impl Renderer {
             height,
             rgba,
             millis: started.elapsed().as_secs_f32() * 1000.0,
+            burning,
         })
     }
+}
+
+/// How a fire at [at] burns at [time], about 1: now up, now down, each fire
+/// in its own time.
+fn waver(time: f32, at: [f32; 3]) -> f32 {
+    let own = at[0] * 1.7 + at[1] * 2.9 + at[2] * 4.3;
+    1.0 + 0.09 * (time * 9.7 + own).sin()
+        + 0.06 * (time * 23.1 + own * 1.9).sin()
+        + 0.05 * (time * 4.1 + own * 0.7).sin()
 }
 
 /// The [i]-th of the Halton numbers to [base]: spread evenly through 0…1
@@ -1586,6 +1678,7 @@ mod tests {
             layers: vec![],
             flags: vec![],
             motions: vec![],
+            flame_cell: None,
         };
         let mut quad = |a: [f32; 3],
                         b: [f32; 3],
