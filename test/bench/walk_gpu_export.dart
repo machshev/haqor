@@ -4,6 +4,9 @@
 //
 //   OUT=/some/dir MODELS=herod,tabernacle flutter test test/bench/walk_gpu_export.dart
 //
+// VIEWS (optional) draws views of one's own in place of the stations:
+// "name=ex,ey,ez>tx,ty,tz" joined by ";", "@night" after one for the night.
+//
 // Writes <id>.mesh (the mesh and atlas, laid out as the GpuWalkLoad signal
 // is), <id>.json (the stations' views) and <id>-<n>-dart.png.
 import 'dart:convert';
@@ -48,7 +51,31 @@ void main() {
 
         final renderer = SceneRenderer(mesh);
         final views = [];
-        for (final (i, s) in m.stations.indexed) {
+        final own = Platform.environment['VIEWS'];
+        V3 v3(String s) {
+          final p = s.split(',').map(double.parse).toList();
+          return V3(p[0], p[1], p[2]);
+        }
+
+        final stations = own == null
+            ? m.stations
+            : [
+                for (final v in own.split(';').where((v) => v.isNotEmpty))
+                  () {
+                    final night = v.endsWith('@night');
+                    final body = night ? v.substring(0, v.length - 6) : v;
+                    final name = body.split('=');
+                    final ends = name[1].split('>');
+                    return WalkStation(
+                      title: name[0],
+                      parts: const [],
+                      eye: v3(ends[0]),
+                      target: v3(ends[1]),
+                      night: night,
+                    );
+                  }(),
+              ];
+        for (final (i, s) in stations.indexed) {
           final cam = s.camera;
           final o = m
               .view(cam.position, m.hiddenMask(s), night: s.night ?? m.night)
@@ -100,6 +127,10 @@ void main() {
             'flameCell': [
               (Tex.flame.index % atlasColumns) * atlasCell,
               (Tex.flame.index ~/ atlasColumns) * atlasCell,
+            ],
+            'glowCell': [
+              (Tex.lamplight.index % atlasColumns) * atlasCell,
+              (Tex.lamplight.index ~/ atlasColumns) * atlasCell,
             ],
             'width': width,
             'height': height,

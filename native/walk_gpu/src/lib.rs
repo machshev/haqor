@@ -38,6 +38,9 @@ pub struct MeshData {
     /// Where in the atlas, in pixels, the cell begins that marks tongues
     /// of flame (`Tex.flame` in scene.dart), if the scene's have one.
     pub flame_cell: Option<[f32; 2]>,
+    /// Where the cell begins that marks a lamp's light in a window: it
+    /// glows, but is no light to what is about it.
+    pub glow_cell: Option<[f32; 2]>,
 }
 
 impl MeshData {
@@ -151,6 +154,7 @@ struct FrameUniform {
     lens: [f32; 4],
     jitter: [f32; 4],
     flame: [f32; 4],
+    glow: [f32; 4],
     sun: [f32; 4],
     sun_light: [f32; 4],
     sky_light: [f32; 4],
@@ -203,10 +207,17 @@ enum Stencil {
     Plain,
 }
 
-fn pass_of(flags: u8, uv: [f32; 2], flame_cell: Option<[f32; 2]>) -> Pass {
-    if flags & EMISSIVE != 0
-        && flame_cell.is_some_and(|c| (0..2).all(|k| (uv[k] / CELL).floor() * CELL == c[k]))
-    {
+fn pass_of(
+    flags: u8,
+    uv: [f32; 2],
+    flame_cell: Option<[f32; 2]>,
+    glow_cell: Option<[f32; 2]>,
+) -> Pass {
+    let within = |cell: Option<[f32; 2]>| {
+        cell.is_some_and(|c| (0..2).all(|k| (uv[k] / CELL).floor() * CELL == c[k]))
+    };
+    // A lamp's glow in a window is laid over the rest as a flame is.
+    if flags & EMISSIVE != 0 && (within(flame_cell) || within(glow_cell)) {
         Pass::Flame
     } else if flags & TERRAIN != 0 {
         Pass::Terrain
@@ -249,7 +260,7 @@ struct Flame {
 
 /// The scene's fires, from its flames: those within a few cubits of one
 /// another burn as one.
-fn flames(vertices: &[Vertex]) -> Vec<Flame> {
+fn flames(vertices: &[Vertex], glow_cell: Option<[f32; 2]>) -> Vec<Flame> {
     struct Fire {
         sum: [f32; 3],
         area: f32,
@@ -261,6 +272,10 @@ fn flames(vertices: &[Vertex]) -> Vec<Flame> {
     let mut fires: Vec<Fire> = Vec::new();
     for t in vertices.as_chunks::<3>().0 {
         if (t[0].info >> 24) as u8 & EMISSIVE == 0 {
+            continue;
+        }
+        // A lamp seen in a window lights nothing without.
+        if glow_cell.is_some_and(|c| (0..2).all(|k| (t[0].uv[k] / CELL).floor() * CELL == c[k])) {
             continue;
         }
         let [a, b, c] = [t[0].pos, t[1].pos, t[2].pos];
@@ -325,6 +340,7 @@ struct Scene {
     moving_slots: Vec<u32>,
     flames: Vec<Flame>,
     flame_cell: Option<[f32; 2]>,
+    glow_cell: Option<[f32; 2]>,
     atlas_size: (u32, u32),
     bind_group: wgpu::BindGroup,
     hidden_parts: wgpu::Buffer,
@@ -891,6 +907,7 @@ impl Renderer {
                 mesh.flags[t],
                 [mesh.uvs[t * 6], mesh.uvs[t * 6 + 1]],
                 mesh.flame_cell,
+                mesh.glow_cell,
             )
         };
         let mut order: Vec<u32> = (0..n as u32).collect();
@@ -1066,8 +1083,9 @@ impl Renderer {
         });
 
         self.scene = Some(Scene {
-            flames: flames(&vertices),
+            flames: flames(&vertices, mesh.glow_cell),
             flame_cell: mesh.flame_cell,
+            glow_cell: mesh.glow_cell,
             vertices,
             vertex_buffer,
             passes,
@@ -1333,6 +1351,11 @@ impl Renderer {
                 let cell = scene.and_then(|s| s.flame_cell);
                 let at = cell.unwrap_or_default();
                 [at[0], at[1], cell.is_some() as u32 as f32, p.time]
+            },
+            glow: {
+                let cell = scene.and_then(|s| s.glow_cell);
+                let at = cell.unwrap_or_default();
+                [at[0], at[1], cell.is_some() as u32 as f32, 0.0]
             },
             // The sun's disc drawn a little broad, for a softer shadow's edge.
             sun: [sun[0], sun[1], sun[2], 0.012],
@@ -1679,6 +1702,7 @@ mod tests {
             flags: vec![],
             motions: vec![],
             flame_cell: None,
+            glow_cell: None,
         };
         let mut quad = |a: [f32; 3],
                         b: [f32; 3],

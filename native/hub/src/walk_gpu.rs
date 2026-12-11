@@ -196,6 +196,8 @@ fn load(r: &mut Renderer, head: &GpuWalkLoad, b: &[u8]) -> Result<(), String> {
         motions,
         flame_cell: (head.flame_cell_x >= 0)
             .then_some([head.flame_cell_x as f32, head.flame_cell_y as f32]),
+        glow_cell: (head.glow_cell_x >= 0)
+            .then_some([head.glow_cell_x as f32, head.glow_cell_y as f32]),
     };
     r.load(&mesh, atlas.as_ref())
 }

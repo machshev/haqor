@@ -132,6 +132,8 @@ class GpuWalkRenderer extends ChangeNotifier {
       atlasHeight: rgba == null ? 0 : atlas!.height,
       flameCellX: (Tex.flame.index % atlasColumns) * atlasCell,
       flameCellY: (Tex.flame.index ~/ atlasColumns) * atlasCell,
+      glowCellX: (Tex.lamplight.index % atlasColumns) * atlasCell,
+      glowCellY: (Tex.lamplight.index ~/ atlasColumns) * atlasCell,
     ).sendSignalToRust(b.takeBytes());
   }
 

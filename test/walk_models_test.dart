@@ -314,6 +314,53 @@ void main() {
       expect(herodSite.height(-280, -540), -45);
     });
 
+    test('the land is cut away for the pools, and level at their rims', () {
+      // Within the great pool and the tunnel pool no land is drawn.
+      final m = herodModel.mesh;
+      var land = 0;
+      for (var t = 0; t < m.length; t++) {
+        if (m.flags[t] & TriFlag.terrain == 0) continue;
+        if (m.flags[t] & TriFlag.overlay != 0) continue;
+        land++;
+        final p = m.positions;
+        final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
+        final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
+        expect(x > -148 && x < -22 && z > 1764 && z < 1865, isFalse);
+        expect(x > -200 && x < -162 && z > 1658 && z < 1694, isFalse);
+      }
+      expect(land, greaterThan(10000));
+      // The ground at the great pool's rim is its plaza's, all round.
+      final rim = herodSite.flats.first.y!;
+      for (final (x, z) in [(-85.0, 1740.0), (-170.0, 1810.0), (0.0, 1810.0)]) {
+        expect(herodSite.surface(x, z), closeTo(rim, 1e-6));
+      }
+    });
+
+    test('the city\'s houses keep off the bridge, the streets and pools', () {
+      // The bridge as first built, seven and a half metres broad.
+      expect(bridgeHalf * 2 * cubitMetres, closeTo(7.5, .1));
+      expect(herodCityHouses.length, greaterThan(1500));
+      for (final h in herodCityHouses) {
+        final x = h.foot.x, z = h.foot.z;
+        final underBridge =
+            (z - bridgeZ).abs() < bridgeHalf + h.halfZ &&
+            x < -285 &&
+            x > -1100 &&
+            herodSite.height(x, bridgeZ) < 0;
+        expect(underBridge, isFalse, reason: 'a house at $x, $z');
+        for (final f in herodSite.flats.take(4)) {
+          expect(f.distance(x, z), greaterThan(0));
+        }
+      }
+      // Great houses about a court on the western hill; lamps in some.
+      final courts = herodCityHouses.where((h) => h.court > 0);
+      expect(courts.length, greaterThan(100));
+      for (final h in courts) {
+        expect(herodSite.landOf(h.foot.x, h.foot.z), Land.westernHill);
+      }
+      expect(herodCityHouses.where((h) => h.lit), isNotEmpty);
+    });
+
     test('the eye walks over the ground', () {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));

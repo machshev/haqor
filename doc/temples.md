@@ -173,8 +173,8 @@ Readings chosen:
   the passage opens as a stairwell, walled round, north of the royal
   cloister; the paving is cut there and `floorAt` follows the steps.
 - **The west wall** has Josephus's four gates (Antiquities 15.11.5): the
-  bridge (Wilson's arch, 13 m, drawn 30 cubits broad, arches like it on
-  to the upper city), two at the street to the suburbs (Barclay's, under
+  bridge (Wilson's arch, 13 m, drawn 7.5 m broad as first built, one arch
+  and then a solid causeway on to the upper city; see below), two at the street to the suburbs (Barclay's, under
   the Mughrabi gate, with a stair up from the street; Warren's, about 40 m
   north of the bridge), each with a passage up to the court, and the
   stair at the corner: Robinson's arch, 15 m across, 12 m from the corner,
@@ -329,7 +329,36 @@ that is not modelled.
   allows; the third, begun by Agrippa after the crucifixion, and Herod's
   palace are not drawn. Siloam is at the Tyropoeon's mouth; Gethsemane is an
   olive grove across the Kidron from the mount.
-- The houses are a scatter, not a plan.
+- The houses are set out by rule (`JerusalemSite.blocks`), not from a
+  plan: rows a lane apart, wall to wall with an alley here and there. On
+  the western hill they are great houses of two storeys about an open
+  court, as Avigad dug in the Herodian quarter; elsewhere small houses of
+  one storey or two, and small again on the western hill where the ground
+  is too steep for a great one. Each has a flat plastered roof within a
+  parapet (Deuteronomy 22:8), small windows high in the wall (in the
+  texture, `Tex.houseWall`), and some a room on the roof. None stands on a
+  street, under the bridge, about a pool or on the walls (`_noHouse`).
+- **Lamps by night.** In about half the houses a window or two is lit
+  (`Tex.lamplight`, on `herodLampLayer`, shown by night with the city).
+  The GPU renderer lays the glow over the wall as light, fading from the
+  window; it is no light to what is about it, as a flame is. The Dart
+  renderer draws the lit window alone.
+
+The land is laid in cells of 90 cubits, and within `JerusalemSite.fine`
+(Herod's city and its pools) in cells a quarter of that, the coarse cells
+beside them cut as fans so the two meet with no gap. Three things shape
+it besides the hills and valleys:
+
+- `flats`: ground a model keeps level. Where two meet, the first listed is
+  kept whole and the ground eases between them.
+- `ways`: a street's bed, level across and following the land along, so a
+  street lies on the ground and the houses beside it stand at its level.
+  The paving steps up as soon as the ground ahead comes above it, and its
+  edges go down as kerbs, so it is neither buried nor hangs over a slope.
+- `holes`: where the land is cut away for a pool, whose rim a flat keeps
+  level. `skirt` walls up what a hole leaves open where the ground is not
+  at the rim (the tunnel pool stands above the great pool's plaza on such
+  a wall). `surface` is the ground as drawn, which everything stands on.
 
 The land is drawn first, sorted far to near among itself ([TriFlag.terrain]),
 then the ground, then everything else: what is built always stands on it.
@@ -346,18 +375,39 @@ Features set on the land:
 - Herod: two pools at the Tyropoeon's mouth, from their remains. The great
   stepped pool (Birkat el-Ḥamra; Reich and Shukron 2004): a soft trapezoid,
   its north side about 70 m, corners a little over square, three flights of
-  five steps with landings on the north, east and west, a paved plaza north
-  of it; its full size and step sizes are not published in what we read, so
-  it is drawn ~55 m north to south with half-cubit steps. The pool at the
+  five steps with landings along the north, a paved plaza north of it. The
+  digging of 2023–2024 (Szanton, Vukosavović and Berko 2024) found the
+  steps do not go on down the east side, and below them a plastered wall
+  dropping to a basin not yet bottomed, so the other three sides are drawn
+  as walls; its full size is not known, and it is drawn ~55 m north to
+  south with half-cubit steps. The pool at the
   outlet of Hezekiah's tunnel (Bliss and Dickie 1898): 22.8 × 21.6 m, a
   colonnade of arches carrying covering stones, stepped streets west and
   east. Which is John's Siloam is disputed: Reich and Shukron say the great
   pool; Szanton (2023, after Elitzur) the tunnel pool, the great pool being
   Josephus's Solomon's pool (War 5.4.2). The part named "The pool of
   Siloam" is the great pool; its note gives both. The stepped street, about
-  600 m by 8 m, paved as two steps then a long landing, coins under it to
-  AD 30–31, from the plaza up the Tyropoeon to the mount's south-west
-  corner (the branch to the south gates is not attested); Herod's palace and its three towers
+  600 m long and 6.5 to 8 m broad, in low steps with long landings, more
+  than a hundred coins under it running to AD 30–31 (Szanton and others
+  2019), opened along its whole length in 2025, from the plaza up the
+  Tyropoeon to the mount's south-west corner (the branch to the south
+  gates is not attested). Along it: a row of small shops on each side,
+  each a room of about three metres open to the paving (fronts of hewn
+  stone lined both sides where it was dug; how far they ran is not known);
+  the stepped podium against the east kerb 220 m up from the pool (Szanton
+  and Uziel 2016); and the covers of the drain beneath it, where the last
+  of the city hid in AD 70 (War 6.9.4).
+  The bridge at Wilson's arch is drawn as it stood about AD 30: mortar
+  from the arch dates the first bridge, 7.5 m broad, to 20 BC–AD 20 and
+  its widening to AD 30–60 (Regev, Uziel and others, PLOS ONE 2020); the
+  vaults west of the arch are later than AD 70, the way before them on a
+  massive wall across the valley (Onn, Weksler-Bdolah and Bar-Nathan
+  2011), so past the one arch it is solid. The pool of Israel is kept,
+  though some date it after AD 70; the paving of the street under the west
+  wall may be later than AD 30 (its latest coin beneath is Pilate's).
+  Not drawn: the lower aqueduct's channel over the bridge, the Struthion
+  pool at Antonia, the tombs in the Kidron, the upper aqueduct and the
+  Mamilla pool (both later). Herod's palace and its three towers
   (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
   across the middle (John 5:2).
 

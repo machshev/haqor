@@ -32,6 +32,9 @@ struct Frame {
     // xy: where the flames' cell of the atlas begins, in pixels; z: 1 if
     // there is one; w: the time, in seconds, for the flames to move by.
     flame: vec4f,
+    // xy: where the cell begins that marks a lamp's glow in a window; z: 1
+    // if there is one.
+    glow: vec4f,
     // xyz: toward the sun, or by night the moon; w: its breadth, radians.
     sun: vec4f,
     sun_light: vec4f,
@@ -296,6 +299,15 @@ fn fs_flame(in: VertexOut) -> @location(0) vec4f {
     let to_eye = frame.eye.xyz - in.world;
     let dist = length(to_eye);
     let v = to_eye / dist;
+    if frame.glow.z != 0.0 && all(floor(in.uv / CELL) * CELL == frame.glow.xy) {
+        // A lamp's glow: brightest at the middle of what it is laid on,
+        // dying away to nothing at its edge.
+        let d = length((in.uv - frame.glow.xy) / CELL - 0.5) * 2.0;
+        var g = in.color * (exp(-d * d * 5.0) * 0.4 + exp(-d * d * 60.0) * 1.3);
+        g *= 1.0 - smoothstep(0.75, 1.0, d);
+        g *= 1.0 - clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
+        return vec4f(g, 1.0);
+    }
     let f = flame_at(in.uv);
     let t = frame.flame.w;
     // The heat rising: two grains of it, the finer the faster.

@@ -67,6 +67,12 @@ fn main() -> Result<(), String> {
                     c[1].as_f64().unwrap_or(0.0) as f32,
                 ]
             }),
+            glow_cell: meta["glowCell"].as_array().map(|c| {
+                [
+                    c[0].as_f64().unwrap_or(0.0) as f32,
+                    c[1].as_f64().unwrap_or(0.0) as f32,
+                ]
+            }),
         };
         let aw = meta["atlas"][0].as_u64().unwrap_or(0) as u32;
         let ah = meta["atlas"][1].as_u64().unwrap_or(0) as u32;

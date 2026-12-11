@@ -133,6 +133,10 @@ void paintTempleCell(ui.Canvas c, Tex tex) {
       _houseStone(c);
     case Tex.plaster:
       _plaster(c);
+    case Tex.houseWall:
+      _houseWall(c);
+    case Tex.lamplight:
+      _lamplight(c);
     case Tex.carpet:
       _carpet(c);
     case Tex.carvedWood:
@@ -694,9 +698,73 @@ void _palmStone(ui.Canvas c) {
 /// courses of roughly squared stones of uneven length, each its own shade
 /// of cream, pink or grey, set in thick pale mortar, the faces pocked and
 /// their edges weathered dark.
-void _houseStone(ui.Canvas c) {
+void _houseStone(ui.Canvas c) => _coursed(c, 8, 131);
+
+/// A house's upper wall, a cell twelve cubits square: the same stone in
+/// sixteen courses under a thin wash of lime, and in its middle one small
+/// window high in the wall, as the houses of the upper city had them, with
+/// a lintel and a sill of single stones.
+void _houseWall(ui.Canvas c) {
+  _coursed(c, 16, 137);
+  c.drawRect(_full, _fill(const ui.Color(0x38F4EEE2)));
+  const w = ui.Rect.fromLTRB(116, 77, 140, 115);
+  // The lintel and the sill, the jambs, and the dark of the room within,
+  // darker under the lintel.
+  final stone = _fill(const ui.Color(0xFFF4EDDF));
+  final edge = _line(const ui.Color(0x55705E48), 1.4);
+  for (final r in [
+    ui.Rect.fromLTRB(w.left - 9, w.top - 9, w.right + 9, w.top),
+    ui.Rect.fromLTRB(w.left - 7, w.bottom, w.right + 7, w.bottom + 6),
+    ui.Rect.fromLTRB(w.left - 5, w.top, w.left, w.bottom),
+    ui.Rect.fromLTRB(w.right, w.top, w.right + 5, w.bottom),
+  ]) {
+    c
+      ..drawRect(r, stone)
+      ..drawRect(r, edge);
+  }
+  c.drawRect(w, _fill(const ui.Color(0xFF2E261D)));
+  c.drawRect(
+    ui.Rect.fromLTRB(w.left, w.top, w.right, w.top + 9),
+    _fill(const ui.Color(0x66000000)),
+  );
+  c.drawRect(
+    ui.Rect.fromLTRB(w.left, w.top, w.left + 5, w.bottom),
+    _fill(const ui.Color(0x44000000)),
+  );
+  // Streaks of rain below the sill.
+  for (final x in [w.left - 2, w.center.dx, w.right + 2]) {
+    c.drawLine(
+      ui.Offset(x, w.bottom + 6),
+      ui.Offset(x + 1, w.bottom + 40),
+      _line(const ui.Color(0x14503C28), 3),
+    );
+  }
+}
+
+/// A lamp's light in a window by night: warm, brightest low in its middle,
+/// where the lamp stands, and dying toward the jambs.
+void _lamplight(ui.Canvas c) {
+  c.drawRect(_full, _fill(const ui.Color(0xFF7A3E10)));
+  c.drawRect(
+    _full,
+    ui.Paint()
+      ..shader = ui.Gradient.radial(
+        const ui.Offset(128, 170),
+        190,
+        const [
+          ui.Color(0xFFFFD890),
+          ui.Color(0xFFE8963A),
+          ui.Color(0x00E8963A),
+        ],
+        const [0, .45, 1],
+      ),
+  );
+}
+
+/// Coursed limestone in [courses] to the cell.
+void _coursed(ui.Canvas c, int courses, int seed) {
   c.drawRect(_full, _fill(const ui.Color(0xFFD8CFBF)));
-  final rnd = math.Random(131);
+  final rnd = math.Random(seed);
   const shades = [
     ui.Color(0xFFF3ECDD),
     ui.Color(0xFFEFE3CC),
@@ -705,8 +773,7 @@ void _houseStone(ui.Canvas c) {
     ui.Color(0xFFF6EFE2),
     ui.Color(0xFFEADCC2),
   ];
-  const courses = 8;
-  const h = 256 / courses;
+  final h = 256 / courses;
   final edge = _line(const ui.Color(0x40705E48), 1.6);
   final pock = _fill(const ui.Color(0x1C6A5640));
   for (var row = 0; row < courses; row++) {
@@ -717,8 +784,8 @@ void _houseStone(ui.Canvas c) {
     final start = -rnd.nextDouble() * 40, end = start + 256;
     var x = start;
     while (x < end - 1) {
-      var w = 34 + rnd.nextDouble() * 42;
-      if (end - x - w < 30) w = end - x;
+      var w = (34 + rnd.nextDouble() * 42) * 8 / courses;
+      if (end - x - w < 30 * 8 / courses) w = end - x;
       final shade = shades[rnd.nextInt(shades.length)];
       final inset = 1.5 + rnd.nextDouble() * 1.5;
       final stone = ui.RRect.fromRectAndRadius(

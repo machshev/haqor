@@ -115,6 +115,13 @@ enum Tex {
   gravel,
   silt,
 
+  // A house's upper wall, twelve cubits to the cell, with one small
+  // window; and a lamp's light in such a window by night, which glows
+  // (drawn [MeshBuilder.emissive]) but, to the GPU renderer, lights
+  // nothing about it as a flame does.
+  houseWall,
+  lamplight,
+
   // A tongue of flame: plain, as [solid], to the Dart renderer. To the GPU
   // renderer the cell marks the tongue, whose corners then carry, in place
   // of a texture's, how tall it is (u, as a part of [flameMost] cubits)
@@ -1155,6 +1162,8 @@ class SceneRenderer {
   late final Int16List _outPart, _sortedPart;
   late final Float64List _keys;
   int _drawn = 0;
+  static final _glowColumn = Tex.lamplight.index % atlasColumns;
+  static final _glowRow = Tex.lamplight.index ~/ atlasColumns;
 
   static const near = 0.04;
   static final _sun = const V3(.35, .85, .45).unit;
@@ -1311,6 +1320,13 @@ class SceneRenderer {
 
       double light;
       if (flags & TriFlag.emissive != 0) {
+        // A lamp's glow spread on the wall about its window is the GPU
+        // renderer's alone: here the window is drawn, lit.
+        if (flags & TriFlag.doubleSided != 0 &&
+            m.uvs[t * 6] ~/ atlasCell == _glowColumn &&
+            m.uvs[t * 6 + 1] ~/ atlasCell == _glowRow) {
+          continue;
+        }
         light = 1.15;
       } else if (lamp != null && flags & TriFlag.indoor != 0) {
         final lx = lamp.x - cx, ly = lamp.y - cy, lz = lamp.z - cz;

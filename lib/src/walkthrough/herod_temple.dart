@@ -244,12 +244,21 @@ const herodParts = <WalkPart>[
       '$_ant 15.11.5',
       '$_war 6.6.2; 6.8.1',
       'Wilson’s arch (Wilson 1864)',
+      'Regev, Uziel and others, “Radiocarbon dating and microarchaeology '
+          'untangle the history of Jerusalem’s Temple Mount” (PLOS ONE 2020)',
+      'Onn, Weksler-Bdolah and Bar-Nathan, the great causeway (2011)',
     ],
     notStated:
-        'Its breadth and its arches beyond the first. It was made twice as '
-        'broad in the first century, when is not known: drawn as first '
-        'built, fifteen metres, over the arch’s southern half, in arches '
-        'like the first until the ground of the upper city comes up to it.',
+        'Its arches beyond the first. Mortar from Wilson’s arch dates the '
+        'first bridge, seven and a half metres broad, to about 20 BC–AD 20, '
+        'and its widening to nearly fifteen to AD 30–60 (Regev, Uziel and '
+        'others 2020): drawn as first built. The rows of vaults that carry '
+        'the street west of the arch today were built after the city fell; '
+        'before, a massive wall across the valley carried the way (Onn and '
+        'Weksler-Bdolah), so beyond the one arch it is drawn solid until the '
+        'ground of the upper city comes up to it. The lower aqueduct from '
+        'Solomon’s pools came into the temple over it; its channel is not '
+        'drawn.',
   ),
   WalkPart(
     id: 'westGates',
@@ -287,8 +296,13 @@ const herodParts = <WalkPart>[
     passages: [ScripturePassage(_mt, 24, 1, 2)],
     sources: ['The street at the walls’ foot (Mazar; Reich and Shukron)'],
     notStated:
-        'Its breadth: drawn twenty cubits. The shops along its west side '
-        'are drawn as a row; their number and size are not given.',
+        'Its breadth: drawn twenty cubits (about eight and a half metres '
+        'between its kerbs were found by Robinson’s arch). The shops along '
+        'its west side are drawn as a row, each about three metres square as '
+        'those found. Whether its paving was finished when Jesus taught here '
+        'is not known: the latest coin beneath it is of Pilate, and Reich '
+        'and Billig put the paving in the last generation before the city '
+        'fell.',
   ),
   WalkPart(
     id: 'royalStoa',
@@ -824,7 +838,14 @@ const herodParts = <WalkPart>[
     ],
     sources: ['$_war 5.4.1', '$_war 5.4.2'],
     notStated:
-        'The houses are a scatter, not a plan, and the walls follow '
+        'The houses are set out by rule, not from a plan: no street of '
+        'the city is known but those drawn. On the western hill they are '
+        'great houses of two storeys about an open court, as those dug in '
+        'the upper city (Avigad’s Herodian quarter: the largest about 600 '
+        'square metres, its court eight metres square); in the lower city '
+        'and the north, small houses close together. Their roofs are flat '
+        'within a parapet (Deuteronomy 22:8), their windows few, small and '
+        'high. By night a lamp shows in some. The walls follow '
         'Josephus’s line as the ground allows. The third wall, which Agrippa '
         'began after the crucifixion (War 5.4.2), is not drawn, nor Herod’s '
         'palace. The land is drawn from the ground as it is today, smoothed.',
@@ -857,6 +878,8 @@ const herodParts = <WalkPart>[
       'Reich and Shukron, excavations of 2004–2005',
       'Szanton, “The Siloam Pool and Solomon’s Pool: Location and Function” '
           '(2023)',
+      'Szanton, Vukosavović and Berko, “New archaeological discoveries in '
+          'the excavations of Birket al-Hamra” (2024)',
     ],
     notStated:
         'Which pool John means is disputed. Reich and Shukron, who uncovered '
@@ -865,11 +888,15 @@ const herodParts = <WalkPart>[
         'Solomon’s, beside Siloam (War 5.4.2), a public bathing pool, and '
         'that Siloam is the smaller covered pool at the tunnel’s outlet, '
         'also drawn. Drawn from its remains: a soft trapezoid about 70 metres '
-        'along its north side, its corners a little over square, stepped on '
-        'the north, east and west in three flights of five steps with '
-        'landings between, a paved plaza to its north. Its full size and the '
-        'size of its steps are not given: drawn about 55 metres north to '
-        'south, the steps half a cubit high, the south a plain wall.',
+        'along its north side, its corners a little over square, stepped '
+        'along the north in three flights of five steps with landings '
+        'between, a paved plaza to its north. The digging of 2023–2024 found '
+        'that the steps do not go on round the east side, and that below '
+        'them a plastered wall drops to a basin not yet bottomed; its '
+        'excavators think the steps may have been seats. So the east, south '
+        'and west are drawn as plain walls. Its full size is not known: '
+        'drawn about 55 metres north to south, the steps half a cubit high. '
+        'The dam on its east is of about 800 BC (Regev and others 2025).',
   ),
   WalkPart(
     id: 'tunnelPool',
@@ -1057,13 +1084,22 @@ const herodParts = <WalkPart>[
     notStated:
         'Neither scripture nor Josephus describes this street: it is known '
         'from its remains, a stepped way from Siloam up the Tyropoeon to the '
-        'mount’s south-west corner, about 600 metres long and 8 broad, paved '
-        'in two steps and then a long landing, over and over. Coins beneath '
-        'its paving run to AD 30–31, so it was laid then or after. Drawn '
-        'fifteen cubits broad, its landings as long as the ground’s climb '
-        'needs, with a narrower street on the tunnel pool’s west and a '
-        'branch to the south gates (the branch is not attested). The Hebrew '
-        'is the psalms’ title, "a song of the ascents".',
+        'mount’s south-west corner, about 600 metres long, from six and a '
+        'half to eight metres broad, in low steps with long landings '
+        'between. More than a hundred coins beneath its paving run to AD '
+        '30–31, so it was laid under Pilate, then or soon after (Szanton and '
+        'others 2019); it was opened along its whole length in 2025. Fronts '
+        'of hewn stone lined both sides, with small rooms opening on the '
+        'paving, and against its east kerb some 220 metres up from the pool '
+        'stood a stepped podium of pink stone whose use is not known. Under '
+        'it ran a drain roofed with slabs, with covers in the paving to '
+        'reach it; there the last of the city hid when it fell, and a Roman '
+        'sword and cooking pots were found in it (War 6.9.4). Drawn fifteen '
+        'cubits broad, its landings as long as the ground’s climb needs, '
+        'the shops a row on each side (how far they ran is not known), with '
+        'a narrower street on the tunnel pool’s west and a branch to the '
+        'south gates (the branch is not attested). The Hebrew is the '
+        'psalms’ title, "a song of the ascents".',
   ),
   WalkPart(
     id: 'herodsPalace',
@@ -1102,7 +1138,10 @@ const herodParts = <WalkPart>[
         'wall, where a valley north of the old mount had to be dammed.',
     passages: [],
     sources: [_ritmeyer],
-    notStated: 'Its depth: drawn twenty cubits to the water.',
+    notStated:
+        'When it was made: others put it under Hadrian or later, for '
+        'Josephus does not name it. Its depth: drawn twenty cubits to the '
+        'water.',
   ),
   WalkPart(
     id: 'bethesda',
@@ -1417,6 +1456,10 @@ class HerodTempleModel extends WalkModel {
   }) {
     // The fires in the courts are lit by night.
     var mask = night ? hidden : hidden | 1 << herodTorchLayer;
+    // And the lamps in the city's windows.
+    if (!night || hidden & HerodLayer.city.bit != 0) {
+      mask |= 1 << herodLampLayer;
+    }
     final inside = insideHouse(eye);
     var backdrop = 0;
     var hideIndoor = false;
@@ -1647,7 +1690,8 @@ final herodSite = JerusalemSite(
   dz: 0,
   level: 737,
   flats: const [
-    Flat(-_px, -545, _px, _pzS, y: _ground),
+    // Where two meet the earlier is kept whole: the great pool's plaza
+    // before the tunnel pool above it, and the mount last.
     Flat(-159, _plazaZ0, -12.4, 1866.7, margin: 40, blend: 80),
     Flat(
       _tunnelX0 - 8,
@@ -1658,9 +1702,55 @@ final herodSite = JerusalemSite(
       blend: 60,
     ),
     Flat(_palaceX0, _palaceZ0, _palaceX1, _palaceZ1, margin: 40, blend: 120),
-    Flat(_bethX0, _bethZ0, _bethX1, _bethZ1, margin: 40, blend: 100),
+    // Bethesda lies within the ground kept level north of the mount.
+    Flat(
+      _bethX0,
+      _bethZ0,
+      _bethX1,
+      _bethZ1,
+      y: _ground,
+      margin: 40,
+      blend: 100,
+    ),
+    Flat(-_px, -545, _px, _pzS, y: _ground),
+  ],
+  // The streets' beds, level across.
+  ways: const [Way(_street), Way(_streetBranch), Way(_westStreet)],
+  // The city and its pools in finer cells.
+  fine: const (-1750, -1200, 620, 2050),
+  holes: const [
+    [(-152.4, 1761.9), (-19.0, 1761.9), (-12.4, 1866.7), (-159.0, 1866.7)],
+    _tunnelFoot,
+    [
+      (_bethX0, _bethZ0),
+      (_bethX1, _bethZ0),
+      (_bethX1, _bethMidZ - _bethDam / 2),
+      (_bethX0, _bethMidZ - _bethDam / 2),
+    ],
+    [
+      (_bethX0, _bethMidZ + _bethDam / 2),
+      (_bethX1, _bethMidZ + _bethDam / 2),
+      (_bethX1, _bethZ1),
+      (_bethX0, _bethZ1),
+    ],
+    [(_israelX0, _israelZ0), (_px, _israelZ0), (_px, _pzN), (_israelX0, _pzN)],
   ],
 );
+
+/// The ground the tunnel pool's building stands on: the pool, the walk
+/// round it and its outer wall.
+const _tunnelOut = 9.5;
+const _tunnelFoot = [
+  (_tunnelX0 - _tunnelOut, _tunnelZ0 - _tunnelOut),
+  (_tunnelX1 + _tunnelOut, _tunnelZ0 - _tunnelOut),
+  (_tunnelX1 + _tunnelOut, _tunnelZ1 + _tunnelOut),
+  (_tunnelX0 - _tunnelOut, _tunnelZ1 + _tunnelOut),
+];
+
+const _bethDam = 12.0, _bethMidZ = (_bethZ0 + _bethZ1) / 2;
+
+/// The pool of Israel's west and north sides.
+const _israelX0 = _px - 110 / cubitMetres, _israelZ0 = _pzN - 38 / cubitMetres;
 
 /// The stepped street up from Siloam to the mount's south-west corner, in
 /// metres, and its branch to the south gates.
@@ -1736,34 +1826,84 @@ void _land(MeshBuilder b, WalkModel model, String cityGround) {
         Land.westernHill => model.partIndex(cityGround),
         _ => null,
       },
+      // Between the houses the ground is trodden bare.
+      trodden: (x, z) => herodSite.inside(x, z, _cityOutline),
     );
   });
 }
 
-/// The houses of the city within its walls, as [_city] builds them.
-List<House> get herodCityHouses => herodSite.houses(
-  _cityOutline,
-  spacing: 44,
-  seed: 3,
-  skip: (x, z) =>
-      herodSite.near(x, z, _street, 22) ||
-      herodSite.near(x, z, _streetBranch, 22) ||
-      herodSite.near(x, z, _westStreet, 18),
-);
+/// Whether no house stands at ([x], [z]): on a street or by the bridge,
+/// about the mount, the pools and the palace, or on the walls.
+bool _noHouse(double x, double z) {
+  if (x > -332 && x < _px + 20 && z > -640 && z < _stepsFoot + 30) return true;
+  for (final f in herodSite.flats.take(4)) {
+    if (f.distance(x, z) < 16) return true;
+  }
+  // Under and beside the bridge, as far as the upper city's ground comes
+  // up to it.
+  if ((z - _bridgeZ).abs() < _bridgeHalf + 10 &&
+      x < -_px &&
+      x > -1100 &&
+      herodSite.height(x, _bridgeZ) < 3) {
+    return true;
+  }
+  return herodSite.near(x, z, _street, 17) ||
+      herodSite.near(x, z, _streetBranch, 14) ||
+      herodSite.near(x, z, _westStreet, 12) ||
+      herodSite.near(x, z, _firstWall, 12) ||
+      herodSite.near(x, z, _secondWall, 12);
+}
+
+/// The houses of the city within its walls, as [_city] builds them: the
+/// upper city's on the western hill great houses about a court, as those
+/// dug in the Herodian quarter (Avigad), the lower city's and the northern
+/// quarter's small and close.
+final List<House> herodCityHouses = () {
+  final great = herodSite.blocks(
+    _cityOutline,
+    size: 42,
+    lane: 6,
+    seed: 3,
+    courts: .8,
+    steep: 14,
+    skip: (x, z) =>
+        herodSite.landOf(x, z) != Land.westernHill || _noHouse(x, z),
+  );
+  // Small houses everywhere else, and on the western hill where the
+  // ground is too steep for a great one.
+  bool taken(double x, double z) => great.any(
+    (h) =>
+        (x - h.foot.x).abs() < h.halfX + 4 &&
+        (z - h.foot.z).abs() < h.halfZ + 4,
+  );
+  return [
+    ...great,
+    ...herodSite.blocks(
+      _cityOutline,
+      size: 23,
+      lane: 4.5,
+      seed: 5,
+      skip: (x, z) => _noHouse(x, z) || taken(x, z),
+    ),
+  ];
+}();
 
 void _city(MeshBuilder b) {
-  b.tex = Tex.herodian;
+  // Lamps in the windows by night: the temple's own, as its fires are.
+  final lamps = _layerOf == _ownLayer ? herodLampLayer : null;
   for (final h in herodCityHouses) {
-    herodSite.groundedHouse(b, h);
+    herodSite.house(b, h, lampLayer: lamps);
   }
-  b.color = 0xFFE6DCC6;
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE6DCC6;
   // Hippicus stands at the first wall's bend; it is built with the palace.
   herodSite.wall(b, _firstWall, height: 26, noTower: {2});
   herodSite.wall(b, _secondWall, height: 24);
 }
 
 void _siloam(MeshBuilder b) {
-  final y = herodSite.surface(-85, 1814);
+  final y = herodSite.flats[0].y!;
   b
     ..tex = Tex.paving
     ..color = _white;
@@ -1771,16 +1911,43 @@ void _siloam(MeshBuilder b) {
   b.rect(V3.up, V3(-152.4, y, _plazaZ0), V3(-19.0, y, 1761.9), cell: 20);
   // Three flights of five steps, landings between, on the north, east and
   // west; the south a wall.
-  JerusalemSite.flightPool(b, _bigPool, y, water: TempleColor.water);
+  JerusalemSite.flightPool(
+    b,
+    _bigPool,
+    y,
+    water: TempleColor.water,
+    cut: true,
+    stepped: const {0},
+  );
 }
 
 void _tunnelPool(MeshBuilder b) {
   const x0 = _tunnelX0, x1 = _tunnelX1, z0 = _tunnelZ0, z1 = _tunnelZ1;
-  final y = herodSite.surface((x0 + x1) / 2, (z0 + z1) / 2);
+  // On its own level, above the great pool's plaza: founded where the
+  // ground falls from it, the ground held back where it rises.
+  final y = herodSite.flats[1].y!;
   const walk = 7.0, wall = 2.5, roof = 12.0;
+  b
+    ..tex = Tex.herodian
+    ..color = 0xFFE6DCC6;
+  herodSite.skirt(b, _tunnelFoot, y);
   b
     ..tex = Tex.paving
     ..color = _white;
+  // The floor under the east and west sides, which have no wall.
+  b
+    ..rect(
+      V3.up,
+      V3(x0 - walk - wall, y, z0 - walk),
+      V3(x0 - walk, y, z1 + walk),
+      cell: 20,
+    )
+    ..rect(
+      V3.up,
+      V3(x1 + walk, y, z0 - walk),
+      V3(x1 + walk + wall, y, z1 + walk),
+      cell: 20,
+    );
   // The walk round under the colonnade.
   b
     ..rect(V3.up, V3(x0 - walk, y, z0 - walk), V3(x1 + walk, y, z0), cell: 20)
@@ -1878,9 +2045,109 @@ void _streetUp(MeshBuilder b) {
   b
     ..tex = Tex.paving
     ..color = 0xFFEDE4D0;
-  herodSite.road(b, _street);
+  final run = herodSite.road(b, _street);
   herodSite.road(b, _westStreet, width: 10);
   herodSite.road(b, _streetBranch, width: 12);
+  _streetShops(b, run);
+  _streetDrain(b, run);
+  _podium(b, run);
+}
+
+const _streetHalf = 7.5;
+
+/// Small shops along both sides of the street, each a room of about three
+/// metres open to the paving, as those found beside it.
+void _streetShops(MeshBuilder b, Paved run) {
+  const deep = 6.0, wide = 5.6, high = 7.0, pitch = 6.2;
+  b
+    ..tex = Tex.houseStone
+    ..color = 0xFFE8DFCC;
+  var k = 0;
+  for (var s = 30.0; s < run.length - 60; s += pitch, k++) {
+    final p = run.at(s), d = run.dir(s);
+    for (final side in [-1.0, 1.0]) {
+      // Here and there a gap, an alley between them.
+      if (JerusalemSite.chance(k, side.round(), 41) < .16) continue;
+      final out = d.cross(V3.up).unit * side;
+      final o = p + out * (_streetHalf + .4), far = o + out * deep;
+      if (herodSite.flats.take(4).any((f) => f.distance(far.x, far.z) < 6) ||
+          herodSite.near(far.x, far.z, _streetBranch, 9) ||
+          herodSite.near(far.x, far.z, _westStreet, 8) ||
+          far.z < _stepsFoot + 30) {
+        continue;
+      }
+      b.scoped(() {
+        // Built facing +x, turned to face the street.
+        b
+          ..origin = V3(o.x, 0, o.z)
+          ..yaw = math.atan2(-out.z, -out.x);
+        final y = p.y - .3;
+        block(
+          b,
+          V3(-deep, y - 2.5, -wide / 2),
+          V3(0, y + high, wide / 2),
+          holes: {
+            '+x': [(V3(0, y, -1.5), V3(0, y + 4.5, 1.5))],
+          },
+          back: (a, du, dv) => b.scoped(() {
+            b
+              ..tex = Tex.solid
+              ..color = 0xFF2A241C;
+            b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(1, 0, 0));
+          }),
+          cell: 6,
+        );
+      });
+    }
+  }
+}
+
+/// The covers over the drain that runs under the street: a slab with two
+/// holes to lift it by, as the one found by the podium.
+void _streetDrain(MeshBuilder b, Paved run) {
+  b.tex = Tex.solid;
+  for (var s = 55.0; s < run.length - 20; s += 46) {
+    final p = run.at(s), d = run.dir(s);
+    final across = d.cross(V3.up).unit;
+    final c = p + across * 2.6 + const V3(0, .04, 0);
+    final u = d * .57, v = across * .5;
+    b.color = 0xFFCDBFA6;
+    b.quad(c - u - v, c + u - v, c + u + v, c - u + v, normal: V3.up);
+    b.color = 0xFF2A241C;
+    for (final t in [-.3, .3]) {
+      final h = c + d * t + const V3(0, .03, 0);
+      final hu = d * .08, hv = across * .08;
+      b.quad(h - hu - hv, h + hu - hv, h + hu + hv, h - hu + hv, normal: V3.up);
+    }
+  }
+}
+
+/// The stepped podium against the street's east kerb, about 220 metres up
+/// from the pool: four courses, each set in from the one below.
+void _podium(MeshBuilder b, Paved run) {
+  const s = 220 / cubitMetres;
+  if (s > run.length) return;
+  final p = run.at(s), d = run.dir(s);
+  var out = d.cross(V3.up).unit;
+  if (out.x < 0) out = -out;
+  final c = p + out * (_streetHalf - 1.9);
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFE9D0C6;
+  b.scoped(() {
+    b
+      ..origin = V3(c.x, p.y, c.z)
+      ..yaw = math.atan2(d.z, d.x);
+    for (var k = 0; k < 4; k++) {
+      // Longer along the street than across it; its steps on three sides.
+      block(
+        b,
+        V3(-3.4 + k * .65, k * .52, -1.8 + k * .45),
+        V3(3.4 - k * .65, (k + 1) * .52, 1.8),
+        cell: 3,
+      );
+    }
+  });
 }
 
 /// Herod's three towers (War 5.4.3), in metres along the old wall, with
@@ -1979,8 +2246,8 @@ void _palace(MeshBuilder b) {
 }
 
 void _bethesda(MeshBuilder b) {
-  final y = herodSite.surface((_bethX0 + _bethX1) / 2, (_bethZ0 + _bethZ1) / 2);
-  const dam = 12.0, midZ = (_bethZ0 + _bethZ1) / 2;
+  final y = herodSite.flats[3].y!;
+  const dam = _bethDam, midZ = _bethMidZ;
   b
     ..tex = Tex.ashlar
     ..color = _white;
@@ -2000,6 +2267,7 @@ void _bethesda(MeshBuilder b) {
       run: 2,
       rise: 1.6,
       water: 0xFF6E98C2,
+      cut: true,
     );
   }
   b.rect(
@@ -2895,7 +3163,7 @@ double? passageFloor(double x, double z) {
 /// The gate at the head of Robinson's stair, and the bridge's gate on the
 /// west: through the wall at the court's level.
 const _robinsonZ0 = 417.0, _robinsonZ1 = 446.0;
-const _bridgeZ = 181.5, _bridgeHalf = 14.5;
+const _bridgeZ = 181.5, _bridgeHalf = 7.2;
 
 /// The openings through the west or east wall ([side] −1 or 1) between
 /// [z0] and [z1], on both its faces.
@@ -3317,6 +3585,7 @@ void _bridge(MeshBuilder b) => b.scoped(() {
     half: _bridgeHalf,
     ground: (x) => herodSite.height(-x, _bridgeZ),
     bay: 29,
+    arches: 1,
   );
 });
 
@@ -3388,6 +3657,7 @@ void _arcade(
   required double Function(double x) ground,
   double bay = 20,
   double pier = 4,
+  int? arches,
 }) {
   final z0 = z - half, z1 = z + half;
   const deck = 0.0, deckUnder = -3.0, tier = _ground;
@@ -3463,9 +3733,12 @@ void _arcade(
     double top,
     double crown, {
     double shift = 0,
+    int? arches,
   }) {
     final spring = crown - r;
+    var n = -1;
     for (var p = from - shift; p < end; p += bay) {
+      n++;
       // The pier: its faces from the floor to the top.
       final pa = math.max(p, from), pc = math.min(p + pier, end);
       if (pc <= pa) continue;
@@ -3479,7 +3752,9 @@ void _arcade(
         highest = math.max(highest, floor(x));
       }
       if (highest >= top) continue;
-      if (highest > spring - 1 || oc - oa < bay - pier) {
+      if (highest > spring - 1 ||
+          oc - oa < bay - pier ||
+          (arches != null && n >= arches)) {
         // Too little room beneath: walled up to the ground.
         for (var x = oa; x < oc; x += 2) {
           final c = math.min(x + 2, oc);
@@ -3522,11 +3797,17 @@ void _arcade(
     ..tex = Tex.herodian
     ..color = 0xFFF1E9DA;
   // The upper tier from the walls' foot (or the ground) to the deck.
-  arcade((x) => math.max(ground(x), tier), deck, deckUnder - 2);
+  arcade((x) => math.max(ground(x), tier), deck, deckUnder - 2, arches: arches);
   // The lower tier, where the valley falls below the walls' foot, its
   // piers under the upper arches' crowns, each upper arch "over against a
   // pier" below (Parah 3:6).
-  arcade(ground, tier, tier - 3, shift: bay / 2);
+  arcade(
+    ground,
+    tier,
+    tier - 3,
+    shift: bay / 2,
+    arches: arches == null ? null : 0,
+  );
   // The string course between them.
   var x0 = end, x1 = from;
   for (var x = from; x < end; x += 1) {
@@ -4361,6 +4642,10 @@ void _corinthianGate(MeshBuilder b) {
 /// [HerodLayer], in no menu, and left out by day.
 final herodTorchLayer = HerodLayer.values.length;
 
+/// The layer of the lamps in the city's windows by night: past that, in
+/// no menu, and left out by day or when the city is.
+final herodLampLayer = HerodLayer.values.length + 1;
+
 /// Bowls of fire on posts: four about the altar, clear of its ascent, and
 /// four in the court of the women.
 void _torches(MeshBuilder b) {
@@ -4957,10 +5242,9 @@ void _sanhedrinApse(MeshBuilder b) => b.scoped(() {
 
 /// The pool of Israel (Birket Israel) against the north wall's east end.
 void _poolOfIsrael(MeshBuilder b) => b.scoped(() {
-  const x0 = _px - 110 / cubitMetres, x1 = _px, z0 = _pzN - 38 / cubitMetres;
+  const x0 = _israelX0, x1 = _px, z0 = _israelZ0;
   const z1 = _pzN, rim = _ground, water = _ground - 20;
   b
-    ..sunk = true
     ..tex = Tex.ashlar
     ..color = 0xFFD9CDB6;
   b

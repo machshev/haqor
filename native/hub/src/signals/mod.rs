@@ -3149,6 +3149,10 @@ pub struct GpuWalkLoad {
     /// of flame; -1 if the scene's have none.
     pub flame_cell_x: i32,
     pub flame_cell_y: i32,
+    /// And the cell that marks a lamp's light in a window, which glows but
+    /// lights nothing about it; -1 for none.
+    pub glow_cell_x: i32,
+    pub glow_cell_y: i32,
 }
 
 /// Where the loaded scene's moving triangles are now. The binary holds their
