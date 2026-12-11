@@ -61,10 +61,12 @@ class GpuWalkRenderer extends ChangeNotifier {
   /// rests; both need ray tracing.
   bool shadows = true;
 
-  /// How many samples a view at rest is drawn with, a few at a time: each
-  /// shifted within the pixel and across the lights, and all gathered into
-  /// their mean.
-  int restSamples = 32;
+  /// How many samples more a view at rest is drawn with, a few at a time:
+  /// each shifted within the pixel and across the lights, and all gathered
+  /// into their mean, for smoother edges, softer shadows and darker
+  /// corners. None: the view as drawn moving is good enough, and the
+  /// samples at rest left black dots in it.
+  int restSamples = 0;
 
   /// How many samples the frame last shown was gathered from, past the
   /// first.
@@ -276,7 +278,9 @@ class GpuWalkRenderer extends ChangeNotifier {
       // shadows soon soften, then a few at a time, each lot shown as it
       // comes. Without rays there are only the edges to smooth, which a
       // few samples do.
-      final most = rayTracing && shadows ? restSamples : 8;
+      final most = rayTracing && shadows
+          ? restSamples
+          : math.min(restSamples, 8);
       if (_asked >= most) return;
       final n = math.min(_asked < 2 ? 2 : 4, most - _asked);
       _send(_frame(view.$1, view.$2, view.$3, _asked + 1, n));

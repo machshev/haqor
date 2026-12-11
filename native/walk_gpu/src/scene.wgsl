@@ -297,7 +297,7 @@ fn gleam(n: vec3f, v: vec3f, l: vec3f, f0: vec3f, rough: f32, radiance: vec3f) -
     let d = nh * nh * (a2 - 1.0) + 1.0;
     let ggx = a2 / (PI * d * d);
     let vis = 0.5 / (nl * (nv * (1.0 - a) + a) + nv * (nl * (1.0 - a) + a));
-    let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    let f = f0 + (1.0 - f0) * pow(clamp(1.0 - dot(v, h), 0.0, 1.0), 5.0);
     return radiance * f * (ggx * vis * nl);
 }
 
@@ -385,7 +385,7 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
                 // horizon's haze, the deep of the sky above it, the earth
                 // beneath; or whatever stands in the way, taken to be as
                 // bright as the earth is.
-                let fresnel = albedo + (1.0 - albedo) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+                let fresnel = albedo + (1.0 - albedo) * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 5.0);
                 let above = mix(frame.haze.rgb, frame.sky_top.rgb, smoothstep(0.0, 1.0, mirrored.y));
                 let earth = frame.haze.rgb * 0.6;
                 var mirror = mix(earth, above, smoothstep(-0.3, 0.15, mirrored.y));
@@ -454,7 +454,9 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
     c = pow(mix(pow(c, as_seen), pow(frame.haze.rgb, as_seen), fog), vec3f(2.2));
     c *= texel;
     c += glow(-v, dist);
-    return vec4f(c, 1.0);
+    // Never less than nothing nor past all measure: one such sample would
+    // blot its pixel in the mean of a view at rest.
+    return vec4f(clamp(c, vec3f(0.0), vec3f(64.0)), 1.0);
 }
 
 struct SkyOut {
