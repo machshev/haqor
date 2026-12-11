@@ -361,6 +361,32 @@ void main() {
       expect(herodCityHouses.where((h) => h.lit), isNotEmpty);
     });
 
+    test('the streets\' paving nowhere lies under the ground', () {
+      for (final (line, width) in herodStreetLines) {
+        final run = herodSite.road(MeshBuilder(), line, width: width);
+        for (var s = 0.0; s < run.length; s += .5) {
+          final p = run.at(s), across = run.dir(s).cross(V3.up).unit;
+          for (final o in [-.5, -.25, 0.0, .25, .5]) {
+            final q = p + across * (o * width);
+            expect(
+              p.y - herodSite.surface(q.x, q.z),
+              greaterThan(-.1),
+              reason: 'at $s along, $o across',
+            );
+          }
+        }
+      }
+    });
+
+    test('a house\'s walls stand on its terrace, whole', () {
+      for (final h in herodCityHouses) {
+        // From the terrace, level with the higher ground, to the top:
+        // high enough for the window, which is 5.4 cubits below it.
+        final walls = h.height - 1 - h.rise;
+        expect(walls, inInclusiveRange(7.5, 15));
+      }
+    });
+
     test('the eye walks over the ground', () {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));

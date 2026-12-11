@@ -336,7 +336,9 @@ that is not modelled.
   one storey or two, and small again on the western hill where the ground
   is too steep for a great one. Each has a flat plastered roof within a
   parapet (Deuteronomy 22:8), small windows high in the wall (in the
-  texture, `Tex.houseWall`), and some a room on the roof. None stands on a
+  texture, `Tex.houseWall`), and some a room on the roof. Each stands on
+  a terrace of plain stone built up level with the ground on its higher
+  side, so its walls and windows are whole whatever the slope. None stands on a
   street, under the bridge, about a pool or on the walls (`_noHouse`).
 - **Lamps by night.** In about half the houses a window or two is lit
   (`Tex.lamplight`, on `herodLampLayer`, shown by night with the city).
@@ -391,12 +393,21 @@ Features set on the land:
   than a hundred coins under it running to AD 30–31 (Szanton and others
   2019), opened along its whole length in 2025, from the plaza up the
   Tyropoeon to the mount's south-west corner (the branch to the south
-  gates is not attested). Along it: a row of small shops on each side,
+  gates is not attested). It and the narrower street pass one on each
+  side of the tunnel pool, clear of its building (Szanton 2023), the
+  tunnel pool drawn three metres above the great pool's plaza. Along it: a row of small shops on each side,
   each a room of about three metres open to the paving (fronts of hewn
   stone lined both sides where it was dug; how far they ran is not known);
   the stepped podium against the east kerb 220 m up from the pool (Szanton
   and Uziel 2016); and the covers of the drain beneath it, where the last
   of the city hid in AD 70 (War 6.9.4).
+  Herod's palace: only its podium is left (a fill held by walls, about
+  330 m by 130, in the Citadel, the Armenian garden and under the Kishle)
+  and one tower's solid base in the Citadel, so the plan is Josephus's
+  (War 5.4.3–4): the three towers solid below with their rooms set in
+  above, the wall with towers, the two great houses each about a court
+  with a cloister, and the garden between with walks, canals, a basin,
+  cloisters and dovecotes. Where each stood is not given.
   The bridge at Wilson's arch is drawn as it stood about AD 30: mortar
   from the arch dates the first bridge, 7.5 m broad, to 20 BC–AD 20 and
   its widening to AD 30–60 (Regev, Uziel and others, PLOS ONE 2020); the

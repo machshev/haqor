@@ -1115,7 +1115,12 @@ const herodParts = <WalkPart>[
         'at equal distances, its two great houses among groves, walks and '
         'canals (War 5.4.3–4).',
     passages: [],
-    sources: ['$_war 5.4.3', '$_war 5.4.4'],
+    sources: [
+      '$_war 5.4.3',
+      '$_war 5.4.4',
+      'The palace’s podium (Bahat and Broshi; Re’em at the Kishle)',
+      'The tower in the Citadel (Geva)',
+    ],
     seeAlso: [
       ScripturePassage(_mk, 15, 16),
       ScripturePassage(_jn, 18, 28),
@@ -1123,8 +1128,17 @@ const herodParts = <WalkPart>[
     ],
     notStated:
         'Whether Pilate judged here or at Antonia: the gospels name the '
-        'praetorium but not where it stood. The palace’s plan is drawn as '
-        'its wall, two houses and a garden; Mariamne is drawn fifty high.',
+        'praetorium but not where it stood. Of the palace only its podium '
+        'is left: walls holding a fill some three or four metres deep, '
+        'about 330 metres by 130, found in the Citadel, the Armenian garden '
+        'and under the Kishle, with nothing of what stood on it. One '
+        'tower’s solid base stands in the Citadel, some twenty metres '
+        'high. So its plan is from Josephus alone, and where each thing '
+        'stood is not given: drawn on the levelled ground as its wall and '
+        'towers, the two great houses each about a court with a cloister '
+        'round it, and between them the garden with its groves, walks, '
+        'canals and dovecotes. The towers are drawn solid below, as he '
+        'tells, with their rooms above; Mariamne is drawn fifty high.',
   ),
   WalkPart(
     id: 'poolIsrael',
@@ -1670,6 +1684,10 @@ const _bigPool = [
 ];
 const _plazaZ0 = 1723.8;
 
+/// The plaza's level: the Tyropoeon's bed there, 628.5 metres above the
+/// sea.
+const _siloamY = -206.6;
+
 /// The pool at the outlet of Hezekiah's tunnel: 22.8 by 21.6 metres (Bliss
 /// and Dickie).
 const _tunnelX0 = -202.7, _tunnelX1 = -159.2;
@@ -1692,12 +1710,15 @@ final herodSite = JerusalemSite(
   flats: const [
     // Where two meet the earlier is kept whole: the great pool's plaza
     // before the tunnel pool above it, and the mount last.
-    Flat(-159, _plazaZ0, -12.4, 1866.7, margin: 40, blend: 80),
+    Flat(-159, _plazaZ0, -12.4, 1866.7, y: _siloamY, margin: 40, blend: 80),
+    // The tunnel pool three metres above it, so the streets between
+    // them climb no bank.
     Flat(
       _tunnelX0 - 8,
       _tunnelZ0 - 8,
       _tunnelX1 + 8,
       _tunnelZ1 + 8,
+      y: _siloamY + 6,
       margin: 20,
       blend: 60,
     ),
@@ -1756,8 +1777,8 @@ const _israelX0 = _px - 110 / cubitMetres, _israelZ0 = _pzN - 38 / cubitMetres;
 /// metres, and its branch to the south gates.
 const _street = [
   (-45.0, 905.0),
-  (-75.0, 880.0),
-  (-80.0, 850.0),
+  (-68.0, 880.0),
+  (-72.0, 850.0),
   (-110.0, 780.0),
   (-150.0, 600.0),
   (-172.0, 430.0),
@@ -1766,12 +1787,20 @@ const _street = [
 ];
 const _streetBranch = [(-170.0, 320.0), (-120.0, 275.0), (-52.0, 255.0)];
 
-/// The street on the tunnel pool's west, its wall for a banister.
+/// The street on the tunnel pool's west. Both pass clear of the pool's
+/// building, one on each side of it.
 const _westStreet = [
   (-75.0, 905.0),
-  (-112.0, 898.0),
-  (-112.0, 860.0),
+  (-118.0, 901.0),
+  (-118.0, 860.0),
   (-108.0, 800.0),
+];
+
+/// The streets' lines and breadths, for tests.
+const herodStreetLines = [
+  (_street, 15.0),
+  (_westStreet, 10.0),
+  (_streetBranch, 12.0),
 ];
 
 // The walls of the city, in metres east and south of the mount's middle
@@ -2150,12 +2179,13 @@ void _podium(MeshBuilder b, Paved run) {
   });
 }
 
-/// Herod's three towers (War 5.4.3), in metres along the old wall, with
-/// their side and height in cubits.
+/// Herod's three towers (War 5.4.3), in metres along the old wall: each
+/// its side, the height of its solid base, and its whole height, in
+/// cubits. Hippicus, Phasael and Mariamne.
 const _towers = [
-  (-760.0, -120.0, 25.0, 80.0),
-  (-705.0, -119.0, 40.0, 90.0),
-  (-655.0, -117.0, 20.0, 50.0),
+  (-760.0, -120.0, 25.0, 30.0, 80.0),
+  (-705.0, -119.0, 40.0, 40.0, 90.0),
+  (-655.0, -117.0, 20.0, 20.0, 50.0),
 ];
 
 void _palace(MeshBuilder b) {
@@ -2165,16 +2195,34 @@ void _palace(MeshBuilder b) {
   );
   b
     ..tex = Tex.herodian
-    ..color = _white;
-  for (final (mx, mz, side, height) in _towers) {
+    ..color = _white
+    ..maxSegments = 8;
+  // The towers: a solid base of great stones, and the rooms above it set
+  // in a little, under battlements.
+  for (final (mx, mz, side, solid, height) in _towers) {
     final (x, z) = herodSite.model(mx, mz);
-    final foot = herodSite.surface(x, z) - 3;
+    final foot = herodSite.surface(x, z) - 3, h = side / 2;
     b.box(
-      V3(x - side / 2, foot, z - side / 2),
-      V3(x + side / 2, foot + 3 + height, z + side / 2),
-      cell: 30,
+      V3(x - h, foot, z - h),
+      V3(x + h, foot + 3 + solid, z + h),
+      cell: 10,
       open: const {'bottom'},
     );
+    final top = foot + 3 + height, in_ = h - 2.5;
+    b.tex = Tex.ashlar;
+    b.box(
+      V3(x - in_, foot + 3 + solid, z - in_),
+      V3(x + in_, top - 3, z + in_),
+      cell: 10,
+      open: const {'bottom'},
+    );
+    // The battlements, standing out over the wall.
+    b.box(
+      V3(x - in_ - 1, top - 3, z - in_ - 1),
+      V3(x + in_ + 1, top, z + in_ + 1),
+      cell: 10,
+    );
+    b.tex = Tex.herodian;
   }
   // The wall round, thirty cubits high, with towers at equal distances
   // (War 5.4.4).
@@ -2183,25 +2231,25 @@ void _palace(MeshBuilder b) {
     ..box(
       V3(_palaceX0, y - 3, _palaceZ0),
       V3(_palaceX1, y + h, _palaceZ0 + t),
-      cell: 60,
+      cell: 15,
       open: const {'bottom'},
     )
     ..box(
       V3(_palaceX0, y - 3, _palaceZ1 - t),
       V3(_palaceX1, y + h, _palaceZ1),
-      cell: 60,
+      cell: 15,
       open: const {'bottom'},
     )
     ..box(
       V3(_palaceX0, y - 3, _palaceZ0 + t),
       V3(_palaceX0 + t, y + h, _palaceZ1 - t),
-      cell: 60,
+      cell: 15,
       open: const {'bottom'},
     )
     ..box(
       V3(_palaceX1 - t, y - 3, _palaceZ0 + t),
       V3(_palaceX1, y + h, _palaceZ1 - t),
-      cell: 60,
+      cell: 15,
       open: const {'bottom'},
     );
   for (final x in [_palaceX0, _palaceX1]) {
@@ -2209,38 +2257,200 @@ void _palace(MeshBuilder b) {
       b.box(
         V3(x - 8, y - 3, z - 8),
         V3(x + 8, y + h + 8, z + 8),
-        cell: 40,
+        cell: 15,
         open: const {'bottom'},
       );
     }
   }
-  // Two great houses, north and south, and between them the groves.
   const mid = (_palaceX0 + _palaceX1) / 2;
-  for (final z in [_palaceZ0 + 25, _palaceZ1 - 105]) {
+
+  // A plain column, [high] to the top of its capital.
+  void column(double x, double z, double high) {
+    b
+      ..tex = Tex.marble
+      ..color = TempleColor.white;
+    b.cylinder(V3(x, y, z), V3(x, y + high - .8, z), .9, piece: 30);
     b.box(
-      V3(mid - 80, y, z),
-      V3(mid + 80, y + 40, z + 80),
-      cell: 40,
-      open: const {'bottom'},
+      V3(x - 1.2, y + high - .8, z - 1.2),
+      V3(x + 1.2, y + high, z + 1.2),
+      cell: 4,
     );
   }
+
+  // The two great houses (War 5.4.4), each four ranges of two storeys
+  // about a paved court with a cloister round it, its banqueting hall
+  // the higher range, away from the garden.
+  for (final (z0, z1, hallNorth) in [
+    (_palaceZ0 + 18, _palaceZ0 + 150, true),
+    (_palaceZ1 - 150, _palaceZ1 - 18, false),
+  ]) {
+    const hw = 86.0, deep = 26.0, high = 28.0, hall = 40.0, porch = 13.0;
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    b
+      ..box(
+        V3(mid - hw, y, z0),
+        V3(mid + hw, y + (hallNorth ? hall : high), z0 + deep),
+        cell: 10,
+        open: const {'bottom'},
+      )
+      ..box(
+        V3(mid - hw, y, z1 - deep),
+        V3(mid + hw, y + (hallNorth ? high : hall), z1),
+        cell: 10,
+        open: const {'bottom'},
+      )
+      ..box(
+        V3(mid - hw, y, z0 + deep),
+        V3(mid - hw + deep, y + high, z1 - deep),
+        cell: 10,
+        open: const {'bottom'},
+      )
+      ..box(
+        V3(mid + hw - deep, y, z0 + deep),
+        V3(mid + hw, y + high, z1 - deep),
+        cell: 10,
+        open: const {'bottom'},
+      );
+    // The court, and the cloister round it: columns, and its roof from
+    // them back to the ranges.
+    final cx0 = mid - hw + deep, cx1 = mid + hw - deep;
+    final cz0 = z0 + deep, cz1 = z1 - deep;
+    b
+      ..tex = Tex.paving
+      ..color = _white;
+    b.rect(V3.up, V3(cx0, y + .1, cz0), V3(cx1, y + .1, cz1), cell: 10);
+    const walk = 8.0;
+    final nx = ((cx1 - cx0 - 2 * walk) / 8.5).round();
+    final nz = ((cz1 - cz0 - 2 * walk) / 8.5).round();
+    for (var i = 0; i <= nx; i++) {
+      final x = cx0 + walk + (cx1 - cx0 - 2 * walk) * i / nx;
+      column(x, cz0 + walk, porch);
+      column(x, cz1 - walk, porch);
+    }
+    for (var j = 1; j < nz; j++) {
+      final z = cz0 + walk + (cz1 - cz0 - 2 * walk) * j / nz;
+      column(cx0 + walk, z, porch);
+      column(cx1 - walk, z, porch);
+    }
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    const e = walk + 1.2;
+    b
+      ..box(
+        V3(cx0, y + porch, cz0),
+        V3(cx1, y + porch + 1.5, cz0 + e),
+        cell: 10,
+      )
+      ..box(
+        V3(cx0, y + porch, cz1 - e),
+        V3(cx1, y + porch + 1.5, cz1),
+        cell: 10,
+      )
+      ..box(
+        V3(cx0, y + porch, cz0 + e),
+        V3(cx0 + e, y + porch + 1.5, cz1 - e),
+        cell: 10,
+      )
+      ..box(
+        V3(cx1 - e, y + porch, cz0 + e),
+        V3(cx1, y + porch + 1.5, cz1 - e),
+        cell: 10,
+      );
+  }
+
+  // Between them the garden: groves and walks, long canals, a basin in
+  // the middle, cloisters along its sides and dovecotes at its corners.
+  const gz0 = _palaceZ0 + 162, gz1 = _palaceZ1 - 162;
+  const gx0 = _palaceX0 + t, gx1 = _palaceX1 - t;
   b
     ..tex = Tex.solid
     ..color = 0xFF9BA56E;
-  b.rect(
-    V3.up,
-    V3(_palaceX0 + t, y + .2, _palaceZ0 + 110),
-    V3(_palaceX1 - t, y + .2, _palaceZ1 - 110),
-    cell: 80,
-  );
-  for (var i = 0; i < 4; i++) {
-    for (var j = 0; j < 3; j++) {
-      herodSite.olive(
-        b,
-        _palaceX0 + 40 + i * 47,
-        _palaceZ0 + 150 + j * 60,
-        size: 12,
+  b.rect(V3.up, V3(gx0, y + .1, gz0), V3(gx1, y + .1, gz1), cell: 40);
+  // The walks, crossing at the basin.
+  b
+    ..tex = Tex.paving
+    ..color = _white;
+  const gmz = (gz0 + gz1) / 2;
+  b
+    ..rect(V3.up, V3(mid - 5, y + .2, gz0), V3(mid + 5, y + .2, gz1), cell: 10)
+    ..rect(V3.up, V3(gx0, y + .2, gmz - 5), V3(gx1, y + .2, gmz + 5), cell: 10);
+  for (final cx in [mid - 42, mid + 42]) {
+    for (final (z0, z1) in [(gz0 + 14, gmz - 22), (gmz + 22, gz1 - 14)]) {
+      // A canal: its kerb of stone, and the water within.
+      b
+        ..tex = Tex.ashlar
+        ..color = _white;
+      b.box(V3(cx - 6, y, z0), V3(cx + 6, y + .9, z1), cell: 6);
+      b
+        ..tex = Tex.solid
+        ..color = TempleColor.water;
+      b.rect(
+        V3.up,
+        V3(cx - 4.8, y + .95, z0 + 1.2),
+        V3(cx + 4.8, y + .95, z1 - 1.2),
+        cell: 20,
       );
+    }
+  }
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  b.cylinder(
+    V3(mid, y, gmz),
+    V3(mid, y + 1.1, gmz),
+    12,
+    segments: 16,
+    piece: 4,
+  );
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.water;
+  b.cylinder(
+    V3(mid, y + 1.1, gmz),
+    V3(mid, y + 1.18, gmz),
+    10.5,
+    segments: 16,
+    piece: 4,
+  );
+  // The cloisters along the garden's east and west.
+  for (final (x, dir) in [(gx0, 1.0), (gx1, -1.0)]) {
+    final n = ((gz1 - gz0 - 30) / 9).round();
+    for (var i = 0; i <= n; i++) {
+      column(x + dir * 11, gz0 + 15 + (gz1 - gz0 - 30) * i / n, 13);
+    }
+    b
+      ..tex = Tex.ashlar
+      ..color = _white;
+    b.box(
+      V3(math.min(x, x + dir * 12.4), y + 13, gz0 + 13),
+      V3(math.max(x, x + dir * 12.4), y + 14.5, gz1 - 13),
+      cell: 10,
+    );
+  }
+  // The dovecotes: round towers with a low cone for a roof.
+  for (final x in [gx0 + 28, gx1 - 28]) {
+    for (final z in [gz0 + 10, gz1 - 10]) {
+      b
+        ..tex = Tex.houseStone
+        ..color = _white;
+      b.cylinder(V3(x, y, z), V3(x, y + 15, z), 5, piece: 6, caps: false);
+      b
+        ..tex = Tex.plaster
+        ..color = 0xFFE4D8C4;
+      b.cylinder(V3(x, y + 15, z), V3(x, y + 18, z), 5.6, r2: .4, piece: 6);
+    }
+  }
+  // The groves.
+  for (var i = 0; i < 6; i++) {
+    for (var j = 0; j < 8; j++) {
+      final x = gx0 + 24 + i * (gx1 - gx0 - 48) / 5;
+      final z = gz0 + 22 + j * (gz1 - gz0 - 44) / 7;
+      if ((x - mid).abs() < 9 || (z - gmz).abs() < 16) continue;
+      if (((x - mid).abs() - 42).abs() < 10) continue;
+      herodSite.olive(b, x, z, size: 12);
     }
   }
 }

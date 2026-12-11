@@ -1124,7 +1124,7 @@ class JerusalemSite {
         final ys = [for (final p in at) surface(p.$1, p.$2)];
         final lo = ys.reduce(math.min), hi = ys.reduce(math.max);
         if (hi - lo > steep) continue;
-        final walls = big || h(4) > .45 ? 12.5 + h(5) * 3 : 7.5 + h(5) * 1.5;
+        final walls = big || h(4) > .45 ? 12 + h(5) * 3 : 7.5 + h(5) * 1.5;
         out.add(
           House(
             V3(cx, lo - 1, cz),
@@ -1161,11 +1161,50 @@ class JerusalemSite {
     final ax = V3(house.halfX, 0, 0), az = V3(0, 0, house.halfZ);
     V3 at(V3 p, double y) => V3(p.x, y, p.z);
     b.scoped(() {
+      final round = [m - ax - az, m + ax - az, m + ax + az, m - ax + az];
+      // It stands on a terrace, built up level with the ground on its
+      // higher side: a retaining wall of plain stone from the ground as
+      // it is drawn, so that no window is cut off by the slope.
+      final floor = house.foot.y + 1 + house.rise;
+      b
+        ..color = _mix(house.color, 0xFF8A7C66, .22)
+        ..tex = Tex.houseStone;
+      groundedBox(b, m, ax, az, floor, roofed: false);
+      // The walls above it, the picture laid from the top down, so the
+      // window is as high in each.
       b
         ..color = house.color
         ..tex = Tex.houseWall;
-      groundedBox(b, m, ax, az, top, cell: cell, roofed: false);
-      final round = [m - ax - az, m + ax - az, m + ax + az, m - ax + az];
+      for (var s = 0; s < 4; s++) {
+        final p = round[s], q = round[(s + 1) % 4];
+        final out = ((p + q) * .5 - m).unit;
+        final steps = math.max(1, ((q - p).length / cell).ceil());
+        for (var i = 0; i < steps; i++) {
+          final l = p + (q - p) * (i / steps);
+          final r = p + (q - p) * ((i + 1) / steps);
+          for (var hi = top; hi > floor; hi -= cell) {
+            final lo = math.max(hi - cell, floor), v = (hi - lo) / cell;
+            b.tri(
+              at(l, lo),
+              at(r, lo),
+              at(r, hi),
+              normal: out,
+              ua: (0, v),
+              ub: (1, v),
+              uc: (1, 0),
+            );
+            b.tri(
+              at(l, lo),
+              at(r, hi),
+              at(l, hi),
+              normal: out,
+              ua: (0, v),
+              ub: (1, 0),
+              uc: (0, 0),
+            );
+          }
+        }
+      }
       // The parapet's inner face.
       for (var s = 0; s < 4; s++) {
         final p = round[s], q = round[(s + 1) % 4];
@@ -1189,7 +1228,6 @@ class JerusalemSite {
       } else {
         // The roof round the court, the court's walls and its paved floor.
         final inner = [for (final p in round) m + (p - m) * house.court];
-        final floor = house.foot.y + 1 + house.rise + .3;
         for (var s = 0; s < 4; s++) {
           final p = round[s], q = round[(s + 1) % 4];
           final pi = inner[s], qi = inner[(s + 1) % 4];
@@ -1411,7 +1449,7 @@ class JerusalemSite {
     double tread = .9,
     double rise = .35,
     double landing = 2,
-    double kerb = 2.5,
+    double kerb = 5,
   }) {
     final pts = [
       for (final (mx, mz) in line)
@@ -1446,10 +1484,10 @@ class JerusalemSite {
       final p = at(c);
       final half = dirOf(segment(c)).cross(V3.up).unit * (width / 2);
       var y = surface(p.x, p.z);
-      for (final e in [p - half, p + half]) {
+      for (final e in [p - half, p - half * .5, p + half * .5, p + half]) {
         y = math.max(y, surface(e.x, e.z));
       }
-      return y + .3;
+      return y + .5;
     }
 
     // A level stretch from [s0] to [s1], cut at the bends.
@@ -1512,9 +1550,14 @@ class JerusalemSite {
       // Up as soon as the ground ahead comes above the paving, so that it
       // never lies under the ground; down once the ground has fallen two
       // steps below.
-      if (since >= need && (lag > 0 || lag <= -2 * rise)) {
+      if ((since >= need && (lag > 0 || lag <= -2 * rise)) ||
+          lag > rise ||
+          lag < -4 * rise) {
         flat(from, s, y);
-        final d = lag > 0 ? rise : -rise;
+        // Where the ground climbs fast, a stair of steps twice as high.
+        final d = lag > 0
+            ? (lag > 2 * rise ? 2 * rise : rise)
+            : (lag < -6 * rise ? -2 * rise : -rise);
         for (var k = 0; k < 2; k++) {
           riser(s, y, y + d);
           y += d;
