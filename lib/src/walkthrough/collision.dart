@@ -18,8 +18,15 @@ const bodyHeight = eyeHeight + .3;
 /// How near the walker comes to a wall, in cubits.
 const bodyRadius = .45;
 
-/// Textures of what is passed through: hangings and doors.
-const _passableTex = {Tex.veil, Tex.screen, Tex.bronzeDoor};
+/// Textures of what is passed through: hangings and doors, cloud, and
+/// water, which is waded on its bed.
+const _passableTex = {
+  Tex.veil,
+  Tex.screen,
+  Tex.bronzeDoor,
+  Tex.cloud,
+  Tex.water,
+};
 
 /// Parts passed through by their id: the doors and hangings of the house,
 /// what is not solid, the cloud and the fire, and Aaron and his sons in

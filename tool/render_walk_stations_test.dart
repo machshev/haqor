@@ -101,6 +101,7 @@ RenderOptions _debug(RenderOptions o) {
     hideIndoor: o.hideIndoor,
     backdropLayers: o.backdropLayers,
     glow: o.glow,
+    glowAcross: o.glowAcross,
     biasLayers: o.biasLayers,
     fogStart: o.fogStart,
     fogRange: o.fogRange,

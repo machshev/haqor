@@ -4,7 +4,7 @@
 // gold and bronze gleaming with them; haze, and by night the glow of the
 // fires in it. Where the GPU traces rays the lights are shadowed, and, as
 // the view is drawn again and again at rest, their shadows soften and the
-// corners darken.
+// corners darken. Cloud and water are laid over the rest and seen through.
 //
 // RT_BEGIN … RT_END marks what is kept only when the device traces rays; the
 // host strips it otherwise, and swaps `RT_ON` for true or false.
@@ -14,7 +14,8 @@ const MAX_LIGHTS: u32 = 16u;
 struct Light {
     // xyz: where; w: how far across the flame is.
     at: vec4f,
-    // rgb: its strength; w: 1 if it burns indoors, 2 if it lights all alike.
+    // rgb: its strength; w: 1 if it burns indoors, 2 if it lights all alike:
+    // a great fire, which lights what stands within it from every side.
     power: vec4f,
 }
 
@@ -35,6 +36,9 @@ struct Frame {
     // xy: where the cell begins that marks a lamp's glow in a window; z: 1
     // if there is one.
     glow: vec4f,
+    // xy: where the cell begins that marks a puff of cloud; zw: the cell
+    // that marks water. Less than nothing where there is none.
+    sheer: vec4f,
     // xyz: toward the sun, or by night the moon; w: its breadth, radians.
     sun: vec4f,
     sun_light: vec4f,
@@ -101,6 +105,8 @@ struct VertexOut {
     @location(2) @interpolate(flat) normal: vec3f,
     @location(3) @interpolate(flat) color: vec3f,
     @location(4) @interpolate(flat) info: u32,
+    // How thick a puff of cloud is, or how deep in colour the water.
+    @location(5) @interpolate(flat) alpha: f32,
 }
 
 fn part_of(info: u32) -> i32 {
@@ -167,6 +173,7 @@ fn vs_scene(v: VertexIn) -> VertexOut {
     out.uv = v.uv;
     out.normal = v.normal;
     out.color = to_linear(unpack_rgb(v.color));
+    out.alpha = f32(v.color >> 24u) / 255.0;
     out.info = v.info;
     if is_hidden(v.info) {
         // Every corner at one point: nothing drawn.
@@ -356,6 +363,23 @@ fn drift(p: vec3f) -> vec3f {
     return sum;
 }
 
+// How far within a great fire something [d] from its middle stands: 1 at
+// its heart, 0 outside it and for every lesser flame.
+fn within_fire(light: Light, d: f32) -> f32 {
+    if light.power.w != 2.0 { return 0.0; }
+    let r = light.at.w * 0.5;
+    return 1.0 - smoothstep(0.7 * r, 1.3 * r, d);
+}
+
+// What part of [light]'s strength reaches [d2], the square of how far off:
+// fading to nothing where it would hardly show, and within a great fire
+// no more than at its edge.
+fn reach_of(light: Light, d2: f32) -> f32 {
+    var off = d2;
+    if light.power.w == 2.0 { off = max(d2, 0.25 * light.at.w * light.at.w); }
+    return max(1.0 / (off + 1.0) - FAINT / light.power.r, 0.0);
+}
+
 // The bright part of what light from [l] (unit) of [radiance] a metal of
 // [f0] facing [n] throws to the eye along [v].
 fn gleam(n: vec3f, v: vec3f, l: vec3f, f0: vec3f, rough: f32, radiance: vec3f) -> vec3f {
@@ -476,8 +500,8 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
             }
             var flame = light.at.xyz;
             if soft {
-                // Somewhere in the flame.
-                flame += light.at.w * (vec3f(
+                // Somewhere in the flame; or about the heart of a great fire.
+                flame += min(light.at.w, 2.5) * (vec3f(
                     rand(in.clip.xy, 3u + i * 3u),
                     rand(in.clip.xy, 4u + i * 3u),
                     rand(in.clip.xy, 5u + i * 3u),
@@ -486,9 +510,13 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
             let l = flame - in.world;
             let d2 = dot(l, l);
             let d = sqrt(d2);
+            let within = within_fire(light, d);
             // Fading to nothing where it would hardly show.
-            var power = light.power.rgb * max(1.0 / (d2 + 1.0) - FAINT / light.power.r, 0.0);
-            let facing = dot(n, l) / d;
+            var power = light.power.rgb * reach_of(light, d2);
+            // Within a great fire its light comes from every side, though
+            // most from its heart.
+            let toward = dot(n, l) / d;
+            let facing = mix(toward, 0.775 + 0.225 * toward, within);
             if facing <= 0.0 || power.r <= 0.0 { continue; }
             // Where they are, each light casts its shadow; but while the
             // view moves, only where its light is more than a glimmer, the
@@ -500,7 +528,11 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
             }
             // RT_END
             diffuse += power * facing;
-            if metal { shine += gleam(n, v, l / d, albedo, rough, power * PI); }
+            if metal {
+                // Within a great fire the metal mirrors it wherever it looks.
+                let whence = normalize(mix(l / d, mirrored, within));
+                shine += gleam(n, v, whence, albedo, mix(rough, 0.7, within), power * PI);
+            }
         }
         // Metal keeps little of the light for its own colour, and throws
         // the rest back.
@@ -520,6 +552,162 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
     // Never less than nothing nor past all measure: one such sample would
     // blot its pixel in the mean of a view at rest.
     return vec4f(clamp(c, vec3f(0.0), vec3f(64.0)), 1.0);
+}
+
+fn in_cell(uv: vec2f, cell: vec2f) -> bool {
+    return all(floor(uv / CELL) * CELL == cell);
+}
+
+// What a corner carries in place of a texture's place, 0…1 each way.
+fn carried(uv: vec2f, cell: vec2f) -> vec2f {
+    return clamp((uv - cell - 3.0) / (CELL - 6.0), vec2f(0.0), vec2f(1.0));
+}
+
+// A number in 0…1 that billows from place to place, as cloud does.
+fn billow(p: vec3f) -> f32 {
+    return clamp(0.5 + 0.8 * (0.65 * drift(p).x + 0.35 * drift(p * 2.6 + 17.0).y), 0.0, 1.0);
+}
+
+// As `cloudSpread` in scene.dart.
+const CLOUD_SPREAD: f32 = 2.0;
+// As `waterMost` in scene.dart: the deepest water a corner can tell of.
+const WATER_MOST: f32 = 4.0;
+
+// The light on cloud or water facing [n] at [world], from the sky, the sun
+// or moon, and the fires: cloud passes light on through itself, so it is
+// lit a little even where it faces away, by as much as [through].
+fn sheer_light(world: vec3f, n: vec3f, through: f32) -> vec3f {
+    var light = mix(frame.earth_light.rgb, frame.sky_light.rgb, n.y * 0.5 + 0.5);
+    let toward = dot(n, frame.sun.xyz);
+    light += frame.sun_light.rgb * mix(max(toward, 0.0), 0.5 + 0.5 * toward, through);
+    for (var i = 0u; i < frame.count.x; i++) {
+        let l = frame.lights[i];
+        if l.power.w == 1.0 { continue; }
+        let to = l.at.xyz - world;
+        let d2 = dot(to, to);
+        let d = sqrt(d2);
+        let facing = dot(n, to) / d;
+        let lit = mix(mix(max(facing, 0.0), 0.5 + 0.5 * facing, through), 1.0, within_fire(l, d));
+        light += l.power.rgb * reach_of(l, d2) * lit;
+    }
+    return light;
+}
+
+// A puff of cloud: no surface but a thickness, greatest through its middle
+// and nothing at its edge, torn there into wisps that drift. A triangle of
+// it carries at each corner, in place of a texture's place, how the puff's
+// round face leans there from the triangle's flat one. Drawn glowing, it is
+// fire in the cloud, infolding itself.
+fn cloud(in: VertexOut, v: vec3f, dist: f32) -> vec4f {
+    let flat_n = normalize(in.normal);
+    if dot(flat_n, v) < 0.0 { discard; }
+    let upright = abs(flat_n.y) > 0.9999;
+    let t = normalize(cross(flat_n, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), upright)));
+    let lean = (carried(in.uv, frame.sheer.xy) - 0.5) * CLOUD_SPREAD;
+    let n = normalize(flat_n + t * lean.x + cross(flat_n, t) * lean.y);
+    // The way through a ball is as long as its face is square to the eye.
+    let mu = dot(n, v);
+    if mu <= 0.0 { discard; }
+    let time = frame.flame.w;
+    let glowing = (flags_of(in.info) & EMISSIVE) != 0u;
+    let p = in.world * 0.3 - vec3f(0.0, time * 0.1, 0.0);
+    let wisp = billow(p);
+    let full = smoothstep(0.0, 0.45, mu - (1.0 - wisp) * 0.6);
+    let most = -log(1.0 - min(in.alpha, 0.97));
+    var cover = 1.0 - exp(-most * 2.4 * full * mu);
+    var c: vec3f;
+    var covers = cover;
+    if glowing {
+        // Fire: torn into tongues that are drawn out upward and rise,
+        // brightest and palest where the heat churns up through them,
+        // red where it is spent; it hides little of what is behind.
+        let q = vec3f(in.world.x, in.world.y * 0.5, in.world.z) * 0.42 - vec3f(0.0, time * 0.55, 0.0);
+        let tongue = billow(q);
+        let lick = billow(q * 2.3 + vec3f(31.0, -time * 0.4, 7.0));
+        // No puff of it shows as one: it thins away long before its edge,
+        // and burns as the fire about it does, whichever puff that is of.
+        cover = (1.0 - exp(-most * 1.8 * mu * mu * mu)) * smoothstep(0.22, 0.7, tongue);
+        let heat = 0.12 + 1.35 * tongue * (0.4 + 0.6 * lick);
+        c = mix(vec3f(0.9, 0.12, 0.01), in.color, smoothstep(0.2, 0.62, heat));
+        c = mix(c, vec3f(1.0, 0.86, 0.55), smoothstep(0.8, 1.3, heat)) * (0.3 + 3.4 * heat * heat);
+        covers = cover * 0.4;
+    } else {
+        // Lit as cloud is, the light going on through it, and brighter
+        // in its billows than in the hollows between.
+        c = in.color * sheer_light(in.world, n, 0.75) * (0.62 + 0.5 * wisp);
+    }
+    if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
+        c = mix(c, frame.highlight.rgb, 0.38);
+    }
+    let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
+    c = mix(c, frame.haze.rgb, fog);
+    return vec4f(clamp(c, vec3f(0.0), vec3f(64.0)) * cover, covers);
+}
+
+// Water: its own colour deepening as it deepens, clear at its edge where
+// the bed shows through; its face rippling, and mirroring the sky and the
+// fires the more the flatter it is looked along. A triangle of it carries
+// at each corner, in place of a texture's place, how deep the water is
+// there (x, as a part of WATER_MOST cubits).
+fn water(in: VertexOut, v: vec3f, dist: f32) -> vec4f {
+    let depth = carried(in.uv, frame.sheer.zw).x * WATER_MOST;
+    let time = frame.flame.w;
+    // Ripples, running with the stream; stilled far off, where they would
+    // only glitter.
+    let q = vec3f(in.world.x * 0.8 - time * 0.3, time * 0.45, in.world.z * 0.8);
+    let calm = 1.0 / (1.0 + dist * 0.02);
+    let ripple = (drift(q) * 0.11 + drift(q * 3.3 + 5.0) * 0.05) * calm;
+    let n = normalize(vec3f(ripple.x, 1.0, ripple.z));
+    let nv = clamp(abs(dot(n, v)), 0.0, 1.0);
+    let mirrors = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+    var back = reflect(-v, n);
+    back.y = abs(back.y);
+    back = normalize(back);
+    var mirror = sky(back);
+    for (var i = 0u; i < frame.count.x; i++) {
+        let l = frame.lights[i];
+        if l.power.w == 1.0 { continue; }
+        let to = l.at.xyz - in.world;
+        let warm = l.power.rgb / max(l.power.r, 1e-3);
+        if l.power.w == 2.0 {
+            // A great fire stands as a pillar: mirrored where the ray
+            // passes it, however high.
+            let flat_len = max(length(back.xz), 1e-3);
+            let along = dot(to.xz, back.xz) / flat_len;
+            let miss = abs(to.x * back.z - to.z * back.x) / flat_len;
+            let r = l.at.w * 0.3;
+            let high = along * back.y / flat_len + in.world.y;
+            mirror += warm * 5.0 * step(0.0, along) * exp(-miss * miss / (r * r))
+                * (1.0 - smoothstep(l.at.y + l.at.w, l.at.y + 2.5 * l.at.w, high));
+        } else {
+            let d2 = dot(to, to);
+            let near = max(dot(back, to / sqrt(d2)), 0.0);
+            mirror += l.power.rgb * pow(near, 400.0) * 30.0 / (d2 + 1.0);
+        }
+    }
+    let body = in.color * sheer_light(in.world, n, 0.0);
+    // Clear where it is shallow; and never quite hiding its bed.
+    let thick = (1.0 - exp(-depth * 1.3)) * in.alpha;
+    var c = body * thick * (1.0 - mirrors) + mirror * mirrors;
+    let cover = thick * (1.0 - mirrors) + mirrors;
+    if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
+        c = mix(c, frame.highlight.rgb * cover, 0.38);
+    }
+    let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
+    c = mix(c, frame.haze.rgb * cover, fog);
+    return vec4f(clamp(c, vec3f(0.0), vec3f(64.0)), cover);
+}
+
+// Cloud and water, laid over what is behind them by as much as they cover
+// it (w), their light already lessened by that.
+@fragment
+fn fs_sheer(in: VertexOut) -> @location(0) vec4f {
+    let to_eye = frame.eye.xyz - in.world;
+    let dist = length(to_eye);
+    if in_cell(in.uv, frame.sheer.zw) {
+        return water(in, to_eye / dist, dist);
+    }
+    return cloud(in, to_eye / dist, dist);
 }
 
 struct SkyOut {

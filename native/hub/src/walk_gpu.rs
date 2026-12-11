@@ -126,6 +126,7 @@ fn params(f: &GpuWalkFrame) -> FrameParams {
         glow: f
             .has_glow
             .then_some([f.glow_x as f32, f.glow_y as f32, f.glow_z as f32]),
+        glow_across: f.glow_across as f32,
         dark: f.dark,
         hide_indoor: f.hide_indoor,
         ground_hides: f.ground_hides,
@@ -198,6 +199,10 @@ fn load(r: &mut Renderer, head: &GpuWalkLoad, b: &[u8]) -> Result<(), String> {
             .then_some([head.flame_cell_x as f32, head.flame_cell_y as f32]),
         glow_cell: (head.glow_cell_x >= 0)
             .then_some([head.glow_cell_x as f32, head.glow_cell_y as f32]),
+        cloud_cell: (head.cloud_cell_x >= 0)
+            .then_some([head.cloud_cell_x as f32, head.cloud_cell_y as f32]),
+        water_cell: (head.water_cell_x >= 0)
+            .then_some([head.water_cell_x as f32, head.water_cell_y as f32]),
     };
     r.load(&mesh, atlas.as_ref())
 }

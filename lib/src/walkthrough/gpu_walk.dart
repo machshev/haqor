@@ -136,6 +136,10 @@ class GpuWalkRenderer extends ChangeNotifier {
       flameCellY: (Tex.flame.index ~/ atlasColumns) * atlasCell,
       glowCellX: (Tex.lamplight.index % atlasColumns) * atlasCell,
       glowCellY: (Tex.lamplight.index ~/ atlasColumns) * atlasCell,
+      cloudCellX: (Tex.cloud.index % atlasColumns) * atlasCell,
+      cloudCellY: (Tex.cloud.index ~/ atlasColumns) * atlasCell,
+      waterCellX: (Tex.water.index % atlasColumns) * atlasCell,
+      waterCellY: (Tex.water.index ~/ atlasColumns) * atlasCell,
     ).sendSignalToRust(b.takeBytes());
   }
 
@@ -175,7 +179,9 @@ class GpuWalkRenderer extends ChangeNotifier {
       lamp?.y,
       lamp?.z,
       glow?.x,
+      glow?.y,
       glow?.z,
+      o.glowAcross,
       o.fogStart,
       shadows,
       o.groundHides,
@@ -225,6 +231,7 @@ class GpuWalkRenderer extends ChangeNotifier {
       glowX: glow?.x ?? 0,
       glowY: glow?.y ?? 0,
       glowZ: glow?.z ?? 0,
+      glowAcross: o.glowAcross,
       dark: o.dark,
       hideIndoor: o.hideIndoor,
       fogStart: o.fogStart,

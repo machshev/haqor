@@ -127,10 +127,32 @@ enum Tex {
   // of a texture's, how tall it is (u, as a part of [flameMost] cubits)
   // and how far up it each corner is (v), for it to move and glow by.
   flame,
+
+  // A puff of cloud ([MeshBuilder.puff]): plain, as [solid], to the Dart
+  // renderer, which draws it as thin as its colour is. To the GPU renderer
+  // the cell marks no surface but a thickness of cloud, seen through and
+  // thinning to nothing at its edge, whose corners carry, in place of a
+  // texture's, how the puff's round face leans there from the triangle's
+  // flat one. Drawn [MeshBuilder.emissive] it is fire in the cloud.
+  cloud,
+
+  // Water ([MeshBuilder.water]): plain to the Dart renderer. To the GPU
+  // renderer its corners carry how deep it is there (u, as a part of
+  // [waterMost] cubits): it is clear where it is shallow, ripples, and
+  // mirrors the sky and the fires.
+  water,
 }
 
 /// The tallest tongue of flame [Tex.flame] can tell of, in cubits.
 const flameMost = 8.0;
+
+/// How far a puff's round face can lean from its triangle's flat one, as
+/// [Tex.cloud] tells of it: the tangent of the angle between them, either
+/// way.
+const cloudSpread = 2.0;
+
+/// The deepest water [Tex.water] can tell of, in cubits.
+const waterMost = 4.0;
 
 const atlasCell = 256;
 const atlasColumns = 6;
@@ -696,6 +718,82 @@ class MeshBuilder {
     }
   }
 
+  /// A puff of cloud about [c], [r] across and [squash] as high as it is
+  /// broad, as thick through its middle as [color] is opaque: a [sphere]
+  /// of [Tex.cloud], each corner telling how the puff's round face leans
+  /// there. Drawn out [stretch] times as long [along] a level line, it is
+  /// a streak of cloud. It may be turned about the vertical after, but not
+  /// tipped.
+  void puff(
+    V3 c,
+    double r, {
+    int segments = 8,
+    double squash = 1,
+    V3 along = const V3(1, 0, 0),
+    double stretch = 1,
+  }) {
+    segments = math.max(4, math.min(segments, maxSegments));
+    final rings = math.max(3, segments ~/ 2);
+    V3 at(int i, int j) {
+      final phi = math.pi * j / rings - math.pi / 2;
+      final th = math.pi * 2 * i / segments;
+      final p = V3(
+        math.cos(phi) * math.cos(th),
+        math.sin(phi) * squash,
+        math.cos(phi) * math.sin(th),
+      );
+      return p + along * (p.dot(along) * (stretch - 1));
+    }
+
+    // The round face at a point of the puff: square to it there.
+    V3 round(V3 p) {
+      final q = p - along * (p.dot(along) * (1 - 1 / (stretch * stretch)));
+      return V3(q.x, q.y / (squash * squash), q.z).unit;
+    }
+
+    scoped(() {
+      tex = Tex.cloud;
+      for (var i = 0; i < segments; i++) {
+        for (var j = 0; j < rings; j++) {
+          final a = at(i, j), bb = at(i + 1, j);
+          final cc = at(i + 1, j + 1), d = at(i, j + 1);
+          final n = round(a + bb + cc + d);
+          // As the GPU renderer finds them again from the flat face.
+          final t = n.cross(n.y.abs() > .9999 ? const V3(1, 0, 0) : V3.up).unit;
+          final s = n.cross(t);
+          (double, double) lean(V3 p) {
+            final m = round(p);
+            final along = m.dot(n);
+            // What faces away from the flat face leans as far as can be told.
+            final k = 1 / math.max(along, .05);
+            return (
+              .5 + m.dot(t) * k / cloudSpread,
+              .5 + m.dot(s) * k / cloudSpread,
+            );
+          }
+
+          final pa = c + a * r, pb = c + bb * r;
+          final pc = c + cc * r, pd = c + d * r;
+          final la = lean(a), lb = lean(bb), lc = lean(cc), ld = lean(d);
+          // At a pole two corners are one, and one triangle is none.
+          if (j > 0) tri(pa, pb, pc, normal: n, ua: la, ub: lb, uc: lc);
+          if (j + 1 < rings) tri(pa, pc, pd, normal: n, ua: la, ub: lc, uc: ld);
+        }
+      }
+    });
+  }
+
+  /// A piece of water's face, a, b, c going round as seen from above, the
+  /// water [da], [db] and [dc] cubits deep at each: of [Tex.water], and as
+  /// deep in colour, where it is deep, as [color] is opaque.
+  void water(V3 a, V3 b, V3 c, double da, double db, double dc) {
+    (double, double) deep(double d) => ((d / waterMost).clamp(0.0, 1.0), 0);
+    scoped(() {
+      tex = Tex.water;
+      tri(a, b, c, normal: V3.up, ua: deep(da), ub: deep(db), uc: deep(dc));
+    });
+  }
+
   /// A small eight-sided bead at [c]: pomegranates, knops.
   void bead(V3 c, double r) {
     const axes = [V3(1, 0, 0), V3(0, 0, 1), V3(-1, 0, 0), V3(0, 0, -1)];
@@ -1042,6 +1140,7 @@ class RenderOptions {
     this.hideIndoor = false,
     this.backdropLayers = 0,
     this.glow,
+    this.glowAcross = 2.5,
     this.biasLayers = 0,
     this.fogStart = 150,
     this.fogRange = 1100,
@@ -1063,6 +1162,7 @@ class RenderOptions {
           hideIndoor: hideIndoor,
           backdropLayers: backdropLayers,
           glow: glow,
+          glowAcross: glowAcross,
           biasLayers: biasLayers,
           fogStart: fogStart,
           fogRange: fogRange,
@@ -1121,6 +1221,11 @@ class RenderOptions {
 
   /// A light outdoors besides the sun, as the fire over the tent by night.
   final V3? glow;
+
+  /// How far across that fire is, in cubits. The GPU renderer lights what
+  /// stands within a great fire from every side, as the chariot within
+  /// the cloud of fire about it.
+  final double glowAcross;
 
   /// Layers drawn as if [bias] nearer than they are: outer coverings seen
   /// from outside, which nothing stands just in front of, but which hang

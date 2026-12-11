@@ -48,7 +48,9 @@ enum EzekielVisionMotion {
   int get number => index + 1;
 }
 
-/// The river Chebar's middle and half its width, south of the chariot.
+/// The river Chebar's middle and half its width, south of the chariot,
+/// where Ezekiel stands over against it; it winds, and broadens and
+/// narrows, as it goes ([_chebarMid], [_chebarHalf]).
 const chebarZ = 24.0, chebarHalf = 5.0;
 
 /// Where Ezekiel stands, on the south bank, looking north.
@@ -279,16 +281,20 @@ class EzekielVisionModel extends WalkModel {
       for (var x = -700.0; x < 700; x += 100) {
         for (var z = -700.0; z < 700; z += 100) {
           final near = x.abs() < 200 && z.abs() < 200;
+          // The river runs through the north half of one row, which is
+          // laid with its bed ([_chebarBed]).
+          final river = z == 0;
           b.grid(
-            V3(x, 0, z),
-            const V3(0, 0, 100),
+            V3(x, 0, river ? _bedSouth : z),
+            V3(0, 0, river ? 100 - _bedSouth : 100),
             const V3(100, 0, 0),
-            near ? 8 : 3,
+            (near ? 8 : 3) ~/ (river ? 2 : 1),
             near ? 8 : 3,
             normal: V3.up,
           );
         }
       }
+      _chebarBed(b);
     });
     b.scoped(() {
       b
@@ -373,9 +379,13 @@ class EzekielVisionModel extends WalkModel {
             : EzekielVisionLayer.fire.bit),
     highlightPart: highlightPart,
     dark: night,
+    // The fire in the cloud, which stands about the chariot and lights it
+    // from every side: "a fire infolding itself, and a brightness was
+    // about it" (Ezekiel 1:4).
     glow: night && hidden & EzekielVisionLayer.chariot.bit == 0
-        ? const V3(0, 18, 0)
+        ? const V3(0, 16, 0)
         : null,
+    glowAcross: 44,
     fogStart: 300,
     fogRange: 2500,
     fogMost: .4,
@@ -451,55 +461,242 @@ Pose _rolling(double t) {
   );
 }
 
-/// The river Chebar, a canal across the plain, its banks green, with reeds.
+/// The river's middle at [x] along it, and half its breadth there: it
+/// winds across the plain, broadening and narrowing as it goes, and is as
+/// [chebarZ] and [chebarHalf] have it over against Ezekiel.
+double _chebarMid(double x) =>
+    chebarZ +
+    math.sin(x / 160) * 4 +
+    math.sin(x / 37) * 1.3 +
+    math.sin(x / 13) * .4;
+double _chebarHalf(double x) =>
+    chebarHalf * (1 + .16 * math.sin(x / 53) + .08 * math.sin(x / 17));
+
+/// How broad the bank is at [x], from its top down to the water's edge,
+/// on the south side or the north.
+double _bankBreadth(double x, bool south) =>
+    3.4 + 1.1 * math.sin(x / 29 + (south ? 1.3 : 4.1));
+
+/// The water lies so far below the plain, and is so deep in midstream.
+const _waterBelow = .6, _chebarDeep = 2.4;
+
+/// How far [x], [z] is from the water's edge: less than nothing in the
+/// river.
+double _fromWater(double x, double z) =>
+    (z - _chebarMid(x)).abs() - _chebarHalf(x);
+
+/// The lie of the land by the river: the plain, the bank falling to the
+/// water's edge, a little uneven, and the bed deepening to midstream.
+double _chebarLand(double x, double z) {
+  final s = _fromWater(x, z);
+  final bank = _bankBreadth(x, z > _chebarMid(x));
+  if (s >= bank) return 0;
+  if (s >= 0) {
+    final u = 1 - s / bank;
+    return -_waterBelow * math.pow(u, 1.5) +
+        .05 * math.sin(x * 1.7 + z * .9) * u * (1 - u) * 4;
+  }
+  final u = 1 + s / _chebarHalf(x);
+  return -_waterBelow - _chebarDeep * (1 - u * u);
+}
+
+/// The row of the ground the river runs through is laid with its bed from
+/// its north edge to [_bedSouth], cut finest near Ezekiel and coarser
+/// beyond: the size of its cells out to each distance along the river.
+const _bedSouth = 50.0;
+const _bedCuts = [(150.0, 1.25), (350.0, 3.125), (700.0, 6.25)];
+
+/// The ground's texture is laid once in so many cubits, as its tiles
+/// about the chariot have it.
+const _siltCell = 12.5;
+
+/// The lie of the land at a corner of the bed's mesh: as [_chebarLand],
+/// but where the fine mesh meets the coarse, on the line between the
+/// coarse corners, so no gap opens between them.
+double _bedHeight(double x, double z) {
+  for (var k = 0; k + 1 < _bedCuts.length; k++) {
+    if (x.abs() != _bedCuts[k].$1) continue;
+    final coarse = _bedCuts[k + 1].$2;
+    final z0 = (z / coarse).floorToDouble() * coarse;
+    final t = (z - z0) / coarse;
+    if (t == 0) break;
+    return _chebarLand(x, z0) * (1 - t) + _chebarLand(x, z0 + coarse) * t;
+  }
+  return _chebarLand(x, z);
+}
+
+int _mix(int a, int b, double t) {
+  t = t.clamp(0.0, 1.0);
+  int ch(int shift) =>
+      (((a >> shift) & 0xFF) * (1 - t) + ((b >> shift) & 0xFF) * t).round();
+  return ch(24) << 24 | ch(16) << 16 | ch(8) << 8 | ch(0);
+}
+
+/// Every cell of the bed's mesh, and of the water's over it: its corner
+/// least in x and z, and how far across it is.
+Iterable<(double, double, double)> _bedCells() sync* {
+  var from = 0.0;
+  for (final (to, step) in _bedCuts) {
+    for (final side in [-1, 1]) {
+      for (var x = from; x < to; x += step) {
+        for (var z = 0.0; z < _bedSouth; z += step) {
+          yield (side < 0 ? -x - step : x, z, step);
+        }
+      }
+    }
+    from = to;
+  }
+}
+
+/// The ground the river runs through: the silt of the plain, greener
+/// toward the river, where it is watered; the bank, wet earth at the
+/// water's edge; and the bed under the water.
+void _chebarBed(MeshBuilder b) {
+  const silt = 0xFFD6C595, green = 0xFF96A468, lush = 0xFF7C9452;
+  const wet = 0xFF7C7250, deep = 0xFF5E5844;
+  // The same number, 0 to 1, for the same cell every time.
+  double chance(double x, double z) {
+    final v = math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+    return v - v.floorToDouble();
+  }
+
+  for (final (x, z, step) in _bedCells()) {
+    final x1 = x + step, z1 = z + step;
+    final fx = (x / _siltCell - (x / _siltCell).floorToDouble());
+    final fz = (z / _siltCell - (z / _siltCell).floorToDouble());
+    final d = step / _siltCell;
+    V3 at(double x, double z) => V3(x, _bedHeight(x, z), z);
+    // A cell is of one colour, taken at its middle.
+    final mx = x + step / 2, mz = z + step / 2;
+    final s = _fromWater(mx, mz);
+    final bank = _bankBreadth(mx, mz > _chebarMid(mx));
+    // How far the green reaches from the bank's top: uneven.
+    final reach = 8 + 3 * math.sin(mx / 11 + mz / 7) + 2 * math.sin(mx / 3.1);
+    // Earth on the bank, where the silt is never dry enough to crack; its
+    // edge ragged.
+    final earth = s < bank + (chance(x, z) - .5) * 1.5;
+    final colour = s < 0
+        ? _mix(wet, deep, -s / _chebarHalf(mx) * 1.4)
+        : s < bank
+        ? _mix(wet, lush, s / bank * 1.3)
+        : _mix(green, silt, (s - bank) / reach);
+    // Earth is a little darker than silt: made up, so the one gives way to
+    // the other unseen.
+    int lifted(int c) {
+      int ch(int shift, double by) =>
+          (((c >> shift) & 0xFF) * by).round().clamp(0, 255);
+      return 0xFF000000 | ch(16, 1.05) << 16 | ch(8, 1.12) << 8 | ch(0, 1.13);
+    }
+
+    void tri(double ax, double az, double bx, double bz, double cx, double cz) {
+      b
+        ..color = earth ? lifted(colour) : colour
+        ..tex = earth ? Tex.earth : Tex.silt;
+      (double, double) uv(double px, double pz) =>
+          (fz + (pz - z) / _siltCell, fx + (px - x) / _siltCell);
+      b.tri(
+        at(ax, az),
+        at(bx, bz),
+        at(cx, cz),
+        ua: uv(ax, az),
+        ub: uv(bx, bz),
+        uc: uv(cx, cz),
+      );
+    }
+
+    assert(fx + d <= 1.0001 && fz + d <= 1.0001);
+    tri(x, z, x, z1, x1, z1);
+    tri(x, z, x1, z1, x1, z);
+  }
+}
+
+/// The river Chebar, a canal across the plain: its water, clear at the
+/// edge and deepening to midstream, and the reeds and rushes that stand
+/// along it. Its banks and bed are of the ground ([_chebarBed]).
 void _chebar(MeshBuilder b) {
+  // The water, every piece of it cut off at the water's edge.
   b.scoped(() {
     b
       ..ground = true
-      ..tex = Tex.solid;
-    for (var x = -700.0; x < 700; x += 50) {
-      final z0 = chebarZ + math.sin(x / 160) * 4;
-      final z1 = chebarZ + math.sin((x + 50) / 160) * 4;
-      b
-        ..color = 0xFF8FA36A
-        ..quad(
-          V3(x, 0, z0 - chebarHalf - 5),
-          V3(x, 0, z0 + chebarHalf + 5),
-          V3(x + 50, 0, z1 + chebarHalf + 5),
-          V3(x + 50, 0, z1 - chebarHalf - 5),
-          normal: V3.up,
-        )
-        ..color = 0xFF4A7A8C
-        ..quad(
-          V3(x, 0, z0 - chebarHalf),
-          V3(x, 0, z0 + chebarHalf),
-          V3(x + 50, 0, z1 + chebarHalf),
-          V3(x + 50, 0, z1 - chebarHalf),
-          normal: V3.up,
-        );
+      ..color = 0xD03C6A66;
+    for (final (x, z, step) in _bedCells()) {
+      final x1 = x + step, z1 = z + step;
+      (V3, double) at(double x, double z) =>
+          (V3(x, -_waterBelow, z), -_waterBelow - _bedHeight(x, z));
+      final a = at(x, z), c = at(x, z1), d = at(x1, z1), e = at(x1, z);
+      for (final corners in [
+        [a, c, d],
+        [a, d, e],
+      ]) {
+        if (corners.every((p) => p.$2 <= 0)) continue;
+        // What of the piece lies over water: cut along where its depth
+        // comes to nothing.
+        final kept = <(V3, double)>[];
+        for (var k = 0; k < 3; k++) {
+          final p = corners[k], q = corners[(k + 1) % 3];
+          if (p.$2 > 0) kept.add(p);
+          if ((p.$2 > 0) != (q.$2 > 0)) {
+            final t = p.$2 / (p.$2 - q.$2);
+            kept.add((lerp3(p.$1, q.$1, t), 0));
+          }
+        }
+        for (var k = 1; k + 1 < kept.length; k++) {
+          b.water(
+            kept[0].$1,
+            kept[k].$1,
+            kept[k + 1].$1,
+            kept[0].$2,
+            kept[k].$2,
+            kept[k + 1].$2,
+          );
+        }
+      }
     }
+  });
+  // Reeds and rushes in stands along the water's edge, some in the water
+  // and some on the bank; none in the way of Ezekiel's sight across it.
+  b.scoped(() {
     b
-      ..ground = false
-      ..maxSegments = 4
-      ..color = 0xFF6E8A42;
+      ..tex = Tex.solid
+      ..maxSegments = 4;
     final r = math.Random(7);
-    for (var k = 0; k < 160; k++) {
-      final x = -120 + r.nextDouble() * 240;
-      // None in the way of Ezekiel's sight across the river.
-      if (x.abs() < 7) continue;
-      final side = r.nextBool() ? 1.0 : -1.0;
-      final z =
-          chebarZ +
-          math.sin(x / 160) * 4 +
-          side * (chebarHalf + .5 + r.nextDouble() * 3);
-      final h = 1.5 + r.nextDouble() * 2;
-      b.cylinder(
-        V3(x, 0, z),
-        V3(x + (r.nextDouble() - .5) * .6, h, z),
-        .06,
-        r2: .02,
-        segments: 3,
-      );
+    for (var k = 0; k < 150; k++) {
+      final cx = -150 + r.nextDouble() * 300;
+      final south = r.nextBool();
+      final off = -.9 + r.nextDouble() * 1.7;
+      final stems = 4 + r.nextInt(7);
+      final tall = 1.6 + r.nextDouble() * 1.8;
+      if (cx.abs() < 8) continue;
+      for (var j = 0; j < stems; j++) {
+        final x = cx + (r.nextDouble() - .5) * 1.6;
+        final z =
+            _chebarMid(x) +
+            (south ? 1 : -1) *
+                (_chebarHalf(x) + off + (r.nextDouble() - .5) * .9);
+        final foot = V3(x, _chebarLand(x, z) - .05, z);
+        final h = tall * (.6 + r.nextDouble() * .5);
+        final lean = V3(r.nextDouble() - .5, 0, r.nextDouble() - .5) * .35;
+        final knee = foot + V3.up * (h * .55) + lean * (h * .3);
+        final tip = foot + V3.up * h + lean * h;
+        final hue = r.nextDouble();
+        b
+          ..color = _mix(0xFF5E7A3A, 0xFF8A9A4E, hue)
+          ..cylinder(foot, knee, .05, r2: .035, segments: 3)
+          ..color = _mix(0xFF7A9244, 0xFFA8A85A, hue)
+          ..cylinder(knee, tip, .035, r2: .012, segments: 3);
+        // A reed's plume, on the taller.
+        if (h > 2.2 && r.nextDouble() < .5) {
+          b
+            ..color = 0xFFB89A62
+            ..cylinder(
+              tip,
+              tip + (V3.up + lean) * .45,
+              .06,
+              r2: .02,
+              segments: 3,
+            );
+        }
+      }
     }
   });
 }
@@ -707,13 +904,12 @@ final List<(V3, double, int)> _cloudPuffs = () {
 /// a brightness about it within, behind the chariot (Ezekiel 1:4).
 void _cloud(MeshBuilder b) {
   b.scoped(() {
-    b.tex = Tex.solid;
     for (final (at, size, alpha) in _cloudPuffs) {
       b.motion = _windMotion(at);
       final v = (0xDE + (at.y / _pillarTop).clamp(0.0, 1.0) * 0x1A).round();
       b
         ..color = alpha << 24 | v << 16 | v << 8 | (v + 6).clamp(0, 255)
-        ..sphere(at, size, segments: 14, squash: .58);
+        ..puff(at, size, segments: 14, squash: .58);
     }
     final r = math.Random(17);
     b
@@ -725,33 +921,28 @@ void _cloud(MeshBuilder b) {
       final at = _around(a, _pillarRadius(y) - 3.5, y);
       b
         ..motion = _windMotion(at)
-        ..sphere(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
+        ..puff(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
     }
   });
 }
 
-/// The great cloud by night, as the pillar of fire: the cloud thin and lit
-/// by the fire in it, the fire infolding itself glowing along the arms of
-/// the whirlwind as they wind up, and the heart of it burning over the
-/// chariot, as the colour of amber out of the midst of the fire (Ezekiel
-/// 1:4).
+/// The great cloud by night, as the pillar of fire: the cloud dark, and
+/// lit by the fire in it; the fire infolding itself burning along the arms
+/// of the whirlwind as they wind up, and the heart of it over the chariot,
+/// as the colour of amber out of the midst of the fire (Ezekiel 1:4).
 void _fire(MeshBuilder b) {
   b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..emissive = true;
-    // The cloud, lit from within: warmer and brighter low, where the fire
-    // is, dimmer toward its head.
+    // The cloud, which the fire within lights: paler low, where the fire
+    // is, and darker toward its head.
     for (final (at, size, alpha) in _cloudPuffs) {
       b.motion = _windMotion(at);
       final up = (at.y / _pillarTop).clamp(0.0, 1.0);
-      final a = (alpha * (.42 - up * .18)).round();
-      final g = (0x8C - up * 0x34).round(), bl = (0x4C - up * 0x1C).round();
       b
-        ..color = a << 24 | 0xFF << 16 | g << 8 | bl
-        ..sphere(at, size, segments: 14, squash: .58);
+        ..color = _mix(0xFFB89A84, 0xFF6E5E58, up) & 0xFFFFFF | alpha << 24
+        ..puff(at, size, segments: 14, squash: .58);
     }
-    // The fire infolding itself: glowing along each arm as it winds up.
+    b.emissive = true;
+    // The fire infolding itself: burning along each arm as it winds up.
     final r = math.Random(23);
     for (var y = 1.0; y < 46; y += 1.6) {
       final d = _pillarRadius(y) - 1.2;
@@ -761,8 +952,8 @@ void _fire(MeshBuilder b) {
         final at = _around(a, d, y);
         b
           ..motion = _windMotion(at)
-          ..color = hot ? 0xA6FFD25A : 0x8CFF8A2A
-          ..sphere(
+          ..color = hot ? 0xA6FFB23A : 0x8CFF6A1A
+          ..puff(
             at,
             (hot ? 1.6 : 2.4) + r.nextDouble() * .9,
             segments: 10,
@@ -774,8 +965,8 @@ void _fire(MeshBuilder b) {
     for (var y = 18.0; y < 46; y += 3.2) {
       b
         ..motion = EzekielVisionMotion.whirl.number
-        ..color = y < 30 ? 0xA6FFC24A : 0x80FF8A2A
-        ..sphere(
+        ..color = y < 30 ? 0xA6FFB23A : 0x80FF7A22
+        ..puff(
           V3((r.nextDouble() - .5) * 3, y, (r.nextDouble() - .5) * 3),
           4.2 + r.nextDouble() * 1.6,
           segments: 12,
@@ -788,52 +979,42 @@ void _fire(MeshBuilder b) {
       final at = _around(a, _pillarRadius(y) - 3.5, y);
       b
         ..motion = _windMotion(at)
-        ..color = 0x66FFC060
-        ..sphere(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
+        ..color = 0x66FFA040
+        ..puff(at, 3 + r.nextDouble() * 1.5, segments: 10, squash: .7);
     }
   });
 }
 
 /// The whirlwind's bands of wind, sweeping about the pillar and rising as
-/// they go, pale by day and lit by the fire by night; they turn as the
-/// whirlwind comes.
+/// they go: cloud torn out long and thin, pale by day and lit by the fire
+/// by night; they turn as the whirlwind comes.
 void _whirl(MeshBuilder b, {required bool night}) {
   b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..doubleSided = true
-      ..emissive = night
-      ..color = night ? 0x40FFA860 : 0x7AF2F4F8;
+    b.color = night ? 0x20C8A890 : 0x3CF2F4F8;
     final r = math.Random(5);
     for (var w = 0; w < 7; w++) {
       final y0 = 2.0 + w * 6.5 + r.nextDouble() * 2;
       final a0 = r.nextDouble() * math.pi * 2;
-      const n = 48;
+      const n = 30;
       final turn = math.pi * (1.1 + r.nextDouble() * .6);
       final rise = 7 + r.nextDouble() * 4;
-      final width = .7 + r.nextDouble() * .5;
-      V3 at(int i, double up) {
-        final t = i / n;
+      final width = 2.0 + r.nextDouble() * 1.0;
+      for (var i = 0; i < n; i++) {
+        final t = (i + .5) / n;
         final y = y0 + t * rise;
         final a = a0 - t * turn;
-        final d = _pillarRadius(y) + 3;
-        // Thin at either end, fullest in the middle.
-        final h = width * math.sin(t * math.pi) * up;
-        return V3(math.cos(a) * d, y + h, math.sin(a) * d);
-      }
-
-      for (var i = 0; i < n; i++) {
-        final t = (i + .5) / n, a = a0 - t * turn;
+        final at = _around(a, _pillarRadius(y) + 3, y);
+        // Thin at either end, fullest in the middle; and drawn out long
+        // the way the wind goes.
         b
-          ..motion = _windMotion(
-            _around(a, _pillarRadius(y0 + t * rise), y0 + t * rise),
-          )
-          ..quad(
-            at(i, -1),
-            at(i + 1, -1),
-            at(i + 1, 1),
-            at(i, 1),
-            normal: V3(math.cos(a), 0, math.sin(a)),
+          ..motion = _windMotion(_around(a, _pillarRadius(y), y))
+          ..puff(
+            at,
+            width * (.35 + .65 * math.sin(t * math.pi)) * (1 + y * .012) * .6,
+            segments: 8,
+            squash: .45,
+            along: V3(math.sin(a), 0, -math.cos(a)),
+            stretch: 5,
           );
       }
     }

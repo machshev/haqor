@@ -42,6 +42,14 @@ fn main() -> Result<(), String> {
             at += len;
             s
         };
+        let cell = |name: &str| {
+            meta[name].as_array().map(|c| {
+                [
+                    c[0].as_f64().unwrap_or(0.0) as f32,
+                    c[1].as_f64().unwrap_or(0.0) as f32,
+                ]
+            })
+        };
         let mesh = MeshData {
             positions: f32s(take(n * 36)),
             uvs: f32s(take(n * 24)),
@@ -61,18 +69,10 @@ fn main() -> Result<(), String> {
             layers: take(n).to_vec(),
             flags: take(n).to_vec(),
             motions: take(n).to_vec(),
-            flame_cell: meta["flameCell"].as_array().map(|c| {
-                [
-                    c[0].as_f64().unwrap_or(0.0) as f32,
-                    c[1].as_f64().unwrap_or(0.0) as f32,
-                ]
-            }),
-            glow_cell: meta["glowCell"].as_array().map(|c| {
-                [
-                    c[0].as_f64().unwrap_or(0.0) as f32,
-                    c[1].as_f64().unwrap_or(0.0) as f32,
-                ]
-            }),
+            flame_cell: cell("flameCell"),
+            glow_cell: cell("glowCell"),
+            cloud_cell: cell("cloudCell"),
+            water_cell: cell("waterCell"),
         };
         let aw = meta["atlas"][0].as_u64().unwrap_or(0) as u32;
         let ah = meta["atlas"][1].as_u64().unwrap_or(0) as u32;
@@ -111,6 +111,7 @@ fn main() -> Result<(), String> {
                 highlight_part: None,
                 lamp: point(&v["lamp"]),
                 glow: point(&v["glow"]),
+                glow_across: f(&v["glowAcross"]),
                 dark: v["dark"].as_bool().unwrap_or(false),
                 hide_indoor: v["hideIndoor"].as_bool().unwrap_or(false),
                 fog_start: f(&v["fog"][0]),

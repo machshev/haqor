@@ -119,6 +119,7 @@ void main() {
             'hiddenParts': o.hiddenParts?.toList() ?? [],
             'lamp': o.lamp == null ? null : [o.lamp!.x, o.lamp!.y, o.lamp!.z],
             'glow': o.glow == null ? null : [o.glow!.x, o.glow!.y, o.glow!.z],
+            'glowAcross': o.glowAcross,
             'dark': o.dark,
             'hideIndoor': o.hideIndoor,
             'groundHides': o.groundHides,
@@ -135,6 +136,14 @@ void main() {
               (Tex.flame.index % atlasColumns) * atlasCell,
               (Tex.flame.index ~/ atlasColumns) * atlasCell,
             ],
+            for (final (name, tex) in [
+              ('cloudCell', Tex.cloud),
+              ('waterCell', Tex.water),
+            ])
+              name: [
+                (tex.index % atlasColumns) * atlasCell,
+                (tex.index ~/ atlasColumns) * atlasCell,
+              ],
             'glowCell': [
               (Tex.lamplight.index % atlasColumns) * atlasCell,
               (Tex.lamplight.index ~/ atlasColumns) * atlasCell,

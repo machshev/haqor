@@ -41,6 +41,13 @@ pub struct MeshData {
     /// Where the cell begins that marks a lamp's light in a window: it
     /// glows, but is no light to what is about it.
     pub glow_cell: Option<[f32; 2]>,
+    /// Where the cell begins that marks a puff of cloud (`Tex.cloud`): no
+    /// surface but a thickness of cloud, seen through, thinning to nothing
+    /// at its edge.
+    pub cloud_cell: Option<[f32; 2]>,
+    /// And the cell that marks water (`Tex.water`): seen through to its
+    /// bed where it is shallow, and mirroring the sky.
+    pub water_cell: Option<[f32; 2]>,
 }
 
 impl MeshData {
@@ -77,6 +84,9 @@ pub struct FrameParams {
     pub lamp: Option<[f32; 3]>,
     /// A great fire outdoors, as the pillar over the tent by night.
     pub glow: Option<[f32; 3]>,
+    /// How far across that fire is; 0 as 2.5. What stands within it is
+    /// lit by it from every side.
+    pub glow_across: f32,
     pub dark: bool,
     pub hide_indoor: bool,
     /// Whether the built ground hides what is sunk into the land beneath
@@ -155,6 +165,7 @@ struct FrameUniform {
     jitter: [f32; 4],
     flame: [f32; 4],
     glow: [f32; 4],
+    sheer: [f32; 4],
     sun: [f32; 4],
     sun_light: [f32; 4],
     sky_light: [f32; 4],
@@ -192,12 +203,38 @@ enum Pass {
     Terrain,
     Ground,
     Rest,
+    /// Cloud and water: laid over the rest and seen through, hiding
+    /// nothing from what is drawn after.
+    Sheer,
     /// Tongues of flame: laid over all the rest as light.
     Flame,
 }
 
 /// A cell of the atlas, in pixels: as `atlasCell` in scene.dart.
 const CELL: f32 = 256.0;
+
+/// How many [Pass]es there are.
+const PASSES: usize = 6;
+
+/// Whether [uv] lies in the atlas cell beginning at [cell].
+fn in_cell(uv: [f32; 2], cell: Option<[f32; 2]>) -> bool {
+    cell.is_some_and(|c| (0..2).all(|k| (uv[k] / CELL).floor() * CELL == c[k]))
+}
+
+/// The cells of the atlas that mark what is drawn in a way of its own.
+#[derive(Clone, Copy, Default)]
+struct Cells {
+    flame: Option<[f32; 2]>,
+    glow: Option<[f32; 2]>,
+    cloud: Option<[f32; 2]>,
+    water: Option<[f32; 2]>,
+}
+
+impl Cells {
+    fn sheer(&self, uv: [f32; 2]) -> bool {
+        in_cell(uv, self.cloud) || in_cell(uv, self.water)
+    }
+}
 
 /// What a pass does with the stencil.
 #[derive(Clone, Copy)]
@@ -207,17 +244,11 @@ enum Stencil {
     Plain,
 }
 
-fn pass_of(
-    flags: u8,
-    uv: [f32; 2],
-    flame_cell: Option<[f32; 2]>,
-    glow_cell: Option<[f32; 2]>,
-) -> Pass {
-    let within = |cell: Option<[f32; 2]>| {
-        cell.is_some_and(|c| (0..2).all(|k| (uv[k] / CELL).floor() * CELL == c[k]))
-    };
+fn pass_of(flags: u8, uv: [f32; 2], cells: &Cells) -> Pass {
+    if cells.sheer(uv) {
+        Pass::Sheer
     // A lamp's glow in a window is laid over the rest as a flame is.
-    if flags & EMISSIVE != 0 && (within(flame_cell) || within(glow_cell)) {
+    } else if flags & EMISSIVE != 0 && (in_cell(uv, cells.flame) || in_cell(uv, cells.glow)) {
         Pass::Flame
     } else if flags & TERRAIN != 0 {
         Pass::Terrain
@@ -260,7 +291,7 @@ struct Flame {
 
 /// The scene's fires, from its flames: those within a few cubits of one
 /// another burn as one.
-fn flames(vertices: &[Vertex], glow_cell: Option<[f32; 2]>) -> Vec<Flame> {
+fn flames(vertices: &[Vertex], cells: &Cells) -> Vec<Flame> {
     struct Fire {
         sum: [f32; 3],
         area: f32,
@@ -274,8 +305,9 @@ fn flames(vertices: &[Vertex], glow_cell: Option<[f32; 2]>) -> Vec<Flame> {
         if (t[0].info >> 24) as u8 & EMISSIVE == 0 {
             continue;
         }
-        // A lamp seen in a window lights nothing without.
-        if glow_cell.is_some_and(|c| (0..2).all(|k| (t[0].uv[k] / CELL).floor() * CELL == c[k])) {
+        // A lamp seen in a window lights nothing without; nor does the
+        // fire in a cloud, of itself: the scene's glow stands for it.
+        if in_cell(t[0].uv, cells.glow) || cells.sheer(t[0].uv) {
             continue;
         }
         let [a, b, c] = [t[0].pos, t[1].pos, t[2].pos];
@@ -333,14 +365,13 @@ struct Scene {
     vertices: Vec<Vertex>,
     vertex_buffer: wgpu::Buffer,
     /// Per [Pass], its triangles.
-    passes: [Run; 5],
+    passes: [Run; PASSES],
     /// Per [Pass], the moving triangles at its end.
-    moving: [Run; 5],
+    moving: [Run; PASSES],
     /// For the k-th moving triangle in mesh order, its slot.
     moving_slots: Vec<u32>,
     flames: Vec<Flame>,
-    flame_cell: Option<[f32; 2]>,
-    glow_cell: Option<[f32; 2]>,
+    cells: Cells,
     atlas_size: (u32, u32),
     bind_group: wgpu::BindGroup,
     hidden_parts: wgpu::Buffer,
@@ -380,6 +411,8 @@ pub struct Renderer {
     /// Per [Stencil], depth and shading at once: when no rays are traced,
     /// for which shading what is then covered costs little.
     direct: [wgpu::RenderPipeline; 3],
+    /// Cloud and water, laid over what is drawn behind them.
+    sheer: wgpu::RenderPipeline,
     /// The flames, added to what is drawn behind them.
     flame: wgpu::RenderPipeline,
     gather: wgpu::RenderPipeline,
@@ -719,45 +752,64 @@ impl Renderer {
         let [depth, shade, direct] = [Stage::Depth, Stage::Shade, Stage::Direct].map(|stage| {
             stencils.map(|(label, compare, op)| scene_pipeline(label, compare, op, stage))
         });
-        let flame = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("flame"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_scene"),
-                compilation_options: Default::default(),
-                buffers: &vertex_buffers,
+        // What is laid over the rest: behind what stands before it, but
+        // hiding nothing.
+        let laid_over = |label, entry, color: wgpu::BlendComponent| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_scene"),
+                    compilation_options: Default::default(),
+                    buffers: &vertex_buffers,
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: depth_format,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample,
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: LIGHT_FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color,
+                            alpha: wgpu::BlendComponent::REPLACE,
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // Cloud and water cover what is behind them by as much as they
+        // are thick; the flames are added to it.
+        let sheer = laid_over(
+            "sheer",
+            "fs_sheer",
+            wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
             },
-            primitive: wgpu::PrimitiveState::default(),
-            // Behind what stands before them, but hiding nothing.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: depth_format,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample,
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_flame"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: LIGHT_FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: wgpu::BlendComponent::REPLACE,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        );
+        let flame = laid_over(
+            "flame",
+            "fs_flame",
+            wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        );
         let sky = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky"),
             layout: Some(&pipeline_layout),
@@ -867,6 +919,7 @@ impl Renderer {
             depth,
             shade,
             direct,
+            sheer,
             flame,
             gather,
             tone,
@@ -902,20 +955,25 @@ impl Renderer {
         }
         // Grouped by pass, the moving triangles last in each; within that,
         // in the mesh's order.
+        let cells = Cells {
+            flame: mesh.flame_cell,
+            glow: mesh.glow_cell,
+            cloud: mesh.cloud_cell,
+            water: mesh.water_cell,
+        };
         let pass = |t: usize| {
             pass_of(
                 mesh.flags[t],
                 [mesh.uvs[t * 6], mesh.uvs[t * 6 + 1]],
-                mesh.flame_cell,
-                mesh.glow_cell,
+                &cells,
             )
         };
         let mut order: Vec<u32> = (0..n as u32).collect();
         order.sort_by_key(|&t| (pass(t as usize), mesh.motions[t as usize] != 0));
         let mut slot_of = vec![0u32; n];
         let mut vertices = Vec::with_capacity(n * 3);
-        let mut passes = [Run { first: 0, count: 0 }; 5];
-        let mut moving = [Run { first: 0, count: 0 }; 5];
+        let mut passes = [Run { first: 0, count: 0 }; PASSES];
+        let mut moving = [Run { first: 0, count: 0 }; PASSES];
         for (slot, &t) in order.iter().enumerate() {
             let t = t as usize;
             slot_of[t] = slot as u32;
@@ -1048,7 +1106,12 @@ impl Renderer {
                 &vertices,
                 still(&[Pass::Terrain, Pass::Ground]),
                 still(&[Pass::Sunk, Pass::Rest]),
-                moving.iter().copied().filter(|r| r.count > 0).collect(),
+                // Cloud and water stop no light.
+                [Pass::Sunk, Pass::Terrain, Pass::Ground, Pass::Rest]
+                    .iter()
+                    .map(|&p| moving[p as usize])
+                    .filter(|r| r.count > 0)
+                    .collect(),
             )
         });
 
@@ -1083,9 +1146,8 @@ impl Renderer {
         });
 
         self.scene = Some(Scene {
-            flames: flames(&vertices, mesh.glow_cell),
-            flame_cell: mesh.flame_cell,
-            glow_cell: mesh.glow_cell,
+            flames: flames(&vertices, &cells),
+            cells,
             vertices,
             vertex_buffer,
             passes,
@@ -1261,7 +1323,12 @@ impl Renderer {
             found.push((f32::MAX, light(lamp, 0.6, 160.0, 1.0)));
         }
         if let Some(glow) = p.glow {
-            found.push((f32::MAX, light(glow, 2.5, 2500.0, 2.0)));
+            let across = if p.glow_across > 0.0 {
+                p.glow_across
+            } else {
+                2.5
+            };
+            found.push((f32::MAX, light(glow, across, 2500.0, 2.0)));
         }
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut lights = [Light::zeroed(); MAX_LIGHTS];
@@ -1297,7 +1364,14 @@ impl Renderer {
                 .filter(|l| l.power[3] == 2.0 || (l.power[3] == 1.0) == inside)
                 .map(|l| {
                     let d = sub([l.at[0], l.at[1], l.at[2]], p.eye);
-                    l.power[0] / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 25.0)
+                    let mut d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    // Within a great fire its light is as at its edge;
+                    // and the eye is as narrow before it as within it,
+                    // while it fills the view.
+                    if l.power[3] == 2.0 {
+                        d2 = (d2 / 6.25).max(0.25 * l.at[3] * l.at[3]);
+                    }
+                    l.power[0] / (d2 + 25.0)
                 })
                 .sum();
             (if inside { 1.15 } else { 1.5 }) / (1.0 + 1.6 * about)
@@ -1348,14 +1422,20 @@ impl Renderer {
             lens: [focal_x, focal_y, NEAR, height as f32],
             jitter: [0.0, 0.0, 0.0, triangles as f32],
             flame: {
-                let cell = scene.and_then(|s| s.flame_cell);
+                let cell = scene.and_then(|s| s.cells.flame);
                 let at = cell.unwrap_or_default();
                 [at[0], at[1], cell.is_some() as u32 as f32, p.time]
             },
             glow: {
-                let cell = scene.and_then(|s| s.glow_cell);
+                let cell = scene.and_then(|s| s.cells.glow);
                 let at = cell.unwrap_or_default();
                 [at[0], at[1], cell.is_some() as u32 as f32, 0.0]
+            },
+            sheer: {
+                // No cell begins at less than nothing.
+                let cloud = scene.and_then(|s| s.cells.cloud).unwrap_or([-1.0; 2]);
+                let water = scene.and_then(|s| s.cells.water).unwrap_or([-1.0; 2]);
+                [cloud[0], cloud[1], water[0], water[1]]
             },
             // The sun's disc drawn a little broad, for a softer shadow's edge.
             sun: [sun[0], sun[1], sun[2], 0.012],
@@ -1515,10 +1595,12 @@ impl Renderer {
                             pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
                         }
                     }
-                    let run = scene.passes[Pass::Flame as usize];
-                    if run.count > 0 {
-                        pass.set_pipeline(&self.flame);
-                        pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
+                    for (of, pipeline) in [(Pass::Sheer, &self.sheer), (Pass::Flame, &self.flame)] {
+                        let run = scene.passes[of as usize];
+                        if run.count > 0 {
+                            pass.set_pipeline(pipeline);
+                            pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
+                        }
                     }
                 }
             }
@@ -1552,7 +1634,12 @@ impl Renderer {
             }
             self.queue.submit([encoder.finish()]);
         }
-        let burning = light_count > 0;
+        // Cloud drifts and water runs as a fire burns.
+        let burning = light_count > 0
+            || self
+                .scene
+                .as_ref()
+                .is_some_and(|s| s.passes[Pass::Sheer as usize].count > 0);
 
         let targets = self.targets.as_ref().expect("made above");
         self.queue.write_buffer(
@@ -1703,6 +1790,8 @@ mod tests {
             motions: vec![],
             flame_cell: None,
             glow_cell: None,
+            cloud_cell: None,
+            water_cell: None,
         };
         let mut quad = |a: [f32; 3],
                         b: [f32; 3],

@@ -3153,6 +3153,12 @@ pub struct GpuWalkLoad {
     /// lights nothing about it; -1 for none.
     pub glow_cell_x: i32,
     pub glow_cell_y: i32,
+    /// The cell that marks a puff of cloud, and the cell that marks
+    /// water: both seen through; -1 for none.
+    pub cloud_cell_x: i32,
+    pub cloud_cell_y: i32,
+    pub water_cell_x: i32,
+    pub water_cell_y: i32,
 }
 
 /// Where the loaded scene's moving triangles are now. The binary holds their
@@ -3187,6 +3193,8 @@ pub struct GpuWalkFrame {
     pub glow_x: f64,
     pub glow_y: f64,
     pub glow_z: f64,
+    /// How far across the glow's fire is.
+    pub glow_across: f64,
     pub dark: bool,
     pub hide_indoor: bool,
     pub ground_hides: bool,

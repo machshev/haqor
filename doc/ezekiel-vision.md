@@ -30,6 +30,26 @@ fiery flame on four wheels as burning fire (no eyes, no second wheel), and
 the Ancient of days with his garment white as snow and his hair like wool
 (Daniel 7:9).
 
+## The cloud, the fire and the river
+
+The whirlwind is built of puffs of cloud (`MeshBuilder.puff`, `Tex.cloud`),
+its bands of wind of puffs drawn out long. The GPU renderer draws a puff
+as no surface but a thickness of cloud: seen through, thinning to nothing
+at its edge and torn there into wisps that drift. Puffs drawn glowing are
+the fire in the cloud, "a fire infolding itself" (1:4), burning in tongues
+that rise. The Dart renderer draws each puff plain, as thin as its colour.
+
+By night the fire in the cloud is the scene's light (`RenderOptions.glow`),
+and `glowAcross` tells how far across it is. What stands within a great
+fire is lit by it from every side, so the living creatures show whichever
+way they face: "a brightness was about it" (1:4).
+
+The river Chebar winds across the plain in a bed of its own
+(`_chebarBed`): the bank falls to the water's edge and the bed deepens to
+midstream. Its water (`MeshBuilder.water`, `Tex.water`) is cut off at the
+water's edge. On the GPU it is clear where it is shallow, ripples, and
+mirrors the sky and the fire.
+
 ## What moves
 
 At **A whirlwind out of the north** the chariot comes down out of the

@@ -242,7 +242,7 @@ void _noise(ui.Canvas canvas, int seed, ui.Color c, int count, double size) {
 
 void _paintCell(ui.Canvas canvas, Tex tex) {
   switch (tex) {
-    case Tex.solid || Tex.flame:
+    case Tex.solid || Tex.flame || Tex.cloud || Tex.water:
       canvas.drawRect(
         const ui.Rect.fromLTWH(0, 0, 256, 256),
         _fill(const ui.Color(0xFFFFFFFF)),
