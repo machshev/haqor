@@ -415,7 +415,12 @@ void main() {
     });
 
     test('the pinnacle, the baths and the sepulchres have their stations', () {
-      for (final id in ['trumpetingStone', 'mikvaot', 'davidTombs']) {
+      for (final id in const [
+        'trumpetingStone',
+        'mikvaot',
+        'davidTombs',
+        'kidronTombs',
+      ]) {
         final i = herodModel.partIndex(id);
         expect(herodModel.mesh.parts.contains(i), isTrue, reason: id);
         expect(

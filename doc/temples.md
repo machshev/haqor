@@ -444,7 +444,7 @@ Features set on the land:
   2011), so past the one arch it is solid. The pool of Israel is kept,
   though some date it after AD 70; the paving of the street under the west
   wall may be later than AD 30 (its latest coin beneath is Pilate's).
-  Not drawn: the lower aqueduct's channel over the bridge, the tombs in the Kidron, the upper aqueduct and the
+  Not drawn: the lower aqueduct's channel over the bridge, the upper aqueduct and the
   Mamilla pool (both later). Herod's palace and its three towers
   (War 5.4.3–4). The pools of Bethesda as dug at St Anne's (Gibson 2011,
   after Van der Vliet; von Wahlde 2011): the northern 53 × 40 m, a
@@ -469,7 +469,17 @@ Features set on the land:
   memorial of white stone (Antiquities 16.7.1) as a doorway; whether
   they are the kings' tombs is disputed, the place is within some 40 m,
   and the tunnels within are not drawn. Helena's tomb (about AD 50) is
-  not drawn.
+  not drawn. The tombs in the Kidron's east bank: Absalom's pillar (19.7 m:
+  base, rock cube of 6 m, attic, drum and hollow-sided cone), the tomb of
+  the sons of Hezir (a porch of two 3 m columns six metres up a cliff of
+  about fifteen; second century BC) and Zechariah's (a monolith about
+  5.5 m square and 12 high, with a pyramid). They are set from their
+  bearings from the mount's south-east corner (OpenStreetMap) and moved a
+  little east to the foot of the bank, since the model's smoothed valley
+  bed lies where they stand. Absalom's is dated early first century AD
+  (Avigad) or 31 BC–AD 68 (Kloner and Zissu), so it may not yet have
+  stood in AD 30; the names of Absalom and Zechariah are later tradition.
+  Their half-columns, mouldings and chambers are not drawn.
 
 ## Jerusalem at other times
 

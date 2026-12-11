@@ -1383,6 +1383,54 @@ const herodParts = <WalkPart>[
         'not drawn.',
   ),
   WalkPart(
+    id: 'kidronTombs',
+    name: 'The tombs in the Kidron',
+    hebrew: 'τοὺς τάφους τῶν προφητῶν',
+    transliteration: 'tous taphous tōn prophētōn',
+    text:
+        'Over against the temple, in the rock of the Kidron’s east bank, '
+        'stand great tombs. Jesus, teaching in the temple, said, "ye are '
+        'like unto whited sepulchres, which indeed appear beautiful '
+        'outward, but are within full of dead men’s bones"; "ye build the '
+        'tombs of the prophets, and garnish the sepulchres of the '
+        'righteous" (Matthew 23:27–29). One bears the names of priests of '
+        'the sons of Hezir, whose course was the seventeenth (1 Chronicles '
+        '24:15). The valley was a burying place from of old: Josiah cast '
+        'the dust of the grove "upon the graves of the children of the '
+        'people" there (2 Kings 23:6).',
+    passages: [
+      ScripturePassage(_mt, 23, 27, 29),
+      ScripturePassage(ScripturePassage.chronicles1, 24, 15),
+      ScripturePassage(ScripturePassage.kings2, 23, 6),
+    ],
+    seeAlso: [ScripturePassage(ScripturePassage.samuel2, 18, 18)],
+    sources: [
+      'Avigad, Ancient Monuments in the Kidron Valley (1954)',
+      'Barag, “The 2000–2001 Exploration of the Tombs of Benei Hezir and '
+          'Zechariah” (2003)',
+    ],
+    notStated:
+        'Whose they were, but for the sons of Hezir, whose names are cut '
+        'over their porch; the names of Absalom and Zechariah are later '
+        'tradition (Absalom’s own pillar was "in the king’s dale", 2 '
+        'Samuel 18:18, a thousand years before). The tomb of the sons of '
+        'Hezir is of the second century BC. Zechariah’s is later than '
+        'it, of the first century BC or AD. Absalom’s is put early in the '
+        'first century AD (Avigad) or anywhere from 31 BC to AD 68 '
+        '(Kloner and Zissu), so whether it stood yet at the crucifixion '
+        'is not sure. Absalom’s is 19.7 metres high: a base, a cube cut '
+        'from the rock about six metres each way, and built on it an '
+        'attic, a drum and a hollow-sided cone. Zechariah’s is one stone, '
+        'a cube with a pyramid, about five and a half metres square and '
+        'twelve high. The porch of the sons of Hezir has two columns of '
+        'three metres between side posts, in a cliff of some fifteen '
+        'metres, six up from its foot; its breadth is not published and '
+        'is drawn 6.4 metres. Their half-columns and mouldings, and the '
+        'chambers within, are not drawn. They are placed from their '
+        'bearings from the mount’s south-east corner, moved a little east '
+        'to the foot of the bank as the model’s smoothed valley has it.',
+  ),
+  WalkPart(
     id: 'bethesda',
     name: 'The pool of Bethesda',
     hebrew: 'בֵּית חַסְדָּא',
@@ -1653,6 +1701,15 @@ const herodStations = <WalkStation>[
         'ridge of the city of David, above Siloam.',
   ),
   WalkStation(
+    title: 'The tombs in the Kidron',
+    parts: ['kidronTombs', 'kidron'],
+    eye: V3(_cliffX - 112, _cliffY + 36, _hezirZ - 48),
+    target: V3(_cliffX, _cliffY + 10, _hezirZ - 42),
+    intro:
+        'Across the valley from the mount’s south-east: the pillar called '
+        'Absalom’s, the tomb of the sons of Hezir, and Zechariah’s.',
+  ),
+  WalkStation(
     title: 'The pool against the north wall',
     parts: ['poolIsrael'],
     eye: V3(300, -20, -560),
@@ -1898,6 +1955,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('bethesda', HerodLayer.city, () => _bethesda(b));
   part('mikvaot', HerodLayer.city, () => _mikvaot(b));
   part('davidTombs', HerodLayer.city, () => _davidTombs(b));
+  part('kidronTombs', HerodLayer.city, () => _kidronTombs(b));
   part('poolIsrael', HerodLayer.city, () => _poolOfIsrael(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
   inner('terrace', HerodLayer.courts, () => _terrace(b));
@@ -2059,6 +2117,25 @@ final herodSite = JerusalemSite(
       margin: 2,
       blend: 16,
     ),
+    // The floors cut before the tombs in the Kidron's east bank.
+    Flat(
+      _cliffX - 22,
+      _hezirZ - 20,
+      _cliffX,
+      _zechZ + 24,
+      y: _cliffY,
+      margin: 2,
+      blend: 16,
+    ),
+    Flat(
+      _cliffX - 22,
+      _absalomZ - 12,
+      _cliffX + 2,
+      _absalomZ + 12,
+      y: _absalomY,
+      margin: 2,
+      blend: 16,
+    ),
     Flat(-_px, -545, _px, _pzS, y: _ground),
   ],
   // The streets' beds, level across.
@@ -2112,6 +2189,16 @@ const _openZ0 = 531.0, _openZ1 = _openZ0 + 10 / cubitMetres;
 /// on the ridge's crest some 125 metres up from the pool at the tunnel's
 /// outlet. The court before their mouths is cut level into the hill.
 const _tombX = -5 / cubitMetres, _tombZ = 769 / cubitMetres, _tombY = -141.0;
+
+/// The tombs in the Kidron's east bank, from OpenStreetMap, set from the
+/// mount's south-east corner: Absalom's pillar about 135 metres north of
+/// it, the tomb of the sons of Hezir 78 and Zechariah's 55, some 150 to
+/// 170 east of the wall's line. The model's valley bed lies there, so they
+/// are drawn at the foot of its east bank, in a line.
+const _cliffX = 338 / cubitMetres;
+const _absalomZ = 110 / cubitMetres, _absalomY = -95.0;
+const _hezirZ = 166 / cubitMetres, _zechZ = 189 / cubitMetres;
+const _cliffY = -100.0;
 
 /// The upper market place (War 5.4.1), in the upper city east of the
 /// palace: its place is not known.
@@ -3192,6 +3279,121 @@ void _davidTombs(MeshBuilder b) {
     const V3(t1 + w + 2.6, y + 9.8, z1 + 2.6),
     cell: 3,
   );
+}
+
+/// The tombs cut in the rock of the Kidron's east bank: Absalom's pillar,
+/// the tomb of the sons of Hezir, and Zechariah's.
+void _kidronTombs(MeshBuilder b) {
+  const rock = 0xFFF4EBD6, m = 1 / cubitMetres;
+  b
+    ..tex = Tex.rock
+    ..color = rock;
+  // A square pier standing on [y], [side] broad and [high].
+  void pier(double x, double y, double z, double side, double high) => b.box(
+    V3(x - side / 2, y, z - side / 2),
+    V3(x + side / 2, y + high, z + side / 2),
+    open: const {'bottom'},
+    cell: 6,
+  );
+  // Absalom's pillar: a stepped base, a cube cut from the rock, and built
+  // on it a square attic, a drum and a hollow-sided cone; 19.7 metres.
+  const ax = _cliffX - 10, ay = _absalomY;
+  b.box(
+    const V3(_cliffX + 2, ay - 4, _absalomZ - 13),
+    const V3(_cliffX + 22, ay + 13, _absalomZ + 13),
+    open: const {'bottom'},
+    cell: 8,
+  );
+  pier(ax, ay, _absalomZ, 7.5 * m, 1.5 * m);
+  pier(ax, ay + 1.5 * m, _absalomZ, 6.5 * m, .5 * m);
+  pier(ax, ay + 2 * m, _absalomZ, 6 * m, 6.4 * m);
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFEFE6D2;
+  var y = ay + 8.4 * m;
+  pier(ax, y, _absalomZ, 6 * m, 2 * m);
+  y += 2 * m;
+  b.cylinder(
+    V3(ax, y, _absalomZ),
+    V3(ax, y + 2.5 * m, _absalomZ),
+    2.9 * m,
+    segments: 16,
+    piece: 6,
+  );
+  y += 2.5 * m;
+  const rings = 5, cone = 6.3 * m;
+  double radius(int k) => 2.9 * m * math.pow(1 - k / rings, 1.9) + .25;
+  for (var k = 0; k < rings; k++) {
+    b.cylinder(
+      V3(ax, y + cone * k / rings, _absalomZ),
+      V3(ax, y + cone * (k + 1) / rings, _absalomZ),
+      radius(k),
+      r2: radius(k + 1),
+      segments: 16,
+      caps: false,
+      piece: 6,
+    );
+  }
+  // The cliff, some fifteen metres, with the porch of the sons of Hezir
+  // cut in it six metres up: two columns between its side posts.
+  b
+    ..tex = Tex.rock
+    ..color = rock;
+  const top = _cliffY + 15 * m, porch = _cliffY + 6 * m;
+  const pw = 6.4 * m / 2, ph = 3 * m;
+  block(
+    b,
+    const V3(_cliffX, _cliffY - 6, _hezirZ - 22),
+    const V3(_cliffX + 80, top, _zechZ + 26),
+    open: {'bottom'},
+    holes: {
+      '-x': [
+        (
+          const V3(_cliffX, porch, _hezirZ - pw),
+          const V3(_cliffX, porch + ph, _hezirZ + pw),
+        ),
+      ],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF1E1A15;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(-1, 0, 0));
+    }),
+    cell: 10,
+  );
+  b.color = 0xFFEADFC8;
+  for (final z in [_hezirZ - pw / 3, _hezirZ + pw / 3]) {
+    b.cylinder(
+      V3(_cliffX + .5, porch, z),
+      V3(_cliffX + .5, porch + ph, z),
+      .45,
+      segments: 10,
+      caps: false,
+      piece: 6,
+    );
+  }
+  // Its Doric frieze over the porch.
+  b.box(
+    const V3(_cliffX - .25, porch + ph, _hezirZ - pw - 1),
+    const V3(_cliffX, porch + ph + .95 * m, _hezirZ + pw + 1),
+    cell: 3,
+  );
+  // Zechariah's: one stone cut free of the cliff, a cube with a pyramid
+  // on it.
+  b.color = rock;
+  const zx = _cliffX - 10, side = 5.5 * m, cube = 7.5 * m, tip = 12 * m;
+  pier(zx, _cliffY, _zechZ, side, cube);
+  const apex = V3(zx, _cliffY + tip, _zechZ);
+  final corners = [
+    for (final (dx, dz) in const [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+      V3(zx + dx * side / 2, _cliffY + cube, _zechZ + dz * side / 2),
+  ];
+  for (var i = 0; i < 4; i++) {
+    final a = corners[i], c = corners[(i + 1) % 4];
+    final out = (a + c) * .5 - V3(zx, a.y, _zechZ);
+    b.tri(a, c, apex, normal: V3(out.x, side / 2, out.z).unit);
+  }
 }
 
 void _bethesda(MeshBuilder b) {

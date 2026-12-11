@@ -254,6 +254,7 @@ const _herodPart = {
   'tunnelPool': 'razed',
   'herodsPalace': 'towers',
   'gethsemane': 'land',
+  'kidronTombs': 'land',
   'hinnom': 'land',
   'kidron': 'land',
   'olives': 'land',
