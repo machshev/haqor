@@ -337,6 +337,22 @@ class Paved {
     }
     return V3(p.x, y, p.z);
   }
+
+  /// The paving's level where it passes nearest ([x], [z]).
+  double levelNear(double x, double z) {
+    var best = 1e18, s = 0.0;
+    for (var i = 0; i + 1 < _pts.length; i++) {
+      final a = _pts[i], d = _pts[i + 1] - a;
+      final t = (((x - a.x) * d.x + (z - a.z) * d.z) / (d.x * d.x + d.z * d.z))
+          .clamp(0.0, 1.0);
+      final px = a.x + d.x * t - x, pz = a.z + d.z * t - z;
+      if (px * px + pz * pz < best) {
+        best = px * px + pz * pz;
+        s = _ends[i] + (_ends[i + 1] - _ends[i]) * t;
+      }
+    }
+    return at(s).y;
+  }
 }
 
 /// A house: its middle at the foot, its half-sizes, and its colour.
@@ -1475,7 +1491,9 @@ class JerusalemSite {
   /// A paved street [width] cubits broad along [line] (metres), laid as the
   /// Second Temple streets were: two steps of [tread] by [rise], then a
   /// landing, whose length follows the climb of the ground (never less than
-  /// [landing]). Gives back where it was laid, for what stands along it.
+  /// [landing]). It begins at the level [from] and ends at [to], where
+  /// those are given, to meet the paving it leaves and comes to. Gives back
+  /// where it was laid, for what stands along it.
   Paved road(
     MeshBuilder b,
     List<(double, double)> line, {
@@ -1484,6 +1502,8 @@ class JerusalemSite {
     double rise = .35,
     double landing = 2,
     double kerb = 5,
+    double? from,
+    double? to,
   }) {
     final pts = [
       for (final (mx, mz) in line)
@@ -1575,19 +1595,25 @@ class JerusalemSite {
       );
     }
 
-    var y = ground(0), s = 0.0, from = 0.0, since = landing;
+    var y = from ?? ground(0), s = 0.0, begun = 0.0, since = landing;
     const ds = .5;
-    while (s + 2 * tread < total) {
+    // The steps that bring it to [to] at its end.
+    double last() =>
+        to == null ? 0 : ((to - y).abs() / (2 * rise)).ceil() * tread;
+    while (s + 2 * tread < total - last()) {
       final lag = ground(s + tread) - y;
       // Steeper ground shortens the landings, but never below one cubit.
       final need = lag.abs() > 6 * rise ? 1.0 : landing;
       // Up as soon as the ground ahead comes above the paving, so that it
       // never lies under the ground; down once the ground has fallen two
       // steps below.
-      if ((since >= need && (lag > 0 || lag <= -2 * rise)) ||
-          lag > rise ||
-          lag < -4 * rise) {
-        flat(from, s, y);
+      // Level for a landing's length from the paving it leaves.
+      final leaving = from != null && s < landing;
+      if (!leaving &&
+          ((since >= need && (lag > 0 || lag <= -2 * rise)) ||
+              lag > rise ||
+              lag < -4 * rise)) {
+        flat(begun, s, y);
         // Where the ground climbs fast, a stair of steps twice as high.
         final d = lag > 0
             ? (lag > 2 * rise ? 2 * rise : rise)
@@ -1598,14 +1624,27 @@ class JerusalemSite {
           flat(s, s + tread, y);
           s += tread;
         }
-        from = s;
+        begun = s;
         since = 0;
       } else {
         s += ds;
         since += ds;
       }
     }
-    flat(from, total, y);
+    if (to != null && (to - y).abs() > .01) {
+      final n = ((to - y).abs() / (2 * rise)).ceil();
+      final d = (to - y) / n;
+      s = total - n * tread;
+      flat(begun, s, y);
+      for (var k = 0; k < n; k++) {
+        riser(s, y, y + d);
+        y += d;
+        if (k < n - 1) flat(s, s + tread, y);
+        s += tread;
+      }
+      begun = total - tread;
+    }
+    flat(begun, total, y);
     return Paved._(pts, ends, levels);
   }
 

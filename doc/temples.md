@@ -157,9 +157,18 @@ Readings chosen:
   show, standing 45 cubits above the ground about. What remains in and
   against them is placed from OpenStreetMap's outline of the Haram, each
   at its fraction along its wall.
-  The pinnacle is a turret at the south-west corner, where the "place of
-  trumpeting" stone fell (War 4.9.12) and Hegesippus has the people below;
-  later tradition puts it at the south-east.
+  The pinnacle ("the little wing") is no turret but the south-west corner
+  of the wall's top over the royal cloister's roof, with its parapet: the
+  place of trumpeting (War 4.9.12), which Ritmeyer, and Mazar as he tells,
+  thought the likelier, over the busiest crossing of the streets; about
+  15 m above the court by Ritmeyer. The trumpeting stone is its own part:
+  the parapet's corner stone, about 2.4 m long and 1 m high, a niche in
+  its inner side on the south with the writing over it (Ritmeyer 2018),
+  the priest before it with his trumpet. The niche's size is not
+  published (drawn a metre wide). The same corner is drawn at the
+  south-east, where later tradition (the Bordeaux pilgrim, AD 333) puts
+  the pinnacle. The four towers of War 4.9.12 were the Zealots', of AD
+  68–69, and are not drawn.
 - **The south gates.** The double gate (two doorways of 11 cubits) and
   the triple (three of 4 m), 70 m apart, their sills 6 m over the street
   below (11 cubits; the ground at the walls' foot is drawn level at −45).
@@ -392,8 +401,14 @@ Features set on the land:
   600 m long and 6.5 to 8 m broad, in low steps with long landings, more
   than a hundred coins under it running to AD 30–31 (Szanton and others
   2019), opened along its whole length in 2025, from the plaza up the
-  Tyropoeon to the mount's south-west corner (the branch to the south
-  gates is not attested). It and the narrower street pass one on each
+  Tyropoeon to the mount's south-west corner. It leaves the plaza square
+  to its north edge at the plaza's level and comes square onto the street
+  under the west wall, which is the same street carried on (`road`'s
+  `from` and `to`); the narrower street leaves the plaza by its west side
+  and ends on the great street at its level. The branch to the south
+  gates, which was not attested, is gone: the street along the south
+  wall's foot leads from the corner to the plaza below the broad steps
+  (Ritmeyer), paved as far as the ground is kept level. It and the narrower street pass one on each
   side of the tunnel pool, clear of its building (Szanton 2023), the
   tunnel pool drawn three metres above the great pool's plaza. Along it: a row of small shops on each side,
   each a room of about three metres open to the paving (fronts of hewn
@@ -431,8 +446,30 @@ Features set on the land:
   wall may be later than AD 30 (its latest coin beneath is Pilate's).
   Not drawn: the lower aqueduct's channel over the bridge, the tombs in the Kidron, the upper aqueduct and the
   Mamilla pool (both later). Herod's palace and its three towers
-  (War 5.4.3–4); the pools of Bethesda north of the mount, porched round and
-  across the middle (John 5:2).
+  (War 5.4.3–4). The pools of Bethesda as dug at St Anne's (Gibson 2011,
+  after Van der Vliet; von Wahlde 2011): the northern 53 × 40 m, a
+  reservoir with sheer walls, the southern 52 × 47 m, a dam of about 6 m
+  between, the southern's south side some 88 m north of the mount's wall
+  and its east about 115 m west of the east wall's line (from
+  OpenStreetMap). Steps cross the southern pool's whole breadth in
+  flights with landings (four, three and two found), so Gibson takes it
+  for a great immersion pool; which side they go down from is not
+  published, and they are drawn down from the dam in three flights of
+  three. No column was found in place: the five porches are John's (5:2),
+  flat-roofed round the four sides and on the dam. Ritmeyer takes both
+  pools as reservoirs. The immersion pools south of the mount (more than
+  forty were dug): the bathhouse Ritmeyer puts between the two stairways,
+  with one bath in its court whose steps a low wall parts, and at the
+  foot of the triple gate's stair the house of three vaulted baths of
+  about AD 10 with its open pool of 12 × 10 m stepped on four sides
+  (Leibner and Peleg-Barkat), drawn square and a little nearer than its
+  50 m. The sepulchres of David (Acts 2:29) where Weill found the great
+  tunnels on the ridge, about 125 m up from the tunnel pool: the rock
+  face and the two mouths (T1 2.4 m broad, 3.7 high), with Herod's
+  memorial of white stone (Antiquities 16.7.1) as a doorway; whether
+  they are the kings' tombs is disputed, the place is within some 40 m,
+  and the tunnels within are not drawn. Helena's tomb (about AD 50) is
+  not drawn.
 
 ## Jerusalem at other times
 
@@ -681,7 +718,8 @@ Herod's mount and today's follow Leen Ritmeyer (*The Quest*, 2006; BAR
 - **The royal cloister** has an apse at the east end of its middle walk,
   with the Sanhedrin's three rows of seats.
 - **The pool of Israel** lies against the north wall's east end.
-- **The pinnacle** stays at the south-west corner, as he prefers.
+- **The pinnacle** is the south-west corner's top, the place of
+  trumpeting, as he prefers.
 
 His placing of the house, the porch under the Dome of the Chain and the
 altar between it and the platform's east steps already matched the model.

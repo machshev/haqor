@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import 'jerusalem.dart';
 import 'fire.dart';
 import 'herod_today.dart';
+import 'priest.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
 import 'temple_common.dart';
@@ -342,25 +343,64 @@ const herodParts = <WalkPart>[
         '"cast yourself down" (Matthew 4:5–6; Luke 4:9). From the top of the royal '
         'cloister, Josephus says, one looking down into the valley would be '
         'giddy, the sight not reaching the bottom (Antiquities 15.11.5). At '
-        'the south-west corner a priest stood on a tower to blow the trumpet '
-        'that began and ended the sabbath (War 4.9.12), and a stone from its '
-        'top, found fallen at the corner’s foot, is cut "to the place of '
-        'trumpeting". Hegesippus has James set on the pinnacle so that all '
-        'the people gathered below could hear him (in Eusebius, Church '
-        'History 2.23).',
+        'the south-west corner, over the busiest crossing of the city’s '
+        'streets, a priest stood to blow the trumpet that began and ended '
+        'the sabbath (War 4.9.12). Hegesippus has James set on the pinnacle '
+        'so that all the people gathered below could hear him (in Eusebius, '
+        'Church History 2.23).',
     passages: [ScripturePassage(_mt, 4, 5, 7), ScripturePassage(_lk, 4, 9, 12)],
     sources: [
       '$_ant 15.11.5',
       '$_war 4.9.12',
-      'The trumpeting stone at the south-west corner',
+      _ritmeyer,
       'Hegesippus, in Eusebius, Church History 2.23',
     ],
     notStated:
-        'Which corner, and its form. Drawn as a turret at the south-west '
-        'corner, the priests’ station the trumpeting stone marks, over the '
-        'street where the people gathered. Later tradition puts it at the '
-        'south-east corner, where the drop into the Kidron is greatest; '
-        'Matthew and Luke do not say.',
+        'Which corner, and its form. The word is "the little wing": an edge '
+        'or corner of the building, not a spire. Drawn as the south-west '
+        'corner of the royal cloister’s roof with its parapet, the place '
+        'of trumpeting, which Ritmeyer (and Mazar, as he tells) thought the '
+        'likelier, since far more people passed below it; he puts its top '
+        'about fifteen metres above the court and some forty above the '
+        'street. A like tower is drawn at the south-east corner, where '
+        'later tradition puts the pinnacle (the Bordeaux pilgrim, AD 333) '
+        'and the drop into the Kidron is greatest; Matthew and Luke do not '
+        'say.',
+  ),
+  WalkPart(
+    id: 'trumpetingStone',
+    name: 'The place of trumpeting',
+    hebrew: 'לְבֵית הַתְּקִיעָה',
+    transliteration: 'leveit hatteqiʿah',
+    text:
+        'The corner stone of the parapet at the mount’s south-west, found '
+        'in 1968 lying on the street at the corner’s foot, the first stone '
+        'thrown down from the top and under all the rest. Cut on it is "to '
+        'the place of trumpeting, to…", and there the stone is broken. '
+        'Josephus tells of the place "where it was the custom for one of '
+        'the priests to stand and to give notice, by sound of trumpet, in '
+        'the afternoon of the approach, and on the following evening of the '
+        'close, of every seventh day" (War 4.9.12). "There shall not be '
+        'left here one stone upon another, that shall not be thrown down" '
+        '(Matthew 24:2).',
+    passages: [
+      ScripturePassage(_mt, 24, 1, 2),
+      ScripturePassage(ScripturePassage.numbers, 10, 10),
+    ],
+    sources: [
+      '$_war 4.9.12',
+      'B. Mazar’s excavations at the south-west corner, 1968',
+      _ritmeyer,
+    ],
+    notStated:
+        'How the writing ended: "to proclaim" (Ben-Hayyim, and Ritmeyer), '
+        '"for the priest" (Mazar), "toward the temple" (Yadin) or "to '
+        'divide" the holy from the common (Demsky). The piece with the '
+        'writing is 86 centimetres long; the whole stone about 2.4 metres '
+        'long and a metre high. A niche is cut in its inner side on the '
+        'south, with the writing over it (Ritmeyer); the niche’s size is '
+        'not published, and it is drawn a metre wide with the priest '
+        'standing before it. The writing is drawn as strokes.',
   ),
   WalkPart(
     id: 'solomonsPorch',
@@ -1196,8 +1236,8 @@ const herodParts = <WalkPart>[
         'sword and cooking pots were found in it (War 6.9.4). Drawn fifteen '
         'cubits broad, its landings as long as the ground’s climb needs, '
         'the shops a row on each side (how far they ran is not known), with '
-        'a narrower street on the tunnel pool’s west and a branch to the '
-        'south gates (the branch is not attested). The Hebrew is the '
+        'a narrower street on the tunnel pool’s west. At the mount’s '
+        'corner it runs on as the street under the west wall. The Hebrew is the '
         'psalms’ title, "a song of the ascents".',
   ),
   WalkPart(
@@ -1257,6 +1297,92 @@ const herodParts = <WalkPart>[
         'water.',
   ),
   WalkPart(
+    id: 'mikvaot',
+    name: 'The immersion pools',
+    hebrew: 'מִקְוֵה מַיִם',
+    transliteration: 'miqveh mayim',
+    text:
+        'The law bade the unclean wash in water before coming near what '
+        'was holy (Leviticus 15:13; Numbers 19:19), and "many went out of '
+        'the country up to Jerusalem before the passover, to purify '
+        'themselves" (John 11:55). Paul purified himself and went into the '
+        'temple (Acts 21:26). Stepped pools cut in the rock and plastered '
+        'lie thick about the mount’s south side, more than forty of them, '
+        'at the foot of the stairs the people went up by. There was no '
+        'lack of water near the temple when three thousand were baptized '
+        'in a day (Acts 2:41).',
+    passages: [
+      ScripturePassage(_jn, 11, 55),
+      ScripturePassage(_ac, 21, 26),
+      ScripturePassage(_ac, 2, 41),
+      ScripturePassage(ScripturePassage.leviticus, 15, 13),
+      ScripturePassage(ScripturePassage.numbers, 19, 19),
+    ],
+    sources: [
+      'B. Mazar’s excavations south of the mount, 1968–1978',
+      _ritmeyer,
+      'Leibner and Peleg-Barkat’s excavations on the Ophel',
+    ],
+    notStated:
+        'Neither scripture nor Josephus tells of them: they are known from '
+        'the digging. Two groups are drawn of the many. Between the two '
+        'stairways Ritmeyer puts a bathhouse over the baths cut in the '
+        'rock there; its plan is not known, and it is drawn as a range of '
+        'rooms with a court, and in the court, open so that it is seen, '
+        'one bath like that found there whose steps are parted by a low '
+        'wall (it was probably roofed). At the foot of the triple gate’s '
+        'stair, a house of three vaulted baths behind a front of hewn '
+        'stone, built about AD 10, with an open pool beside it of twelve '
+        'metres by ten stepped on all four sides; it stood askew to the '
+        'mount and some fifty metres from the gate, and is drawn square '
+        'and a little nearer, where the ground is kept level. The council '
+        'house Ritmeyer puts beside the bathhouse is not drawn, nor the '
+        'baths under the houses of the city.',
+  ),
+  WalkPart(
+    id: 'davidTombs',
+    name: 'The sepulchres of David',
+    hebrew: 'קִבְרֵי דָוִיד',
+    transliteration: 'qivrei david',
+    text:
+        '"David slept with his fathers, and was buried in the city of '
+        'David" (1 Kings 2:10), and the kings of his house after him. '
+        'Nehemiah’s builders repaired "over against the sepulchres of '
+        'David" (Nehemiah 3:16). Peter said at Pentecost, "he is both dead '
+        'and buried, and his sepulchre is with us unto this day", and that '
+        'David spoke of the resurrection of the Christ, whose soul was not '
+        'left in the grave (Acts 2:29–31). Josephus tells that Hyrcanus '
+        'opened it and took three thousand talents, and that Herod went in '
+        'by night after more and, frightened out, built a memorial of '
+        'white stone at its mouth (Antiquities 7.15.3; 16.7.1).',
+    passages: [
+      ScripturePassage(_ac, 2, 29, 31),
+      ScripturePassage(ScripturePassage.kings1, 2, 10),
+      ScripturePassage(ScripturePassage.nehemiah, 3, 16),
+    ],
+    sources: [
+      '$_ant 7.15.3',
+      '$_ant 16.7.1',
+      'Weill, La Cité de David (1920): the excavations of 1913–1914',
+    ],
+    notStated:
+        'Where they were. Drawn where Weill found great tunnels cut in the '
+        'rock at the south of the city of David’s ridge: the greatest '
+        '(his T1) 16.5 metres long, 2.4 broad and, where its floor was '
+        'lowered, 3.7 high, a second beside it. Whether these are the '
+        'kings’ tombs is disputed: Kenyon and Reich take them as cisterns, '
+        'Ussishkin as tombs but not royal; Shanks and Zorn hold that they '
+        'are. The hilltop was quarried away afterward, some three metres '
+        'of rock, so their fronts are lost: the rock face and the mouths '
+        'are drawn whole, and only the mouths, not the tunnels within. '
+        'Nothing is left of Herod’s memorial; it is drawn as a doorway of '
+        'white stone before the greater mouth. Their place is set from the '
+        'pool at the tunnel’s outlet, about 125 metres up the ridge. The '
+        'tomb of Helena of Adiabene north of the city, called the tombs '
+        'of the kings, was not made till some twenty years later, and is '
+        'not drawn.',
+  ),
+  WalkPart(
     id: 'bethesda',
     name: 'The pool of Bethesda',
     hebrew: 'בֵּית חַסְדָּא',
@@ -1272,11 +1398,27 @@ const herodParts = <WalkPart>[
       ScripturePassage(ScripturePassage.nehemiah, 3, 1),
       ScripturePassage(ScripturePassage.nehemiah, 12, 39),
     ],
+    sources: [
+      'Gibson, “The Excavations at the Bethesda Pool in Jerusalem: '
+          'Preliminary Report” (2011)',
+      'von Wahlde, “The Puzzling Pool of Bethesda” (2011)',
+    ],
     notStated:
-        'Where it lay and its form: drawn as two pools north of the mount, '
-        'porched round and across the middle, which makes five. The '
-        'manuscripts spell the name differently (Bethesda, Bethzatha); the '
-        'Hebrew given reads it "house of mercy".',
+        'Its form is from the digging at St Anne’s church, north of the '
+        'mount: two pools end to end, the northern 53 metres by 40, the '
+        'southern 52 by 47, parted by a dam about six metres broad, and '
+        'some thirteen metres deep. Steps were found across the whole '
+        'breadth of the southern pool, flights of four, three and two with '
+        'landings between, so Gibson takes it as a great pool for washing, '
+        'filled from the northern, a reservoir, through a sluice in the '
+        'dam; Ritmeyer takes both as reservoirs. Which side the steps go '
+        'down from is not published: drawn down from the dam, three '
+        'flights of three, and only as far as the water. The pools are a '
+        'little out of square; drawn square. No column was found in place: '
+        'the five porches are John’s, drawn flat-roofed round the four '
+        'sides and on the dam (Gibson). The manuscripts spell the name '
+        'differently (Bethesda, Bethzatha); the Hebrew given reads it '
+        '"house of mercy".',
   ),
 ];
 
@@ -1356,9 +1498,18 @@ const herodStations = <WalkStation>[
   ),
   WalkStation(
     title: 'The pinnacle',
-    parts: ['pinnacle'],
+    parts: ['pinnacle', 'trumpetingStone'],
     eye: V3(-430, 30, 610),
     target: V3(-285, 20, 455),
+  ),
+  WalkStation(
+    title: 'The place of trumpeting',
+    parts: ['trumpetingStone', 'pinnacle'],
+    eye: V3(-276, _towerFloor + 3.5, 456),
+    target: V3(-283, _towerFloor + 1, 464.5),
+    intro:
+        'On the roof at the south-west corner, where the priest stood to '
+        'sound the sabbath in and out over the city.',
   ),
   WalkStation(
     title: 'Solomon’s porch',
@@ -1484,6 +1635,24 @@ const herodStations = <WalkStation>[
     target: V3(-1340, 80, -50),
   ),
   WalkStation(
+    title: 'The immersion pools',
+    parts: ['mikvaot'],
+    eye: V3(150, -14, 585),
+    target: V3(88, -45, 530),
+    intro:
+        'At the foot of the stairs to the south gates, where those going '
+        'up washed.',
+  ),
+  WalkStation(
+    title: 'The sepulchres of David',
+    parts: ['davidTombs'],
+    eye: V3(_tombX + 9, _tombY + 6, _tombZ + 27),
+    target: V3(_tombX - 2, _tombY + 3, _tombZ),
+    intro:
+        '"His sepulchre is with us unto this day" (Acts 2:29): on the '
+        'ridge of the city of David, above Siloam.',
+  ),
+  WalkStation(
     title: 'The pool against the north wall',
     parts: ['poolIsrael'],
     eye: V3(300, -20, -560),
@@ -1492,8 +1661,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Bethesda',
     parts: ['bethesda'],
-    eye: V3(260, 20, -560),
-    target: V3(125, -25, -686),
+    eye: V3(110, -8, -575),
+    target: V3(15, -50, -690),
     intro: 'North of the mount, by the sheep market (John 5:2).',
   ),
   WalkStation(
@@ -1727,6 +1896,8 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('upperAgora', HerodLayer.city, () => _agora(b));
   part('struthion', HerodLayer.city, () => _struthion(b));
   part('bethesda', HerodLayer.city, () => _bethesda(b));
+  part('mikvaot', HerodLayer.city, () => _mikvaot(b));
+  part('davidTombs', HerodLayer.city, () => _davidTombs(b));
   part('poolIsrael', HerodLayer.city, () => _poolOfIsrael(b));
   part('courtGentiles', HerodLayer.ground, () => _paving(b));
   inner('terrace', HerodLayer.courts, () => _terrace(b));
@@ -1758,7 +1929,11 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('cloisters', HerodLayer.cloisters, () => _eastHerodCloister(b));
   part('royalStoa', HerodLayer.cloisters, () => _royalStoa(b));
   part('royalStoa', HerodLayer.cloisters, () => _sanhedrinApse(b));
-  part('pinnacle', HerodLayer.cloisters, () => _pinnacle(b));
+  part('pinnacle', HerodLayer.cloisters, () {
+    _cornerTower(b, -1, stone: true);
+    _cornerTower(b, 1);
+  });
+  part('trumpetingStone', HerodLayer.cloisters, () => _trumpetingStone(b));
   part('antonia', HerodLayer.antonia, () => _antonia(b));
   inner('soreg', HerodLayer.courts, () => _soreg(b));
   inner('courtWomen', HerodLayer.courts, () => _womenWalls(b));
@@ -1820,8 +1995,16 @@ const _tunnelZ0 = 1655.6, _tunnelZ1 = 1696.8;
 const _palaceX0 = -1425.0, _palaceX1 = -1205.0;
 const _palaceZ0 = -170.0, _palaceZ1 = 380.0;
 
-/// The pools of Bethesda, north of the mount: two, with a porch between.
-const _bethX0 = 40.0, _bethX1 = 210.0, _bethZ0 = -762.0, _bethZ1 = -610.0;
+/// The pools of Bethesda as dug at St Anne's, north of the mount (Gibson
+/// 2011, after Van der Vliet): the northern 53 metres by 40, the southern
+/// 52 by 47, a dam of about six between them; the southern pool's south
+/// side some 88 metres north of the mount's wall, its east about 115 west
+/// of the east wall's line.
+const _bethX0 = -30.0, _bethX1 = 70.0, _bethZ1 = -613.0;
+const _bethSouth = 47 / cubitMetres, _bethNorth = 40 / cubitMetres;
+const _bethDam = 6 / cubitMetres;
+const _bethZ0 = _bethZ1 - _bethSouth - _bethDam - _bethNorth;
+const _bethMidZ = _bethZ1 - _bethSouth - _bethDam / 2;
 
 /// The mount in Jerusalem: its court 737 metres above the sea, the ground
 /// kept level at its foot about the walls and Antonia's rock, and about the
@@ -1866,10 +2049,20 @@ final herodSite = JerusalemSite(
       margin: 34,
       blend: 60,
     ),
+    // The court cut before the sepulchres' mouths.
+    Flat(
+      _tombX - 9,
+      _tombZ,
+      _tombX + 9,
+      _tombZ + 14,
+      y: _tombY,
+      margin: 2,
+      blend: 16,
+    ),
     Flat(-_px, -545, _px, _pzS, y: _ground),
   ],
   // The streets' beds, level across.
-  ways: const [Way(_street), Way(_streetBranch), Way(_westStreet)],
+  ways: const [Way(_street), Way(_westStreet)],
   // The city and its pools in finer cells.
   fine: const (-1750, -1200, 620, 2050),
   holes: const [
@@ -1881,6 +2074,18 @@ final herodSite = JerusalemSite(
     ],
     [(-152.4, 1761.9), (-19.0, 1761.9), (-12.4, 1866.7), (-159.0, 1866.7)],
     _tunnelFoot,
+    [
+      (_bathX0, _bathZ0),
+      (_bathX1, _bathZ0),
+      (_bathX1, _bathZ1),
+      (_bathX0, _bathZ1),
+    ],
+    [
+      (_openX0, _openZ0),
+      (_openX1, _openZ0),
+      (_openX1, _openZ1),
+      (_openX0, _openZ1),
+    ],
     [
       (_bethX0, _bethZ0),
       (_bethX1, _bethZ0),
@@ -1896,6 +2101,17 @@ final herodSite = JerusalemSite(
     [(_israelX0, _israelZ0), (_px, _israelZ0), (_px, _pzN), (_israelX0, _pzN)],
   ],
 );
+
+/// The bath with the divided stair, between the south stairways, and the
+/// open pool at the foot of the triple gate's stair: twelve metres by ten.
+const _bathX0 = 31.0, _bathX1 = 39.0, _bathZ0 = 496.0, _bathZ1 = 506.0;
+const _openX0 = 100.0, _openX1 = _openX0 + 12 / cubitMetres;
+const _openZ0 = 531.0, _openZ1 = _openZ0 + 10 / cubitMetres;
+
+/// The sepulchres of David, where Weill found the great rock-cut tunnels:
+/// on the ridge's crest some 125 metres up from the pool at the tunnel's
+/// outlet. The court before their mouths is cut level into the hill.
+const _tombX = -5 / cubitMetres, _tombZ = 769 / cubitMetres, _tombY = -141.0;
 
 /// The upper market place (War 5.4.1), in the upper city east of the
 /// palace: its place is not known.
@@ -1951,40 +2167,41 @@ const _tunnelFoot = [
   (_tunnelX0 - _tunnelOut, _tunnelZ1 + _tunnelOut),
 ];
 
-const _bethDam = 12.0, _bethMidZ = (_bethZ0 + _bethZ1) / 2;
-
 /// The pool of Israel's west and north sides.
 const _israelX0 = _px - 110 / cubitMetres, _israelZ0 = _pzN - 38 / cubitMetres;
 
 /// The stepped street up from Siloam to the mount's south-west corner, in
-/// metres, and its branch to the south gates.
+/// metres.
+/// It leaves the plaza square to its north edge, and comes square onto
+/// the street under the mount's west wall, which carries it on.
 const _street = [
   (-45.0, 905.0),
-  (-68.0, 880.0),
+  (-45.0, 898.0),
+  (-50.0, 889.0),
+  (-68.0, 876.0),
   (-72.0, 850.0),
   (-110.0, 780.0),
   (-150.0, 600.0),
   (-172.0, 430.0),
   (-170.0, 320.0),
-  (-166.0, 283.0),
+  (-154.9, 293.0),
+  (-154.9, 275.6),
 ];
-const _streetBranch = [(-170.0, 320.0), (-120.0, 275.0), (-52.0, 255.0)];
 
 /// The street on the tunnel pool's west. Both pass clear of the pool's
 /// building, one on each side of it.
+/// It leaves the plaza by its west side and comes into the great street
+/// above the pool.
 const _westStreet = [
-  (-75.0, 905.0),
-  (-118.0, 901.0),
+  (-80.0, 912.0),
+  (-118.0, 912.0),
   (-118.0, 860.0),
-  (-108.0, 800.0),
+  (-108.0, 806.0),
+  (-102.4, 794.0),
 ];
 
 /// The streets' lines and breadths, for tests.
-const herodStreetLines = [
-  (_street, 15.0),
-  (_westStreet, 10.0),
-  (_streetBranch, 12.0),
-];
+const herodStreetLines = [(_street, 15.0), (_westStreet, 10.0)];
 
 // The walls of the city, in metres east and south of the mount's middle
 // (War 5.4.2): the first from the temple's west cloister by Hippicus round
@@ -2047,7 +2264,7 @@ void _land(MeshBuilder b, WalkModel model, String cityGround) {
 /// Whether no house stands at ([x], [z]): on a street or by the bridge,
 /// about the mount, the pools and the palace, or on the walls.
 bool _noHouse(double x, double z) {
-  if (x > -332 && x < _px + 20 && z > -640 && z < _stepsFoot + 30) return true;
+  if (x > -332 && x < _px + 20 && z > -640 && z < _stepsFoot + 45) return true;
   for (final f in herodSite.flats.take(herodSite.flats.length - 1)) {
     if (f.distance(x, z) < 16) return true;
   }
@@ -2060,7 +2277,6 @@ bool _noHouse(double x, double z) {
     return true;
   }
   return herodSite.near(x, z, _street, 17) ||
-      herodSite.near(x, z, _streetBranch, 14) ||
       herodSite.near(x, z, _westStreet, 12) ||
       herodSite.near(x, z, _firstWall, 12) ||
       herodSite.near(x, z, _secondWall, 12);
@@ -2274,9 +2490,22 @@ void _streetUp(MeshBuilder b) {
   b
     ..tex = Tex.paving
     ..color = 0xFFEDE4D0;
-  final run = herodSite.road(b, _street);
-  herodSite.road(b, _westStreet, width: 10);
-  herodSite.road(b, _streetBranch, width: 12);
+  // From the plaza's paving to the paving at the mount's foot.
+  final plaza = herodSite.flats[0].y!;
+  final run = herodSite.road(b, _street, from: plaza, to: _ground + .05);
+  V3 on(List<(double, double)> line, int i) {
+    final (x, z) = herodSite.model(line[i].$1, line[i].$2);
+    return V3(x, 0, z);
+  }
+
+  final west = on(_westStreet, _westStreet.length - 1);
+  herodSite.road(
+    b,
+    _westStreet,
+    width: 10,
+    from: plaza,
+    to: run.levelNear(west.x, west.z),
+  );
   _streetShops(b, run);
   _streetDrain(b, run);
   _podium(b, run);
@@ -2302,7 +2531,6 @@ void _streetShops(MeshBuilder b, Paved run) {
       if (herodSite.flats
               .take(herodSite.flats.length - 1)
               .any((f) => f.distance(far.x, far.z) < 6) ||
-          herodSite.near(far.x, far.z, _streetBranch, 9) ||
           herodSite.near(far.x, far.z, _westStreet, 8) ||
           far.z < _stepsFoot + 30) {
         continue;
@@ -2757,85 +2985,287 @@ void _palace(MeshBuilder b) {
   }
 }
 
-void _bethesda(MeshBuilder b) {
-  final y = herodSite.flats[3].y!;
-  const dam = _bethDam, midZ = _bethMidZ;
+/// The immersion pools south of the mount: the bathhouse between the two
+/// stairways (Ritmeyer), with one bath in its court whose stair is parted
+/// down the middle; and at the foot of the triple gate's stair a house of
+/// three vaulted baths with an open stepped pool beside it.
+void _mikvaot(MeshBuilder b) {
+  const y = _ground;
+  void dark(V3 a, V3 du, V3 dv, V3 n) => b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF2A241C;
+    b.quad(a + dv, a + du + dv, a + du, a, normal: n);
+  });
   b
     ..tex = Tex.ashlar
     ..color = _white;
-  // Two deep pools, north and south of the dam.
-  for (final (z0, z1) in [
-    (_bethZ0, midZ - dam / 2),
-    (midZ + dam / 2, _bethZ1),
+  // The bathhouse: its rooms on the north, doors to a walled court.
+  block(
+    b,
+    const V3(24, y, 481),
+    const V3(52, y + 9, 493),
+    holes: {
+      '+z': [
+        for (var i = 0; i < 3; i++)
+          (V3(27.5 + i * 9, y, 493), V3(30.5 + i * 9, y + 4.5, 493)),
+      ],
+    },
+    back: (a, du, dv) => dark(a, du, dv, const V3(0, 0, 1)),
+    cell: 6,
+  );
+  for (final (lo, hi) in const [
+    (V3(24, y, 493), V3(24.8, y + 3.5, 509)),
+    (V3(51.2, y, 493), V3(52, y + 3.5, 509)),
+    (V3(24.8, y, 508.2), V3(41, y + 3.5, 509)),
+    (V3(45, y, 508.2), V3(51.2, y + 3.5, 509)),
   ]) {
-    JerusalemSite.steppedPool(
-      b,
-      _bethX0,
-      z0,
-      _bethX1,
-      z1,
-      y,
-      steps: 6,
-      run: 2,
-      rise: 1.6,
-      water: 0xFF6E98C2,
-      cut: true,
+    b.box(lo, hi, cell: 4, open: const {'bottom'});
+  }
+  // The bath in the court: seven steps down to the water, a low wall
+  // down their middle parting those going down from those coming up.
+  b
+    ..tex = Tex.plaster
+    ..color = 0xFFE4D8C4;
+  const rise = .7, n = 7, mid = (_bathX0 + _bathX1) / 2;
+  const water = y - n * rise + .02, basin = _bathZ1 - n + 1;
+  for (var k = 0; k < n; k++) {
+    final za = _bathZ1 - k, zb = k == n - 1 ? _bathZ0 : za - 1;
+    final top = y - k * rise, hgt = k == n - 1 ? water : top - rise;
+    b.quad(
+      V3(_bathX0, hgt, za),
+      V3(_bathX1, hgt, za),
+      V3(_bathX1, top, za),
+      V3(_bathX0, top, za),
+      normal: const V3(0, 0, -1),
+    );
+    b
+      ..quad(
+        V3(_bathX0, hgt, zb),
+        V3(_bathX0, hgt, za),
+        V3(_bathX0, y, za),
+        V3(_bathX0, y, zb),
+        normal: const V3(1, 0, 0),
+      )
+      ..quad(
+        V3(_bathX1, hgt, za),
+        V3(_bathX1, hgt, zb),
+        V3(_bathX1, y, zb),
+        V3(_bathX1, y, za),
+        normal: const V3(-1, 0, 0),
+      );
+    if (k == n - 1) break;
+    b.rect(V3.up, V3(_bathX0, hgt, zb), V3(_bathX1, hgt, za));
+    b.box(
+      V3(mid - .15, hgt, zb),
+      V3(mid + .15, hgt + .6, za),
+      open: const {'bottom'},
     );
   }
   b.rect(
-    V3.up,
-    V3(_bethX0, y, midZ - dam / 2),
-    V3(_bethX1, y, midZ + dam / 2),
-    cell: 40,
+    const V3(0, 0, 1),
+    const V3(_bathX0, water, _bathZ0),
+    const V3(_bathX1, y, _bathZ0),
   );
-  // Five porches: round the four sides, and across on the dam.
-  const roof = 13.0, deep = 9.0;
-  void porch(V3 a, V3 c, V3 outward) {
-    final along = c - a, n = math.max(1, (along.length / 9).round());
-    for (var i = 0; i <= n; i++) {
-      final p = a + along * (i / n);
-      b.box(
-        V3(p.x - .8, y, p.z - .8),
-        V3(p.x + .8, y + roof, p.z + .8),
-        cell: 20,
-        open: const {'bottom'},
-      );
-    }
-    final o = outward * deep;
-    final lo = V3(math.min(a.x, c.x + o.x), y + roof, math.min(a.z, c.z + o.z));
-    final hi = V3(
-      math.max(a.x + o.x, c.x) + 1,
-      y + roof + 1.5,
-      math.max(a.z + o.z, c.z) + 1,
+  b.scoped(() {
+    b
+      ..tex = Tex.solid
+      ..color = 0xFF6E98C2;
+    b.rect(
+      V3.up,
+      const V3(_bathX0, water, _bathZ0),
+      const V3(_bathX1, water, basin),
     );
-    b.box(lo, hi, cell: 40, open: const {'bottom'});
+  });
+  // At the foot of the triple gate's stair: the house of three vaulted
+  // baths behind a front of hewn stone, and the open pool, stepped on all
+  // four sides.
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  const hx0 = _openX0 - 34, hx1 = _openX0 - 4;
+  block(
+    b,
+    const V3(hx0, y, _openZ0),
+    const V3(hx1, y + 9, _openZ1),
+    holes: {
+      '+x': [
+        for (var i = 0; i < 3; i++)
+          (
+            V3(hx1, y, _openZ0 + 2 + i * 6.2),
+            V3(hx1, y + 4.5, _openZ0 + 4.8 + i * 6.2),
+          ),
+      ],
+    },
+    back: (a, du, dv) => dark(a, du, dv, const V3(1, 0, 0)),
+    cell: 6,
+  );
+  b
+    ..tex = Tex.plaster
+    ..color = 0xFFE4D8C4;
+  JerusalemSite.steppedPool(
+    b,
+    _openX0,
+    _openZ0,
+    _openX1,
+    _openZ1,
+    y,
+    steps: 5,
+    run: 1.4,
+    rise: .7,
+    water: 0xFF6E98C2,
+    cut: true,
+  );
+  // The paving about them, from the street at the stair's foot.
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFEDE5D4
+    ..ground = true;
+  const p = y + .05;
+  final street = _stepsFoot + 13;
+  b
+    ..rect(V3.up, V3(hx0 - 4, p, street), V3(_openX1 + 4, p, _openZ0), cell: 6)
+    ..rect(
+      V3.up,
+      const V3(hx0 - 4, p, _openZ0),
+      const V3(hx0, p, _openZ1),
+      cell: 6,
+    )
+    ..rect(
+      V3.up,
+      const V3(hx1, p, _openZ0),
+      const V3(_openX0, p, _openZ1),
+      cell: 6,
+    )
+    ..rect(
+      V3.up,
+      const V3(_openX1, p, _openZ0),
+      const V3(_openX1 + 4, p, _openZ1),
+      cell: 6,
+    )
+    ..rect(
+      V3.up,
+      const V3(hx0 - 4, p, _openZ1),
+      const V3(_openX1 + 4, p, _openZ1 + 4),
+      cell: 6,
+    );
+  b.ground = false;
+}
+
+/// The sepulchres of David: the mouths of the two great tunnels in the
+/// rock, the western (T1) 2.4 metres broad and 3.7 high, and before it
+/// Herod's memorial of white stone, drawn as a doorway.
+void _davidTombs(MeshBuilder b) {
+  const y = _tombY, z1 = _tombZ;
+  const t1 = _tombX - 4, t2 = _tombX + 4.5;
+  const w = 2.4 / cubitMetres / 2;
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFD8C8A8;
+  block(
+    b,
+    const V3(_tombX - 12, y - 4, z1 - 12),
+    const V3(_tombX + 12, y + 10, z1),
+    open: {'bottom'},
+    holes: {
+      '+z': [
+        (const V3(t1 - w, y, z1), const V3(t1 + w, y + 7, z1)),
+        (const V3(t2 - w, y, z1), const V3(t2 + w, y + 3.5, z1)),
+      ],
+    },
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF1E1A15;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
+    }),
+    cell: 8,
+  );
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFFBF8F0;
+  for (final x in [t1 - w - 2, t1 + w]) {
+    b.box(V3(x, y, z1), V3(x + 2, y + 8, z1 + 2), open: const {'bottom'});
+  }
+  b.box(
+    const V3(t1 - w - 2.6, y + 8, z1),
+    const V3(t1 + w + 2.6, y + 9.8, z1 + 2.6),
+    cell: 3,
+  );
+}
+
+void _bethesda(MeshBuilder b) {
+  final y = herodSite.flats[3].y!;
+  const damN = _bethMidZ - _bethDam / 2, damS = _bethMidZ + _bethDam / 2;
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  // The northern pool, a reservoir: sheer walls down to the water.
+  JerusalemSite.flightPool(
+    b,
+    const [
+      V3(_bethX0, 0, _bethZ0),
+      V3(_bethX1, 0, _bethZ0),
+      V3(_bethX1, 0, damN),
+      V3(_bethX0, 0, damN),
+    ],
+    y,
+    stepped: const {},
+    flights: 1,
+    perFlight: 1,
+    rise: 6,
+    water: 0xFF6E98C2,
+    cut: true,
+  );
+  // The southern, for washing: steps across its whole breadth, in flights
+  // with landings between, down from the dam.
+  JerusalemSite.flightPool(
+    b,
+    const [
+      V3(_bethX0, 0, damS),
+      V3(_bethX1, 0, damS),
+      V3(_bethX1, 0, _bethZ1),
+      V3(_bethX0, 0, _bethZ1),
+    ],
+    y,
+    stepped: const {0},
+    perFlight: 3,
+    tread: 1.1,
+    rise: .55,
+    water: 0xFF6E98C2,
+    cut: true,
+  );
+  // Five porches, flat-roofed: round the four sides, and on the dam, open
+  // to both pools.
+  const roof = 12.0, deep = 9.0;
+  void porch(double x0, double z0, double x1, double z1) {
+    b.scoped(() {
+      b
+        ..tex = Tex.paving
+        ..ground = true;
+      b.rect(V3.up, V3(x0, y + .05, z0), V3(x1, y + .05, z1), cell: 10);
+    });
+    final alongX = x1 - x0 > z1 - z0;
+    final long = alongX ? x1 - x0 : z1 - z0;
+    final n = math.max(1, (long - 2.4) ~/ 9);
+    for (var i = 0; i <= n; i++) {
+      final t = 1.2 + (long - 2.4) * i / n;
+      for (final edge in [1.2, (alongX ? z1 - z0 : x1 - x0) - 1.2]) {
+        _plainColumn(
+          b,
+          alongX ? V3(x0 + t, y, z0 + edge) : V3(x0 + edge, y, z0 + t),
+          roof,
+        );
+      }
+    }
+    b.box(V3(x0, y + roof, z0), V3(x1, y + roof + 1.5, z1), cell: 12);
   }
 
-  porch(
-    const V3(_bethX0, 0, _bethZ0),
-    const V3(_bethX1, 0, _bethZ0),
-    const V3(0, 0, -1),
-  );
-  porch(
-    const V3(_bethX0, 0, _bethZ1),
-    const V3(_bethX1, 0, _bethZ1),
-    const V3(0, 0, 1),
-  );
-  porch(
-    const V3(_bethX0, 0, _bethZ0),
-    const V3(_bethX0, 0, _bethZ1),
-    const V3(-1, 0, 0),
-  );
-  porch(
-    const V3(_bethX1, 0, _bethZ0),
-    const V3(_bethX1, 0, _bethZ1),
-    const V3(1, 0, 0),
-  );
-  porch(
-    const V3(_bethX0, 0, midZ - deep / 2),
-    const V3(_bethX1, 0, midZ - deep / 2),
-    const V3(0, 0, 1),
-  );
+  porch(_bethX0 - deep, _bethZ0 - deep, _bethX1 + deep, _bethZ0);
+  porch(_bethX0 - deep, _bethZ1, _bethX1 + deep, _bethZ1 + deep);
+  porch(_bethX0 - deep, _bethZ0, _bethX0, _bethZ1);
+  porch(_bethX1, _bethZ0, _bethX1 + deep, _bethZ1);
+  porch(_bethX0, damN, _bethX1, damS);
 }
 
 // The open court within the cloisters; each cloister paves its own floor,
@@ -3142,8 +3572,8 @@ void _mountWalls(MeshBuilder b) {
     );
     b.rect(
       V3.up,
-      const V3(-268, 32, _pzS - _pw),
-      const V3(_px, 32, _pzS),
+      const V3(-_px + _towerSide, 32, _pzS - _pw),
+      const V3(_px - _towerSide, 32, _pzS),
       cell: 10,
     );
   });
@@ -3749,6 +4179,20 @@ void _southGates(MeshBuilder b) {
     const V3(x1, _ground, _pzS),
     const V3(x1, _sill, _plazaZ),
   );
+  // The plaza below the broad steps (Ritmeyer), as far as the ground is
+  // kept level.
+  b.scoped(() {
+    b
+      ..tex = Tex.paving
+      ..color = 0xFFEDE5D4
+      ..ground = true;
+    b.rect(
+      V3.up,
+      V3(-102, _ground + .05, _stepsFoot + 13),
+      V3(20, _ground + .05, _stepsFoot + 41),
+      cell: 6,
+    );
+  });
   // The broad steps before the double gate, and the narrower before the
   // triple, mostly gone.
   b.tex = Tex.ashlar;
@@ -3793,7 +4237,8 @@ void _streets(MeshBuilder b) {
   const y = _ground + .05;
   b.rect(
     V3.up,
-    V3(-305, y, _stepsFoot),
+    // Under the foot of the stair from the arch too.
+    V3(-326, y, _stepsFoot),
     V3(_px + 20, y, _stepsFoot + 13),
     cell: 6,
   );
@@ -4675,23 +5120,99 @@ void _royalStoa(MeshBuilder b) {
   }
 }
 
-void _pinnacle(MeshBuilder b) {
+/// The pinnacle at a south corner of the mount ([side] −1 west, 1 east):
+/// the corner of the wall's top over the royal cloister's roof, about
+/// fifteen metres above the court (Ritmeyer), with a parapet on its two
+/// outer sides. [stone] leaves the corner itself for the trumpeting stone.
+const _towerSide = 17.0, _towerFloor = 32.0;
+const _parapetHigh = 1.0 / cubitMetres, _parapetDeep = .95 / cubitMetres;
+
+void _cornerTower(MeshBuilder b, double side, {bool stone = false}) {
   b
-    ..tex = Tex.herodian
+    ..tex = Tex.ashlar
     ..color = 0xFFF1E9DA;
-  // At the south-west corner, over the street and the corner stair.
-  const lo = V3(-_px, 32, 448), hi = V3(-268, 72, _pzS);
-  block(b, lo, hi, from: {'+x': 30.5, '-z': 30.5}, cell: 8);
-  // Its battlements.
-  for (var i = 0; i < 4; i++) {
-    final x = -268 - i * 4.6;
-    b.box(V3(x - 2.4, 72, _pzS - 1.5), V3(x, 74, _pzS), open: {'bottom'});
-    b.box(
-      V3(-_px, 72, 448 + i * 4.6),
-      V3(-_px + 1.5, 74, 450.4 + i * 4.6),
+  final xo = side * _px, xi = side * (_px - _towerSide);
+  final x0 = math.min(xo, xi), x1 = math.max(xo, xi);
+  const z0 = _pzS - _towerSide, top = _towerFloor + _parapetHigh;
+  // The walk on the wall's top round the corner.
+  b.rect(V3.up, V3(x0, _towerFloor, _pzS - _pw), V3(x1, _towerFloor, _pzS));
+  // The parapet along the wall's two faces.
+  final gap = stone ? _stoneLong : 0.0, gapW = stone ? _stoneArm : 0.0;
+  final wx = side < 0 ? xo : xo - _parapetDeep;
+  b.box(
+    V3(wx, _towerFloor, z0),
+    V3(wx + _parapetDeep, top, _pzS - (stone ? gapW : _parapetDeep)),
+    open: {'bottom'},
+    cell: 3,
+  );
+  b.box(
+    V3(side < 0 ? x0 + gap : x0, _towerFloor, _pzS - _parapetDeep),
+    V3(side < 0 ? x1 : x1 - gap, top, _pzS),
+    open: {'bottom'},
+    cell: 3,
+  );
+}
+
+/// The trumpeting stone: the parapet's corner stone, about 2.4 metres
+/// long and a metre high, a niche cut in its inner side on the south and
+/// the writing over the niche.
+const _stoneLong = 2.4 / cubitMetres, _stoneArm = 1.9 / cubitMetres;
+
+void _trumpetingStone(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFF4EEDF;
+  const x0 = -_px, x1 = -_px + _stoneLong;
+  const zi = _pzS - _parapetDeep, y0 = _towerFloor, y1 = y0 + _parapetHigh;
+  // The niche: a metre wide, in the inner face.
+  const n0 = x0 + _parapetDeep + .25, n1 = n0 + 1 / cubitMetres;
+  const nTop = y1 - .55, nBack = zi + _parapetDeep * .55;
+  b
+    ..box(const V3(x0, y0, zi), const V3(n0, y1, _pzS), open: {'bottom'})
+    ..box(const V3(n1, y0, zi), const V3(x1, y1, _pzS), open: {'bottom'})
+    ..box(const V3(n0, y0, nBack), const V3(n1, y1, _pzS), open: {'bottom'})
+    ..box(const V3(n0, nTop, zi), const V3(n1, y1, nBack))
+    // Its arm along the west wall.
+    ..box(
+      const V3(x0, y0, _pzS - _stoneArm),
+      const V3(x0 + _parapetDeep, y1, zi),
       open: {'bottom'},
     );
+  // The writing over the niche, לבית התקיעה להכ, as cut strokes.
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF6B5A44;
+  const letters = 13;
+  for (var i = 0; i < letters; i++) {
+    // After the fourth and the tenth letter, the space between words.
+    final at = i + (i > 3 ? .8 : 0) + (i > 9 ? .8 : 0);
+    final x = n1 - .08 - at * (n1 - n0 - .2) / (letters + 1.6);
+    final tall = i.isEven ? .22 : .17;
+    b.quad(
+      V3(x, nTop + .14, zi - .01),
+      V3(x - .07, nTop + .14, zi - .01),
+      V3(x - .07, nTop + .14 + tall, zi - .01),
+      V3(x, nTop + .14 + tall, zi - .01),
+      normal: const V3(0, 0, -1),
+    );
   }
+  // The priest in his place, a trumpet to his mouth, toward the city.
+  b.scoped(() {
+    b
+      ..origin = const V3((n0 + n1) / 2, y0, zi - .9)
+      ..yaw = math.pi * .75
+      ..tex = Tex.solid;
+    priestSon(b);
+    b.color = PriestColor.gold;
+    b.cylinder(
+      const V3(.2, 2.72, 0),
+      const V3(1.35, 2.95, 0),
+      .03,
+      r2: .1,
+      segments: 8,
+      caps: false,
+    );
+  });
 }
 
 // --- Antonia ---------------------------------------------------------------------

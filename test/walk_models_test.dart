@@ -378,6 +378,64 @@ void main() {
       }
     });
 
+    test('the way up from Siloam meets the paving at both its ends', () {
+      final (line, width) = herodStreetLines.first;
+      final plaza = herodSite.flats.first.y!;
+      final run = herodSite.road(
+        MeshBuilder(),
+        line,
+        width: width,
+        from: plaza,
+        to: -44.95,
+      );
+      // It leaves the plaza at the plaza's level, square to its north
+      // edge, and comes square onto the street under the west wall.
+      expect(run.at(0).y, plaza);
+      expect(run.dir(0).x.abs(), lessThan(1e-9));
+      expect(run.at(0).z, closeTo(1723.8, .1));
+      final end = run.at(run.length);
+      expect(end.y, closeTo(-44.95, 1e-9));
+      expect(run.dir(run.length).x.abs(), lessThan(1e-9));
+      expect(end.x, inInclusiveRange(-297.5, -292.5));
+      expect(end.z, inInclusiveRange(512, 525.4));
+      // The narrower street ends on the great street, at its level.
+      final (west, _) = herodStreetLines[1];
+      final (wx, wz) = herodSite.model(west.last.$1, west.last.$2);
+      expect(herodSite.near(wx, wz, line, 1), isTrue);
+    });
+
+    test('the pools of Bethesda are as dug, and the land cut for them', () {
+      final beth = herodSite.flats[3];
+      // 53 metres broad; 40, a dam of 6, and 47 from north to south.
+      expect((beth.x1 - beth.x0) * cubitMetres, closeTo(52.5, .6));
+      expect((beth.z1 - beth.z0) * cubitMetres, closeTo(93, .1));
+      // North of the mount's wall, west of its east wall's line.
+      expect((-445 - beth.z1) * cubitMetres, inInclusiveRange(80, 95));
+      expect((285 - beth.x1) * cubitMetres, inInclusiveRange(105, 125));
+    });
+
+    test('the pinnacle, the baths and the sepulchres have their stations', () {
+      for (final id in ['trumpetingStone', 'mikvaot', 'davidTombs']) {
+        final i = herodModel.partIndex(id);
+        expect(herodModel.mesh.parts.contains(i), isTrue, reason: id);
+        expect(
+          herodModel.stations.any((s) => s.parts.first == id),
+          isTrue,
+          reason: id,
+        );
+      }
+      // The sepulchres are up the ridge from the pool at the tunnel's
+      // outlet, some 125 metres.
+      final tombs = herodModel.stations.firstWhere(
+        (s) => s.parts.first == 'davidTombs',
+      );
+      final (mx, mz) = herodSite.metres(tombs.target.x, tombs.target.z);
+      final (px, pz) = herodSite.metres(-181, 1676);
+      final away = math.sqrt((mx - px) * (mx - px) + (mz - pz) * (mz - pz));
+      expect(away, inInclusiveRange(100, 150));
+      expect(mz, lessThan(pz));
+    });
+
     test('a house\'s walls stand on its terrace, whole', () {
       for (final h in herodCityHouses) {
         // From the terrace, level with the higher ground, to the top:

@@ -4,7 +4,8 @@
 //   WALK_MODEL=herod WALK_OUT=/tmp/walk flutter test tool/render_walk_stations_test.dart
 //
 // WALK_STATIONS (optional) is a comma-separated list of station titles;
-// WALK_EYE and WALK_TARGET ("x,y,z") render one view of their own.
+// WALK_EYE and WALK_TARGET ("x,y,z") render one view of their own, and
+// WALK_VIEWS ("name:x,y,z>x,y,z;…") several.
 // WALK_NO_LAND and WALK_NO_GROUND (set to anything) turn off the land's and
 // the ground's hiding, to see which hides what.
 import 'dart:io';
@@ -37,7 +38,18 @@ void main() {
         return V3(p[0], p[1], p[2]);
       }
 
-      final stations = eye != null && target != null
+      final views = Platform.environment['WALK_VIEWS'];
+      final stations = views != null
+          ? [
+              for (final view in views.split(';').where((s) => s.isNotEmpty))
+                WalkStation(
+                  title: view.split(':').first,
+                  parts: const [],
+                  eye: v(view.split(':').last.split('>').first),
+                  target: v(view.split(':').last.split('>').last),
+                ),
+            ]
+          : eye != null && target != null
           ? [
               WalkStation(
                 title: 'custom',
@@ -48,7 +60,7 @@ void main() {
             ]
           : m.stations;
       for (final (i, s) in stations.indexed) {
-        if (eye == null && only.isNotEmpty && !only.contains(s.title)) continue;
+        if (eye == null && views == null && only.isNotEmpty && !only.contains(s.title)) continue;
         final rec = ui.PictureRecorder();
         final clock = Stopwatch()..start();
         SceneRenderer(m.mesh).paint(
