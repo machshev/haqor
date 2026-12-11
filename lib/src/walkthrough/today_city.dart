@@ -767,7 +767,7 @@ void _siloam(MeshBuilder b) {
     b,
     siloamPool,
     siloamY,
-    water: _dugEarth,
+    dryBed: _dugEarth,
     cut: true,
     stepped: const {0},
   );
@@ -849,10 +849,9 @@ void _tunnelPool(MeshBuilder b) {
   ]) {
     b.cylinder(V3(x, base - 1, z), V3(x, base + high, z), .9, piece: 12);
   }
-  b
-    ..tex = Tex.solid
-    ..color = TempleColor.water;
-  b.rect(V3.up, const V3(x0, w, z0), const V3(x1, w, z1), cell: 12);
+  b.pool(TempleColor.water, () {
+    b.rect(V3.up, const V3(x0, w, z0), const V3(x1, w, z1), cell: 12);
+  });
 }
 
 void _bethesda(MeshBuilder b) {

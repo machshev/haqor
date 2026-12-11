@@ -448,6 +448,42 @@ void main() {
       expect(herodSite.near(wx, wz, line, 1), isTrue);
     });
 
+    test(
+      'reconstructed pools carry water while excavated Siloam stays dry',
+      () {
+        final today = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+        for (final (model, id) in [
+          (herodModel, 'bethesda'),
+          (herodModel, 'siloam'),
+          (herodModel, 'poolIsrael'),
+          (today, 'siloamToday'),
+        ]) {
+          final mesh = model.mesh;
+          final part = model.partIndex(id);
+          final levels = <double>{};
+          for (var t = 0; t < mesh.parts.length; t++) {
+            if (mesh.parts[t] != part) continue;
+            final u = mesh.uvs[t * 6], v = mesh.uvs[t * 6 + 1];
+            if (u ~/ atlasCell + atlasColumns * (v ~/ atlasCell) !=
+                Tex.water.index) {
+              continue;
+            }
+            levels.add(mesh.positions[t * 9 + 1]);
+            expect(u % atlasCell, greaterThan(3));
+          }
+          expect(
+            levels.length,
+            id == 'bethesda'
+                ? 2
+                : id == 'siloamToday'
+                ? 0
+                : 1,
+            reason: id,
+          );
+        }
+      },
+    );
+
     test('the pools of Bethesda are as dug, and the land cut for them', () {
       final beth = herodSite.flats[3];
       expect(herodSite.holes, containsAll([bethesdaNorth, bethesdaSouth]));

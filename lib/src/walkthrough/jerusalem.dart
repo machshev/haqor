@@ -1767,10 +1767,7 @@ class JerusalemSite {
     }
     // The water fills the floor within the lowest step.
     final inset = steps * run, level = y - steps * rise;
-    b.scoped(() {
-      b
-        ..tex = Tex.solid
-        ..color = water;
+    b.pool(water, () {
       b.rect(
         V3.up,
         V3(x0 + inset, level, z0 + inset),
@@ -1799,6 +1796,7 @@ class JerusalemSite {
     double landing = 4,
     int water = 0xFF7FA9D4,
     bool cut = false,
+    int? dryBed,
   }) {
     // Below the land, unless that is [cut] away for it.
     final sunk = b.sunk;
@@ -1893,10 +1891,7 @@ class JerusalemSite {
         normal: inward(i),
       );
     }
-    b.scoped(() {
-      b
-        ..tex = Tex.solid
-        ..color = water;
+    void floor() {
       // In small pieces, so that the Dart renderer, which leaves out or
       // keeps a whole triangle, hides what the bank before it hides.
       const n = 6;
@@ -1920,7 +1915,17 @@ class JerusalemSite {
           );
         }
       }
-    });
+    }
+
+    if (dryBed == null) {
+      b.pool(water, floor);
+    } else {
+      b.scoped(() {
+        b.tex = Tex.solid;
+        b.color = dryBed;
+        floor();
+      });
+    }
     b.sunk = sunk;
   }
 }

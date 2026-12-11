@@ -2654,10 +2654,7 @@ void _tunnelPool(MeshBuilder b) {
       cell: 30,
       open: const {'bottom'},
     );
-  b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..color = TempleColor.water;
+  b.pool(TempleColor.water, () {
     b.rect(V3.up, V3(x0, w + .6, z0), V3(x1, w + .6, z1), cell: 40);
   });
 }
@@ -3097,15 +3094,14 @@ void _palace(MeshBuilder b) {
         ..tex = Tex.ashlar
         ..color = _white;
       b.box(V3(cx - 6, y, z0), V3(cx + 6, y + .9, z1), cell: 6);
-      b
-        ..tex = Tex.solid
-        ..color = TempleColor.water;
-      b.rect(
-        V3.up,
-        V3(cx - 4.8, y + .95, z0 + 1.2),
-        V3(cx + 4.8, y + .95, z1 - 1.2),
-        cell: 20,
-      );
+      b.pool(TempleColor.water, () {
+        b.rect(
+          V3.up,
+          V3(cx - 4.8, y + .95, z0 + 1.2),
+          V3(cx + 4.8, y + .95, z1 - 1.2),
+          cell: 20,
+        );
+      });
     }
   }
   b
@@ -3250,10 +3246,7 @@ void _mikvaot(MeshBuilder b) {
     const V3(_bathX0, water, _bathZ0),
     const V3(_bathX1, y, _bathZ0),
   );
-  b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..color = 0xFF6E98C2;
+  b.pool(0xFF6E98C2, () {
     b.rect(
       V3.up,
       const V3(_bathX0, water, _bathZ0),
@@ -7235,10 +7228,9 @@ void _poolOfIsrael(MeshBuilder b) => b.scoped(() {
       const V3(x1, rim, z1),
       cell: 8,
     );
-  b
-    ..tex = Tex.solid
-    ..color = TempleColor.water;
-  b.rect(V3.up, const V3(x0, water, z0), const V3(x1, water, z1), cell: 20);
+  b.pool(TempleColor.water, () {
+    b.rect(V3.up, const V3(x0, water, z0), const V3(x1, water, z1), cell: 20);
+  });
 });
 
 /// The straight joint in the east wall's outer face at [eastSeamZ], from

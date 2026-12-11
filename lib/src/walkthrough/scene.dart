@@ -554,8 +554,29 @@ class MeshBuilder {
     _ => p,
   };
 
-  /// A quad a, b, c, d going round, with the texture's corners in order.
+  /// Keep an opaque bed at walking height to mask the terrain in sunken
+  /// pools. Lift the surface just enough to separate it from the bed.
+  void pool(int tint, void Function() draw) {
+    scoped(() {
+      tex = Tex.solid;
+      color = 0xFF385D59;
+      draw();
+      origin = origin + const V3(0, .06, 0);
+      tex = Tex.water;
+      color = tint;
+      draw();
+    });
+  }
+
+  /// A quad a, b, c, d going round, with the texture corners in order.
   void quad(V3 a, V3 b, V3 c, V3 d, {V3? normal}) {
+    if (tex == Tex.water) {
+      // Uniform optical depth avoids repeating clear seams between tiles.
+      const depth = 1.2;
+      water(a, b, c, depth, depth, depth);
+      water(a, c, d, depth, depth, depth);
+      return;
+    }
     tri(a, b, c, normal: normal, ua: (0, 0), ub: (1, 0), uc: (1, 1));
     tri(a, c, d, normal: normal, ua: (0, 0), ub: (1, 1), uc: (0, 1));
   }
