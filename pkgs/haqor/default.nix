@@ -17,6 +17,7 @@
   libepoxy,
   fontconfig,
   libGL,
+  vulkan-loader,
   gst_all_1,
   jdk11,
 }: let
@@ -73,9 +74,11 @@ in
       addAutoPatchelfSearchPath "$out/libexec/haqor/lib"
       # The release includes Dart's JNI plugin, linked against Java 11.
       addAutoPatchelfSearchPath "${jdk11}/lib/openjdk/lib/server"
+      # libGL and libvulkan are opened at run time, not linked: the walkthroughs'
+      # GPU renderer (wgpu) uses Vulkan, for its ray queries, or else GL.
       makeWrapper "$out/libexec/haqor/haqor" "$out/bin/haqor" \
         "''${gappsWrapperArgs[@]}" \
-        --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [libGL]}"
+        --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [libGL vulkan-loader]}"
     '';
 
     passthru.updateScript = ["bash" "tool/update-nix-package.sh"];
