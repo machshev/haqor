@@ -23,6 +23,18 @@ V3 _walk(Walker w, V3 from, List<V3> waypoints) {
 double _feet(V3 eye) => eye.y - eyeHeight;
 
 void main() {
+  test(
+    'walk from the Western Wall plaza under Wilson’s arch to the back wall',
+    () {
+      final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+      final end = _walk(Walker(m), const V3(-300, -30 + 3.24, 213), [
+        const V3(-300, 0, 160),
+      ]);
+      expect(end.z, inInclusiveRange(168, 170));
+      expect(_feet(end), closeTo(-30, .05));
+    },
+  );
+
   test('standing in the temple stands on its floor, not the ground', () {
     final m = _model('solomon');
     final holy = m.stations[m.stationIndex('The holy place')];

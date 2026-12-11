@@ -37,6 +37,7 @@ const _goldenX0 = 239.0, _goldenZ0 = -174.4, _goldenZ1 = -142.0;
 
 /// The prayer plaza before the Western Wall, eight metres over the street
 /// of Herod's day, and the plaza's south end.
+const _wilsonW = -_px - 26, _wilsonN = _plazaN - 28;
 const _plazaY = -30.0, _plazaW = todayPlazaW, _plazaN = 196.0, _plazaS = 325.0;
 
 const _mt = ScripturePassage.matthew;
@@ -368,6 +369,9 @@ const herodTodayParts = <WalkPart>[
         'prayer.',
     passages: [],
     sources: ['OpenStreetMap', 'Wilson 1864'],
+    notStated:
+        'The span is thirteen metres. The entrance, depth of the hall '
+        'and arrangement of the ark and benches are approximate.',
   ),
   WalkPart(
     id: 'mughrabiBridge',
@@ -529,6 +533,12 @@ final herodTodayStations = <WalkStation>[
     parts: ['westernWall', 'wilsonsArchToday', 'mughrabiBridge'],
     eye: V3(-400, _plazaY + 20, 290),
     target: V3(-285, -18, 230),
+  ),
+  WalkStation(
+    title: 'Under Wilson’s arch',
+    parts: ['wilsonsArchToday', 'westernWall'],
+    eye: V3(-300, _plazaY + 3.24, 213),
+    target: V3(-297, _plazaY + 7, 185),
   ),
   WalkStation(
     title: 'The square of five hundred cubits',
@@ -731,6 +741,9 @@ class HerodTodayModel extends WalkModel {
     if (x >= _plazaW && x < -_px && z >= _plazaN && z <= _plazaS) {
       return _plazaY;
     }
+    if (x >= _wilsonW && x < -_px && z >= _wilsonN && z < _plazaN) {
+      return _plazaY;
+    }
     return todaySite.surface(x, z);
   }
 
@@ -909,7 +922,13 @@ void _paving(MeshBuilder b) {
 /// level, later building above, to a parapet six cubits over the platform.
 void _walls(MeshBuilder b) {
   const top = 6.0, herodTop = -14.0;
-  void face(V3 n, V3 lo, V3 hi, {List<(V3, V3)> blocked = const []}) {
+  void face(
+    V3 n,
+    V3 lo,
+    V3 hi, {
+    List<(V3, V3)> hidden = const [],
+    List<(V3, V3)> blocked = const [],
+  }) {
     b.scoped(() {
       b
         ..tex = Tex.herodian
@@ -920,7 +939,14 @@ void _walls(MeshBuilder b) {
         for (final g in blocked)
           if (g.$2.y <= herodTop) g,
       ];
-      b.rect(n, lo, V3(hi.x, herodTop, hi.z), cell: 10, holes: flush, depth: 0);
+      b.rect(
+        n,
+        lo,
+        V3(hi.x, herodTop, hi.z),
+        cell: 10,
+        holes: [...flush, ...hidden],
+        depth: 0,
+      );
       b
         ..tex = Tex.ashlar
         ..color = 0xFFDCD2BE;
@@ -950,6 +976,23 @@ void _walls(MeshBuilder b) {
   face(
     const V3(-1, 0, 0),
     const V3(-_px, _foot, _pzN),
+    const V3(-_px, top, _wilsonN),
+  );
+  // Omit masonry behind the vault so it cannot sort in front of the soffit.
+  face(
+    const V3(-1, 0, 0),
+    const V3(-_px, _foot, _wilsonN),
+    const V3(-_px, top, _plazaN),
+    hidden: [
+      (
+        const V3(-_px, _plazaY + 3, _wilsonN),
+        const V3(-_px, herodTop, _plazaN),
+      ),
+    ],
+  );
+  face(
+    const V3(-1, 0, 0),
+    const V3(-_px, _foot, _plazaN),
     const V3(-_px, top, _pzS),
     blocked: [
       // Barclay's gate, under the Mughrabi gate.
@@ -1107,22 +1150,99 @@ void _wilson(MeshBuilder b) {
   b
     ..tex = Tex.ashlar
     ..color = 0xFFDCD2BE;
-  const z0 = 144.0, z1 = _plazaN;
+  const w = _wilsonW, n = _wilsonN, s = _plazaN, f = _plazaY;
+  const r = 13.0, cx = w + r, spring = f + 3, cap = spring + r + 2;
+  // Leave the mount's own masonry exposed along the east side.
   block(
     b,
-    const V3(-460, _foot, z0),
-    const V3(-_px, 4, z1),
-    open: {'+x'},
-    holes: {
-      '+z': [(const V3(-310, _plazaY, z1), const V3(-_px - .5, -6, z1))],
-    },
-    back: (a, du, dv) => b.scoped(() {
-      b
-        ..tex = Tex.solid
-        ..color = 0xFF3A332A;
-      b.quad(a + dv, a + du + dv, a + du, a, normal: const V3(0, 0, 1));
-    }),
+    const V3(-460, _foot, 144),
+    const V3(-_px, 4, s),
+    open: {'+x', '+z'},
     cell: 8,
+  );
+  const front = V3(0, 0, 1);
+  b.rect(
+    front,
+    const V3(-460, _foot, s),
+    const V3(-_px, 4, s),
+    holes: [(const V3(w, f, s), const V3(-_px, cap, s))],
+    depth: 0,
+    cell: 8,
+  );
+  b.rect(const V3(1, 0, 0), const V3(w, f, n), const V3(w, spring, s));
+  b.rect(front, const V3(w, f, n), const V3(-_px, spring + r, n));
+
+  // The vault and the wedge stones framing its mouth share the same curve.
+  const count = 24;
+  V3 edge(int i, double z) {
+    final t = math.pi * i / count;
+    return V3(cx + r * math.cos(t), spring + r * math.sin(t), z);
+  }
+
+  for (var i = 0; i < count; i++) {
+    final a = edge(i, s), c = edge(i + 1, s);
+    final t = math.pi * (i + .5) / count;
+    b
+      ..tex = Tex.ashlar
+      ..color = 0xFFC3AF8C;
+    for (var z = n; z < s; z += 4) {
+      b.quad(
+        edge(i, z),
+        edge(i + 1, z),
+        edge(i + 1, z + 4),
+        edge(i, z + 4),
+        normal: V3(-math.cos(t), -math.sin(t), 0),
+      );
+    }
+    const lift = V3(0, 1.8, 0);
+    b.color = 0xFFDCD2BE;
+    b.quad(a + lift, V3(a.x, cap, s), V3(c.x, cap, s), c + lift, normal: front);
+    b
+      ..tex = Tex.solid
+      ..color = i.isEven ? 0xFFC1A981 : 0xFFD2BC97;
+    b.quad(a, a + lift, c + lift, c, normal: front);
+  }
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFDED2BA;
+  b.rect(V3.up, const V3(w, f, n), const V3(-_px, f, s));
+
+  // Leave a clear aisle from the plaza between the east-facing benches.
+  b
+    ..tex = Tex.wood
+    ..color = 0xFF795034;
+  for (final z in [178.0, 185.4]) {
+    block(b, V3(-288, f, z), V3(-286, f + 6, z + .6), cell: 1);
+  }
+  block(b, const V3(-288, f, 178.6), const V3(-286, f + .5, 185.4), cell: 1);
+  block(
+    b,
+    const V3(-288.4, f + 6, 177.6),
+    const V3(-286, f + 6.5, 186.4),
+    cell: 1,
+  );
+  for (final x in [-307.0, -303.0, -295.0]) {
+    for (final z in [172.0, 180.0, 188.0]) {
+      block(b, V3(x, f, z), V3(x + 1, f + .9, z + 5));
+      block(b, V3(x, f + .9, z), V3(x + .18, f + 1.7, z + 5));
+    }
+  }
+  b
+    ..tex = Tex.solid
+    ..color = 0xFF293751;
+  const west = V3(-1, 0, 0);
+  b.rect(
+    west,
+    const V3(-287.8, f + .5, 178.6),
+    const V3(-287.8, f + 5, 185.4),
+    cell: 1,
+  );
+  b.color = 0xFFD5AC58;
+  b.rect(
+    west,
+    const V3(-287.8, f + 5, 178.6),
+    const V3(-287.8, f + 6, 185.4),
+    cell: 1,
   );
 }
 
