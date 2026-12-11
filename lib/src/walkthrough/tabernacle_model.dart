@@ -2469,64 +2469,64 @@ List<(V3, double)> _cloudPuffs() {
 }
 
 void _cloud(MeshBuilder b) {
-  b.color = 0xD6F3F3F5;
+  b.color = 0xB4F3F3F5;
   for (final (at, r) in _cloudPuffs()) {
-    b.sphere(at, r, segments: 10, squash: .72);
+    b.puff(at, r, segments: 12, squash: .72);
   }
 }
 
 void _fire(MeshBuilder b) {
-  b.emissive = true;
   final rnd = math.Random(11);
-  // The cloud by night: thin, and lit by the fire in it.
-  b.color = 0x3CFFB27A;
+  // The cloud by night: dark, and lit by the fire in it.
+  b.color = 0x70C8A890;
   for (final (at, r) in _cloudPuffs()) {
-    b.sphere(at, r, segments: 10, squash: .72);
+    b.puff(at, r, segments: 12, squash: .72);
   }
+  b.emissive = true;
   // A glow in the heart of the cloud.
   b.color = 0x99FF7A1F;
   for (var level = 0; level < 13; level++) {
     final y = 15.5 + level * 4.0;
-    b.sphere(
+    b.puff(
       V3(-15 + (rnd.nextDouble() - .5) * 2, y, (rnd.nextDouble() - .5) * 2),
       3.6 + rnd.nextDouble() * 1.4,
       segments: 10,
       squash: .8,
     );
   }
-  // Tongues of flame within it.
-  const colours = [0xF2FFB02E, 0xF2FF7A1C, 0xF2FFD45A];
+  // Fire within it, taller than it is broad, all the way up.
+  const colours = [0xC0FFB02E, 0xC0FF7A1C, 0xC0FFD45A];
   for (var i = 0; i < 110; i++) {
     final y = 10.6 + rnd.nextDouble() * 58;
     final spread = 2.0 + (y - 10) * .05;
     final a = rnd.nextDouble() * math.pi * 2;
-    final base = V3(
-      -15 + math.cos(a) * spread * rnd.nextDouble(),
-      y,
-      math.sin(a) * spread * rnd.nextDouble(),
-    );
-    b.color = colours[i % colours.length];
     final h = 2.2 + rnd.nextDouble() * 3;
-    b.cylinder(
-      base,
-      base + V3((rnd.nextDouble() - .5) * .8, h, (rnd.nextDouble() - .5) * .8),
-      .9 + rnd.nextDouble() * 1.1,
-      r2: 0,
-      segments: 6,
-    );
+    final wide = .9 + rnd.nextDouble() * 1.1;
+    b
+      ..color = colours[i % colours.length]
+      ..puff(
+        V3(
+          -15 + math.cos(a) * spread * rnd.nextDouble(),
+          y + h / 2,
+          math.sin(a) * spread * rnd.nextDouble(),
+        ),
+        wide * 1.4,
+        segments: 8,
+        squash: h / (wide * 2.8),
+      );
   }
   // Over the length of the tent, where the cloud lies on it.
   for (var x = -28.0; x <= -2; x += 2.6) {
     for (final z in [-3.0, 0.0, 3.0]) {
-      b.color = colours[(x * 3 + z).round().abs() % colours.length];
-      final base = V3(x + (rnd.nextDouble() - .5), 10.5, z);
-      b.cylinder(
-        base,
-        base + V3(0, 1.8 + rnd.nextDouble() * 2, 0),
-        .7,
-        r2: 0,
-        segments: 6,
-      );
+      final h = 1.8 + rnd.nextDouble() * 2;
+      b
+        ..color = colours[(x * 3 + z).round().abs() % colours.length]
+        ..puff(
+          V3(x + (rnd.nextDouble() - .5), 10.5 + h / 2, z),
+          1.1,
+          segments: 8,
+          squash: h / 2.2,
+        );
     }
   }
 }
