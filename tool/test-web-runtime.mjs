@@ -102,6 +102,7 @@ try {
   })()`);
   for (const [request, message, expected] of [
     ['get_verse_text', [1, 1, 1, 0, 0, 0], 'VerseText'],
+    ['get_games', [1, 0, 0, 0], 'Games'],
     ['get_cross_references', [1, 1, 1, 0, 0, 0, 0], 'CrossReferences'],
     ['get_memory_passages', [], 'MemoryPassages'],
     ['get_memory_stats', [0, 0, 0, 0, 0, 0, 0, 0], 'MemoryStats'],

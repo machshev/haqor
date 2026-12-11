@@ -262,7 +262,14 @@ Build a deployable bundle from the development shell:
 nix develop -c bash tool/build-web.sh
 ```
 
-For development, run `flutter run -d chrome` from the development shell.
+For local development, run these commands inside `nix develop`. Repeat the
+first command after Rust or signal changes. Flutter copies the existing
+Rust module from `web/pkg` without rebuilding it.
+
+```shell
+bash tool/build-web-hub.sh
+flutter run -d chrome --release
+```
 
 Verify the release bundle with Chrome and Node 24 before deploying:
 

@@ -1,0 +1,7 @@
+# The threaded Rust hub requires SharedArrayBuffer even with Dart compiled to JS.
+server:
+  headers:
+    - name: Cross-Origin-Opener-Policy
+      value: same-origin
+    - name: Cross-Origin-Embedder-Policy
+      value: credentialless
