@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/verse_counts.dart';
+import 'package:haqor/src/walkthrough/collision.dart';
 import 'package:haqor/src/walkthrough/jerusalem.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/daniel.dart';
@@ -414,9 +415,60 @@ void main() {
       expect((285 - beth.x1) * cubitMetres, inInclusiveRange(105, 125));
     });
 
+    test('the lights by night stand on a floor, and are out by day', () {
+      final c = WalkCollider.of(herodModel);
+      for (final MapEntry(key: by, value: lights) in herodLights.entries) {
+        for (final l in lights) {
+          final at = l.at, where = '${by.name} ${l.kind.name} $at';
+          if (l.kind == HerodFire.torch) {
+            // On a wall: its face is just behind the bracket.
+            expect(
+              c.blocked(at.x, at.z, at.y - .2, at.y + .2, r: .2),
+              isTrue,
+              reason: where,
+            );
+            continue;
+          }
+          final built = c.floorBelow(at.x, at.z, at.y + 1.2);
+          final land = herodModel.floorAt(at.x, at.z);
+          expect(
+            math.max(built ?? land, land),
+            closeTo(at.y, .35),
+            reason: where,
+          );
+          expect(
+            c.blocked(at.x, at.z, at.y + .4, at.y + 6, r: .35),
+            isFalse,
+            reason: where,
+          );
+        }
+      }
+      // Each has its layer, drawn, and within the thirty-two the web's
+      // bit masks keep.
+      const eye = V3(0, 50, 300);
+      final day = herodModel.view(eye, 0);
+      final night = herodModel.view(eye, 0, night: true);
+      for (final layer in herodFireLayers.values) {
+        expect(layer, lessThan(32));
+        expect(herodModel.mesh.layers.contains(layer), isTrue);
+        expect(day.hiddenLayers & 1 << layer, isNonZero);
+        expect(night.hiddenLayers & 1 << layer, isZero);
+      }
+      // They go out with what they stand by.
+      final noCity = herodModel.view(eye, HerodLayer.city.bit, night: true);
+      final cityFires = 1 << herodFireLayers[HerodLayer.city]!;
+      final courtFires = 1 << herodFireLayers[HerodLayer.courts]!;
+      expect(noCity.hiddenLayers & cityFires, isNonZero);
+      expect(noCity.hiddenLayers & courtFires, isZero);
+      // And are walked through, being there by night only.
+      expect(herodModel.passableParts, contains('torches'));
+    });
+
     test('the pinnacle, the baths and the sepulchres have their stations', () {
       for (final id in const [
         'trumpetingStone',
+        'trumpetStair',
+
         'mikvaot',
         'davidTombs',
         'kidronTombs',

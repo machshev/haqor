@@ -403,6 +403,36 @@ const herodParts = <WalkPart>[
         'standing before it. The writing is drawn as strokes.',
   ),
   WalkPart(
+    id: 'trumpetStair',
+    name: 'The stair to the place of trumpeting',
+    hebrew: 'מְסִבָּה',
+    transliteration: 'mesibbah',
+    text:
+        'The priest who sounded the sabbath in and out stood on the wall’s '
+        'top at the mount’s south-west corner, over the roof of the royal '
+        'cloister (Josephus, War 4.9.12), some thirty cubits above the '
+        'court. He went up from the court. The holy house had such a way '
+        'of its own: a winding stair (mesibbah) went up from its '
+        'north-east corner to the roofs of its chambers (Middot 4:5), as '
+        'Solomon’s house had winding stairs to its upper chambers (1 Kings '
+        '6:8).',
+    passages: [
+      ScripturePassage(ScripturePassage.kings1, 6, 8),
+      ScripturePassage(ScripturePassage.numbers, 10, 10),
+    ],
+    sources: ['$_war 4.9.12', 'Mishnah, Middot 4:5'],
+    notStated:
+        'How the priest went up. No source tells it, and nothing of the '
+        'cloister’s roof remains. The roofs of the other cloisters do not '
+        'lead there: the royal cloister’s middle walk stands twice as high '
+        'as its side walks and shuts the corner off from the north. A '
+        'stair is drawn within the cloister itself, in the west end of '
+        'its south walk between the mount’s wall and the first pillar: '
+        'five flights of twelve steps turning about a spine wall, its '
+        'door on the walk, coming up through the roof to the wall’s top '
+        'at the corner.',
+  ),
+  WalkPart(
     id: 'solomonsPorch',
     name: 'Solomon’s porch',
     hebrew: 'στοὰ Σολομῶνος',
@@ -644,20 +674,29 @@ const herodParts = <WalkPart>[
   ),
   WalkPart(
     id: 'torches',
-    name: 'Fires in the courts by night',
+    name: 'Fires and lamps by night',
     hebrew: 'אֲבוּקָה',
     transliteration: 'avuqah',
     text:
         'Before dawn the priests went round the court in two companies '
         'with lighted torches in their hands, to see that all was in its '
         'place (Mishnah, Tamid 1:3). The fire on the altar was never to go '
-        'out (Leviticus 6:13).',
-    passages: [],
+        'out (Leviticus 6:13). Those who came for Jesus to the garden came '
+        '"with lanterns and torches and weapons" (John 18:3), and in the '
+        'high priest’s court the servants "had made a fire of coals, for '
+        'it was cold" (John 18:18).',
+    passages: [ScripturePassage(_jn, 18, 3), ScripturePassage(_jn, 18, 18)],
     sources: ['Mishnah, Tamid 1:3'],
     notStated:
-        'Standing lights in the courts. None is told of: bowls of fire on '
-        'posts are drawn about the altar and in the court of the women, by '
-        'night only, to see the courts by.',
+        'Standing lights. None is told of, in the courts or the city. '
+        'They are drawn by night only, to see by, where the guided way '
+        'stops: bowls of fire on posts in the courts, the cloisters, the '
+        'streets and by the pools; torches in brackets on the walls of '
+        'the gates’ passages and of the stair to the place of trumpeting; '
+        'braziers of coals on the pinnacles, on Antonia’s towers, before '
+        'the palace, at the tombs and in the garden; oil lamps on stands '
+        'in the Sanhedrin’s apse. Each is put out with the layer it stands '
+        'by.',
   ),
   WalkPart(
     id: 'house',
@@ -1551,10 +1590,21 @@ const herodStations = <WalkStation>[
     target: V3(-285, 20, 455),
   ),
   WalkStation(
+    title: 'The stair to the place of trumpeting',
+    parts: ['trumpetStair', 'royalStoa'],
+    eye: V3(_stairX1 + 15, eyeHeight + .6, _stairDoorZ1 + 6.5),
+    target: V3(_stairX1, 3.2, _stairDoorZ1 - 1),
+    intro:
+        'In the west end of the royal cloister’s south walk: the door of '
+        'the stair the priest is drawn going up by. Walk in and up it to '
+        'the corner of the wall.',
+  ),
+  WalkStation(
     title: 'The place of trumpeting',
+
     parts: ['trumpetingStone', 'pinnacle'],
-    eye: V3(-276, _towerFloor + 3.5, 456),
-    target: V3(-283, _towerFloor + 1, 464.5),
+    eye: V3(_stairX1 - .9, _towerFloor + eyeHeight + .3, _stairZ1 - 1.4),
+    target: V3(-283, _towerFloor + 1.6, 463.6),
     intro:
         'On the roof at the south-west corner, where the priest stood to '
         'sound the sabbath in and out over the city.',
@@ -1789,15 +1839,11 @@ class HerodTempleModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) =>
-      passageFloor(x, z) ??
-      _eastDoorFloor(x, z) ??
-      (x.abs() <= _px &&
-              z >= _antoniaN &&
-              z <= _pzS &&
-              (z >= _pzN || x <= _antoniaE)
-          ? 0
-          : herodSite.surface(x, z));
+  double floorAt(double x, double z) => herodFloorAt(x, z);
+
+  /// The lights by night are walked through: by day they are not there.
+  @override
+  Set<String> get passableParts => const {'torches'};
   @override
   Mesh buildMesh() => buildHerodMesh(this);
 
@@ -1808,8 +1854,12 @@ class HerodTempleModel extends WalkModel {
     int? highlightPart,
     bool night = false,
   }) {
-    // The fires in the courts are lit by night.
-    var mask = night ? hidden : hidden | 1 << herodTorchLayer;
+    // The fires are lit by night, where what they stand by is shown.
+    var mask = hidden;
+    for (final MapEntry(key: by, value: layer) in herodFireLayers.entries) {
+      if (!night || hidden & by.bit != 0) mask |= 1 << layer;
+    }
+
     // And the lamps in the city's windows.
     if (!night || hidden & HerodLayer.city.bit != 0) {
       mask |= 1 << herodLampLayer;
@@ -1992,6 +2042,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
     _cornerTower(b, 1);
   });
   part('trumpetingStone', HerodLayer.cloisters, () => _trumpetingStone(b));
+  part('trumpetStair', HerodLayer.cloisters, () => _trumpetStair(b));
   part('antonia', HerodLayer.antonia, () => _antonia(b));
   inner('soreg', HerodLayer.courts, () => _soreg(b));
   inner('courtWomen', HerodLayer.courts, () => _womenWalls(b));
@@ -2006,6 +2057,13 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
       b.layer = herodTorchLayer;
       _torches(b);
     });
+    for (final MapEntry(key: by, value: layer) in herodFireLayers.entries) {
+      part('torches', by, () {
+        b.layer = layer;
+        _nightLights(b, by);
+        if (by == HerodLayer.city) _streetLights(b);
+      });
+    }
   }
   inner('house', HerodLayer.house, () => _house(b));
   inner('porch', HerodLayer.house, () => _porch(b));
@@ -2579,7 +2637,12 @@ void _streetUp(MeshBuilder b) {
     ..color = 0xFFEDE4D0;
   // From the plaza's paving to the paving at the mount's foot.
   final plaza = herodSite.flats[0].y!;
-  final run = herodSite.road(b, _street, from: plaza, to: _ground + .05);
+  final run = _streetRun = herodSite.road(
+    b,
+    _street,
+    from: plaza,
+    to: _ground + .05,
+  );
   V3 on(List<(double, double)> line, int i) {
     final (x, z) = herodSite.model(line[i].$1, line[i].$2);
     return V3(x, 0, z);
@@ -5289,27 +5352,30 @@ void _royalStoa(MeshBuilder b) {
     );
   }
   // Roofs: coffered beneath (Antiquities 15.11.5), flat above.
-  void roof(double z0, double z1, double under, double over) {
+  void roof(double z0, double z1, double under, double over, {double? west}) {
+    final xw = west ?? x0;
     b.scoped(() {
       b
         ..tex = Tex.coffer
         ..color = TempleColor.white;
       b.rect(
         const V3(0, -1, 0),
-        V3(x0, under, z0),
+        V3(xw, under, z0),
         V3(x1, under, z1),
         cell: 14,
       );
       b
         ..tex = Tex.wood
         ..color = 0xFFD9C7A8;
-      b.rect(V3.up, V3(x0, over, z0), V3(x1, over, z1), cell: 14);
+      b.rect(V3.up, V3(xw, over, z0), V3(x1, over, z1), cell: 14);
     });
   }
 
   roof(_row1 + t, _row2 - t, _aisleRoof, top1);
   roof(_row2 + t, _row3 - t, _naveRoof, top2);
-  roof(_row3 + t, _pzS - _pw, _aisleRoof, top1);
+  // The south walk's stops at the well of the stair to the place of
+  // trumpeting, which comes up through it.
+  roof(_row3 + t, _pzS - _pw, _aisleRoof, top1, west: _stairX1 + _stairWall);
   // Over the walls' tops at the side roofs.
   b.rect(
     V3.up,
@@ -5415,6 +5481,102 @@ void _trumpetingStone(MeshBuilder b) {
       caps: false,
     );
   });
+}
+
+/// The priest's way up to the place of trumpeting, which no source gives:
+/// a stair turning about a spine wall in the west end of the royal
+/// cloister's south walk, between the mount's west wall and the first
+/// pillar, from the court to the wall's top at the corner. Five flights of
+/// twelve steps, a landing at each end, its door on the walk.
+const _stairX0 = -_px + _pw, _stairX1 = _stairX0 + 4.8;
+const _stairZ0 = _row3 + 1.9, _stairZ1 = _pzS - _pw;
+const _stairLanding = 2.6, _stairFlights = 5, _stairSteps = 12;
+const _stairHead = _towerFloor + 2;
+
+/// The stairwell's wall toward the walk, and the door in it.
+const _stairWall = .4,
+    _stairDoorZ0 = _stairZ0 + .3,
+    _stairDoorZ1 = _stairZ0 + 2.4;
+const _stairDoorHigh = 4.5;
+
+void _trumpetStair(MeshBuilder b) {
+  b
+    ..tex = Tex.ashlar
+    ..color = _white;
+  const mid = (_stairX0 + _stairX1) / 2, spine = .15;
+  const f0 = _stairZ0 + _stairLanding, f1 = _stairZ1 - _stairLanding;
+  const rise = _towerFloor / (_stairFlights * _stairSteps);
+  const run = (f1 - f0) / _stairSteps, slab = .4;
+  const up = _towerFloor / _stairFlights;
+  for (var i = 0; i < _stairFlights; i++) {
+    final south = i.isEven;
+    final x0 = south ? _stairX0 : mid + spine;
+    final x1 = south ? mid - spine : _stairX1;
+    final from = south ? f0 : f1, to = south ? f1 : f0;
+    final y = i * up;
+    stairs(
+      b,
+      V3((x0 + x1) / 2, y, from),
+      V3(0, 0, south ? 1 : -1),
+      x1 - x0,
+      _stairSteps,
+      rise: rise,
+      run: run,
+      sides: false,
+      end: i == 0,
+    );
+    // Its underside, over the flight two below.
+    if (i > 0) {
+      b.quad(
+        V3(x0, y - slab, from),
+        V3(x1, y - slab, from),
+        V3(x1, y + up - slab, to),
+        V3(x0, y + up - slab, to),
+        normal: V3(0, -run, (south ? 1 : -1) * rise),
+      );
+    }
+    // The landing it comes up to, across both flights.
+    b.box(
+      V3(_stairX0, y + up - slab, south ? f1 : _stairZ0),
+      V3(_stairX1, y + up, south ? _stairZ1 : f0),
+    );
+  }
+  // The spine between the flights, a breast wall beside the last of them.
+  b.box(
+    const V3(mid - spine, 0, f0),
+    const V3(mid + spine, _stairHead, f1),
+    open: {'bottom'},
+    cell: 4,
+  );
+  // At the head, the open well's edge.
+  b.box(
+    const V3(mid + spine, _towerFloor, f1 - .3),
+    const V3(_stairX1, _stairHead, f1),
+    open: {'bottom'},
+  );
+  // The well's walls toward the walk, with the door, and to the north;
+  // they stand up through the roof about its opening.
+  const wx = _stairX1 + _stairWall;
+  for (final (lo, hi) in const [
+    (V3(_stairX1, 0, _stairZ0 - _stairWall), V3(wx, _stairHead, _stairDoorZ0)),
+    (V3(_stairX1, 0, _stairDoorZ1), V3(wx, _stairHead, _stairZ1)),
+    (
+      V3(_stairX1, _stairDoorHigh, _stairDoorZ0),
+      V3(wx, _stairHead, _stairDoorZ1),
+    ),
+    (
+      V3(_stairX0, 0, _stairZ0 - _stairWall),
+      V3(_stairX1, _stairHead, _stairZ0),
+    ),
+  ]) {
+    b.box(lo, hi, open: lo.y == 0 ? {'bottom'} : const {}, cell: 4);
+  }
+  // The south wall's face where the roof would have met it.
+  b.rect(
+    const V3(0, 0, -1),
+    const V3(_stairX0, _aisleRoof, _stairZ1),
+    const V3(wx, _aisleRoof + 1.5, _stairZ1),
+  );
 }
 
 // --- Antonia ---------------------------------------------------------------------
@@ -5955,16 +6117,391 @@ void _torches(MeshBuilder b) {
     for (final x in [112.0, 187.0])
       for (final z in [-18.0, 18.0]) (x, womenCourt, z),
   ]) {
-    b
-      ..tex = Tex.solid
-      ..color = TempleColor.bronze;
-    b.box(
-      V3(x - .15, y, z - .15),
-      V3(x + .15, y + 5, z + .15),
-      open: {'bottom'},
+    _fireBowl(b, V3(x, y, z), detail: 7);
+  }
+}
+
+/// The layers of the lights lit by night, each with what it stands by:
+/// past the last of [HerodLayer], in no menu, left out by day and when
+/// the reader lifts away what they stand on. [herodTorchLayer] is the
+/// courts'; then the lamps in the city's windows; then these.
+final herodFireLayers = <HerodLayer, int>{
+  HerodLayer.courts: herodTorchLayer,
+  for (final (i, l) in const [
+    HerodLayer.cloisters,
+    HerodLayer.mount,
+    HerodLayer.below,
+    HerodLayer.city,
+    HerodLayer.antonia,
+    HerodLayer.ground,
+    HerodLayer.causeway,
+    HerodLayer.house,
+  ].indexed)
+    l: HerodLayer.values.length + 2 + i,
+};
+
+/// How a light by night is made: a bowl of fire on a post, as in the
+/// courts; a brazier of coals on the ground (John 18:18); an oil lamp on a
+/// stand; a torch in a bracket on a wall (John 18:3).
+enum HerodFire { bowl, brazier, lamp, torch }
+
+/// A light by night at ([x], [z]): on the floor there unless [y] is given;
+/// a torch five cubits up the wall it stands [out] from.
+class HerodLight {
+  const HerodLight(
+    this.x,
+    this.z, {
+    this.y,
+    this.kind = HerodFire.bowl,
+    this.out = V3.zero,
+  });
+  const HerodLight.torch(this.x, this.z, this.out, {this.y})
+    : kind = HerodFire.torch;
+  final double x, z;
+  final double? y;
+  final HerodFire kind;
+  final V3 out;
+
+  /// Where it stands, or where on the wall its bracket is.
+  V3 get at => kind == HerodFire.torch
+      ? V3(x, y ?? herodFloorAt(x + out.x * .8, z + out.z * .8) + 5, z)
+      : V3(x, y ?? herodFloorAt(x, z), z);
+
+  /// The floor under it.
+  V3 get floor => kind == HerodFire.torch
+      ? V3(x + out.x * .8, at.y - 5, z + out.z * .8)
+      : at;
+}
+
+/// The floor the eye walks on at ([x], [z]): a passage's, the mount's
+/// court, or the land.
+double herodFloorAt(double x, double z) =>
+    passageFloor(x, z) ??
+    _eastDoorFloor(x, z) ??
+    (x.abs() <= _px &&
+            z >= _antoniaN &&
+            z <= _pzS &&
+            (z >= _pzN || x <= _antoniaE)
+        ? 0
+        : herodSite.surface(x, z));
+
+const _east = V3(1, 0, 0), _west = V3(-1, 0, 0);
+
+/// The lights by night beyond the courts' own, by the layer of what each
+/// stands on: none is told of, and they are set where the guided way
+/// stops, to see it by.
+final Map<HerodLayer, List<HerodLight>> herodLights = {
+  HerodLayer.cloisters: [
+    // The court without: before the cloisters on its four sides, and
+    // about the partition.
+    for (var z = -380.0; z <= 380; z += 95) ...[
+      HerodLight(_courtW + 5, z, y: 0),
+      HerodLight(_courtE - 5, z, y: 0),
+    ],
+    for (var x = -200.0; x <= 200; x += 100) ...[
+      HerodLight(x, _courtN + 5, y: 0),
+      HerodLight(x, _courtS - 5, y: 0),
+    ],
+    for (final (x, z) in const [
+      (-145.0, -104.0),
+      (-145.0, -2.0),
+      (-145.0, 100.0),
+      (-20.0, -106.0),
+      (-20.0, 102.0),
+      (104.0, -108.0),
+      (104.0, 104.0),
+    ])
+      HerodLight(x, z, y: 0),
+    // Where the way from the double gate comes up into the court.
+    const HerodLight(-64, 300, y: 0),
+    const HerodLight(-18, 300, y: 0),
+    // The royal cloister's middle walk, by its pillars.
+    for (var x = -210.0; x <= 210; x += 70)
+      for (final z in const [_row2 + 3.4, _row3 - 3.4]) HerodLight(x, z),
+    // The Sanhedrin's apse.
+    const HerodLight(254, _row2 + 4, kind: HerodFire.lamp),
+    const HerodLight(254, _row3 - 4, kind: HerodFire.lamp),
+    // The stair to the place of trumpeting: by its door, and at each
+    // landing within.
+    const HerodLight.torch(
+      _stairX1 + _stairWall,
+      _stairDoorZ1 + 1.4,
+      _east,
+      y: 4.4,
+    ),
+    for (var i = 1; i < _stairFlights; i++)
+      HerodLight.torch(
+        _stairX0,
+        i.isOdd ? _stairZ1 - 1.3 : _stairZ0 + 1.3,
+        _east,
+        y: i * _towerFloor / _stairFlights + 3.6,
+      ),
+    // The pinnacles.
+    for (final s in const [-1.0, 1.0])
+      HerodLight(
+        s * (_px - 14.5),
+        _pzS - 2.6,
+        y: _towerFloor,
+        kind: HerodFire.brazier,
+      ),
+    // The foot of the stairs from Antonia.
+    const HerodLight(-204, -352),
+    const HerodLight(-186, -352),
+  ],
+  HerodLayer.mount: [
+    // Within the double gate, and up its passage.
+    for (final z in const [448.0, 412.0, 376.0, 340.0]) ...[
+      HerodLight.torch(-54, z, _east),
+      HerodLight.torch(-28, z, _west),
+    ],
+    // The east gate, on its tower's face.
+    for (final s in const [-1.0, 1.0])
+      HerodLight.torch(_gateOut, _eastZ + s * 8.5, _east, y: 9),
+    // The bridge on the west.
+    for (final x in const [-300.0, -345.0, -390.0])
+      for (final s in const [-1.0, 1.0])
+        HerodLight(x, _bridgeZ + s * 5.4, y: 0),
+  ],
+  HerodLayer.below: [
+    // The south gates: at the foot of the steps and before the doorways.
+    for (final x in const [-66.0, -14.0, 40.0])
+      HerodLight(x, _stepsFoot + 4, y: _ground),
+    for (final x in const [-60.0, -22.0, 76.0, 116.0])
+      HerodLight(x, _plazaZ - 4.5, y: _sill),
+    // The street under the west wall, before its shops, and the corner.
+    for (final z in const [393.5, 348.5, 303.5, 258.5, 213.5, 114.5, 60.5])
+      HerodLight(-303.8, z, y: _ground),
+    const HerodLight(-289, 455, y: _ground),
+    HerodLight(-318, _stepsFoot + 6, y: _ground),
+    // Barclay's gate, at the head of its stair.
+    const HerodLight.torch(-_px, 291.5, _west, y: -33),
+    // The stair at the south-east, and the immersion pools.
+    const HerodLight(300, 473),
+    const HerodLight(318, 420),
+    const HerodLight(318, 380),
+  ],
+  HerodLayer.city: [
+    const HerodLight(95, 526),
+    const HerodLight(128, 528),
+    const HerodLight(45, 512),
+    const HerodLight(24, 512),
+    // Siloam: its plaza, and the pool's corners.
+    for (final x in const [-140.0, -86.0, -31.0]) HerodLight(x, _plazaZ0 + 5),
+    const HerodLight(-164, 1768),
+    const HerodLight(-8, 1768),
+    const HerodLight(-4, 1860),
+    const HerodLight(-167, 1860),
+    // The upper market place.
+    for (final x in const [_agoraX0 + 14, _agoraX1 - 14])
+      for (final z in const [_agoraZ0 + 14, 120.0, _agoraZ1 - 14])
+        HerodLight(x, z),
+    // Herod's palace, along its front toward the city.
+    for (var z = _palaceZ0 + 25; z < _palaceZ1; z += 100)
+      HerodLight(_palaceX1 + 10, z, kind: HerodFire.brazier),
+    // The great house and the burnt house, in the lane by each.
+    for (final h in [herodMansion, herodBurntHouse])
+      HerodLight(h.foot.x + h.halfX + 4, h.foot.z + h.halfZ + 4),
+    // The sepulchres of David.
+    const HerodLight(_tombX + 7, _tombZ + 9, kind: HerodFire.brazier),
+    const HerodLight(_tombX - 8, _tombZ + 9, kind: HerodFire.brazier),
+    // The tombs in the Kidron.
+    for (final z in const [_absalomZ - 14, _hezirZ - 20, _zechZ + 16])
+      HerodLight(_cliffX - 19, z, kind: HerodFire.brazier),
+    // The pool against the north wall, Bethesda and the Struthion.
+    for (final x in const [100.0, 180.0, 262.0]) HerodLight(x, _israelZ0 - 7),
+    for (final (x, z) in const [
+      (_bethX0 - 9, _bethZ1 + 9),
+      (_bethX1 + 9, _bethZ1 + 9),
+      (_bethX1 + 9, _bethMidZ),
+      (_bethX0 - 9, _bethMidZ),
+      (_bethX1 + 9, _bethZ0 - 9),
+      (_bethX0 - 9, _bethZ0 - 9),
+    ])
+      HerodLight(x, z),
+    const HerodLight(_struthionX1 + 5, _struthionZ1 + 4),
+    const HerodLight(_struthionX1 + 5, _struthionZ0 - 4),
+  ],
+  HerodLayer.antonia: [
+    // Antonia's towers.
+    for (final (x, z, h) in const [
+      (-_px, _antoniaN, 50.0),
+      (_antoniaE - 16, _antoniaN, 50.0),
+      (-_px, _pzN - 16, 50.0),
+      (_antoniaE - 16, _pzN - 16, 70.0),
+    ])
+      HerodLight(x + 8, z + 8, y: h, kind: HerodFire.brazier),
+  ],
+  HerodLayer.ground: [
+    // The garden across the Kidron (John 18:3).
+    const HerodLight(332, -128, kind: HerodFire.brazier),
+    const HerodLight(318, -92, kind: HerodFire.brazier),
+  ],
+  HerodLayer.causeway: [
+    for (final x in const [330.0, 420.0, 510.0, 600.0])
+      HerodLight(x, _eastZ + 16),
+  ],
+  HerodLayer.house: [
+    // The porch, before the doors.
+    for (final s in const [-1.0, 1.0])
+      HerodLight(_ox - 9, _oz + s * 12, y: houseFloor),
+  ],
+};
+
+/// The great street as [_streetUp] laid it, for the lights along it.
+Paved? _streetRun;
+
+/// Bowls of fire along the great street up the valley, one every hundred
+/// and twenty cubits, on one side and the other by turns.
+void _streetLights(MeshBuilder b) {
+  final run = _streetRun;
+  if (run == null) return;
+  var side = 1.0;
+  for (var s = 70.0; s < run.length - 40; s += 120, side = -side) {
+    final out = run.dir(s).cross(V3.up).unit * side;
+    b.scoped(() => _fireBowl(b, run.at(s) + out * (_streetHalf - 1.4)));
+  }
+}
+
+const _iron = 0xFF3B342D;
+
+/// A bowl of fire on a post [high], standing at [foot].
+void _fireBowl(MeshBuilder b, V3 foot, {double high = 5, int detail = 5}) {
+  final V3(:x, :y, :z) = foot;
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.bronze;
+  b.box(
+    V3(x - .15, y, z - .15),
+    V3(x + .15, y + high, z + .15),
+    open: {'bottom'},
+  );
+  b.box(V3(x - .6, y + high, z - .6), V3(x + .6, y + high + .4, z + .6));
+  hearthFire(
+    b,
+    V3(x, y + high + .45, z),
+    halfX: .5,
+    halfZ: .5,
+    size: .9,
+    count: 4,
+    detail: detail,
+  );
+}
+
+/// A brazier of coals on three legs, standing at [foot].
+void _brazier(MeshBuilder b, V3 foot) {
+  b
+    ..tex = Tex.solid
+    ..color = _iron
+    ..maxSegments = 8;
+  for (var k = 0; k < 3; k++) {
+    final a = k * math.pi * 2 / 3 + .4;
+    final out = V3(math.cos(a), 0, math.sin(a));
+    b.cylinder(
+      foot + out * .85,
+      foot + out * .55 + const V3(0, 1.15, 0),
+      .06,
+      segments: 5,
+      caps: false,
     );
-    b.box(V3(x - .6, y + 5, z - .6), V3(x + .6, y + 5.4, z + .6));
-    hearthFire(b, V3(x, y + 5.45, z), halfX: .5, halfZ: .5, size: .9, count: 4);
+  }
+  b.cylinder(
+    foot + const V3(0, 1.1, 0),
+    foot + const V3(0, 1.55, 0),
+    .6,
+    r2: .95,
+    segments: 8,
+  );
+  hearthFire(
+    b,
+    foot + const V3(0, 1.6, 0),
+    halfX: .75,
+    halfZ: .75,
+    size: 1.05,
+    count: 5,
+    seed: 11,
+    detail: 5,
+  );
+}
+
+/// An oil lamp on a stand of a man's shoulder height, standing at [foot].
+void _lampStand(MeshBuilder b, V3 foot) {
+  b
+    ..tex = Tex.solid
+    ..color = TempleColor.bronze
+    ..maxSegments = 8;
+  b.cylinder(foot, foot + const V3(0, .12, 0), .38, segments: 8);
+  b.cylinder(
+    foot + const V3(0, .12, 0),
+    foot + const V3(0, 2.9, 0),
+    .07,
+    segments: 6,
+    caps: false,
+  );
+  b.cylinder(
+    foot + const V3(0, 2.9, 0),
+    foot + const V3(0, 3.05, 0),
+    .16,
+    r2: .34,
+    segments: 8,
+  );
+  for (final (dx, h) in const [(-.12, .75), (.12, .6)]) {
+    flameTongue(
+      b,
+      foot + V3(dx, 3.05, 0),
+      height: h,
+      width: .24,
+      sway: .1,
+      phase: dx * 9,
+      detail: 5,
+    );
+  }
+}
+
+/// A torch in an iron bracket on a wall at [at], which faces [out].
+void _wallTorch(MeshBuilder b, V3 at, V3 out) {
+  b
+    ..tex = Tex.solid
+    ..color = _iron
+    ..maxSegments = 8;
+  final side = V3.up.cross(out) * .09;
+  // The bracket: an arm out from the wall, and the ring that holds it.
+  b.frameBox(at + out * .3, out * .3, const V3(0, .05, 0), side);
+  final lo = at + out * .5 - const V3(0, .7, 0);
+  final hi = at + out * .78 + const V3(0, .75, 0);
+  b
+    ..color = TempleColor.cedar
+    ..cylinder(lo, hi, .06, r2: .13, segments: 6);
+  b
+    ..emissive = true
+    ..color = 0xFFD8401A
+    ..sphere(hi, .19, segments: 6);
+  b.emissive = false;
+  for (final (k, h) in const [(0, 1.7), (1, 1.25), (2, 1.0)]) {
+    final a = k * 2.1;
+    flameTongue(
+      b,
+      hi + V3(math.cos(a) * .07, .02, math.sin(a) * .07),
+      height: h,
+      width: .46 - k * .06,
+      lean: out * .1,
+      sway: .14,
+      phase: k * 1.9 + at.z,
+      detail: 5,
+    );
+  }
+}
+
+/// The lights of [herodLights] that stand by [layer].
+void _nightLights(MeshBuilder b, HerodLayer layer) {
+  for (final l in herodLights[layer] ?? const <HerodLight>[]) {
+    b.scoped(
+      () => switch (l.kind) {
+        HerodFire.bowl => _fireBowl(b, l.at),
+        HerodFire.brazier => _brazier(b, l.at),
+        HerodFire.lamp => _lampStand(b, l.at),
+        HerodFire.torch => _wallTorch(b, l.at, l.out),
+      },
+    );
   }
 }
 

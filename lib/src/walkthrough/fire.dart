@@ -20,6 +20,7 @@ void flameTongue(
   int outer = 0xA8FF5A16,
   int middle = 0xC8FFA22E,
   int core = 0xFFFFF0B0,
+  int detail = 7,
 }) {
   b.scoped(() {
     b
@@ -38,7 +39,7 @@ void flameTongue(
     double radius(double t, double w) => t < .25
         ? w * (.7 + .3 * math.sin(t / .25 * math.pi / 2))
         : w * math.pow(math.cos((t - .25) / .75 * math.pi / 2), 1.2);
-    const rings = 7, segments = 7;
+    final rings = detail, segments = detail;
     for (final (h, w, colour) in [
       (height, width, outer),
       (height * .8, width * .7, middle),
@@ -79,7 +80,8 @@ void flameTongue(
 
 /// Fire burning on a hearth about [centre], [halfX] by [halfZ] across:
 /// glowing coals, and tongues of flame out of them, the tallest toward
-/// the middle. [size] 1 is tongues of one to two cubits, for the
+/// the middle. [detail] is how finely each is cut: fewer for a fire seen
+/// from far off. [size] 1 is tongues of one to two cubits, for the
 /// tabernacle's altar of five cubits square; [count] tongues in all.
 void hearthFire(
   MeshBuilder b,
@@ -89,6 +91,7 @@ void hearthFire(
   double size = 1,
   int count = 9,
   int seed = 3,
+  int detail = 7,
 }) {
   b.scoped(() {
     b
@@ -107,7 +110,7 @@ void hearthFire(
           centre +
               V3(math.cos(a) * r * halfX * .9, 0, math.sin(a) * r * halfZ * .9),
           (.22 + rnd.nextDouble() * .14) * size,
-          segments: 6,
+          segments: detail < 7 ? 5 : 6,
           squash: .5,
         );
     }
@@ -125,6 +128,7 @@ void hearthFire(
         lean: out.length < 1e-6 ? V3.zero : out.unit * .12,
         sway: .16,
         phase: k * 1.9,
+        detail: detail,
       );
     }
   });

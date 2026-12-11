@@ -6,6 +6,7 @@
 //
 // VIEWS (optional) draws views of one's own in place of the stations:
 // "name=ex,ey,ez>tx,ty,tz" joined by ";", "@night" after one for the night.
+// NIGHT (set to anything) draws every station by night.
 //
 // Writes <id>.mesh (the mesh and atlas, laid out as the GpuWalkLoad signal
 // is), <id>.json (the stations' views) and <id>-<n>-dart.png.
@@ -78,7 +79,13 @@ void main() {
         for (final (i, s) in stations.indexed) {
           final cam = s.camera;
           final o = m
-              .view(cam.position, m.hiddenMask(s), night: s.night ?? m.night)
+              .view(
+                cam.position,
+                m.hiddenMask(s),
+                night:
+                    Platform.environment.containsKey('NIGHT') ||
+                    (s.night ?? m.night),
+              )
               .withHiddenParts(m.hiddenPartsMask(s));
           // Timed as the app paints it: recording, then rasterising.
           const size = ui.Size(width / 1.0, height / 1.0);

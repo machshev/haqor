@@ -54,6 +54,35 @@ void main() {
     expect(_feet(end), closeTo(-12.5 / .525, .05));
   });
 
+  test('the walker climbs the stair to the place of trumpeting', () {
+    // In at its door from the royal cloister's south walk, up its five
+    // flights about the spine, and out on the wall's top to the corner.
+    final h = _model('herod');
+    const west = -278.87, east = -276.33, north = 445.8, south = 458.7;
+    final w = Walker(h);
+    var end = _walk(w, const V3(-268, 3.24, 446), [
+      const V3(-273.5, 0, 445.85),
+      const V3(west, 0, north),
+      const V3(west, 0, south),
+    ]);
+    expect(_feet(end), closeTo(6.4, .05), reason: 'the first landing');
+    end = _walk(w, end, [
+      const V3(east, 0, south),
+      const V3(east, 0, north),
+      const V3(west, 0, north),
+      const V3(west, 0, south),
+      const V3(east, 0, south),
+      const V3(east, 0, north),
+      const V3(west, 0, north),
+      const V3(west, 0, south),
+    ]);
+    expect(_feet(end), closeTo(32, .05), reason: 'the head of the stair');
+    // Onto the south wall's top and along it to the trumpeter.
+    end = _walk(w, end, [const V3(west, 0, 462.3), const V3(-280.6, 0, 462.3)]);
+    expect(end.x, lessThan(-280.4));
+    expect(_feet(end), closeTo(32, .05));
+  });
+
   test('the walker goes in at the double gate and up into the court', () {
     // From the street before the gate, north up the passage's west aisle.
     final h = _model('herod');

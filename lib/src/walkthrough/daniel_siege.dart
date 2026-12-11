@@ -215,6 +215,7 @@ const _herodPart = {
   'mikvaot': 'razed',
   'davidTombs': 'razed',
   'trumpetingStone': 'razed',
+  'trumpetStair': 'razed',
   'cloisters': 'razed',
   'altar': 'razed',
   'corinthianGate': 'razed',

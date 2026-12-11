@@ -169,6 +169,15 @@ Readings chosen:
   south-east, where later tradition (the Bordeaux pilgrim, AD 333) puts
   the pinnacle. The four towers of War 4.9.12 were the Zealots', of AD
   68–69, and are not drawn.
+  How the priest went up no source says. The roofs of the other
+  cloisters do not lead there, the royal cloister's middle walk standing
+  twice the height of its side walks between; so a stair is drawn within
+  the cloister (`_trumpetStair`, its own part): in the west end of the
+  south walk, between the mount's wall and the first pillar, five flights
+  of twelve steps about a spine wall, its door on the walk, up through
+  the roof to the wall's top at the corner. The holy house had such a
+  winding stair to its chambers' roofs (Middot 4:5; 1 Kings 6:8).
+
 - **The south gates.** The double gate (two doorways of 11 cubits) and
   the triple (three of 4 m), 70 m apart, their sills 6 m over the street
   below (11 cubits; the ground at the walls' foot is drawn level at −45).
@@ -354,6 +363,21 @@ that is not modelled.
   The GPU renderer lays the glow over the wall as light, fading from the
   window; it is no light to what is about it, as a flame is. The Dart
   renderer draws the lit window alone.
+- **Fires by night.** No standing light is told of, in the courts or the
+  city; they are drawn by night only, to see the guided way by
+  (`herodLights`, the `torches` part). Bowls of fire on posts stand in
+  the courts, before the cloisters, along the royal cloister's middle
+  walk, on the streets and by the pools; torches in brackets on the walls
+  of the double gate's passage, the east gate and the stair to the place
+  of trumpeting (John 18:3); braziers of coals on the pinnacles, on
+  Antonia's towers, before the palace, at the tombs and in the garden
+  (John 18:18); oil lamps on stands in the Sanhedrin's apse. Each stands
+  on the layer of fires that goes with what it stands by
+  (`herodFireLayers`), so it goes out by day and when that layer is
+  lifted away; all are below layer 32, for the web's bit masks. They are
+  walked through (`passableParts`), being there by night only. The GPU
+  renderer lights the scene from the sixteen nearest and greatest; the
+  Dart renderer draws the flames alone.
 
 The land is laid in cells of 90 cubits, and within `JerusalemSite.fine`
 (Herod's city and its pools) in cells a quarter of that, the coarse cells
