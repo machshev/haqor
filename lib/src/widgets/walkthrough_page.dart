@@ -263,7 +263,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     super.initState();
     if (widget.textured) _atlas = walkAtlas();
     if (gpuWalkAvailable && gpuWalkFirst) {
-      _gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
+      _gpu = _openGpu(fallBack: true);
     }
     _ticker.start();
   }
@@ -621,10 +621,32 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     return _movementKey(e);
   }
 
+  /// Opens the GPU renderer. With [fallBack], as when the walkthrough opens
+  /// on it unasked, a GPU that fails before drawing anything gives way to
+  /// the Dart renderer; asked for with G, its failure is shown.
+  GpuWalkRenderer _openGpu({bool fallBack = false}) {
+    final gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
+    if (fallBack) {
+      void check() {
+        if (!mounted || _gpu != gpu) return;
+        if (gpu.error != null && gpu.image == null) {
+          gpu.removeListener(check);
+          setState(() {
+            gpu.dispose();
+            _gpu = null;
+          });
+        }
+      }
+
+      gpu.addListener(check);
+    }
+    return gpu;
+  }
+
   void _toggleGpu() {
     setState(() {
       if (_gpu == null) {
-        _gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
+        _gpu = _openGpu();
       } else {
         _gpu!.dispose();
         _gpu = null;

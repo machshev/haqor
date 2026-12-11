@@ -27,9 +27,10 @@ import 'scene.dart';
 bool get gpuWalkAvailable =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
 
-/// Whether walkthroughs open on the GPU renderer: built with
-/// `--dart-define=HAQOR_WALK_GPU=true`.
-const gpuWalkFirst = bool.fromEnvironment('HAQOR_WALK_GPU');
+/// Whether walkthroughs open on the GPU renderer, where it can be tried:
+/// they do, unless built with `--dart-define=HAQOR_WALK_GPU=false`. If the
+/// GPU cannot be opened the walkthrough goes back to the Dart renderer.
+const gpuWalkFirst = bool.fromEnvironment('HAQOR_WALK_GPU', defaultValue: true);
 
 /// Sends a [Mesh] to the GPU renderer and asks it for frames, one at a time,
 /// keeping the last that came back.
