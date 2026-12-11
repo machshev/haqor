@@ -63,9 +63,11 @@ void main() {
         if (eye == null && views == null && only.isNotEmpty && !only.contains(s.title)) continue;
         final rec = ui.PictureRecorder();
         final clock = Stopwatch()..start();
+        final canvas = ui.Canvas(rec);
+        const size = ui.Size(width + 0.0, height + 0.0);
         SceneRenderer(m.mesh).paint(
-          ui.Canvas(rec),
-          const ui.Size(width + 0.0, height + 0.0),
+          canvas,
+          size,
           s.camera,
           options: _debug(
             m
@@ -74,6 +76,7 @@ void main() {
           ),
           atlas: atlas,
         );
+        s.outline?.paint(canvas, size, s.camera);
         _paintMs += clock.elapsedMicroseconds / 1000;
         final image = await rec.endRecording().toImage(width, height);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);

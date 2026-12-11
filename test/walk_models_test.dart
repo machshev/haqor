@@ -695,6 +695,42 @@ void main() {
       }
     });
 
+    test('Bethesda compares the same dam, camera and pool outlines', () {
+      final ancient =
+          herodStations[herodModel.stationIndex('The pool of Bethesda')];
+      final modern =
+          today.stations[today.stationIndex('Bethesda and St Anne’s')];
+      expect(ancient.eye, same(modern.eye));
+      expect(ancient.target, same(modern.target));
+      expect(ancient.camera.fovY, modern.camera.fovY);
+      expect(ancient.outline, same(modern.outline));
+      expect(modern.outline!.rings, [bethesdaNorth, bethesdaSouth]);
+      expect(modern.outline!.height, bethesdaRim);
+      // The surviving east end of both dam faces must meet the actual
+      // vertices of the ancient pool lining, even if the dig is smaller.
+      for (final model in [herodModel, today]) {
+        final mesh = model.mesh;
+        final part = model.partIndex(
+          model == today ? 'bethesdaToday' : 'bethesda',
+        );
+        final p = mesh.positions;
+        for (final z in [bethesdaDamN, bethesdaDamS]) {
+          var found = false;
+          for (var i = 0; i < mesh.length && !found; i++) {
+            if (mesh.parts[i] != part) continue;
+            for (var k = i * 9; k < i * 9 + 9; k += 3) {
+              if ((p[k] - bethesdaX1).abs() < .001 &&
+                  (p[k + 1] - bethesdaRim).abs() < .001 &&
+                  (p[k + 2] - z).abs() < .001) {
+                found = true;
+              }
+            }
+          }
+          expect(found, isTrue, reason: '${model.id} dam at $z');
+        }
+      }
+    });
+
     test('what is dug lies where Herod\'s model has it', () {
       // The great pool: the land cut away for it, level at its rim.
       final m = today.mesh;

@@ -144,6 +144,52 @@ void main() {
     expect(find.textContaining('The southern steps'), findsWidgets);
   });
 
+  testWidgets('Bethesda keeps the view and outline setting across periods', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WalkthroughPage(
+          model: herodModel,
+          initialStation: herodModel.stationIndex('The pool of Bethesda'),
+          textured: false,
+        ),
+      ),
+    );
+    Future<void> finishMenu() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Finder view() => find.descendant(
+      of: find.byKey(const Key('walk-view')),
+      matching: find.byType(CustomPaint),
+    );
+    expect(tester.widget<CustomPaint>(view()).foregroundPainter, isNotNull);
+    await tester.tap(find.byKey(const Key('walk-layers')));
+    await finishMenu();
+    await tester.tap(find.byKey(const Key('walk-outline')));
+    await finishMenu();
+    expect(tester.widget<CustomPaint>(view()).foregroundPainter, isNull);
+    await tester.tap(find.byKey(const Key('walk-sites')));
+    await finishMenu();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<WalkModel>, 'Today'),
+    );
+    await finishMenu();
+    final page = tester.widget<WalkthroughPage>(find.byType(WalkthroughPage));
+    expect(
+      page.model.stations[page.initialStation!].title,
+      'Bethesda and St Anne’s',
+    );
+    expect(page.initialCamera!.position, same(bethesdaEye));
+    expect(tester.widget<CustomPaint>(view()).foregroundPainter, isNull);
+  });
+
   testWidgets('the ways menu lists every site’s ways, and one elsewhere '
       'moves the tabernacle there', (tester) async {
     await pumpPage(tester);

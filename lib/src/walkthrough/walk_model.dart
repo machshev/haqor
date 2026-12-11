@@ -96,6 +96,7 @@ class WalkStation {
     this.intro,
     this.night,
     this.hiddenParts = const [],
+    this.outline,
   });
 
   final String title;
@@ -110,6 +111,7 @@ class WalkStation {
   final bool? night;
   final List<String> parts;
   final V3 eye, target;
+  final WalkOutline? outline;
 
   /// The layers lifted away on arriving.
   final Set<WalkLayer> hidden;

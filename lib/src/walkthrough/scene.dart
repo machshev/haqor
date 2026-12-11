@@ -1977,3 +1977,47 @@ class SceneRenderer {
   /// How many triangles the last frame drew.
   int get drawn => _drawn;
 }
+
+/// A plan drawn over a station at its original elevation, including
+/// stretches obscured by later buildings. It does not participate in picking.
+class WalkOutline {
+  const WalkOutline(this.label, this.height, this.rings);
+  final String label;
+  final double height;
+  final List<List<(double, double)>> rings;
+
+  void paint(ui.Canvas canvas, ui.Size size, Camera camera) {
+    // Suppress the guide when walking among the features at ground level.
+    if (size.isEmpty || camera.position.y <= height + 10) return;
+    final f = camera.forward, r = camera.right, u = r.cross(f);
+    final focal = size.height / (2 * math.tan(camera.fovY / 2));
+    final path = ui.Path();
+    for (final ring in rings) {
+      for (final (i, (x, z)) in ring.indexed) {
+        final v = V3(x, height, z) - camera.position;
+        final depth = v.dot(f);
+        if (depth <= SceneRenderer.near) return;
+        final sx = size.width / 2 + v.dot(r) * focal / depth;
+        final sy = size.height / 2 - v.dot(u) * focal / depth;
+        if (i == 0) {
+          path.moveTo(sx, sy);
+        } else {
+          path.lineTo(sx, sy);
+        }
+      }
+      path.close();
+    }
+    final pen = ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeJoin = ui.StrokeJoin.round
+      ..color = const ui.Color(0xBB382B13)
+      ..strokeWidth = 3.5;
+    canvas.drawPath(path, pen);
+    canvas.drawPath(
+      path,
+      pen
+        ..color = const ui.Color(0xFFFFD360)
+        ..strokeWidth = 1.7,
+    );
+  }
+}

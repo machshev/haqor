@@ -1764,11 +1764,13 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The pool of Bethesda',
     parts: ['bethesda'],
-    eye: V3(204, 55, -566),
-    target: V3(91, -48, -697),
+    eye: bethesdaEye,
+    target: bethesdaTarget,
+    outline: bethesdaOutline,
     intro:
-        'From the south-east, the steps on the west of the southern '
-        'pool and the fifth porch across the dam (John 5:2).',
+        'Gold outlines the two pools at their rims. The fifth porch '
+        'crosses the dam between them. Switch to Today to compare the '
+        'excavation from the same position.',
   ),
   WalkStation(
     title: 'On the steps of Bethesda',
@@ -2125,7 +2127,7 @@ const _palaceZ0 = 215.0, _palaceZ1 = 765.0;
 /// dig (31.7815 N, 35.2360 E). Gibson 2011 pp. 23–25 gives approximate
 /// dimensions, not surveyed corners. Model the southward widening in
 /// von Wahlde's plan with a straight east edge in the mount's axes.
-const _bethX1 = 142.0, _bethMidZ = -708.0;
+const _bethX1 = 142.0, bethesdaDamCentreZ = -708.0;
 const _bethDam = 6.5 / cubitMetres;
 const _bethZ0 = bethesdaDamN - 40 / cubitMetres;
 const _bethZ1 = bethesdaDamS + 52 / cubitMetres;
@@ -2146,6 +2148,14 @@ const bethesdaSouth = [
   (_bethX1, _bethZ1),
   (_bethX0, _bethZ1),
 ];
+
+// One north-facing view and one reference plane for both periods.
+const bethesdaEye = V3(112, 185, -627);
+const bethesdaTarget = V3(112, bethesdaRim, bethesdaDamCentreZ + 15);
+const bethesdaOutline = WalkOutline('Ancient pool outlines', bethesdaRim, [
+  bethesdaNorth,
+  bethesdaSouth,
+]);
 
 /// The mount in Jerusalem: its court 737 metres above the sea, the ground
 /// kept level at its foot about the walls and Antonia's rock, and about the
@@ -6374,8 +6384,8 @@ final Map<HerodLayer, List<HerodLight>> herodLights = {
     for (final (x, z) in const [
       (_bethX0 - 9, _bethZ1 + 9),
       (_bethX1 + 9, _bethZ1 + 9),
-      (_bethX1 + 9, _bethMidZ),
-      (_bethX0 - 9, _bethMidZ),
+      (_bethX1 + 9, bethesdaDamCentreZ),
+      (_bethX0 - 9, bethesdaDamCentreZ),
       (_bethX1 + 9, _bethZ0 - 9),
       (_bethX0 - 9, _bethZ0 - 9),
     ])
@@ -7007,8 +7017,8 @@ const tunnelPoolAt = (_tunnelX0, _tunnelZ0, _tunnelX1, _tunnelZ1);
 /// level of their rim.
 const bethesdaX0 = _bethX0, bethesdaX1 = _bethX1;
 const bethesdaZ0 = _bethZ0, bethesdaZ1 = _bethZ1;
-const bethesdaDamN = _bethMidZ - _bethDam / 2;
-const bethesdaDamS = _bethMidZ + _bethDam / 2;
+const bethesdaDamN = bethesdaDamCentreZ - _bethDam / 2;
+const bethesdaDamS = bethesdaDamCentreZ + _bethDam / 2;
 const bethesdaRim = _ground;
 
 /// The houses dug in the upper city: each its middle and its half-sizes,

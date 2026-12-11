@@ -41,7 +41,8 @@ const towerOfDavidAt = V3(_towerX, _citY, _towerZ);
 
 /// The dig at Bethesda: the east of both pools and the ground east of
 /// them; the ground about it today, and the floors dug to.
-const _digX0 = 100.0, _digX1 = 172.0, _digZ0 = -770.0, _digZ1 = -646.0;
+const _digX0 = bethesdaX1 - 42, _digX1 = bethesdaX1 + 30;
+const _digZ0 = bethesdaDamCentreZ - 62, _digZ1 = bethesdaDamCentreZ + 62;
 const _bethY = -10.0;
 const _digFloor = bethesdaRim - 15, _bathFloor = bethesdaRim + 3;
 
@@ -410,11 +411,13 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'Bethesda and St Anne’s',
     parts: ['bethesdaToday', 'stAnne'],
-    eye: V3(78, 76, -812),
-    target: V3(150, -45, -705),
+    eye: bethesdaEye,
+    target: bethesdaTarget,
+    outline: bethesdaOutline,
     intro:
-        'North of the mount, by the Lions’ gate: the pit where the pools '
-        'have been dug, and east of it the church the Crusaders built.',
+        'Gold traces the ancient pool rims beneath today’s buildings. '
+        'The excavation exposes only their eastern ends and continues '
+        'east past the pools toward St Anne’s.',
   ),
   WalkStation(
     title: 'Down in the pools of Bethesda',

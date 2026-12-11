@@ -32,6 +32,7 @@ class WalkthroughPage extends StatefulWidget {
     this.textured = true,
     this.initialStation,
     this.initialCamera,
+    this.showOutline = true,
     this.initialHidden,
     this.initialNight,
     this.initialTour,
@@ -48,6 +49,7 @@ class WalkthroughPage extends StatefulWidget {
   /// [initialNight]), or at the first station.
   final int? initialStation;
   final Camera? initialCamera;
+  final bool showOutline;
   final int? initialHidden;
   final bool? initialNight;
   final bool useEnglishBookNames;
@@ -182,6 +184,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   late Camera _camera =
       widget.initialCamera?.copy() ?? _m.stations[_station].camera;
   int? _selected;
+  late bool _showOutline = widget.showOutline;
   late int _hidden =
       widget.initialHidden ?? _m.hiddenMask(_m.stations[_station]);
 
@@ -493,6 +496,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             textured: widget.textured,
             initialStation: near,
             initialCamera: _camera,
+            showOutline: _showOutline,
             initialNight: _chosenNight,
           ),
         ),
@@ -862,9 +866,23 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             key: const Key('walk-layers'),
             tooltip: 'Show and hide',
             icon: const Icon(Icons.layers_outlined),
-            onSelected: (v) =>
-                v is WalkLayer ? _toggleLayer(v) : _showAllParts(),
+            onSelected: (v) {
+              if (v is WalkOutline) {
+                setState(() => _showOutline = !_showOutline);
+              } else if (v is WalkLayer) {
+                _toggleLayer(v);
+              } else {
+                _showAllParts();
+              }
+            },
             itemBuilder: (_) => [
+              if (_m.stations[_station].outline case final outline?)
+                CheckedPopupMenuItem(
+                  key: const Key('walk-outline'),
+                  value: outline,
+                  checked: _showOutline,
+                  child: Text(outline.label),
+                ),
               if (_unfinished)
                 const PopupMenuItem(
                   key: Key('walk-show-all'),
@@ -958,6 +976,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
               onTapUp: (d) => _tap(d.localPosition),
               child: ClipRect(
                 child: CustomPaint(
+                  foregroundPainter: _showOutline && station.outline != null
+                      ? _OutlinePainter(station.outline!, () => _camera, _frame)
+                      : null,
                   painter: _gpu != null
                       ? GpuWalkPainter(
                           renderer: _gpu!,
@@ -1340,6 +1361,20 @@ class WalkPartCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _OutlinePainter extends CustomPainter {
+  _OutlinePainter(this.outline, this.camera, Listenable frames)
+    : super(repaint: frames);
+
+  final WalkOutline outline;
+  final Camera Function() camera;
+
+  @override
+  void paint(Canvas canvas, Size size) => outline.paint(canvas, size, camera());
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) => old.outline != outline;
 }
 
 class WalkScenePainter extends CustomPainter {

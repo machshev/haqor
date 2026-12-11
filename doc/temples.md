@@ -549,6 +549,17 @@ Features set on the land:
   lining above the assumed water levels is modelled. The underground
   sluice is omitted. The five porches of John 5:2 follow Gibson's proposed
   arrangement, four around the perimeter and one across the dam.
+
+  **Comparing the two periods.** Open *The pool of Bethesda* and switch
+  to *Today* under *Where it stands*. The overview *Bethesda and St Anne’s*
+  uses the same camera. The gold outlines trace both reconstructed rims
+  at their ancient elevation, including the portions under buildings.
+  The exposed end of the dam sits between the two outlines. The modern
+  excavation extends beyond the eastern wall to the baths. Toggle
+  *Ancient pool outlines* under *Show and hide* for an unobstructed view.
+
+  ![Bethesda from the same camera in Herod’s day (left) and today (right)](bethesda-comparison.jpg)
+
 - The immersion pools south of the mount (more than
   forty were dug): the bathhouse Ritmeyer puts between the two stairways,
   with one bath in its court whose steps a low wall parts, and at the
