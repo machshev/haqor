@@ -126,11 +126,14 @@ fn params(f: &GpuWalkFrame) -> FrameParams {
             .then_some([f.glow_x as f32, f.glow_y as f32, f.glow_z as f32]),
         dark: f.dark,
         hide_indoor: f.hide_indoor,
+        ground_hides: f.ground_hides,
         fog_start: f.fog_start as f32,
         fog_range: f.fog_range as f32,
         fog_most: f.fog_most as f32,
         shadows: f.shadows,
         ao_rays: f.ao_rays,
+        sample: f.sample,
+        samples: f.samples,
     }
 }
 

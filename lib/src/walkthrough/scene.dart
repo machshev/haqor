@@ -149,7 +149,28 @@ abstract final class TriFlag {
   /// ([RenderOptions.landHides], [RenderOptions.groundHides]), which would
   /// otherwise take it as lying behind them.
   static const sunk = 64;
+
+  /// Gold, silver or bronze: the GPU renderer has it gleam in the lights
+  /// and mirror the sky. Set by [MeshBuilder] from the texture and colour.
+  static const metal = 128;
 }
+
+/// The textures that are of metal, and the colours that are when laid on
+/// plain ([Tex.solid]): the models' golds, silvers, bronzes and brasses.
+const _metalTex = {
+  Tex.goldCarved,
+  Tex.goldPlanks,
+  Tex.goldPlates,
+  Tex.bronzeDoor,
+  Tex.bronzeNet,
+  Tex.vine,
+};
+const _metalColors = {
+  0xFFE3B649, 0xFFE5B84A, 0xFFAF8126, // gold
+  0xFFD2D6DC, 0xFFD2D6DB, 0xFF9DA3AA, // silver
+  0xFFB27A42, 0xFFC08A3E, 0xFF8C6128, 0xFFC8963E, // bronze and brass
+  0xFFC99B4E, 0xFFDDB466, 0xFF9A7236,
+};
 
 /// The triangles of a scene, flat in typed arrays.
 class Mesh {
@@ -472,7 +493,12 @@ class MeshBuilder {
           (emissive ? TriFlag.emissive : 0) |
           (terrain ? TriFlag.terrain : 0) |
           (overlay ? TriFlag.terrain | TriFlag.overlay : 0) |
-          (sunk ? TriFlag.sunk : 0),
+          (sunk ? TriFlag.sunk : 0) |
+          (!emissive &&
+                  (_metalTex.contains(tex) ||
+                      (tex == Tex.solid && _metalColors.contains(color)))
+              ? TriFlag.metal
+              : 0),
     );
   }
 

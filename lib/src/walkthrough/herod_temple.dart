@@ -589,6 +589,23 @@ const herodParts = <WalkPart>[
         'the east cloister.',
   ),
   WalkPart(
+    id: 'torches',
+    name: 'Fires in the courts by night',
+    hebrew: 'אֲבוּקָה',
+    transliteration: 'avuqah',
+    text:
+        'Before dawn the priests went round the court in two companies '
+        'with lighted torches in their hands, to see that all was in its '
+        'place (Mishnah, Tamid 1:3). The fire on the altar was never to go '
+        'out (Leviticus 6:13).',
+    passages: [],
+    sources: ['Mishnah, Tamid 1:3'],
+    notStated:
+        'Standing lights in the courts. None is told of: bowls of fire on '
+        'posts are drawn about the altar and in the court of the women, by '
+        'night only, to see the courts by.',
+  ),
+  WalkPart(
     id: 'house',
     name: 'The holy house',
     hebrew: 'ναός',
@@ -1232,7 +1249,7 @@ const herodStations = <WalkStation>[
   ),
   WalkStation(
     title: 'The altar',
-    parts: ['altar', 'innerCourt'],
+    parts: ['altar', 'innerCourt', 'torches'],
     eye: V3(_ox + 72, innerCourt + 6, _oz - 48),
     target: V3(_ox + 38, innerCourt + 5, _oz),
   ),
@@ -1398,7 +1415,8 @@ class HerodTempleModel extends WalkModel {
     int? highlightPart,
     bool night = false,
   }) {
-    var mask = hidden;
+    // The fires in the courts are lit by night.
+    var mask = night ? hidden : hidden | 1 << herodTorchLayer;
     final inside = insideHouse(eye);
     var backdrop = 0;
     var hideIndoor = false;
@@ -1568,6 +1586,14 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   inner('gates', HerodLayer.courts, () => _gates(b));
   inner('corinthianGate', HerodLayer.courts, () => _corinthianGate(b));
   inner('altar', HerodLayer.altar, () => _altar(b));
+  // The fires by night: the temple's own, not drawn where another model
+  // draws the temple among its work and numbers the layers.
+  if (_layerOf == _ownLayer) {
+    inner('torches', HerodLayer.courts, () {
+      b.layer = herodTorchLayer;
+      _torches(b);
+    });
+  }
   inner('house', HerodLayer.house, () => _house(b));
   inner('porch', HerodLayer.house, () => _porch(b));
   inner('vine', HerodLayer.house, () => _vine(b));
@@ -4329,6 +4355,32 @@ void _corinthianGate(MeshBuilder b) {
       );
     }
   });
+}
+
+/// The layer of the fires lit in the courts by night: past the last of
+/// [HerodLayer], in no menu, and left out by day.
+final herodTorchLayer = HerodLayer.values.length;
+
+/// Bowls of fire on posts: four about the altar, clear of its ascent, and
+/// four in the court of the women.
+void _torches(MeshBuilder b) {
+  for (final (x, y, z) in [
+    for (final sx in [-24.0, 24.0])
+      for (final sz in [-24.0, 24.0]) (altarAt.x + sx, innerCourt, sz),
+    for (final x in [112.0, 187.0])
+      for (final z in [-18.0, 18.0]) (x, womenCourt, z),
+  ]) {
+    b
+      ..tex = Tex.solid
+      ..color = TempleColor.bronze;
+    b.box(
+      V3(x - .15, y, z - .15),
+      V3(x + .15, y + 5, z + .15),
+      open: {'bottom'},
+    );
+    b.box(V3(x - .6, y + 5, z - .6), V3(x + .6, y + 5.4, z + .6));
+    hearthFire(b, V3(x, y + 5.45, z), halfX: .5, halfZ: .5, size: .9, count: 4);
+  }
 }
 
 // --- The altar ---------------------------------------------------------------------

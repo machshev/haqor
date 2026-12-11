@@ -1,13 +1,17 @@
 // The walkthroughs drawn on the GPU by the Rust core's wgpu renderer
 // (native/walk_gpu): a depth buffer in place of the painter's algorithm,
-// light worked out per pixel, and, where the GPU traces rays, shadows and
-// ambient occlusion. Each frame is drawn off screen in Rust and its pixels
-// sent back to be shown here.
+// and light worked out per pixel, from the sun or the moon, the sky and
+// every flame of the scene, with gold and bronze gleaming in them; where
+// the GPU traces rays, the lights cast shadows. A view at rest is drawn
+// again and again and the samples gathered, which smooths its edges,
+// softens its shadows and darkens its corners. Each frame is drawn off
+// screen in Rust and its pixels sent back to be shown here.
 //
 // A spike, on Linux only, beside the Dart renderer (scene.dart), which still
 // picks what is tapped.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -52,26 +56,30 @@ class GpuWalkRenderer extends ChangeNotifier {
   String adapter = '';
   String? error;
 
-  /// Shadows (from the sun, or the lamp indoors) and how many rays each
-  /// pixel sends out for ambient occlusion; both need ray tracing. Shadows
-  /// are drawn in every frame; the occlusion, too slow for that, once the
-  /// view comes to rest.
+  /// Whether the lights cast shadows, and the corners darken as the view
+  /// rests; both need ray tracing.
   bool shadows = true;
-  int aoRays = 8;
 
-  /// Whether the last frame came back with ambient occlusion.
-  bool occluded = false;
+  /// How many samples a view at rest is drawn with, a few at a time: each
+  /// shifted within the pixel and across the lights, and all gathered into
+  /// their mean.
+  int restSamples = 32;
 
-  // The view last asked for, and whether it has been drawn occluded.
+  /// How many samples the frame last shown was gathered from, past the
+  /// first.
+  int gathered = 0;
+
+  // The view last asked for, and how many samples of it at rest have been
+  // asked for.
   (Camera, ui.Size, RenderOptions)? _view;
-  bool _refined = false;
+  int _asked = 0;
 
   GpuWalkFrame? _pending;
   bool _inFlight = false;
   final _clock = Stopwatch();
   Object? _lastKey;
   bool _disposed = false;
-  bool _sentOccluded = false;
+  int _sentThrough = 0;
 
   Future<void> _load(ui.Image? atlas) async {
     final rgba = atlas == null
@@ -153,14 +161,14 @@ class GpuWalkRenderer extends ChangeNotifier {
       glow?.z,
       o.fogStart,
       shadows,
-      aoRays,
+      o.groundHides,
       o.hiddenParts == null ? null : Object.hashAll(o.hiddenParts!),
     ]);
     if (key == _lastKey) return;
     _lastKey = key;
     _view = (camera.copy(), size, o);
-    _refined = false;
-    final f = _frame(camera, size, o, 0);
+    _asked = 0;
+    final f = _frame(camera, size, o, 0, 1);
     // A frame not back in a second is taken as lost.
     if (_inFlight && _clock.elapsedMilliseconds < 1000) {
       _pending = f;
@@ -169,7 +177,15 @@ class GpuWalkRenderer extends ChangeNotifier {
     }
   }
 
-  GpuWalkFrame _frame(Camera camera, ui.Size size, RenderOptions o, int ao) {
+  /// The frame of [samples] samples of the view from [sample] on: 0 the
+  /// view drawn plain, the rest those gathered while it rests.
+  GpuWalkFrame _frame(
+    Camera camera,
+    ui.Size size,
+    RenderOptions o,
+    int sample,
+    int samples,
+  ) {
     final lamp = o.lamp, glow = o.glow;
     return GpuWalkFrame(
       width: size.width.round(),
@@ -198,13 +214,16 @@ class GpuWalkRenderer extends ChangeNotifier {
       fogRange: o.fogRange,
       fogMost: o.fogMost,
       shadows: shadows,
-      aoRays: ao,
+      groundHides: o.groundHides,
+      aoRays: shadows ? 1 : 0,
+      sample: sample,
+      samples: samples,
     );
   }
 
   void _send(GpuWalkFrame f) {
     _inFlight = true;
-    _sentOccluded = f.aoRays > 0;
+    _sentThrough = f.sample == 0 ? 0 : f.sample + f.samples - 1;
     _clock
       ..reset()
       ..start();
@@ -235,7 +254,7 @@ class GpuWalkRenderer extends ChangeNotifier {
           return;
         }
         roundTripMillis = _clock.elapsedMicroseconds / 1000;
-        occluded = _sentOccluded;
+        gathered = _sentThrough;
         image?.dispose();
         image = img;
         _next();
@@ -251,14 +270,16 @@ class GpuWalkRenderer extends ChangeNotifier {
     final view = _view;
     if (p != null) {
       _send(p);
-    } else if (!_refined &&
-        view != null &&
-        rayTracing &&
-        shadows &&
-        aoRays > 0) {
-      // At rest: the same view again, occluded.
-      _refined = true;
-      _send(_frame(view.$1, view.$2, view.$3, aoRays));
+    } else if (view != null) {
+      // At rest: more samples of the same view, a couple at first so the
+      // shadows soon soften, then a few at a time, each lot shown as it
+      // comes. Without rays there are only the edges to smooth, which a
+      // few samples do.
+      final most = rayTracing && shadows ? restSamples : 8;
+      if (_asked >= most) return;
+      final n = math.min(_asked < 2 ? 2 : 4, most - _asked);
+      _send(_frame(view.$1, view.$2, view.$3, _asked + 1, n));
+      _asked += n;
     }
   }
 

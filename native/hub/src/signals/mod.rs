@@ -3181,11 +3181,17 @@ pub struct GpuWalkFrame {
     pub glow_z: f64,
     pub dark: bool,
     pub hide_indoor: bool,
+    pub ground_hides: bool,
     pub fog_start: f64,
     pub fog_range: f64,
     pub fog_most: f64,
     pub shadows: bool,
+    /// Rays each sample at rest sends out for ambient occlusion.
     pub ao_rays: u32,
+    /// The first sample of the view to draw, 0 for a new view, and how
+    /// many: from 1 on, those gathered while the view rests.
+    pub sample: u32,
+    pub samples: u32,
 }
 
 /// A drawn frame: RGBA rows in the binary, or `error` set and no binary.

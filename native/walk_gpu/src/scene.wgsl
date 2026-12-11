@@ -1,10 +1,22 @@
-// The walkthrough's scene, drawn with a depth buffer: each pixel lit by the
-// sun (or the lampstand indoors), hazed with distance, and, where the GPU
-// traces rays, shadowed and darkened in its corners. Colours are worked in
-// the same (sRGB) space as the Dart renderer's, so the two look alike.
+// The walkthrough's scene, drawn with a depth buffer and lit per pixel in
+// linear light, to be toned for the screen afterwards (post.wgsl): the sun
+// or the moon, the sky, and every flame of the scene as a light of its own;
+// gold and bronze gleaming with them; haze, and by night the glow of the
+// fires in it. Where the GPU traces rays the lights are shadowed, and, as
+// the view is drawn again and again at rest, their shadows soften and the
+// corners darken.
 //
 // RT_BEGIN … RT_END marks what is kept only when the device traces rays; the
 // host strips it otherwise, and swaps `RT_ON` for true or false.
+
+const MAX_LIGHTS: u32 = 16u;
+
+struct Light {
+    // xyz: where; w: how far across the flame is.
+    at: vec4f,
+    // rgb: its strength; w: 1 if it burns indoors, 2 if it lights all alike.
+    power: vec4f,
+}
 
 struct Frame {
     // Camera basis: right, up, forward, and the eye.
@@ -14,19 +26,30 @@ struct Frame {
     eye: vec4f,
     // x: focal x, y: focal y (both over the half-frame), z: near, w: frame height px.
     lens: vec4f,
+    // xy: this sample's shift within the pixel, in clip space; z: which
+    // sample of the view this is, 0 the first; w: the triangles in all.
+    jitter: vec4f,
+    // xyz: toward the sun, or by night the moon; w: its breadth, radians.
     sun: vec4f,
-    // xyz: the lamp; w: 1 if there is one.
-    lamp: vec4f,
-    // xyz: the glow; w: 1 if there is one.
-    glow: vec4f,
+    sun_light: vec4f,
+    // The sky's light on what faces up, and the earth's on what faces down.
+    sky_light: vec4f,
+    earth_light: vec4f,
+    // What lights the house within, besides its lamps.
+    indoor_light: vec4f,
     sky_top: vec4f,
     haze: vec4f,
     // x: fog start, y: fog range, z: fog most, w: dark (0/1).
     fog: vec4f,
+    // rgb: the highlight; w: how much the flames' glow hangs in the air.
+    highlight: vec4f,
     // x, y: hidden layers lo/hi; z: highlight part + 1 (0 none); w: hide indoor.
     hide: vec4u,
     // x: shadows on; y: AO rays; z: atlas width; w: atlas height.
     look: vec4u,
+    // x: lights; y: 1 if the eye is within the house.
+    count: vec4u,
+    lights: array<Light, MAX_LIGHTS>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -43,8 +66,17 @@ const GROUND: u32 = 4u;
 const EMISSIVE: u32 = 8u;
 const TERRAIN: u32 = 16u;
 const OVERLAY: u32 = 32u;
+const SUNK: u32 = 64u;
+const METAL: u32 = 128u;
+
+// A cell of the atlas, in pixels: as `atlasCell` in scene.dart.
+const CELL: f32 = 256.0;
+const PI: f32 = 3.14159265;
+// The least light worth reckoning: past where a flame gives this, it is left out.
+const FAINT: f32 = 0.012;
 
 struct VertexIn {
+    @builtin(vertex_index) index: u32,
     @location(0) pos: vec3f,
     @location(1) uv: vec2f,
     @location(2) normal: vec3f,
@@ -54,10 +86,12 @@ struct VertexIn {
 
 struct VertexOut {
     @builtin(position) @invariant clip: vec4f,
-    @location(0) world: vec3f,
+    // Within the triangle even at its edge, where the pixel's middle is not:
+    // rays set out from here.
+    @location(0) @interpolate(perspective, centroid) world: vec3f,
     @location(1) uv: vec2f,
     @location(2) @interpolate(flat) normal: vec3f,
-    @location(3) @interpolate(flat) color: vec4f,
+    @location(3) @interpolate(flat) color: vec3f,
     @location(4) @interpolate(flat) info: u32,
 }
 
@@ -80,12 +114,14 @@ fn is_hidden(info: u32) -> bool {
     return frame.hide.w != 0u && (flags_of(info) & INDOOR) != 0u;
 }
 
-fn unpack_argb(c: u32) -> vec4f {
-    return vec4f(
+// A colour as the screen has it, to linear light.
+fn to_linear(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
+
+fn unpack_rgb(c: u32) -> vec3f {
+    return vec3f(
         f32((c >> 16u) & 0xFFu),
         f32((c >> 8u) & 0xFFu),
         f32(c & 0xFFu),
-        f32(c >> 24u),
     ) / 255.0;
 }
 
@@ -95,7 +131,7 @@ fn vs_scene(v: VertexIn) -> VertexOut {
     out.world = v.pos;
     out.uv = v.uv;
     out.normal = v.normal;
-    out.color = unpack_argb(v.color);
+    out.color = to_linear(unpack_rgb(v.color));
     out.info = v.info;
     if is_hidden(v.info) {
         // Every corner at one point: nothing drawn.
@@ -114,48 +150,110 @@ fn vs_scene(v: VertexIn) -> VertexOut {
         near *= 1.004;
     } else if (flags & GROUND) != 0u {
         near *= 1.0006;
+    } else if (flags & TERRAIN) == 0u {
+        // And what is laid flat against something built before it, as a
+        // door on its wall, a hair nearer too: the later the nearer, as
+        // the painter had it.
+        near *= 1.0 + 1.5e-4 * f32(v.index / 3u) / frame.jitter.w;
     }
-    out.clip = vec4f(x * frame.lens.x, y * frame.lens.y, near, z);
+    out.clip = vec4f(
+        x * frame.lens.x + frame.jitter.x * z,
+        y * frame.lens.y + frame.jitter.y * z,
+        near,
+        z,
+    );
     return out;
+}
+
+// A number in 0…1 for this pixel, sample and [salt].
+fn rand(pixel: vec2f, salt: u32) -> f32 {
+    var h = u32(pixel.x) * 1973u + u32(pixel.y) * 9277u + u32(frame.jitter.z) * 26699u + salt * 4513u;
+    h = (h ^ 61u) ^ (h >> 16u);
+    h *= 9u;
+    h ^= h >> 4u;
+    h *= 0x27d4eb2du;
+    h ^= h >> 15u;
+    return f32(h & 0xFFFFFFu) / 16777216.0;
 }
 
 // RT_BEGIN
 // Whether anything shown lies between [start] and [dir] * [reach] beyond it.
-// What is hidden, and the flames, are left out of what is traced.
-fn blocked(start: vec3f, dir: vec3f, reach: f32) -> bool {
+// What is hidden, and the flames, are left out of what is traced; [mask]
+// leaves out the land besides, for what is sunk into it.
+fn blocked(start: vec3f, dir: vec3f, reach: f32, mask: u32) -> bool {
     var q: ray_query;
     rayQueryInitialize(
         &q,
         scene_as,
-        RayDesc(RAY_FLAG_TERMINATE_ON_FIRST_HIT | RAY_FLAG_FORCE_OPAQUE, 0xFFu, 0.0, reach, start, dir),
+        RayDesc(RAY_FLAG_TERMINATE_ON_FIRST_HIT | RAY_FLAG_FORCE_OPAQUE, mask, 0.0, reach, start, dir),
     );
     rayQueryProceed(&q);
     return rayQueryGetCommittedIntersection(&q).kind != RAY_QUERY_INTERSECTION_NONE;
 }
 
-fn hash2(p: vec2f) -> f32 {
-    // Interleaved gradient noise.
-    return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
-}
-
 // How open to the sky the point is, 0…1, from a few short rays.
-fn openness(p: vec3f, n: vec3f, pixel: vec2f, rays: u32) -> f32 {
+fn openness(p: vec3f, n: vec3f, pixel: vec2f, rays: u32, mask: u32) -> f32 {
     let t = normalize(select(cross(n, vec3f(0.0, 1.0, 0.0)), cross(n, vec3f(1.0, 0.0, 0.0)), abs(n.y) > 0.9));
     let b = cross(n, t);
-    let r0 = hash2(pixel);
-    let r1 = hash2(pixel.yx + vec2f(17.0, 43.0));
     var open = 0.0;
     for (var i = 0u; i < rays; i++) {
-        // Cosine-weighted, the samples spread round evenly.
-        let u = fract(r0 + (f32(i) + 0.5) / f32(rays));
-        let a = 6.2831853 * fract(r1 + f32(i) * 0.618034);
+        // Cosine-weighted.
+        let u = rand(pixel, 11u + i * 2u);
+        let a = 2.0 * PI * rand(pixel, 12u + i * 2u);
         let s = sqrt(u);
         let dir = normalize(t * (s * cos(a)) + b * (s * sin(a)) + n * sqrt(1.0 - u));
-        if !blocked(p, dir, 3.0) { open += 1.0; }
+        if !blocked(p, dir, 4.0, mask) { open += 1.0; }
     }
     return open / f32(rays);
 }
 // RT_END
+
+// The sky toward [dir]: haze at the horizon deepening upward; by day the
+// sun's glare, by night the moon and the stars.
+fn sky(dir: vec3f) -> vec3f {
+    let dark = frame.fog.w != 0.0;
+    let up = max(dir.y, 0.0);
+    var c = mix(frame.haze.rgb, frame.sky_top.rgb, 1.0 - pow(1.0 - up, 5.0));
+    let toward = dot(dir, frame.sun.xyz);
+    if dark {
+        // The moon: a disc, and its light about it.
+        c += vec3f(0.75, 0.8, 0.9) * smoothstep(0.99975, 0.99985, toward);
+        c += vec3f(0.05, 0.06, 0.09) * pow(max(toward, 0.0), 180.0);
+        // Stars: one, perhaps, in each cell of a fine grid on the sphere.
+        let p = dir * 140.0;
+        let cell = floor(p);
+        let h = fract(sin(dot(cell, vec3f(127.1, 311.7, 74.7))) * 43758.5453);
+        if h > 0.9 {
+            let at = cell + 0.3 + 0.4 * fract(vec3f(h * 17.3, h * 71.9, h * 139.7));
+            let near = 1.0 - smoothstep(0.0, 0.35, length(p - at));
+            let bright = pow(fract(h * 913.7), 6.0) * 3.0 + 0.15;
+            c += vec3f(0.85, 0.9, 1.0) * near * near * bright * smoothstep(0.02, 0.2, dir.y);
+        }
+    } else {
+        c += vec3f(1.0, 0.9, 0.7) * (40.0 * smoothstep(0.99985, 0.9999, toward)
+            + 0.35 * pow(max(toward, 0.0), 300.0)
+            + 0.12 * pow(max(toward, 0.0), 12.0));
+    }
+    return c;
+}
+
+// The light of the flames hanging in the air between the eye and what is
+// seen [reach] off along [dir].
+fn glow(dir: vec3f, reach: f32) -> vec3f {
+    var c = vec3f(0.0);
+    if frame.highlight.w == 0.0 { return c; }
+    let inside = frame.count.y != 0u;
+    for (var i = 0u; i < frame.count.x; i++) {
+        let l = frame.lights[i];
+        if (l.power.w == 1.0) != inside && l.power.w != 2.0 { continue; }
+        let to = l.at.xyz - frame.eye.xyz;
+        let along = dot(to, dir);
+        let h = sqrt(max(dot(to, to) - along * along, 0.0) + l.at.w * l.at.w + 0.25);
+        // 1 / distance² from the light, summed along the ray.
+        c += l.power.rgb * (atan((reach - along) / h) + atan(along / h)) / h;
+    }
+    return c * frame.highlight.w;
+}
 
 // Lays down depth alone, leaving out the backs of one-sided triangles as
 // [fs_scene] does.
@@ -166,72 +264,202 @@ fn fs_depth(in: VertexOut) {
     }
 }
 
+// Three numbers in -1…1 that change smoothly from place to place.
+fn drift(p: vec3f) -> vec3f {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    var sum = vec3f(0.0);
+    for (var k = 0u; k < 8u; k++) {
+        let o = vec3f(f32(k & 1u), f32((k >> 1u) & 1u), f32(k >> 2u));
+        let c = i + o;
+        let h = fract(sin(vec3f(
+            dot(c, vec3f(127.1, 311.7, 74.7)),
+            dot(c, vec3f(269.5, 183.3, 246.1)),
+            dot(c, vec3f(113.5, 271.9, 124.6)),
+        )) * 43758.5453);
+        let w = mix(1.0 - u, u, o);
+        sum += (h * 2.0 - 1.0) * w.x * w.y * w.z;
+    }
+    return sum;
+}
+
+// The bright part of what light from [l] (unit) of [radiance] a metal of
+// [f0] facing [n] throws to the eye along [v].
+fn gleam(n: vec3f, v: vec3f, l: vec3f, f0: vec3f, rough: f32, radiance: vec3f) -> vec3f {
+    let nl = dot(n, l);
+    if nl <= 0.0 { return vec3f(0.0); }
+    let nv = max(dot(n, v), 1e-3);
+    let h = normalize(l + v);
+    let nh = max(dot(n, h), 0.0);
+    let a = rough * rough;
+    let a2 = a * a;
+    let d = nh * nh * (a2 - 1.0) + 1.0;
+    let ggx = a2 / (PI * d * d);
+    let vis = 0.5 / (nl * (nv * (1.0 - a) + a) + nv * (nl * (1.0 - a) + a));
+    let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    return radiance * f * (ggx * vis * nl);
+}
+
 @fragment
 fn fs_scene(in: VertexOut) -> @location(0) vec4f {
+    let dx = dpdx(in.uv);
+    let dy = dpdy(in.uv);
     let flags = flags_of(in.info);
     let to_eye = frame.eye.xyz - in.world;
     let dist = length(to_eye);
+    let v = to_eye / dist;
     var n = in.normal;
     if dot(n, to_eye) < 0.0 {
         if (flags & DOUBLE_SIDED) == 0u { discard; }
         n = -n;
     }
     let dark = frame.fog.w != 0.0;
-    let offset = n * (0.01 + dist * 0.0004);
-    let at = in.world + offset;
+    let inside = frame.count.y != 0u;
+    // Within the house, with the eye there too, the sun and sky do not reach.
+    let indoor = inside && (flags & INDOOR) != 0u;
+    let metal = (flags & METAL) != 0u;
+    let at = in.world + n * (0.01 + dist * 0.0004);
     let rt = RT_ON && frame.look.x != 0u;
+    // What is sunk into the land is not shadowed by the land over it.
+    let mask = select(0xFFu, 1u, (flags & SUNK) != 0u);
+    let soft = frame.jitter.z > 0.0;
 
-    var ambient_open = 1.0;
-    // RT_BEGIN
-    if RT_ON && frame.look.y != 0u && (flags & EMISSIVE) == 0u {
-        ambient_open = openness(at, n, in.clip.xy, frame.look.y);
+    // The triangle's own colour is lit and hazed; its texture is laid over
+    // that, and so keeps its colour in the haze, as the Dart renderer has it.
+    let albedo = in.color;
+    var texel = vec3f(1.0);
+    if frame.look.z > 0u {
+        // Kept within the triangle's cell of the atlas, however small the
+        // mipmap it is read from.
+        let lod = clamp(0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-8)), 0.0, 5.0);
+        let cell = floor(in.uv / CELL) * CELL;
+        let margin = 0.5 * exp2(ceil(lod));
+        let uv = clamp(in.uv, cell + margin, cell + CELL - margin);
+        let size = vec2f(f32(frame.look.z), f32(frame.look.w));
+        texel = textureSampleGrad(atlas, atlas_sampler, uv / size, dx / size, dy / size).rgb;
     }
-    // RT_END
 
-    var light: f32;
+    var c: vec3f;
     if (flags & EMISSIVE) != 0u {
-        light = 1.15;
-    } else if frame.lamp.w != 0.0 && (flags & INDOOR) != 0u {
-        let l = frame.lamp.xyz - in.world;
-        let d2 = dot(l, l);
-        let d = sqrt(d2);
-        var lambert = max(0.0, dot(n, l) / d);
-        // RT_BEGIN
-        if rt && lambert > 0.0 && blocked(at, l / d, d - 0.3) { lambert = 0.0; }
-        // RT_END
-        light = 0.32 * ambient_open + 1.05 * (0.35 * ambient_open + 0.65 * lambert) / (1.0 + d2 * 0.006);
+        c = albedo * 3.5;
     } else {
-        var lambert = max(0.0, dot(n, frame.sun.xyz));
+        var open = 1.0;
         // RT_BEGIN
-        if rt && lambert > 0.0 && blocked(at, frame.sun.xyz, 1e5) { lambert = 0.0; }
-        // RT_END
-        light = select(0.52 * ambient_open + 0.58 * lambert, 0.2 * ambient_open + 0.22 * lambert, dark);
-        if frame.glow.w != 0.0 {
-            let g = frame.glow.xyz - in.world;
-            let d2 = dot(g, g);
-            let towards = max(0.0, dot(n, g) / sqrt(d2));
-            light += (0.25 + 0.9 * towards) / (1.0 + d2 * 0.00012);
+        if RT_ON && frame.look.y != 0u {
+            open = openness(at, n, in.clip.xy, frame.look.y, mask);
         }
+        // RT_END
+        let rough = 0.3;
+        // Beaten metal is nowhere quite flat: its face leans a little this
+        // way and that, plate by plate and dint by dint, and so glints.
+        if metal {
+            n = normalize(n + 0.022 * drift(in.world * 2.3) + 0.03 * drift(in.world * 9.0));
+        }
+        var diffuse: vec3f;
+        var shine = vec3f(0.0);
+        let mirrored = reflect(-v, n);
+        if indoor {
+            diffuse = frame.indoor_light.rgb * open;
+            if metal { shine = frame.indoor_light.rgb * albedo * open * 1.5; }
+        } else {
+            diffuse = mix(frame.earth_light.rgb, frame.sky_light.rgb, n.y * 0.5 + 0.5) * open;
+            var sun = frame.sun.xyz;
+            if soft {
+                // Somewhere on the sun's disc.
+                let a = 2.0 * PI * rand(in.clip.xy, 1u);
+                let r = frame.sun.w * sqrt(rand(in.clip.xy, 2u));
+                let t = normalize(cross(sun, vec3f(0.0, 0.0, 1.0)));
+                sun = normalize(sun + (t * cos(a) + cross(sun, t) * sin(a)) * r);
+            }
+            var lit = max(0.0, dot(n, sun));
+            // RT_BEGIN
+            if rt && lit > 0.0 && blocked(at, sun, 1e5, mask) { lit = 0.0; }
+            // RT_END
+            if lit > 0.0 {
+                diffuse += frame.sun_light.rgb * lit;
+                if metal { shine += gleam(n, v, sun, albedo, rough, frame.sun_light.rgb * PI); }
+            }
+            if metal {
+                // And what it mirrors, blurred as beaten metal mirrors: the
+                // horizon's haze, the deep of the sky above it, the earth
+                // beneath; or whatever stands in the way, taken to be as
+                // bright as the earth is.
+                let fresnel = albedo + (1.0 - albedo) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+                let above = mix(frame.haze.rgb, frame.sky_top.rgb, smoothstep(0.0, 1.0, mirrored.y));
+                let earth = frame.haze.rgb * 0.6;
+                var mirror = mix(earth, above, smoothstep(-0.3, 0.15, mirrored.y));
+                // RT_BEGIN
+                if rt && soft && blocked(at, mirrored, 200.0, mask) { mirror = earth; }
+                // RT_END
+                shine += mirror * fresnel * open * 0.55;
+            }
+        }
+        // While the view moves, only the light strongest here casts a
+        // shadow; the rest light what is on their side of the walls, as
+        // when no rays are traced. At rest every light casts its own.
+        var first = MAX_LIGHTS;
+        if rt && !soft {
+            var most = 0.02;
+            for (var i = 0u; i < frame.count.x; i++) {
+                let l = frame.lights[i].at.xyz - in.world;
+                let d2 = dot(l, l);
+                let w = frame.lights[i].power.r / (d2 + 1.0) * max(dot(n, l), 0.0) / sqrt(d2);
+                if w > most {
+                    most = w;
+                    first = i;
+                }
+            }
+        }
+        for (var i = 0u; i < frame.count.x; i++) {
+            let light = frame.lights[i];
+            let traced = rt && (soft || i == first);
+            if !traced && light.power.w != 2.0 && (light.power.w == 1.0) != ((flags & INDOOR) != 0u) {
+                continue;
+            }
+            var flame = light.at.xyz;
+            if soft {
+                // Somewhere in the flame.
+                flame += light.at.w * (vec3f(
+                    rand(in.clip.xy, 3u + i * 3u),
+                    rand(in.clip.xy, 4u + i * 3u),
+                    rand(in.clip.xy, 5u + i * 3u),
+                ) - 0.5);
+            }
+            let l = flame - in.world;
+            let d2 = dot(l, l);
+            let d = sqrt(d2);
+            // Fading to nothing where it would hardly show.
+            let power = light.power.rgb * max(1.0 / (d2 + 1.0) - FAINT / light.power.r, 0.0);
+            let facing = dot(n, l) / d;
+            if facing <= 0.0 || power.r <= 0.0 { continue; }
+            // RT_BEGIN
+            if traced && blocked(at, l / d, max(d - 0.2 - light.at.w, 0.0), mask) { continue; }
+            // RT_END
+            diffuse += power * facing;
+            if metal { shine += gleam(n, v, l / d, albedo, rough, power * PI); }
+        }
+        // Metal keeps little of the light for its own colour, and throws
+        // the rest back.
+        c = albedo * diffuse * select(1.0, 0.35, metal) + shine;
     }
 
-    // In the Dart renderer's order: lit, highlighted and hazed, then laid
-    // over the texture, which so keeps its colour in the haze.
-    var c = min(in.color.rgb * light, vec3f(1.0));
     if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
-        c = mix(c, vec3f(1.0, 0.788, 0.251), 0.38);
+        c = mix(c, frame.highlight.rgb, 0.38);
     }
     let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
-    c = mix(c, frame.haze.rgb, fog);
-    if frame.look.z > 0u {
-        let size = vec2f(f32(frame.look.z), f32(frame.look.w));
-        c *= textureSample(atlas, atlas_sampler, in.uv / size).rgb;
-    }
+    // Hazed as the eye sees it, not as the light adds: a far hill pales
+    // evenly, and is not lost in the haze at once.
+    let as_seen = vec3f(1.0 / 2.2);
+    c = pow(mix(pow(c, as_seen), pow(frame.haze.rgb, as_seen), fog), vec3f(2.2));
+    c *= texel;
+    c += glow(-v, dist);
     return vec4f(c, 1.0);
 }
 
 struct SkyOut {
     @builtin(position) clip: vec4f,
-    @location(0) t: f32,
+    @location(0) ndc: vec2f,
 }
 
 @vertex
@@ -239,11 +467,15 @@ fn vs_sky(@builtin(vertex_index) i: u32) -> SkyOut {
     let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
     var out: SkyOut;
     out.clip = vec4f(p, 0.0, 1.0);
-    out.t = (1.0 - p.y) * 0.5;
+    out.ndc = p;
     return out;
 }
 
 @fragment
 fn fs_sky(in: SkyOut) -> @location(0) vec4f {
-    return vec4f(mix(frame.sky_top.rgb, frame.haze.rgb, clamp(in.t, 0.0, 1.0)), 1.0);
+    let p = in.ndc - frame.jitter.xy;
+    let dir = normalize(
+        frame.forward.xyz + frame.right.xyz * (p.x / frame.lens.x) + frame.up.xyz * (p.y / frame.lens.y),
+    );
+    return vec4f(sky(dir) + glow(dir, 1e5), 1.0);
 }

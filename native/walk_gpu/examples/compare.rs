@@ -3,14 +3,18 @@
 //!
 //!   cargo run --release --example compare -- DIR ID...
 //!
-//! Writes DIR/ID-N-gpu.ppm (ray traced, where the GPU can) and
-//! DIR/ID-N-raster.ppm (without), and prints the timings.
+//! Writes DIR/ID-N-raster.png (no rays), DIR/ID-N-shadows.png (as the view
+//! is drawn moving, ray traced where the GPU can) and DIR/ID-N-gpu.png (as
+//! it comes to be at rest), and prints the timings.
 
 use std::path::Path;
 use std::time::Instant;
 
 use serde_json::Value;
 use walk_gpu::{Atlas, FrameParams, MeshData, Renderer};
+
+/// How many samples a view at rest is drawn with.
+const REST: u32 = 32;
 
 fn f32s(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>()
@@ -73,7 +77,7 @@ fn main() -> Result<(), String> {
         );
         println!(
             "{:>3} {:>9} {:>9} {:>9} {:>9}  station",
-            "#", "dart", "raster", "rays", "rays+ao"
+            "#", "dart", "raster", "rays", "at rest"
         );
         let f = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
         for (i, v) in meta["views"].as_array().into_iter().flatten().enumerate() {
@@ -100,8 +104,11 @@ fn main() -> Result<(), String> {
                 fog_start: f(&v["fog"][0]),
                 fog_range: f(&v["fog"][1]),
                 fog_most: f(&v["fog"][2]),
+                ground_hides: v["groundHides"].as_bool().unwrap_or(false),
                 shadows: false,
                 ao_rays: 0,
+                sample: 0,
+                samples: 1,
             };
             // Best of a few, once warm.
             let mut time = |p: &FrameParams, name: &str| -> Result<f32, String> {
@@ -113,20 +120,26 @@ fn main() -> Result<(), String> {
                     last = Some(fr);
                 }
                 if let Some(fr) = last {
-                    let mut out = format!("P6 {} {} 255\n", fr.width, fr.height).into_bytes();
-                    for px in fr.rgba.chunks(4) {
-                        out.extend_from_slice(&px[..3]);
-                    }
-                    std::fs::write(dir.join(format!("{id}-{i}-{name}.ppm")), out)
-                        .map_err(|e| e.to_string())?;
+                    write_png(&dir.join(format!("{id}-{i}-{name}.png")), &fr)?;
                 }
                 Ok(best)
             };
             let raster = time(&p, "raster")?;
             p.shadows = true;
             let rays = time(&p, "shadows")?;
-            p.ao_rays = 4;
-            let ao = time(&p, "gpu")?;
+            // At rest: the samples gathered, a few at a time as the app does.
+            p.ao_rays = 1;
+            let started = Instant::now();
+            let mut rested = None;
+            for from in (1..=REST).step_by(8) {
+                p.sample = from;
+                p.samples = 8;
+                rested = Some(r.render(&p)?);
+            }
+            if let Some(fr) = rested {
+                write_png(&dir.join(format!("{id}-{i}-gpu.png")), &fr)?;
+            }
+            let ao = started.elapsed().as_secs_f32() * 1000.0;
             println!(
                 "{i:>3} {:>7.1}ms {raster:>7.1}ms {rays:>7.1}ms {ao:>7.1}ms  {}",
                 f(&v["dartPaintMs"]),
@@ -135,4 +148,59 @@ fn main() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Writes [f] as a PNG, its pixels stored uncompressed: no crate needed
+/// for what is only looked at.
+fn write_png(path: &Path, f: &walk_gpu::Frame) -> Result<(), String> {
+    fn crc(bytes: &[u8]) -> u32 {
+        let mut c = !0u32;
+        for &b in bytes {
+            c ^= b as u32;
+            for _ in 0..8 {
+                c = (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg());
+            }
+        }
+        !c
+    }
+    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        let from = out.len();
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        let sum = crc(&out[from..]);
+        out.extend_from_slice(&sum.to_be_bytes());
+    }
+    // Each row behind a filter byte of 0.
+    let row = f.width as usize * 4;
+    let mut raw = Vec::with_capacity((row + 1) * f.height as usize);
+    for r in f.rgba.chunks(row) {
+        raw.push(0);
+        raw.extend_from_slice(r);
+    }
+    // A zlib stream of stored blocks, closed by the Adler-32 of the rows.
+    let mut z = vec![0x78, 0x01];
+    let mut blocks = raw.chunks(0xFFFF).peekable();
+    while let Some(b) = blocks.next() {
+        z.push(blocks.peek().is_none() as u8);
+        z.extend_from_slice(&(b.len() as u16).to_le_bytes());
+        z.extend_from_slice(&(!(b.len() as u16)).to_le_bytes());
+        z.extend_from_slice(b);
+    }
+    let (mut a, mut b) = (1u32, 0u32);
+    for &v in &raw {
+        a = (a + v as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    z.extend_from_slice(&(b << 16 | a).to_be_bytes());
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut head = Vec::new();
+    head.extend_from_slice(&f.width.to_be_bytes());
+    head.extend_from_slice(&f.height.to_be_bytes());
+    // Eight bits a channel, RGBA.
+    head.extend_from_slice(&[8, 6, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &head);
+    chunk(&mut out, b"IDAT", &z);
+    chunk(&mut out, b"IEND", &[]);
+    std::fs::write(path, out).map_err(|e| e.to_string())
 }

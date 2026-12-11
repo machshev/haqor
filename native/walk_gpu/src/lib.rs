@@ -1,8 +1,13 @@
 //! A GPU renderer for the walkthroughs, on wgpu: the same meshes the Dart
 //! renderer draws, but with a depth buffer instead of the painter's
-//! algorithm, light worked out per pixel, and, where the device traces rays,
-//! shadows and ambient occlusion. Frames are drawn off screen and read back
-//! as RGBA for Flutter to show.
+//! algorithm, and lit per pixel in linear light: the sun or the moon, the
+//! sky, and each flame of the scene a light of its own, with gold and
+//! bronze gleaming in them. Where the device traces rays the lights cast
+//! shadows; and a view at rest is drawn again and again, each sample
+//! shifted within the pixel and across the lights, and the samples gathered
+//! into their mean, which smooths the edges, softens the shadows and
+//! darkens the corners. Frames are drawn off screen, toned for the screen
+//! and read back as RGBA for Flutter to show.
 //!
 //! A spike: Linux first, measured against the Dart renderer.
 
@@ -61,15 +66,28 @@ pub struct FrameParams {
     pub hidden_layers: u64,
     pub hidden_parts: Vec<u8>,
     pub highlight_part: Option<u16>,
+    /// Set when the eye is within the house: what is indoors is then lit by
+    /// its lamps alone. A lamp is put here if the scene has no flame near.
     pub lamp: Option<[f32; 3]>,
+    /// A great fire outdoors, as the pillar over the tent by night.
     pub glow: Option<[f32; 3]>,
     pub dark: bool,
     pub hide_indoor: bool,
+    /// Whether the built ground hides what is sunk into the land beneath
+    /// it, as from on a temple mount's paving.
+    pub ground_hides: bool,
     pub fog_start: f32,
     pub fog_range: f32,
     pub fog_most: f32,
     pub shadows: bool,
+    /// Rays each sample sends out for ambient occlusion, past the first.
     pub ao_rays: u32,
+    /// The first sample of the view to draw: 0 for a new view, drawn plain;
+    /// from 1 on, the samples gathered while the view rests, which must
+    /// follow on from those drawn before.
+    pub sample: u32,
+    /// How many samples to draw; 0 as 1.
+    pub samples: u32,
 }
 
 pub struct Frame {
@@ -81,13 +99,21 @@ pub struct Frame {
 }
 
 // Triangle flags, as `TriFlag` in scene.dart.
+const INDOOR: u8 = 2;
 const GROUND: u8 = 4;
+const EMISSIVE: u8 = 8;
 const TERRAIN: u8 = 16;
 const SUNK: u8 = 64;
 
 const NEAR: f32 = 0.04;
 const SAMPLES: u32 = 4;
-const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// Light, before it is toned for the screen.
+const LIGHT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const SCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// As `MAX_LIGHTS` in scene.wgsl.
+const MAX_LIGHTS: usize = 16;
+/// The atlas's mipmaps: down to cells of eight pixels.
+const ATLAS_LEVELS: u32 = 6;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -102,20 +128,39 @@ struct Vertex {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
+struct Light {
+    at: [f32; 4],
+    power: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
 struct FrameUniform {
     right: [f32; 4],
     up: [f32; 4],
     forward: [f32; 4],
     eye: [f32; 4],
     lens: [f32; 4],
+    jitter: [f32; 4],
     sun: [f32; 4],
-    lamp: [f32; 4],
-    glow: [f32; 4],
+    sun_light: [f32; 4],
+    sky_light: [f32; 4],
+    earth_light: [f32; 4],
+    indoor_light: [f32; 4],
     sky_top: [f32; 4],
     haze: [f32; 4],
     fog: [f32; 4],
+    highlight: [f32; 4],
     hide: [u32; 4],
     look: [u32; 4],
+    count: [u32; 4],
+    lights: [Light; MAX_LIGHTS],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PostUniform {
+    tone: [f32; 4],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -125,24 +170,45 @@ enum Stage {
     Direct,
 }
 
-/// Which pass a triangle is drawn in, in this order.
+/// Which pass a triangle is drawn in.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Pass {
-    /// Pools and tunnels: drawn first, marking the stencil so the land and
-    /// the ground do not cover them.
+    /// Pools and tunnels: marking the stencil so the land does not cover
+    /// them.
     Sunk,
-    Land,
+    Terrain,
+    Ground,
     Rest,
 }
 
+/// What a pass does with the stencil.
+#[derive(Clone, Copy)]
+enum Stencil {
+    Mark,
+    Avoid,
+    Plain,
+}
+
 fn pass_of(flags: u8) -> Pass {
-    if flags & (TERRAIN | GROUND) != 0 {
-        Pass::Land
+    if flags & TERRAIN != 0 {
+        Pass::Terrain
+    } else if flags & GROUND != 0 {
+        Pass::Ground
     } else if flags & SUNK != 0 {
         Pass::Sunk
     } else {
         Pass::Rest
     }
+}
+
+/// Whether [p] leaves out a triangle of [info].
+fn hidden(info: u32, p: &FrameParams) -> bool {
+    let part = info & 0xFFFF;
+    let layer = (info >> 16) & 0xFF;
+    let flags = (info >> 24) as u8;
+    (layer < 64 && p.hidden_layers >> layer & 1 != 0)
+        || (part != 0xFFFF && p.hidden_parts.get(part as usize).is_some_and(|&b| b != 0))
+        || (p.hide_indoor && flags & INDOOR != 0)
 }
 
 /// A run of triangles in the vertex buffer.
@@ -152,15 +218,94 @@ struct Run {
     count: u32,
 }
 
+/// The flames of one fire, as a light.
+struct Flame {
+    at: [f32; 3],
+    /// How far across.
+    size: f32,
+    strength: f32,
+    indoor: bool,
+    /// Of one of its triangles: the light goes out when that is hidden.
+    info: u32,
+}
+
+/// The scene's fires, from its flames: those within a few cubits of one
+/// another burn as one.
+fn flames(vertices: &[Vertex]) -> Vec<Flame> {
+    struct Fire {
+        sum: [f32; 3],
+        area: f32,
+        lo: [f32; 3],
+        hi: [f32; 3],
+        info: u32,
+    }
+    const REACH: f32 = 5.0;
+    let mut fires: Vec<Fire> = Vec::new();
+    for t in vertices.as_chunks::<3>().0 {
+        if (t[0].info >> 24) as u8 & EMISSIVE == 0 {
+            continue;
+        }
+        let [a, b, c] = [t[0].pos, t[1].pos, t[2].pos];
+        let n = cross(sub(b, a), sub(c, a));
+        let area = 0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if area <= 0.0 {
+            continue;
+        }
+        let mid = [0, 1, 2].map(|k| (a[k] + b[k] + c[k]) / 3.0);
+        let found = fires.iter_mut().find(|f| {
+            (0..3).all(|k| mid[k] > f.lo[k] - REACH && mid[k] < f.hi[k] + REACH)
+                && (f.info >> 24) as u8 & INDOOR == (t[0].info >> 24) as u8 & INDOOR
+        });
+        match found {
+            Some(f) => {
+                for k in 0..3 {
+                    f.sum[k] += mid[k] * area;
+                    f.lo[k] = f.lo[k].min(mid[k]);
+                    f.hi[k] = f.hi[k].max(mid[k]);
+                }
+                f.area += area;
+            }
+            None => fires.push(Fire {
+                sum: mid.map(|m| m * area),
+                area,
+                lo: mid,
+                hi: mid,
+                info: t[0].info,
+            }),
+        }
+    }
+    fires
+        .into_iter()
+        .map(|f| Flame {
+            at: f.sum.map(|s| s / f.area),
+            size: (0..3)
+                .map(|k| f.hi[k] - f.lo[k])
+                .fold(0.0, f32::max)
+                .clamp(0.3, 2.5),
+            // A flame is drawn as three shells, one within another; a
+            // greater fire is brighter, though not by all its area.
+            strength: (FLAME_STRENGTH * (f.area / 3.0).powf(0.6)).clamp(20.0, 700.0),
+            indoor: (f.info >> 24) as u8 & INDOOR != 0,
+            info: f.info,
+        })
+        .collect()
+}
+
+/// A flame's light at a cubit, for each square cubit of it (to the power
+/// above), and its colour.
+const FLAME_STRENGTH: f32 = 20.0;
+const FLAME_COLOR: [f32; 3] = [1.0, 0.56, 0.24];
+
 struct Scene {
     vertices: Vec<Vertex>,
     vertex_buffer: wgpu::Buffer,
-    /// Per pass, its triangles.
-    passes: [Run; 3],
-    /// Per pass, the moving triangles at its end.
-    moving: [Run; 3],
+    /// Per [Pass], its triangles.
+    passes: [Run; 4],
+    /// Per [Pass], the moving triangles at its end.
+    moving: [Run; 4],
     /// For the k-th moving triangle in mesh order, its slot.
     moving_slots: Vec<u32>,
+    flames: Vec<Flame>,
     atlas_size: (u32, u32),
     bind_group: wgpu::BindGroup,
     hidden_parts: wgpu::Buffer,
@@ -172,8 +317,14 @@ struct Targets {
     size: (u32, u32),
     msaa: wgpu::TextureView,
     depth: wgpu::TextureView,
-    resolve: wgpu::Texture,
-    resolve_view: wgpu::TextureView,
+    /// One sample of the view, resolved.
+    resolve: wgpu::TextureView,
+    /// The mean of the samples so far.
+    mean: wgpu::TextureView,
+    screen: wgpu::Texture,
+    screen_view: wgpu::TextureView,
+    gather: wgpu::BindGroup,
+    tone: wgpu::BindGroup,
     readback: wgpu::Buffer,
     padded_row: u32,
 }
@@ -185,17 +336,24 @@ pub struct Renderer {
     depth_format: wgpu::TextureFormat,
     adapter_name: String,
     layout: wgpu::BindGroupLayout,
+    post_layout: wgpu::BindGroupLayout,
     sky: wgpu::RenderPipeline,
-    /// Per [Pass], laying down depth, then shading what came out in front.
+    /// Per [Stencil], laying down depth, then shading what came out in
+    /// front.
     depth: [wgpu::RenderPipeline; 3],
     shade: [wgpu::RenderPipeline; 3],
-    /// Per [Pass], depth and shading at once: when no rays are traced,
+    /// Per [Stencil], depth and shading at once: when no rays are traced,
     /// for which shading what is then covered costs little.
     direct: [wgpu::RenderPipeline; 3],
+    gather: wgpu::RenderPipeline,
+    tone: wgpu::RenderPipeline,
     uniform: wgpu::Buffer,
+    post_uniform: wgpu::Buffer,
     sampler: wgpu::Sampler,
     scene: Option<Scene>,
     targets: Option<Targets>,
+    /// The samples gathered into the mean so far.
+    gathered: u32,
 }
 
 fn shader_source(ray_tracing: bool) -> String {
@@ -221,6 +379,53 @@ fn shader_source(ray_tracing: bool) -> String {
         }
     }
     out
+}
+
+/// The atlas and its mipmaps, each cell shrunk within itself: a cell is a
+/// power of two across, so no pixel of a mipmap mixes two cells.
+fn atlas_levels(a: &Atlas) -> Vec<(u32, u32, Vec<u8>)> {
+    let lin: Vec<f32> = (0..256)
+        .map(|i| {
+            let c = i as f32 / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        })
+        .collect();
+    let screen = |l: f32| {
+        let c = if l <= 0.0031308 {
+            l * 12.92
+        } else {
+            1.055 * l.powf(1.0 / 2.4) - 0.055
+        };
+        (c * 255.0 + 0.5) as u8
+    };
+    let mut levels = vec![(a.width, a.height, a.rgba.clone())];
+    while (levels.len() as u32) < ATLAS_LEVELS {
+        let (w, h, from) = levels.last().expect("has the first");
+        if w % 2 != 0 || h % 2 != 0 {
+            break;
+        }
+        let (w, h) = (*w as usize, *h as usize);
+        let mut to = Vec::with_capacity(w * h);
+        for y in 0..h / 2 {
+            for x in 0..w / 2 {
+                for ch in 0..4 {
+                    let at = |dx: usize, dy: usize| from[((y * 2 + dy) * w + x * 2 + dx) * 4 + ch];
+                    let four = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                    to.push(if ch == 3 {
+                        (four.iter().map(|&v| v as u32).sum::<u32>() / 4) as u8
+                    } else {
+                        screen(four.iter().map(|&v| lin[v as usize]).sum::<f32>() / 4.0)
+                    });
+                }
+            }
+        }
+        levels.push((w as u32 / 2, h as u32 / 2, to));
+    }
+    levels
 }
 
 impl Renderer {
@@ -290,30 +495,34 @@ impl Renderer {
             label: Some("scene"),
             source: wgpu::ShaderSource::Wgsl(shader_source(ray_tracing).into()),
         });
+        let post = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("post"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("post.wgsl").into()),
+        });
 
         let fragment_visible = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
-        let storage = |binding| wgpu::BindGroupLayoutEntry {
+        let uniform_entry = |binding, visibility| wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: fragment_visible,
+            visibility,
             ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                ty: wgpu::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
         };
         let mut entries = vec![
+            uniform_entry(0, fragment_visible),
             wgpu::BindGroupLayoutEntry {
-                binding: 0,
+                binding: 1,
                 visibility: fragment_visible,
                 ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
             },
-            storage(1),
             wgpu::BindGroupLayoutEntry {
                 binding: 2,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -350,6 +559,27 @@ impl Renderer {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
+        let post_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("post"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                uniform_entry(1, wgpu::ShaderStages::FRAGMENT),
+            ],
+        });
+        let post_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("post"),
+            bind_group_layouts: &[Some(&post_layout)],
+            immediate_size: 0,
+        });
 
         let vertex_attributes = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Float32x2, 2 => Float32x3, 3 => Uint32, 4 => Uint32
@@ -366,7 +596,7 @@ impl Renderer {
             alpha_to_coverage_enabled: false,
         };
         let color_targets = [Some(wgpu::ColorTargetState {
-            format: COLOR_FORMAT,
+            format: LIGHT_FORMAT,
             blend: None,
             write_mask: wgpu::ColorWrites::ALL,
         })];
@@ -377,7 +607,7 @@ impl Renderer {
             pass_op,
         };
         let depth_only = [Some(wgpu::ColorTargetState {
-            format: COLOR_FORMAT,
+            format: LIGHT_FORMAT,
             blend: None,
             write_mask: wgpu::ColorWrites::empty(),
         })];
@@ -430,27 +660,27 @@ impl Renderer {
                 cache: None,
             })
         };
-        // In [Pass] order: what is sunk marks the stencil, which keeps the
-        // land off it.
-        let passes = [
+        // In [Stencil] order: what is sunk marks the stencil where it is
+        // seen, which keeps the land off it.
+        let stencils = [
             (
-                "sunk",
+                "mark",
                 wgpu::CompareFunction::Always,
                 wgpu::StencilOperation::Replace,
             ),
             (
-                "land",
+                "avoid",
                 wgpu::CompareFunction::NotEqual,
                 wgpu::StencilOperation::Keep,
             ),
             (
-                "rest",
+                "plain",
                 wgpu::CompareFunction::Always,
                 wgpu::StencilOperation::Keep,
             ),
         ];
         let [depth, shade, direct] = [Stage::Depth, Stage::Shade, Stage::Direct].map(|stage| {
-            passes.map(|(label, compare, op)| scene_pipeline(label, compare, op, stage))
+            stencils.map(|(label, compare, op)| scene_pipeline(label, compare, op, stage))
         });
         let sky = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky"),
@@ -479,6 +709,50 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
+        let post_pipeline = |label, entry, format, blend| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&post_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &post,
+                    entry_point: Some("vs_full"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &post,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // Each sample into the mean by the blend constant: one over how
+        // many there then are.
+        let into_mean = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Constant,
+            dst_factor: wgpu::BlendFactor::OneMinusConstant,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let gather = post_pipeline(
+            "gather",
+            "fs_gather",
+            LIGHT_FORMAT,
+            Some(wgpu::BlendState {
+                color: into_mean,
+                alpha: into_mean,
+            }),
+        );
+        let tone = post_pipeline("tone", "fs_tone", SCREEN_FORMAT, None);
 
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("frame"),
@@ -486,13 +760,22 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let post_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("post"),
+            size: std::mem::size_of::<PostUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        // Through the mipmaps, and finer along a slant: paving running
+        // away from the eye neither shimmers nor blurs.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("atlas"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 8,
             ..Default::default()
         });
         let adapter_name = adapter.get_info().name;
@@ -503,14 +786,19 @@ impl Renderer {
             depth_format,
             adapter_name,
             layout,
+            post_layout,
             sky,
             depth,
             shade,
             direct,
+            gather,
+            tone,
             uniform,
+            post_uniform,
             sampler,
             scene: None,
             targets: None,
+            gathered: 0,
         })
     }
 
@@ -535,7 +823,8 @@ impl Renderer {
         {
             return Err("mesh arrays disagree in length".into());
         }
-        // Grouped by pass, the moving triangles last in each.
+        // Grouped by pass, the moving triangles last in each; within that,
+        // in the mesh's order.
         let mut order: Vec<u32> = (0..n as u32).collect();
         order.sort_by_key(|&t| {
             let t = t as usize;
@@ -543,8 +832,8 @@ impl Renderer {
         });
         let mut slot_of = vec![0u32; n];
         let mut vertices = Vec::with_capacity(n * 3);
-        let mut passes = [Run { first: 0, count: 0 }; 3];
-        let mut moving = [Run { first: 0, count: 0 }; 3];
+        let mut passes = [Run { first: 0, count: 0 }; 4];
+        let mut moving = [Run { first: 0, count: 0 }; 4];
         for (slot, &t) in order.iter().enumerate() {
             let t = t as usize;
             slot_of[t] = slot as u32;
@@ -604,54 +893,49 @@ impl Renderer {
                 usage,
             });
 
-        let (atlas_size, atlas_texture) = match atlas {
-            Some(a) => (
-                (a.width, a.height),
-                self.device.create_texture_with_data(
-                    &self.queue,
-                    &wgpu::TextureDescriptor {
-                        label: Some("atlas"),
-                        size: wgpu::Extent3d {
-                            width: a.width,
-                            height: a.height,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                        texture_binding_view_dimension: None,
-                    },
-                    wgpu::util::TextureDataOrder::LayerMajor,
-                    &a.rgba,
-                ),
-            ),
-            None => (
-                (0, 0),
-                self.device.create_texture_with_data(
-                    &self.queue,
-                    &wgpu::TextureDescriptor {
-                        label: Some("no atlas"),
-                        size: wgpu::Extent3d {
-                            width: 1,
-                            height: 1,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                        texture_binding_view_dimension: None,
-                    },
-                    wgpu::util::TextureDataOrder::LayerMajor,
-                    &[255; 4],
-                ),
-            ),
+        let white = Atlas {
+            width: 1,
+            height: 1,
+            rgba: vec![255; 4],
         };
+        let levels = atlas_levels(atlas.unwrap_or(&white));
+        let atlas_size = atlas.map_or((0, 0), |a| (a.width, a.height));
+        let atlas_texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("atlas"),
+            size: wgpu::Extent3d {
+                width: levels[0].0,
+                height: levels[0].1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        for (level, (width, height, rgba)) in levels.iter().enumerate() {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &atlas_texture,
+                    mip_level: level as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: Some(*height),
+                },
+                wgpu::Extent3d {
+                    width: *width,
+                    height: *height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
         let atlas_view = atlas_texture.create_view(&Default::default());
         let hidden_parts_len = mesh
             .parts
@@ -668,11 +952,21 @@ impl Renderer {
         });
 
         let trace = self.ray_tracing.then(|| {
+            let still = |of: &[Pass]| -> Vec<Run> {
+                of.iter()
+                    .map(|&p| Run {
+                        first: passes[p as usize].first,
+                        count: passes[p as usize].count - moving[p as usize].count,
+                    })
+                    .filter(|r| r.count > 0)
+                    .collect()
+            };
             Trace::new(
                 &self.device,
                 &vertices,
-                still_runs(&passes, &moving),
-                moving_runs(&moving),
+                still(&[Pass::Terrain, Pass::Ground]),
+                still(&[Pass::Sunk, Pass::Rest]),
+                moving.iter().copied().filter(|r| r.count > 0).collect(),
             )
         });
 
@@ -707,6 +1001,7 @@ impl Renderer {
         });
 
         self.scene = Some(Scene {
+            flames: flames(&vertices),
             vertices,
             vertex_buffer,
             passes,
@@ -718,6 +1013,7 @@ impl Renderer {
             hidden_parts_len,
             trace,
         });
+        self.gathered = 0;
         Ok(())
     }
 
@@ -755,66 +1051,141 @@ impl Renderer {
         Ok(())
     }
 
-    fn targets(&mut self, width: u32, height: u32) -> &Targets {
-        if self.targets.as_ref().map(|t| t.size) != Some((width, height)) {
-            let extent = wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            };
-            let texture = |label, samples, format, usage| {
-                self.device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: extent,
-                    mip_level_count: 1,
-                    sample_count: samples,
-                    dimension: wgpu::TextureDimension::D2,
-                    format,
-                    usage,
-                    view_formats: &[],
-                    texture_binding_view_dimension: None,
-                })
-            };
-            let msaa = texture(
-                "msaa",
-                SAMPLES,
-                COLOR_FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT,
-            );
-            let depth = texture(
-                "depth",
-                SAMPLES,
-                self.depth_format,
-                wgpu::TextureUsages::RENDER_ATTACHMENT,
-            );
-            let resolve = texture(
-                "resolve",
-                1,
-                COLOR_FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            );
-            let padded_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-                * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-            let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("readback"),
-                size: (padded_row * height) as u64,
-                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            });
-            self.targets = Some(Targets {
-                size: (width, height),
-                msaa: msaa.create_view(&Default::default()),
-                depth: depth.create_view(&Default::default()),
-                resolve_view: resolve.create_view(&Default::default()),
-                resolve,
-                readback,
-                padded_row,
-            });
+    fn targets(&mut self, width: u32, height: u32) {
+        if self.targets.as_ref().map(|t| t.size) == Some((width, height)) {
+            return;
         }
-        self.targets.as_ref().expect("just made")
+        let extent = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let texture = |label, samples, format, usage| {
+            self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: extent,
+                mip_level_count: 1,
+                sample_count: samples,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+        };
+        let drawn_and_read =
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let msaa = texture(
+            "msaa",
+            SAMPLES,
+            LIGHT_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
+        let depth = texture(
+            "depth",
+            SAMPLES,
+            self.depth_format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
+        let resolve =
+            texture("resolve", 1, LIGHT_FORMAT, drawn_and_read).create_view(&Default::default());
+        let mean =
+            texture("mean", 1, LIGHT_FORMAT, drawn_and_read).create_view(&Default::default());
+        let screen = texture(
+            "screen",
+            1,
+            SCREEN_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
+        let post_group = |label, source: &wgpu::TextureView| {
+            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(label),
+                layout: &self.post_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(source),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: self.post_uniform.as_entire_binding(),
+                    },
+                ],
+            })
+        };
+        let padded_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("readback"),
+            size: (padded_row * height) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        self.targets = Some(Targets {
+            size: (width, height),
+            msaa: msaa.create_view(&Default::default()),
+            depth: depth.create_view(&Default::default()),
+            gather: post_group("gather", &resolve),
+            tone: post_group("tone", &mean),
+            resolve,
+            mean,
+            screen_view: screen.create_view(&Default::default()),
+            screen,
+            readback,
+            padded_row,
+        });
+        self.gathered = 0;
     }
 
-    /// Draws a frame and reads it back.
+    /// The lights of a frame: the scene's fires that are shown, the
+    /// nearest and greatest first, and the lamp and the glow of [p].
+    fn lights(&self, p: &FrameParams) -> ([Light; MAX_LIGHTS], u32) {
+        let warm = |strength: f32| FLAME_COLOR.map(|c| c * strength);
+        let light = |at: [f32; 3], size: f32, strength: f32, kind: f32| {
+            let c = warm(strength);
+            Light {
+                at: [at[0], at[1], at[2], size],
+                power: [c[0], c[1], c[2], kind],
+            }
+        };
+        let far = |a: [f32; 3], b: [f32; 3]| {
+            let d = sub(a, b);
+            d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+        };
+        let mut found: Vec<(f32, Light)> = self
+            .scene
+            .iter()
+            .flat_map(|s| s.flames.iter())
+            .filter(|f| !hidden(f.info, p))
+            .map(|f| {
+                (
+                    f.strength / (far(f.at, p.eye) + 400.0),
+                    light(f.at, f.size, f.strength, if f.indoor { 1.0 } else { 0.0 }),
+                )
+            })
+            .collect();
+        if let Some(lamp) = p.lamp
+            && !found
+                .iter()
+                .any(|(_, l)| l.power[3] == 1.0 && far([l.at[0], l.at[1], l.at[2]], lamp) < 64.0)
+        {
+            found.push((f32::MAX, light(lamp, 0.6, 160.0, 1.0)));
+        }
+        if let Some(glow) = p.glow {
+            found.push((f32::MAX, light(glow, 2.5, 2500.0, 2.0)));
+        }
+        found.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut lights = [Light::zeroed(); MAX_LIGHTS];
+        let count = found.len().min(MAX_LIGHTS);
+        for (to, (_, from)) in lights.iter_mut().zip(found) {
+            *to = from;
+        }
+        (lights, count as u32)
+    }
+
+    /// Draws a frame and reads it back: [FrameParams::samples] samples of
+    /// the view from [FrameParams::sample], gathered into the mean with
+    /// those before.
     pub fn render(&mut self, p: &FrameParams) -> Result<Frame, String> {
         let started = Instant::now();
         let width = p.width.clamp(1, 8192);
@@ -827,23 +1198,72 @@ impl Renderer {
         let up = cross(right, forward);
         let focal_y = 1.0 / (p.fov_y / 2.0).tan();
         let focal_x = focal_y * height as f32 / width as f32;
-        let sun = normalize([0.35, 0.85, 0.45]);
-        let (sky_top, haze) = if p.dark {
-            (argb(0xFF0B1426), argb(0xFF2A2C3A))
+        let inside = p.lamp.is_some();
+        let (lights, light_count) = self.lights(p);
+        // How bright the scene is taken to be: the eye opens in the dark,
+        // and narrows again among many lamps.
+        let exposure = if p.dark || inside {
+            let about: f32 = lights[..light_count as usize]
+                .iter()
+                .filter(|l| l.power[3] == 2.0 || (l.power[3] == 1.0) == inside)
+                .map(|l| {
+                    let d = sub([l.at[0], l.at[1], l.at[2]], p.eye);
+                    l.power[0] / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 25.0)
+                })
+                .sum();
+            (if inside { 1.15 } else { 1.5 }) / (1.0 + 1.6 * about)
         } else {
-            (argb(0xFF6E9FD0), argb(0xFFE9DFCB))
+            0.33
+        };
+        // A colour as it should come out on the screen, in the scene's
+        // light.
+        let shown = |c: u32, by: f32| {
+            let c = argb(c);
+            let l = |v: f32| v.powf(2.2) * by / exposure;
+            [l(c[0]), l(c[1]), l(c[2]), 1.0]
+        };
+        let rgb = |c: [f32; 3]| [c[0], c[1], c[2], 0.0];
+        let (sun, sun_light, sky_light, earth_light, sky_top, haze) = if p.dark {
+            (
+                // The moon, across the sky from where the sun stands.
+                normalize([-0.5, 0.62, -0.3]),
+                [0.050, 0.064, 0.100],
+                [0.012, 0.017, 0.030],
+                [0.005, 0.006, 0.009],
+                shown(0xFF070D1C, 0.55),
+                shown(0xFF1E2233, 0.55),
+            )
+        } else {
+            (
+                normalize([0.35, 0.85, 0.45]),
+                [3.2, 2.85, 2.3],
+                [0.42, 0.55, 0.82],
+                [0.30, 0.26, 0.20],
+                shown(0xFF4F8ACB, 0.8),
+                shown(0xFFE9DFCB, 0.75),
+            )
+        };
+        let indoor_light = if p.dark {
+            [0.030, 0.026, 0.022]
+        } else {
+            [0.115, 0.100, 0.078]
         };
         let scene = self.scene.as_ref();
         let atlas_size = scene.map(|s| s.atlas_size).unwrap_or((0, 0));
-        let uniform = FrameUniform {
+        let triangles = scene.map_or(1, |s| (s.vertices.len() / 3).max(1));
+        let mut uniform = FrameUniform {
             right: [right[0], right[1], right[2], 0.0],
             up: [up[0], up[1], up[2], 0.0],
             forward: [forward[0], forward[1], forward[2], 0.0],
             eye: [p.eye[0], p.eye[1], p.eye[2], 1.0],
             lens: [focal_x, focal_y, NEAR, height as f32],
-            sun: [sun[0], sun[1], sun[2], 0.0],
-            lamp: p.lamp.map_or([0.0; 4], |l| [l[0], l[1], l[2], 1.0]),
-            glow: p.glow.map_or([0.0; 4], |g| [g[0], g[1], g[2], 1.0]),
+            jitter: [0.0, 0.0, 0.0, triangles as f32],
+            // The sun's disc drawn a little broad, for a softer shadow's edge.
+            sun: [sun[0], sun[1], sun[2], 0.012],
+            sun_light: rgb(sun_light),
+            sky_light: rgb(sky_light),
+            earth_light: rgb(earth_light),
+            indoor_light: rgb(indoor_light),
             sky_top,
             haze,
             fog: [
@@ -852,6 +1272,19 @@ impl Renderer {
                 p.fog_most,
                 if p.dark { 1.0 } else { 0.0 },
             ],
+            highlight: {
+                let h = shown(0xFFFFC940, 0.6);
+                // The flames' glow hangs in the night air, and a little in
+                // the house's.
+                let air = if p.dark {
+                    0.00012
+                } else if inside {
+                    0.00025
+                } else {
+                    0.0
+                };
+                [h[0], h[1], h[2], air]
+            },
             hide: [
                 p.hidden_layers as u32,
                 (p.hidden_layers >> 32) as u32,
@@ -860,17 +1293,13 @@ impl Renderer {
             ],
             look: [
                 (p.shadows && self.ray_tracing) as u32,
-                if self.ray_tracing {
-                    p.ao_rays.min(16)
-                } else {
-                    0
-                },
+                0,
                 atlas_size.0,
                 atlas_size.1,
             ],
+            count: [light_count, inside as u32, 0, 0],
+            lights,
         };
-        self.queue
-            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
         if let Some(scene) = scene {
             let mut hidden = vec![0u32; scene.hidden_parts_len];
             for (h, &b) in hidden.iter_mut().zip(p.hidden_parts.iter()) {
@@ -880,74 +1309,179 @@ impl Renderer {
                 .write_buffer(&scene.hidden_parts, 0, bytemuck::cast_slice(&hidden));
         }
 
+        self.targets(width, height);
         let tracing = self.ray_tracing && (p.shadows || p.ao_rays > 0);
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        if let Some(Scene {
-            trace: Some(trace),
-            vertices,
-            ..
-        }) = &mut self.scene
-            && self.ray_tracing
-        {
-            trace.prepare(&self.queue, &mut encoder, vertices, p);
+        // In what order the passes are drawn, and what each does with the
+        // stencil: the land keeps off what is sunk into it, where that is
+        // seen; the built ground too, unless it hides what is under it,
+        // when it is laid down first.
+        let order: &[(Pass, Stencil)] = if p.ground_hides {
+            &[
+                (Pass::Ground, Stencil::Plain),
+                (Pass::Sunk, Stencil::Mark),
+                (Pass::Terrain, Stencil::Avoid),
+                (Pass::Rest, Stencil::Plain),
+            ]
+        } else {
+            &[
+                (Pass::Sunk, Stencil::Mark),
+                (Pass::Terrain, Stencil::Avoid),
+                (Pass::Ground, Stencil::Avoid),
+                (Pass::Rest, Stencil::Plain),
+            ]
+        };
+
+        for sample in p.sample..p.sample + p.samples.max(1) {
+            // The first sample plain, through the pixel's middle; the rest
+            // each shifted within the pixel, and sending out its rays for
+            // the corners.
+            if sample > 0 {
+                let (jx, jy) = (halton(sample, 2) - 0.5, halton(sample, 3) - 0.5);
+                uniform.jitter[0] = 2.0 * jx / width as f32;
+                uniform.jitter[1] = 2.0 * jy / height as f32;
+                uniform.look[1] = if self.ray_tracing {
+                    p.ao_rays.min(16)
+                } else {
+                    0
+                };
+            }
+            uniform.jitter[2] = sample as f32;
+            self.queue
+                .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform));
+            // The mean begins again with a new view, and again with the
+            // first of the samples at rest.
+            if sample <= 1 {
+                self.gathered = 0;
+            }
+            self.gathered += 1;
+
+            let mut encoder = self.device.create_command_encoder(&Default::default());
+            if let Some(Scene {
+                trace: Some(trace),
+                vertices,
+                ..
+            }) = &mut self.scene
+            {
+                trace.prepare(&self.queue, &mut encoder, vertices, p);
+            }
+            let targets = self.targets.as_ref().expect("made above");
+            let scene = self.scene.as_ref();
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("scene"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.msaa,
+                        depth_slice: None,
+                        resolve_target: Some(&targets.resolve),
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Discard,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &targets.depth,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0.0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                        stencil_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                if let Some(scene) = scene {
+                    pass.set_bind_group(0, &scene.bind_group, &[]);
+                    pass.set_pipeline(&self.sky);
+                    pass.draw(0..3, 0..1);
+                    pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));
+                    pass.set_stencil_reference(1);
+                    // Depth first, so each pixel is shaded, and its rays
+                    // traced, once.
+                    let stages: &[&[wgpu::RenderPipeline; 3]] = if tracing {
+                        &[&self.depth, &self.shade]
+                    } else {
+                        &[&self.direct]
+                    };
+                    for pipelines in stages {
+                        for &(of, stencil) in order {
+                            let run = scene.passes[of as usize];
+                            if run.count == 0 {
+                                continue;
+                            }
+                            pass.set_pipeline(&pipelines[stencil as usize]);
+                            pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
+                        }
+                    }
+                }
+            }
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("gather"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.mean,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                let share = 1.0 / self.gathered as f64;
+                pass.set_blend_constant(wgpu::Color {
+                    r: share,
+                    g: share,
+                    b: share,
+                    a: share,
+                });
+                pass.set_pipeline(&self.gather);
+                pass.set_bind_group(0, &targets.gather, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            self.queue.submit([encoder.finish()]);
         }
 
-        self.targets(width, height);
         let targets = self.targets.as_ref().expect("made above");
-        let scene = self.scene.as_ref();
+        self.queue.write_buffer(
+            &self.post_uniform,
+            0,
+            bytemuck::bytes_of(&PostUniform {
+                tone: [exposure, 0.0, 0.0, 0.0],
+            }),
+        );
+        let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
+                label: Some("tone"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &targets.msaa,
+                    view: &targets.screen_view,
                     depth_slice: None,
-                    resolve_target: Some(&targets.resolve_view),
+                    resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Discard,
+                        store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &targets.depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                    stencil_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                }),
+                depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            if let Some(scene) = scene {
-                pass.set_bind_group(0, &scene.bind_group, &[]);
-                pass.set_pipeline(&self.sky);
-                pass.draw(0..3, 0..1);
-                pass.set_vertex_buffer(0, scene.vertex_buffer.slice(..));
-                pass.set_stencil_reference(1);
-                // Depth first, so each pixel is shaded, and its rays traced, once.
-                let stages: &[&[wgpu::RenderPipeline; 3]] = if tracing {
-                    &[&self.depth, &self.shade]
-                } else {
-                    &[&self.direct]
-                };
-                for pipelines in stages {
-                    for (pipeline, run) in pipelines.iter().zip(scene.passes) {
-                        if run.count == 0 {
-                            continue;
-                        }
-                        pass.set_pipeline(pipeline);
-                        pass.draw(run.first * 3..(run.first + run.count) * 3, 0..1);
-                    }
-                }
-            }
+            pass.set_pipeline(&self.tone);
+            pass.set_bind_group(0, &targets.tone, &[]);
+            pass.draw(0..3, 0..1);
         }
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture: &targets.resolve,
+                texture: &targets.screen,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -995,21 +1529,16 @@ impl Renderer {
     }
 }
 
-/// The runs of still triangles in each pass, non-empty.
-fn still_runs(passes: &[Run; 3], moving: &[Run; 3]) -> Vec<Run> {
-    passes
-        .iter()
-        .zip(moving.iter())
-        .map(|(p, m)| Run {
-            first: p.first,
-            count: p.count - m.count,
-        })
-        .filter(|r| r.count > 0)
-        .collect()
-}
-
-fn moving_runs(moving: &[Run; 3]) -> Vec<Run> {
-    moving.iter().copied().filter(|r| r.count > 0).collect()
+/// The [i]-th of the Halton numbers to [base]: spread evenly through 0…1
+/// however many are taken.
+fn halton(mut i: u32, base: u32) -> f32 {
+    let (mut f, mut r) = (1.0, 0.0);
+    while i > 0 {
+        f /= base as f32;
+        r += f * (i % base) as f32;
+        i /= base;
+    }
+    r
 }
 
 fn argb(c: u32) -> [f32; 4] {
@@ -1019,6 +1548,10 @@ fn argb(c: u32) -> [f32; 4] {
         (c & 0xFF) as f32 / 255.0,
         1.0,
     ]
+}
+
+fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {

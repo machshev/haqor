@@ -87,6 +87,7 @@ void main() {
             'glow': o.glow == null ? null : [o.glow!.x, o.glow!.y, o.glow!.z],
             'dark': o.dark,
             'hideIndoor': o.hideIndoor,
+            'groundHides': o.groundHides,
             'fog': [o.fogStart, o.fogRange, o.fogMost],
             'dartPaintMs': paint.elapsedMicroseconds / 1000,
             'dartRasterMs': raster.elapsedMicroseconds / 1000,

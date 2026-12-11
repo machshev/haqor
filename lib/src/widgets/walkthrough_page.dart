@@ -612,7 +612,6 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         final on = !gpu.shadows;
         gpu
           ..shadows = on
-          ..aoRays = on ? 8 : 0
           ..invalidate();
         setState(() {});
         _redraw();
@@ -647,9 +646,10 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final rays = !gpu.rayTracing
         ? 'no ray tracing'
         : gpu.shadows
-        ? 'ray traced${gpu.occluded ? ' + AO' : ''} · T: off'
+        ? 'ray traced · T: off'
         : 'T: ray trace';
     return 'GPU ${gpu.adapter}, $rays · '
+        '${gpu.gathered > 0 ? '${gpu.gathered} samples · ' : ''}'
         '${gpu.gpuMillis.toStringAsFixed(1)} ms drawn, '
         '${gpu.roundTripMillis.toStringAsFixed(1)} ms to screen · G: Dart';
   }

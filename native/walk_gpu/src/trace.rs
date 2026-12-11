@@ -1,5 +1,6 @@
 //! What the rays are traced against: the scene's triangles less what is
-//! hidden and the flames, in two acceleration structures, the still and the
+//! hidden and the flames, in three acceleration structures, the land, the
+//! rest of what is still, and the
 //! moving. Each ray takes its first hit on opaque triangles, which is what
 //! makes tracing quick; the price is building the still structure again when
 //! what is hidden changes, as from station to station.
@@ -10,9 +11,12 @@ use wgpu::util::DeviceExt;
 
 use crate::{FrameParams, Run, Vertex};
 
-// Triangle flags, as `TriFlag` in scene.dart.
-const INDOOR: u32 = 2;
+// Triangle flag, as `TriFlag` in scene.dart.
 const EMISSIVE: u32 = 8;
+
+// What a ray may hit, by its mask: the land, and everything else.
+const LAND: u8 = 2;
+const BUILT: u8 = 1;
 
 const IDENTITY: [f32; 12] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
 
@@ -27,6 +31,8 @@ pub(crate) struct Trace {
     /// triangle's corners all at one point.
     positions: Vec<[f32; 3]>,
     buffer: wgpu::Buffer,
+    /// The land and the ground, which rays from what is sunk pass through.
+    land: Option<Part>,
     still: Option<Part>,
     moving: Option<Part>,
     pub tlas: wgpu::Tlas,
@@ -88,6 +94,7 @@ impl Trace {
     pub fn new(
         device: &wgpu::Device,
         vertices: &[Vertex],
+        land: Vec<Run>,
         still: Vec<Run>,
         moving: Vec<Run>,
     ) -> Self {
@@ -101,21 +108,22 @@ impl Trace {
             }),
             usage: wgpu::BufferUsages::BLAS_INPUT | wgpu::BufferUsages::COPY_DST,
         });
+        let land = part(device, land, "land", true);
         let still = part(device, still, "still", true);
         let moving = part(device, moving, "moving", false);
         let mut tlas = device.create_tlas(&wgpu::CreateTlasDescriptor {
             label: Some("scene"),
-            max_instances: 2,
+            max_instances: 3,
             flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE,
             update_mode: wgpu::AccelerationStructureUpdateMode::Build,
         });
-        for (i, p) in [&still, &moving].into_iter().enumerate() {
+        for (i, p) in [&land, &still, &moving].into_iter().enumerate() {
             if let Some(p) = p {
                 tlas[i] = Some(wgpu::TlasInstance::new(
                     &p.blas,
                     IDENTITY,
                     i as u32,
-                    0xFF,
+                    if i == 0 { LAND } else { BUILT },
                     0,
                     wgpu::AccelerationStructureInstanceFlags::empty(),
                 ));
@@ -124,6 +132,7 @@ impl Trace {
         Self {
             positions,
             buffer,
+            land,
             still,
             moving,
             tlas,
@@ -152,15 +161,7 @@ impl Trace {
         if !all && !self.moved {
             return;
         }
-        let hidden = |info: u32| {
-            let part = info & 0xFFFF;
-            let layer = (info >> 16) & 0xFF;
-            let flags = info >> 24;
-            flags & EMISSIVE != 0
-                || (layer < 64 && p.hidden_layers >> layer & 1 != 0)
-                || (part != 0xFFFF && p.hidden_parts.get(part as usize).is_some_and(|&b| b != 0))
-                || (p.hide_indoor && flags & INDOOR != 0)
-        };
+        let hidden = |info: u32| (info >> 24) & EMISSIVE != 0 || crate::hidden(info, p);
         let mut lay = |runs: &[Run]| {
             for r in runs {
                 let from = r.first as usize * 3;
@@ -182,15 +183,21 @@ impl Trace {
                 );
             }
         };
-        if all && let Some(s) = &self.still {
-            lay(&s.runs);
+        for s in [&self.land, &self.still].into_iter().flatten() {
+            if all {
+                lay(&s.runs);
+            }
         }
         if let Some(m) = &self.moving {
             lay(&m.runs);
         }
         let geometries = |p| geometries(&self.buffer, p);
         let mut builds = Vec::new();
-        if all && let Some(s) = &self.still {
+        for s in [&self.land, &self.still]
+            .into_iter()
+            .flatten()
+            .filter(|_| all)
+        {
             builds.push(wgpu::BlasBuildEntry {
                 blas: &s.blas,
                 geometry: wgpu::BlasGeometries::TriangleGeometries(geometries(s)),
