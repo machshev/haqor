@@ -24,6 +24,7 @@ import 'package:haqor/src/walkthrough/noah_ark.dart';
 import 'package:haqor/src/walkthrough/scene.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/solomon_temple.dart';
+import 'package:haqor/src/walkthrough/today_city.dart';
 
 void main() {
   test(
@@ -503,8 +504,9 @@ void main() {
     });
 
     test('the houses dug in the upper city stand where they were found', () {
-      // West of the mount's south-west corner, the burnt house north-east
-      // of the great house, in metres from the mount's middle.
+      // West of the mount's south-west corner, the burnt house north of
+      // the great house, in metres from the mount's middle, turned as
+      // the mount is drawn.
       final (mx, mz) = herodSite.metres(
         herodMansion.foot.x,
         herodMansion.foot.z,
@@ -513,10 +515,10 @@ void main() {
         herodBurntHouse.foot.x,
         herodBurntHouse.foot.z,
       );
-      expect(mx, closeTo(-262, 1));
-      expect(mz, closeTo(330, 1));
-      expect(bx, closeTo(-287, 1));
-      expect(bz, closeTo(268, 1));
+      expect(mx, closeTo(-304, 1));
+      expect(mz, closeTo(292, 1));
+      expect(bx, closeTo(-320, 1));
+      expect(bz, closeTo(227, 1));
       // The great house about 600 square metres, its court about eight.
       final area =
           herodMansion.halfX *
@@ -546,6 +548,104 @@ void main() {
       expect(herodModel.floorAt(0, 0), 0);
       expect(herodModel.floorAt(1238, -343), greaterThan(30));
       expect(solomonModel.floorAt(1266, -341), greaterThan(25));
+    });
+  });
+
+  group('Jerusalem as it is today', () {
+    final today = allWalkModels.firstWhere((m) => m.id == 'herodToday');
+
+    test('the ground lies against the mount on the north and west', () {
+      // As high as the court on the north; the street some eleven metres
+      // below it on the west above the plaza; Herod's walls clear to
+      // their foot on the south and east.
+      expect(todaySite.surface(0, -470), closeTo(-1.5, 1e-6));
+      expect(todaySite.surface(-300, -100) * cubitMetres, closeTo(-11.5, .5));
+      expect(todaySite.surface(0, 500), -45);
+      expect(todaySite.surface(300, 0), -45);
+      expect(herodSite.surface(0, -470), -45);
+    });
+
+    test('the old city is built up, clear of what is drawn in it', () {
+      expect(todayCityHouses.length, greaterThan(1200));
+      expect(todaySilwanHouses.length, greaterThan(200));
+      expect(todayCityHouses.where((h) => h.court > 0), isNotEmpty);
+      for (final h in todayCityHouses) {
+        final x = h.foot.x, z = h.foot.z;
+        // Not on the mount, the plaza or the dug ground south of it.
+        expect(x.abs() < 285 && z > -445 && z < 465, isFalse);
+        expect(x > -451 && z > 196, isFalse, reason: 'a house at $x, $z');
+        // Nor in what is dug, nor on a great street.
+        expect(today.floorAt(x, z), todaySite.surface(x, z));
+        for (final s in todayStreets) {
+          expect(todaySite.near(x, z, s, 4), isFalse);
+        }
+        // Its walls stand whole on its terrace.
+        expect(h.height - 1 - h.rise, inInclusiveRange(7.5, 15));
+      }
+    });
+
+    test('what is dug lies where Herod\'s model has it', () {
+      // The great pool: the land cut away for it, level at its rim.
+      final m = today.mesh;
+      for (var t = 0; t < m.length; t++) {
+        if (m.flags[t] & TriFlag.terrain == 0) continue;
+        final p = m.positions;
+        final x = (p[t * 9] + p[t * 9 + 3] + p[t * 9 + 6]) / 3;
+        final z = (p[t * 9 + 2] + p[t * 9 + 5] + p[t * 9 + 8]) / 3;
+        expect(x > -148 && x < -22 && z > 1764 && z < 1865, isFalse);
+        expect(x > 30 && x < 110 && z > -768 && z < -648, isFalse);
+      }
+      expect(todaySite.surface(-85, 1740), closeTo(siloamY, 1e-6));
+      expect(today.floorAt(-85, 1810), closeTo(siloamY - 7.5, 1e-6));
+      // The pit at Bethesda: over the east of both pools and the dam,
+      // deeper in the pools than east of them.
+      expect(today.floorAt(50, bethesdaDamN - 10), bethesdaRim - 15);
+      expect(today.floorAt(50, bethesdaDamS + 30), bethesdaRim - 15);
+      expect(today.floorAt(90, -700), bethesdaRim + 3);
+      expect(todaySite.surface(50, -700), greaterThan(bethesdaRim + 30));
+      // The houses of the upper city, some metres under the quarter.
+      for (final h in [herodBurntHouse, herodMansion]) {
+        final floor = today.floorAt(h.foot.x, h.foot.z);
+        final street = todaySite.surface(h.foot.x, h.foot.z);
+        expect((street - floor) * cubitMetres, inInclusiveRange(3, 6));
+      }
+    });
+
+    test('Herod\'s tower stands in the citadel, by the Jaffa gate', () {
+      final station = today.stations.firstWhere(
+        (s) => s.title == 'The tower of David',
+      );
+      expect(station.parts, ['towerOfDavid']);
+      // South of the breach in the wall by the gate, within the walls.
+      final (mx, mz) = todaySite.metres(towerOfDavidAt.x, towerOfDavidAt.z);
+      final (gx, gz) = todayCityWalls[1].first;
+      expect(mz - gz, inInclusiveRange(10, 40));
+      expect(mx - gx, inInclusiveRange(0, 40));
+      // Its stones stand some twenty metres over the court.
+      final c = WalkCollider.of(today);
+      final top = c.floorBelow(towerOfDavidAt.x, towerOfDavidAt.z, 200)!;
+      expect((top - towerOfDavidAt.y) * cubitMetres, inInclusiveRange(20, 30));
+    });
+
+    test('the lamps in the windows are lit by night only', () {
+      const eye = V3(0, 50, 300);
+      final lamps = 1 << herodLampLayer;
+      expect(today.mesh.layers.contains(herodLampLayer), isTrue);
+      expect(today.view(eye, 0).hiddenLayers & lamps, isNonZero);
+      expect(today.view(eye, 0, night: true).hiddenLayers & lamps, isZero);
+      expect(
+        today.view(eye, HerodLayer.oldCity.bit, night: true).hiddenLayers &
+            lamps,
+        isNonZero,
+      );
+    });
+
+    test('the stations in what is dug stand on its floors', () {
+      final w = Walker(today);
+      final down = today.stations.firstWhere(
+        (s) => s.title == 'Down in the pools of Bethesda',
+      );
+      expect(w.stand(down.eye).y - eyeHeight, closeTo(bethesdaRim + 3, .05));
     });
   });
 

@@ -2175,25 +2175,7 @@ final herodSite = JerusalemSite(
       margin: 2,
       blend: 16,
     ),
-    // The floors cut before the tombs in the Kidron's east bank.
-    Flat(
-      _cliffX - 22,
-      _hezirZ - 20,
-      _cliffX,
-      _zechZ + 24,
-      y: _cliffY,
-      margin: 2,
-      blend: 16,
-    ),
-    Flat(
-      _cliffX - 22,
-      _absalomZ - 12,
-      _cliffX + 2,
-      _absalomZ + 12,
-      y: _absalomY,
-      margin: 2,
-      blend: 16,
-    ),
+    ...kidronTombFlats,
     Flat(-_px, -545, _px, _pzS, y: _ground),
   ],
   // The streets' beds, level across.
@@ -2270,14 +2252,18 @@ const _struthionZ1 = _antoniaN - 20;
 const _struthionZ0 = _struthionZ1 - 52 / cubitMetres;
 
 /// The houses dug in the upper city, where they were found (from
-/// OpenStreetMap, by the Dome of the Rock): the great house of the
-/// Herodian quarter, about 600 square metres about a court of eight, and
-/// the burnt house north-east of it.
-const _mansionX = -262 / cubitMetres, _mansionZ = 330 / cubitMetres;
+/// OpenStreetMap): the great house of the Herodian quarter, about 600
+/// square metres about a court of eight, and the burnt house north of it.
+/// The mount as it stands is turned some 7.7 degrees west of north, and is
+/// drawn square to the model: what lies near it is turned with it, as the
+/// walls of the old city are, so these stand 304 metres west and 292
+/// south of its middle, and 320 west and 227 south, not the 262 and 330,
+/// 287 and 268 of the map.
+const _mansionX = -304 / cubitMetres, _mansionZ = 292 / cubitMetres;
 
 /// About the top of the great house, for the station that looks on it.
 const _mansionTop = -49.0;
-const _burntX = -287 / cubitMetres, _burntZ = 268 / cubitMetres;
+const _burntX = -320 / cubitMetres, _burntZ = 227 / cubitMetres;
 
 final House herodMansion = herodSite.houseAt(
   _mansionX,
@@ -6900,6 +6886,60 @@ void _veil(MeshBuilder b) {
 }
 
 // --- Shared with the mount as it is today ---------------------------------------
+
+/// The floors cut before the tombs in the Kidron's east bank, which stand
+/// today as they did.
+const kidronTombFlats = [
+  Flat(
+    _cliffX - 22,
+    _hezirZ - 20,
+    _cliffX,
+    _zechZ + 24,
+    y: _cliffY,
+    margin: 2,
+    blend: 16,
+  ),
+  Flat(
+    _cliffX - 22,
+    _absalomZ - 12,
+    _cliffX + 2,
+    _absalomZ + 12,
+    y: _absalomY,
+    margin: 2,
+    blend: 16,
+  ),
+];
+
+/// The tombs in the Kidron, on the floors of [kidronTombFlats].
+void addKidronTombs(MeshBuilder b) => _kidronTombs(b);
+
+/// Where Absalom's pillar stands, and the foot of the cliff south of it.
+const kidronPillarAt = V3(_cliffX - 10, _absalomY, _absalomZ);
+const kidronCliffAt = V3(_cliffX, _cliffY, (_hezirZ + _zechZ) / 2);
+
+/// The great pool of Siloam, its corners going round from the north-west,
+/// the north edge of the plaza before it, and their level.
+const siloamPool = _bigPool;
+const siloamPlazaZ0 = _plazaZ0, siloamY = _siloamY;
+
+/// The pool at the outlet of Hezekiah's tunnel: its west, north, east and
+/// south sides.
+const tunnelPoolAt = (_tunnelX0, _tunnelZ0, _tunnelX1, _tunnelZ1);
+
+/// The pools of Bethesda: their west and east sides, the north pool's
+/// north side, the dam's two faces, the south pool's south side, and the
+/// level of their rim.
+const bethesdaX0 = _bethX0, bethesdaX1 = _bethX1;
+const bethesdaZ0 = _bethZ0, bethesdaZ1 = _bethZ1;
+const bethesdaDamN = _bethMidZ - _bethDam / 2;
+const bethesdaDamS = _bethMidZ + _bethDam / 2;
+const bethesdaRim = _ground;
+
+/// The houses dug in the upper city: each its middle and its half-sizes,
+/// and the great house's court as a part of its breadth.
+const dugMansion = (_mansionX, _mansionZ, 23.0, 23.5);
+const dugMansionCourt = .33;
+const dugBurntHouse = (_burntX, _burntZ, 12.0, 11.0);
 
 /// The mount's walls: their outer faces at x ±[mountX], z [mountNorth] and
 /// [mountSouth], [mountWall] thick, the ground at their foot at [mountFoot].

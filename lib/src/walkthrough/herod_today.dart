@@ -14,6 +14,7 @@ import 'herod_temple.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'temple_common.dart';
+import 'today_city.dart';
 import 'walk_model.dart';
 
 const _top = 0.0, _foot = mountFoot;
@@ -35,7 +36,7 @@ const _goldenX0 = 239.0, _goldenZ0 = -174.4, _goldenZ1 = -142.0;
 
 /// The prayer plaza before the Western Wall, eight metres over the street
 /// of Herod's day, and the plaza's south end.
-const _plazaY = -30.0, _plazaW = -451.0, _plazaN = 196.0, _plazaS = 325.0;
+const _plazaY = -30.0, _plazaW = todayPlazaW, _plazaN = 196.0, _plazaS = 325.0;
 
 const _mt = ScripturePassage.matthew;
 
@@ -432,11 +433,17 @@ const herodTodayParts = <WalkPart>[
     transliteration: 'haʿir haʿattiqah',
     text:
         'The old city in the walls Suleiman built in 1537–41, which meet the '
-        'mount at its south and north-east, with its houses; on the hill '
-        'of the city of David to the south, Silwan.',
+        'mount at its south and north-east: houses built close, of stone, '
+        'flat-roofed or with a small dome, in four quarters about two '
+        'streets that cross, as the Roman city’s did. Its ground lies '
+        'well above that of Herod’s day; north of the mount it is as '
+        'high as the court, and the houses stand against the walls.',
     passages: [],
     sources: ['OpenStreetMap'],
-    notStated: 'The houses are a scatter, not a plan.',
+    notStated:
+        'The walls are placed from OpenStreetMap; the houses are drawn in '
+        'rows, and only the greatest streets are left between them. The '
+        'gates, the churches and the markets are not drawn.',
   ),
   WalkPart(
     id: 'cemetery',
@@ -482,6 +489,7 @@ const herodTodayParts = <WalkPart>[
     passages: [],
     sources: ['The ground as it is today'],
   ),
+  ...todayCityParts,
 ];
 
 const _jn = ScripturePassage.john;
@@ -651,9 +659,10 @@ const herodTodayStations = <WalkStation>[
   WalkStation(
     title: 'The old city',
     parts: ['oldCity', 'cityGround', 'hinnom'],
-    eye: V3(-1714, 200, 2095),
-    target: V3(-250, -40, 300),
+    eye: V3(-1560, 330, 760),
+    target: V3(-420, 0, -60),
   ),
+  ...todayCityStations,
   WalkStation(
     title: 'From the mount of Olives',
     parts: ['olives', 'kidron'],
@@ -702,6 +711,8 @@ class HerodTodayModel extends WalkModel {
         _goldenFloorAt(x, z) ??
         _stablesFloorAt(x, z);
     if (under != null) return under;
+    final dug = todayDugFloor(x, z);
+    if (dug != null) return dug;
     if (x.abs() <= _px && z >= _pzN && z <= _pzS) {
       if (x >= _upperW && x <= _upperE && z >= _upperN && z <= _upperS) {
         return _platform;
@@ -725,6 +736,10 @@ class HerodTodayModel extends WalkModel {
     bool night = false,
   }) {
     var mask = hidden;
+    // The lamps in the city's windows are lit by night, where it is shown.
+    if (!night || hidden & HerodLayer.oldCity.bit != 0) {
+      mask |= 1 << herodLampLayer;
+    }
     return RenderOptions(
       hiddenLayers: mask,
       highlightPart: highlightPart,
@@ -748,128 +763,7 @@ class HerodTodayModel extends WalkModel {
       'Tap a part to see what it is.';
 }
 
-/// The ground about the mount today, as Herod's model has it.
-final todaySite = JerusalemSite(
-  dx: 0,
-  dz: 0,
-  level: 737,
-  flats: const [Flat(-_px, -545, _px, _pzS, y: _foot)],
-);
-
 // --- Building ---------------------------------------------------------------
-
-/// Suleiman's walls, in metres: from the mount's north-east corner round by
-/// the north, the west and the south to the mount's south wall.
-const _cityWalls = [
-  [
-    (150.0, -234.0),
-    (149.0, -281.0),
-    (148.0, -296.0),
-    (149.0, -357.0),
-    (156.0, -373.0),
-    (152.0, -393.0),
-    (155.0, -423.0),
-    (157.0, -456.0),
-    (154.0, -524.0),
-    (155.0, -559.0),
-    (152.0, -613.0),
-    (122.0, -613.0),
-    (88.0, -607.0),
-    (50.0, -599.0),
-    (24.0, -593.0),
-    (7.0, -588.0),
-    (-14.0, -576.0),
-    (-29.0, -571.0),
-    (-95.0, -558.0),
-    (-153.0, -544.0),
-    (-202.0, -534.0),
-    (-206.0, -518.0),
-    (-231.0, -515.0),
-    (-257.0, -519.0),
-    (-274.0, -526.0),
-    (-303.0, -521.0),
-    (-327.0, -503.0),
-    (-338.0, -490.0),
-    (-360.0, -470.0),
-    (-380.0, -451.0),
-    (-400.0, -440.0),
-    (-420.0, -432.0),
-    (-447.0, -404.0),
-    (-463.0, -404.0),
-    (-483.0, -395.0),
-    (-490.0, -379.0),
-    (-587.0, -310.0),
-    (-602.0, -304.0),
-    (-634.0, -280.0),
-    (-675.0, -253.0),
-    (-690.0, -286.0),
-    (-751.0, -255.0),
-    (-798.0, -239.0),
-    (-817.0, -232.0),
-    (-834.0, -225.0),
-    (-853.0, -225.0),
-    (-839.0, -192.0),
-    (-867.0, -169.0),
-    (-897.0, -147.0),
-    (-887.0, -135.0),
-    (-887.0, -118.0),
-    (-802.0, 32.0),
-    (-792.0, 47.0),
-  ],
-  [
-    (-782.0, 64.0),
-    (-794.0, 75.0),
-    (-783.0, 87.0),
-    (-805.0, 127.0),
-    (-827.0, 150.0),
-    (-812.0, 155.0),
-    (-817.0, 173.0),
-    (-835.0, 212.0),
-    (-844.0, 231.0),
-    (-856.0, 259.0),
-    (-871.0, 270.0),
-    (-886.0, 318.0),
-    (-893.0, 361.0),
-    (-906.0, 373.0),
-    (-912.0, 400.0),
-    (-925.0, 416.0),
-    (-837.0, 431.0),
-    (-748.0, 446.0),
-    (-727.0, 457.0),
-    (-629.0, 460.0),
-    (-623.0, 463.0),
-    (-589.0, 458.0),
-    (-534.0, 454.0),
-    (-444.0, 442.0),
-    (-418.0, 401.0),
-    (-401.0, 384.0),
-    (-321.0, 368.0),
-    (-277.0, 325.0),
-    (-262.0, 325.0),
-    (-219.0, 326.0),
-    (-68.0, 329.0),
-    (-47.0, 329.0),
-    (-47.0, 299.0),
-    (-47.0, 269.0),
-    (-28.0, 261.0),
-    (-30.0, 243.0),
-  ],
-];
-
-/// The old city's outline, for its houses: the walls, and the mount's south
-/// and east walls between their ends.
-final _cityOutline = [..._cityWalls[0], ..._cityWalls[1], (150.0, 244.0)];
-
-/// Silwan, on the ridge south of the mount and the Kidron's west slope, in
-/// metres.
-const _silwan = [
-  (-20.0, 330.0),
-  (120.0, 300.0),
-  (260.0, 520.0),
-  (240.0, 900.0),
-  (60.0, 1000.0),
-  (-60.0, 700.0),
-];
 
 Mesh _build(WalkModel model) {
   final b = MeshBuilder();
@@ -891,6 +785,8 @@ Mesh _build(WalkModel model) {
         Land.hinnom => model.partIndex('hinnom'),
         _ => model.partIndex('cityGround'),
       },
+      // Between the houses the ground is trodden bare.
+      trodden: todayTrodden,
     );
   });
   part('olives', HerodLayer.ground, () {
@@ -936,7 +832,7 @@ Mesh _build(WalkModel model) {
   part('domeOfYusuf', HerodLayer.esplanade, () => _domeOfYusuf(b));
   part('goldenGate', HerodLayer.mount, () => _goldenGate(b));
   part('minarets', HerodLayer.shrines, () => _minarets(b));
-  part('oldCity', HerodLayer.oldCity, () => _city(b));
+  addTodayCity(b, part);
   return b.build();
 }
 
@@ -2510,30 +2406,6 @@ void _minarets(MeshBuilder b) {
     b.color = 0xFF9CA3AD;
     b.sphere(V3(x, 62, z), 2.6, segments: 8);
     b.color = 0xFFE2D8C4;
-  }
-}
-
-/// The old city in its walls, and Silwan.
-void _city(MeshBuilder b) {
-  b
-    ..tex = Tex.ashlar
-    ..color = 0xFFD9CDB4;
-  for (final line in _cityWalls) {
-    todaySite.wall(b, line, height: 23, thickness: 6);
-  }
-  b.tex = Tex.herodian;
-  bool plaza(double x, double z) =>
-      x > _plazaW - 20 && x < -_px && z > 140 && z < _plazaS + 110;
-  for (final h in todaySite.houses(
-    _cityOutline,
-    spacing: 30,
-    seed: 8,
-    skip: plaza,
-  )) {
-    todaySite.groundedHouse(b, h);
-  }
-  for (final h in todaySite.houses(_silwan, spacing: 40, seed: 9)) {
-    todaySite.groundedHouse(b, h);
   }
 }
 

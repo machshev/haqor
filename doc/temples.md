@@ -319,9 +319,37 @@ rectangle, as the rock is:
   from Wilson's arch (z 144…196) to the Mughrabi bridge; the excavations
   at the corner are dug to the street, with Robinson's springing and pier,
   the stones thrown down in AD 70, and the Davidson centre.
-- **The old city** is in Suleiman's walls, from OpenStreetMap in metres;
-  houses scattered within it and over Silwan; graves on the mount of
-  Olives.
+- **The old city** (`today_city.dart`) is in Suleiman's walls, from
+  OpenStreetMap in metres, turned with the mount (the mount stands 7.7°
+  west of north and is drawn square, so what is near it is turned with
+  it). Its houses are `JerusalemSite.blocks`, built close as Herod's
+  city's are, some with a small dome, with lamps by night; four great
+  streets are left between them (`todayStreets`). Silwan is built the
+  same way; graves on the mount of Olives.
+- **The ground** (`todaySite`) is Herod's on the east and south, where
+  his walls stand clear to their foot. On the north it lies against the
+  wall as high as the court, and on the west above the plaza at −22, the
+  street eleven metres below the court, so the houses stand against the
+  walls. It is level about each dig, and cut away for it
+  (`JerusalemSite.holes`); `todayDugFloor` gives the pits' floors to the
+  walker.
+- **What is dug** is drawn where Herod's model has it, from the same
+  constants: the pool of Siloam laid bare and dry, its steps on the
+  north; the narrow pool at the tunnel's mouth with the stumps of the
+  church's columns; at Bethesda a pit over the east of both pools and
+  the ground east of them (x 28…112, z −770…−646), with the dam, the
+  southern pool's steps, the piers of the Byzantine church, the
+  Crusaders' chapel on the dam and a stair down, and St Anne's
+  south-east of it; the burnt house and the great house of the Herodian
+  quarter in pits nine cubits under the Jewish quarter, drawn open
+  though they lie under buildings; the tombs in the Kidron as they
+  stand.
+- **The citadel** is by the breach at the Jaffa gate, the city wall its
+  west side: Herod's tower (22 m by 18, his stones 20 m high) at its
+  north-east, a gate tower and bridge over the moat on the east, the
+  minaret at the south. Herod's model still sets the three towers and
+  the palace by Josephus's words some 190 m north-east of it: they are
+  not yet in one place.
 
 ## The land about them
 
@@ -448,10 +476,10 @@ Features set on the land:
   with a cloister, and the garden between with walks, canals, a basin,
   cloisters and dovecotes. Where each stood is not given.
   Two houses dug in the upper city (Avigad) stand where they were found,
-  placed from OpenStreetMap by the Dome of the Rock: the great house of
-  the Herodian quarter (about 600 m² about a court of 8 m; 262 m west and
-  330 m south of the mount's middle) and the burnt house (287 m west, 268
-  south). Only their ground floors remain, so above that they are drawn as
+  placed from OpenStreetMap and turned with the mount (which stands 7.7°
+  west of north and is drawn square): the great house of the Herodian
+  quarter (about 600 m² about a court of 8 m; 304 m west and 292 m south
+  of the mount's middle) and the burnt house (320 m west, 227 south). Only their ground floors remain, so above that they are drawn as
   the other houses are; the smoothed land puts them lower than they
   stand. The upper market place (War 5.4.1; 2.14.9) is drawn east of the
   palace as a paved square with a cloister and shops round it: nothing of
