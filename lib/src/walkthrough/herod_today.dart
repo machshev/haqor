@@ -37,7 +37,7 @@ const _goldenX0 = 239.0, _goldenZ0 = -174.4, _goldenZ1 = -142.0;
 
 /// The prayer plaza before the Western Wall, eight metres over the street
 /// of Herod's day, and the plaza's south end.
-const _wilsonW = -_px - 26, _wilsonN = _plazaN - 28;
+const _wilsonW = -_px - 26, _wilsonN = _plazaN - 32;
 const _plazaY = -30.0, _plazaW = todayPlazaW, _plazaN = 196.0, _plazaS = 325.0;
 
 const _mt = ScripturePassage.matthew;
@@ -368,9 +368,12 @@ const herodTodayParts = <WalkPart>[
         'of the plaza, under the street of the chain; within it a hall of '
         'prayer.',
     passages: [],
-    sources: ['OpenStreetMap', 'Wilson 1864'],
+    sources: [
+      'OpenStreetMap',
+      'Israel Antiquities Authority, Hadashot Arkheologiyot 131 (2019), Wilson’s Arch, report 25662',
+    ],
     notStated:
-        'The span is thirteen metres. The entrance, depth of the hall '
+        'The arch spans thirteen metres and rises seven metres above the prayer floor. The two entrances '
         'and arrangement of the ark and benches are approximate.',
   ),
   WalkPart(
@@ -537,8 +540,8 @@ final herodTodayStations = <WalkStation>[
   WalkStation(
     title: 'Under Wilson’s arch',
     parts: ['wilsonsArchToday', 'westernWall'],
-    eye: V3(-300, _plazaY + 3.24, 213),
-    target: V3(-297, _plazaY + 7, 185),
+    eye: V3(-299, _plazaY + 3.24, 216),
+    target: V3(-300, _plazaY + 5, 196),
   ),
   WalkStation(
     title: 'The square of five hundred cubits',
@@ -1151,7 +1154,7 @@ void _wilson(MeshBuilder b) {
     ..tex = Tex.ashlar
     ..color = 0xFFDCD2BE;
   const w = _wilsonW, n = _wilsonN, s = _plazaN, f = _plazaY;
-  const r = 13.0, cx = w + r, spring = f + 3, cap = spring + r + 2;
+  const r = 13.0, cx = w + r, spring = f + 3, rise = 11.0, inside = s - 2;
   // Leave the mount's own masonry exposed along the east side.
   block(
     b,
@@ -1161,50 +1164,131 @@ void _wilson(MeshBuilder b) {
     cell: 8,
   );
   const front = V3(0, 0, 1);
+  // Recessed windows in the upper storeys facing the plaza.
   b.rect(
     front,
-    const V3(-460, _foot, s),
+    const V3(-460, f + 15, s),
     const V3(-_px, 4, s),
-    holes: [(const V3(w, f, s), const V3(-_px, cap, s))],
-    depth: 0,
-    cell: 8,
+    cell: 4,
+    holes: [
+      for (final x in [-311.0, -301.0, -291.0])
+        for (final y in [f + 18, f + 25])
+          (V3(x - 1, y, s), V3(x + 1, y + 3.6, s)),
+    ],
+    back: (a, du, dv) => b.scoped(() {
+      b
+        ..tex = Tex.solid
+        ..color = 0xFF363534;
+      b.quad(a + dv, a + du + dv, a + du, a, normal: front);
+    }),
   );
-  b.rect(const V3(1, 0, 0), const V3(w, f, n), const V3(w, spring, s));
-  b.rect(front, const V3(w, f, n), const V3(-_px, spring + r, n));
+  // Two low passages through the plaza façade lead to the larger
+  // bridge vault. Each opening has its own rise and stone surround.
+  const doors = [(-306.0, 3.6, 3.9), (-295.0, 5.0, 6.0)];
+  const sill = f + .7;
+  for (final (z, sign) in const [(s, 1.0), (inside, -1.0)]) {
+    b.rect(
+      V3(0, 0, sign),
+      V3(-460, _foot, z),
+      V3(-_px, f + 15, z),
+      holes: [
+        for (final (x, radius, h) in doors)
+          (V3(x - radius, f, z), V3(x + radius, f + h + 1, z)),
+      ],
+      depth: 0,
+      cell: 4,
+    );
+  }
+  for (final (x, radius, h) in doors) {
+    b
+      ..tex = Tex.ashlar
+      ..color = 0xFFAF9A79;
+    for (final d in [-1.0, 1.0]) {
+      final side = x + d * radius;
+      b.rect(V3(-d, 0, 0), V3(side, f, inside), V3(side, sill, s));
+    }
+    const segments = 14;
+    V3 at(int k, double z) {
+      final t = math.pi * k / segments;
+      return V3(x + radius * math.cos(t), sill + (h - .7) * math.sin(t), z);
+    }
 
-  // The vault and the wedge stones framing its mouth share the same curve.
+    for (var k = 0; k < segments; k++) {
+      final a = at(k, s),
+          c = at(k + 1, s),
+          u = at(k, inside),
+          v = at(k + 1, inside);
+      final t = math.pi * (k + .5) / segments;
+      b
+        ..tex = Tex.ashlar
+        ..color = 0xFF998568;
+      b.quad(
+        u,
+        v,
+        c,
+        a,
+        normal: V3(-(h - .7) * math.cos(t), -radius * math.sin(t), 0).unit,
+      );
+      final top = f + h + 1;
+      b.quad(
+        v,
+        V3(v.x, top, inside),
+        V3(u.x, top, inside),
+        u,
+        normal: const V3(0, 0, -1),
+      );
+      const lift = V3(0, .9, 0);
+      b.color = 0xFFDCD2BE;
+      b.quad(
+        a + lift,
+        V3(a.x, top, s),
+        V3(c.x, top, s),
+        c + lift,
+        normal: front,
+      );
+      b
+        ..tex = Tex.solid
+        ..color = k.isEven ? 0xFFC1A981 : 0xFFD2BC97;
+      b.quad(a, a + lift, c + lift, c, normal: front);
+    }
+  }
+  b
+    ..tex = Tex.ashlar
+    ..color = 0xFFDCD2BE;
+  block(
+    b,
+    const V3(-302.4, f, s),
+    const V3(-300, f + 16, s + 2),
+    open: {'-z'},
+    cell: 2,
+  );
+  b.color = 0xFF776B59;
+  b.rect(const V3(1, 0, 0), const V3(w, f, n), const V3(w, spring, inside));
+  b.rect(front, const V3(w, f, n), const V3(-_px, spring + rise, n));
+
+  // The excavated vault spans 13 m and runs 15 m north from the entrances.
   const count = 24;
   V3 edge(int i, double z) {
     final t = math.pi * i / count;
-    return V3(cx + r * math.cos(t), spring + r * math.sin(t), z);
+    return V3(cx + r * math.cos(t), spring + rise * math.sin(t), z);
   }
 
   for (var i = 0; i < count; i++) {
-    final a = edge(i, s), c = edge(i + 1, s);
     final t = math.pi * (i + .5) / count;
-    b
-      ..tex = Tex.ashlar
-      ..color = 0xFFC3AF8C;
-    for (var z = n; z < s; z += 4) {
+    b.color = 0xFF99886A;
+    for (var z = n; z < inside; z += 3) {
       b.quad(
         edge(i, z),
         edge(i + 1, z),
-        edge(i + 1, z + 4),
-        edge(i, z + 4),
-        normal: V3(-math.cos(t), -math.sin(t), 0),
+        edge(i + 1, z + 3),
+        edge(i, z + 3),
+        normal: V3(-rise * math.cos(t), -r * math.sin(t), 0).unit,
       );
     }
-    const lift = V3(0, 1.8, 0);
-    b.color = 0xFFDCD2BE;
-    b.quad(a + lift, V3(a.x, cap, s), V3(c.x, cap, s), c + lift, normal: front);
-    b
-      ..tex = Tex.solid
-      ..color = i.isEven ? 0xFFC1A981 : 0xFFD2BC97;
-    b.quad(a, a + lift, c + lift, c, normal: front);
   }
   b
     ..tex = Tex.paving
-    ..color = 0xFFDED2BA;
+    ..color = 0xFF877D6C;
   b.rect(V3.up, const V3(w, f, n), const V3(-_px, f, s));
 
   // Leave a clear aisle from the plaza between the east-facing benches.
@@ -1221,8 +1305,8 @@ void _wilson(MeshBuilder b) {
     const V3(-286, f + 6.5, 186.4),
     cell: 1,
   );
-  for (final x in [-307.0, -303.0, -295.0]) {
-    for (final z in [172.0, 180.0, 188.0]) {
+  for (final x in [-309.0, -303.0, -292.0]) {
+    for (final z in [168.0, 176.0, 184.0]) {
       block(b, V3(x, f, z), V3(x + 1, f + .9, z + 5));
       block(b, V3(x, f + .9, z), V3(x + .18, f + 1.7, z + 5));
     }

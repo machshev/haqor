@@ -27,11 +27,14 @@ void main() {
     'walk from the Western Wall plaza under Wilson’s arch to the back wall',
     () {
       final m = allWalkModels.firstWhere((m) => m.id == 'herodToday');
-      final end = _walk(Walker(m), const V3(-300, -30 + 3.24, 213), [
-        const V3(-300, 0, 160),
-      ]);
-      expect(end.z, inInclusiveRange(168, 170));
-      expect(_feet(end), closeTo(-30, .05));
+      V3 enter(double x) =>
+          _walk(Walker(m), V3(x, -30 + 3.24, 213), [V3(x, 0, 160)]);
+      for (final x in [-295.0, -306.0]) {
+        final end = enter(x);
+        expect(end.z, inInclusiveRange(164, 166));
+        expect(_feet(end), closeTo(-30, .05));
+      }
+      expect(enter(-301).z, greaterThanOrEqualTo(198));
     },
   );
 
