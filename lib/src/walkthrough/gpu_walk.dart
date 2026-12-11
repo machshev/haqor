@@ -82,6 +82,7 @@ class GpuWalkRenderer extends ChangeNotifier {
   final _clock = Stopwatch();
   Object? _lastKey;
   bool _disposed = false;
+  bool _loaded = false;
   int _sentThrough = 0;
 
   // By which the flames move; and whether the last frame had a fire
@@ -126,6 +127,7 @@ class GpuWalkRenderer extends ChangeNotifier {
       ..add(m.motions);
     if (rgba != null) b.add(rgba.buffer.asUint8List());
     if (_disposed) return;
+    _loaded = true;
     GpuWalkLoad(
       triangles: m.length,
       atlasWidth: rgba == null ? 0 : atlas!.width,
@@ -139,7 +141,9 @@ class GpuWalkRenderer extends ChangeNotifier {
 
   /// Sends where the moving triangles are now, after [MovingPiece.set].
   void moved() {
-    if (_moving.isEmpty) return;
+    // Before the scene is sent there is none to move, and Rust would call
+    // it an error; the scene goes with its pieces where they then are.
+    if (_moving.isEmpty || !_loaded) return;
     final n = _moving.length;
     final out = Float32List(n * 12);
     for (final (i, t) in _moving.indexed) {

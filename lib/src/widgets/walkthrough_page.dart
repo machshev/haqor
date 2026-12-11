@@ -631,10 +631,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         if (!mounted || _gpu != gpu) return;
         if (gpu.error != null && gpu.image == null) {
           gpu.removeListener(check);
-          setState(() {
-            gpu.dispose();
-            _gpu = null;
-          });
+          setState(() => _gpu = null);
+          // Not disposed here: this runs inside its notifyListeners.
+          scheduleMicrotask(gpu.dispose);
         }
       }
 
