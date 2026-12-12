@@ -1162,6 +1162,20 @@ void main() {
       expect(hi.y - lo.y, closeTo(29, .01));
     });
 
+    test('walk both flights up and down from the lowest station', () {
+      final station = arkModel.stations.firstWhere(
+        (s) => s.title == 'The lowest storey',
+      );
+      final walker = Walker(arkModel)
+        ..hiddenLayers = arkModel.hiddenMask(station);
+      var eye = station.eye;
+      for (final (x, deck) in [(30.0, 1), (58.0, 2), (30.0, 1), (-4.0, 0)]) {
+        eye = walker.walk(eye, arkPoint(x - arkLocal(eye).x, 0, 0));
+        expect(arkLocal(eye).x, closeTo(x, .01));
+        expect(eye.y, closeTo(storeyFloors[deck] + eyeHeight, .01));
+      }
+    });
+
     test('three storeys, and the eye knows which it is in', () {
       expect(storeyAt(arkPoint(0, 3, 0)), 1);
       expect(storeyAt(arkPoint(100, 14, 10)), 2);

@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'aragats.dart';
 import 'aragats_land_data.dart';
+import 'fire.dart';
 import 'scene.dart';
 import 'walk_model.dart';
 
@@ -339,12 +340,6 @@ class ArkModel extends WalkModel {
   @override
   List<WalkLayer> get layers => ArkLayer.values;
   @override
-  int get defaultHidden =>
-      ArkLayer.coveringInside.bit |
-      ArkLayer.storey1.bit |
-      ArkLayer.storey2.bit |
-      ArkLayer.storey3.bit;
-  @override
   double get extent => 52000;
   @override
   double get ceiling => 7500;
@@ -402,8 +397,8 @@ class ArkModel extends WalkModel {
       WalkStation(
         title: 'The lowest storey',
         parts: ['storeys', 'rooms'],
-        eye: arkPoint(-4, storeyFloors[0] + eyeHeight, -10),
-        target: arkPoint(140, storeyFloors[0] + 3, 0),
+        eye: arkPoint(-4, storeyFloors[0] + eyeHeight, 0),
+        target: arkPoint(16, 6, 0),
         intro:
             '"With lower, second, and third stories shalt thou make it" '
             '(Genesis 6:16). "Rooms shalt thou make in the ark" (6:14).',
@@ -660,6 +655,65 @@ class ArkModel extends WalkModel {
     });
   }
 
+  // Two straight flights with a level landing between them.
+  static const _starts = [6.0, 34.0];
+  static const _steps = 20;
+  static const _width = 2.5; // Either side of the centre line.
+
+  (V3, V3) _opening(int flight, double y) {
+    final end = _starts[flight] + _steps;
+    return (V3(end - 12, y, -_width), V3(end, y, _width));
+  }
+
+  void _stairs(MeshBuilder b, int flight) {
+    final x = _starts[flight], floor = storeyFloors[flight];
+    final rise = (storeyFloors[flight + 1] - floor) / _steps;
+    b.scoped(() {
+      for (var i = 0; i < _steps; i++) {
+        b
+          ..color = i.isEven ? 0xFFB68A59 : 0xFFA77A50
+          ..box(
+            V3(x + i, floor, -_width),
+            V3(x + i + 1, floor + (i + 1) * rise, _width),
+            cell: 5,
+          );
+      }
+      b.color = _wood;
+      for (final z in [-_width, _width]) {
+        V3 rail(int i) => V3(x + i, floor + i * rise + 2.1, z);
+        for (var i = 0; i <= _steps; i += 4) {
+          b.cylinder(rail(i) - const V3(0, 2.1, 0), rail(i), .12, segments: 6);
+        }
+        b.cylinder(rail(0), rail(_steps), .13, segments: 6);
+      }
+    });
+  }
+
+  void _lamps(MeshBuilder b, double floor) {
+    b.scoped(() {
+      for (var x = -138.0; x < 150; x += 24) {
+        final base = V3(x, floor, 6.5);
+        final rim = base + const V3(0, 4, 0);
+        b
+          ..tex = Tex.wood
+          ..color = _wood
+          ..cylinder(base, rim, .18, segments: 6)
+          ..tex = Tex.solid
+          ..color = 0xFFB36239
+          ..cylinder(rim - const V3(0, .3, 0), rim, .22, r2: .52, segments: 8);
+        flameTongue(
+          b,
+          rim,
+          height: .85,
+          width: .34,
+          sway: .06,
+          phase: x,
+          detail: 3,
+        );
+      }
+    });
+  }
+
   /// Within: each storey's floor, its walls' inner faces and ceiling, and
   /// its rooms, in the storey's own layer.
   void _interior(MeshBuilder b) {
@@ -675,15 +729,27 @@ class ArkModel extends WalkModel {
           ..tex = Tex.wood
           ..color = 0xFF94724F;
         // The floor.
-        b.rect(V3.up, V3(-hx, floor, -hz), V3(hx, floor, hz), cell: 10);
+        b.rect(
+          V3.up,
+          V3(-hx, floor, -hz),
+          V3(hx, floor, hz),
+          cell: 10,
+          holes: [if (k > 1) _opening(k - 2, floor)],
+          depth: .8,
+          through: true,
+        );
+        _lamps(b, floor);
         // The ceiling: the underside of the storey above.
         if (k < 3) {
+          _stairs(b, k - 1);
           b
             ..color = 0xFF765A42
             ..rect(
               const V3(0, -1, 0),
               V3(-hx, top, -hz),
               V3(hx, top, hz),
+              holes: [_opening(k - 1, top)],
+              depth: 0,
               cell: 10,
             );
         }
@@ -939,8 +1005,11 @@ class ArkModel extends WalkModel {
     final storey = storeyAt(eye);
     final covered = hidden & ArkLayer.covering.bit == 0;
     if (storey > 0) {
-      mask &= ~ArkLayer.storey(storey).bit;
-      if (storey == 3 && covered) mask &= ~ArkLayer.coveringInside.bit;
+      // Keep adjacent decks visible through the stairwells.
+      for (var k = 1; k <= 3; k++) {
+        mask &= ~ArkLayer.storey(k).bit;
+      }
+      if (covered) mask &= ~ArkLayer.coveringInside.bit;
     } else if (!covered && arkLocal(eye).y > arkWall) {
       // The covering lifted: the third storey seen from above.
       mask &= ~ArkLayer.storey3.bit;
@@ -973,6 +1042,7 @@ class ArkModel extends WalkModel {
       '• The ark is a box, as the word tevah, a chest, suggests.\n'
       '• The storeys are ten cubits each; the rooms are stalls along both '
       'sides with a walk between.\n'
+      '• The stairs and lamps along the central aisle are conjectural.\n'
       '• The light is an opening a cubit high round the top of the walls, '
       'under a covering of skins.\n'
       '• The door is in the eastern side, in the lowest storey.\n'
