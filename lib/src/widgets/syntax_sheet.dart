@@ -84,7 +84,11 @@ class SyntaxPanel extends StatefulWidget {
 }
 
 /// The words of the verse by position, with their glosses.
-typedef _Words = ({List<String> hebrew, List<String> glosses});
+typedef _Words = ({
+  List<String> hebrew,
+  List<String> glosses,
+  Map<int, SyntaxTreeNode> lastPart,
+});
 
 class _SyntaxPanelState extends State<SyntaxPanel> {
   /// Request ids are handed out app-wide: the reply stream is a broadcast.
@@ -207,6 +211,10 @@ class _SyntaxPanelState extends State<SyntaxPanel> {
               final words = (
                 hebrew: text.sourceWords,
                 glosses: text.glossWords,
+                lastPart: {
+                  for (final leaf in tree.leaves)
+                    if (leaf.isPart) leaf.position: leaf,
+                },
               );
               return _view == SyntaxView.outline
                   ? _Outline(
@@ -241,8 +249,17 @@ class _SyntaxPanelState extends State<SyntaxPanel> {
 
 /// What a leaf shows: the part of the word it stands for, or the word.
 ({String hebrew, String gloss}) _leafText(SyntaxTreeNode leaf, _Words words) {
-  if (leaf.isPart) return (hebrew: leaf.partText, gloss: leaf.partGloss);
   final p = leaf.position;
+  // The review translates the whole token. Show that English once, even if
+  // the syntax tree splits off a prefix or suffix.
+  if (leaf.isPart) {
+    return (
+      hebrew: leaf.partText,
+      gloss: words.lastPart[p] == leaf && p < words.glosses.length
+          ? words.glosses[p]
+          : '',
+    );
+  }
   return (
     hebrew: p < words.hebrew.length ? words.hebrew[p] : '',
     gloss: p < words.glosses.length ? words.glosses[p] : '',

@@ -33,7 +33,8 @@ class _FakeRust {
               node(0, kind: 'np', role: 'o'),
               node(5, position: 3),
               node(5, kind: 'np'),
-              node(7, position: 4),
+              node(7, position: 4, partText: 'הַ'),
+              node(7, position: 4, partText: 'שָּׁמַיִם'),
             ],
           ),
         ],
@@ -145,6 +146,7 @@ void main() {
     // A word standing alone as a constituent carries its role beneath it.
     expect(find.text('בָּרָא'), findsOneWidget);
     expect(find.text('created'), findsOneWidget);
+    expect(find.text('the heavens'), findsOneWidget);
     // Verb and Subject appear on their words as well as in the legend.
     expect(find.text('Subject'), findsNWidgets(2));
   });

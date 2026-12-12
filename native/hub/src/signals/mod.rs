@@ -923,7 +923,7 @@ pub struct BdbSummary {
     /// Lexicon tab groups a root's lexemes under a heading per class (proper
     /// names, in particular, crowd out the root's actual semantic range).
     pub pos_category: String,
-    /// Which lexicon the entry is from: `bdb` or `sedra` on the Hebrew and
+    /// The morphology index behind a Haqor gloss (`bdb` or `sedra`) on Hebrew and
     /// Peshitta word sheets, `abbott-smith` or `thayer` on the Greek. The sheet
     /// badges each row with it.
     pub source: String,
@@ -2587,8 +2587,8 @@ pub struct SearchWords {
 pub struct WordSearchEntry {
     /// `hebrew` (the Old Testament), `aramaic` (the Peshitta) or `greek`.
     pub language: String,
-    /// What matched, the closest first: `headword`, `form`, `root`, `prefix`
-    /// or `gloss`.
+    /// What matched: headword, form, root, prefix, Greek gloss
+    /// or a Haqor wordGloss, rootGloss, wordSummary or rootSummary.
     pub matched: String,
     /// BDB's pointed headword, the Greek lemma, or the SEDRA lexeme.
     pub headword: String,

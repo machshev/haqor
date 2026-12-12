@@ -16,7 +16,7 @@ const _examples = [
   ('וַיֹּאמֶר', 'a form in the text'),
   ('αγαπη', 'Greek, accents optional'),
   ('ܚܘܒܐ', 'the Peshitta, in Syriac letters'),
-  ('shepherd', 'an English meaning'),
+  ('shepherd', 'an English gloss or summary'),
 ];
 
 /// The texts a match can be of, in the order their sections are shown when
@@ -417,6 +417,10 @@ class _MatchTile extends StatelessWidget {
       switch (match.matched) {
         'form' => 'by a form of it',
         'root' => 'by its root',
+        'wordGloss' => 'word gloss',
+        'rootGloss' => 'root gloss',
+        'wordSummary' => 'word summary',
+        'rootSummary' => 'root summary',
         _ => null,
       },
     ].nonNulls;

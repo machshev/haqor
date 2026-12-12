@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// The lexicons the word sheet's Lexicon tab draws on, keyed as the hub sends
+/// The Hebrew and Aramaic keys identify the morphology index behind a
+/// Haqor gloss. Greek keys identify the dictionaries. The hub sends
 /// them in `BdbSummary.source`.
 enum LexiconSource {
-  bdb('B', 'Brown-Driver-Briggs'),
-  sedra('S', 'SEDRA Syriac lexicon of the Peshitta'),
+  bdb('H', 'Haqor lexicon · Hebrew and Biblical Aramaic'),
+  sedra('H', 'Haqor lexicon · Peshitta'),
   abbottSmith('A', "Abbott-Smith's Manual Greek Lexicon of the New Testament"),
   thayer('T', "Thayer's Greek-English Lexicon of the New Testament");
 
@@ -26,7 +27,7 @@ enum LexiconSource {
 }
 
 /// A small monogram naming which lexicon an entry comes from, so entries of
-/// one lexeme from BDB and SEDRA, or Abbott-Smith and Thayer,
+/// one lexeme from different texts or Greek dictionaries
 /// can be told apart at a glance.
 class LexiconSourceBadge extends StatelessWidget {
   const LexiconSourceBadge({super.key, required this.source});

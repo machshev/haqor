@@ -92,8 +92,7 @@ const dataSourceCredits = <DataSourceCredit>[
     description:
         'Syntax trees for every verse of the Hebrew Bible: its clauses, '
         'phrases and their roles (from the Westminster Hebrew Syntax of the '
-        'J. Alan Groves Center), with English glosses for parts of words '
-        'from Cherith Analytics. MACULA Hebrew Linguistic Datasets, '
+        'J. Alan Groves Center). MACULA Hebrew Linguistic Datasets, '
         '(C) 2022-2024 Biblica, Inc.',
     licence: 'CC BY 4.0',
     url: 'https://github.com/Clear-Bible/macula-hebrew/',
@@ -126,7 +125,7 @@ const dataSourceCredits = <DataSourceCredit>[
   ),
   DataSourceCredit(
     title: 'STEP Bible TAHOT',
-    description: 'Context-sensitive interlinear translations.',
+    description: 'Source for aligning Hebrew tokens with people and places.',
     licence: 'CC BY 4.0',
     url: 'https://github.com/STEPBible/STEPBible-Data',
   ),
@@ -143,8 +142,8 @@ const dataSourceCredits = <DataSourceCredit>[
   DataSourceCredit(
     title: 'STEP Bible TBESH',
     description:
-        'The senses of Hebrew words, with glosses by Tyndale House scholars. '
-        'Its definitions (the Online Bible\'s abridged BDB) are not used.',
+        'Reference material used in preparing word analyses. The reader '
+        'uses Haqor’s own senses and glosses.',
     licence: 'CC BY 4.0',
     url: 'https://github.com/STEPBible/STEPBible-Data',
   ),

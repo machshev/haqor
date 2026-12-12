@@ -145,7 +145,7 @@ void main() {
       _entry(
         'hebrew',
         'אָהֵב',
-        matched: 'gloss',
+        matched: 'wordSummary',
         root: 'אהב',
         gloss: 'love',
         occurrences: 214,
@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Hebrew & Aramaic · Old Testament'), findsOneWidget);
     expect(find.text('Greek · New Testament'), findsOneWidget);
     expect(find.text('Aramaic · Peshitta'), findsNothing);
-    expect(find.text('root אהב'), findsOneWidget);
+    expect(find.text('root אהב · word summary'), findsOneWidget);
     expect(find.text('214×'), findsOneWidget);
 
     await tester.tap(find.text('ἀγαπάω'));
