@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'cherub.dart';
 import 'fire.dart';
+import 'gihon.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'tabernacle_model.dart' show HolyVessels;
@@ -933,9 +934,8 @@ const solomonParts = <WalkPart>[
       ScripturePassage(_ch, 32, 30),
     ],
     seeAlso: [ScripturePassage(_ch, 33, 14)],
-    notStated:
-        'Drawn at the spring at the foot of the city of David’s eastern '
-        'slope, above the Kidron: a pool before the mouth of a cave.',
+    notStated: earlyGihonNote,
+    sources: earlyGihonSources,
   ),
 ];
 
@@ -1173,7 +1173,8 @@ class SolomonTempleModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) => solomonSite.surface(x, z);
+  double floorAt(double x, double z) =>
+      solomonSite.surface(x, z) - (gihonBed.contains(x, z) ? 2 : 0);
   @override
   Mesh buildMesh() => buildSolomonMesh(this);
 
@@ -1285,7 +1286,11 @@ Mesh buildSolomonMesh(WalkModel model) {
   part('cityOfDavid', SolomonLayer.city, () => _city(b));
   part('kingsHouse', SolomonLayer.city, () => _kingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => _forestHouse(b));
-  part('gihon', SolomonLayer.city, () => _gihon(b));
+  part(
+    'gihon',
+    SolomonLayer.city,
+    () => buildGihon(b, solomonSite, passageRuined: false),
+  );
   b.scoped(() => buildSolomonTemple(b, model));
   // The dedication (2 Chronicles 5:13–7:3).
   part('heavenFire', SolomonLayer.glory, () => _heavenFire(b));
@@ -1390,7 +1395,10 @@ final solomonSite = JerusalemSite(
   gridX: solomonGridX,
   gridZ: solomonGridZ,
   level: 740,
+  fine: const (-220, 775, 195, 1220),
+  holes: [gihonBed.outline],
   flats: const [
+    gihonBed,
     Flat(-150, -110, 220, 110, y: 0),
     Flat(_palaceX0, _palaceZ0, _palaceX1, _palaceZ1, y: _palaceY, margin: 30),
   ],
@@ -1403,7 +1411,8 @@ const _cityWall = [
   (140.0, -190.0),
   (160.0, 60.0),
   (108.0, 315.0),
-  (-6.0, 592.0),
+  (1.0, 543.0),
+  (-12.0, 592.0),
   (-67.0, 775.0),
   (-186.0, 919.0),
   (-239.0, 829.0),
@@ -1446,7 +1455,9 @@ void _city(MeshBuilder b) {
   b.tex = Tex.ashlar;
   for (final h in solomonSite.houses(
     _cityWall,
-    skip: (x, z) => solomonSite.metres(x, z).$2 < 290,
+    skip: (x, z) =>
+        solomonSite.metres(x, z).$2 < 290 ||
+        solomonSite.near(x, z, _cityWall, 16),
   )) {
     solomonSite.groundedHouse(b, h);
   }
@@ -2635,41 +2646,6 @@ void _forestHouse(MeshBuilder b) {
   );
 }
 
-void _gihon(MeshBuilder b) {
-  // At the foot of the city of David's eastern slope.
-  final (x, z) = solomonSite.model(27, 543);
-  final y = solomonSite.surface(x, z);
-  b
-    ..tex = Tex.ashlar
-    ..color = TempleColor.stone;
-  JerusalemSite.steppedPool(
-    b,
-    x - 10,
-    z - 7,
-    x + 10,
-    z + 7,
-    y,
-    steps: 3,
-    run: 1.5,
-    rise: .6,
-    water: TempleColor.water,
-  );
-  // The cave's mouth in the slope above, westward.
-  b
-    ..tex = Tex.rock
-    ..color = 0xFFB9A27C;
-  b.box(V3(x - 22, y - 2, z - 9), V3(x - 10, y + 9, z + 9), cell: 10);
-  b
-    ..tex = Tex.solid
-    ..color = 0xFF2A241C;
-  b.rect(
-    const V3(1, 0, 0),
-    V3(x - 9.9, y, z - 3),
-    V3(x - 9.9, y + 5, z + 3),
-    cell: 10,
-  );
-}
-
 // --- The side chambers within -----------------------------------------------
 
 /// The floor of storey [k] of the side chambers, 0 the lowest: each storey
@@ -3312,7 +3288,7 @@ void _heavenFire(MeshBuilder b) {
 
 void buildKingsHouse(MeshBuilder b) => _kingsHouse(b);
 void buildForestHouse(MeshBuilder b) => _forestHouse(b);
-void buildGihon(MeshBuilder b) => _gihon(b);
+
 void buildGreatCourt(MeshBuilder b) => _greatCourt(b);
 void buildInnerCourt(MeshBuilder b) => _innerCourt(b);
 

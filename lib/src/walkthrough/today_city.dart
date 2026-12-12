@@ -188,8 +188,8 @@ const todayCityParts = <WalkPart>[
         'steps in 2004. Reich and Shukron then laid bare its north-east '
         'side, some sixty-nine metres long: three flights of five steps '
         'with landings between, down to the water whatever its height. '
-        'Since 2023 the orchard has been cleared and the rest of the pool '
-        'dug. Before it on the north is the paved place where the stepped '
+        'Excavations resumed in 2023 after the orchard was cleared. '
+        'On the north is the paved place where the stepped '
         'street begins, which goes up under Silwan to the mount.',
     passages: [
       ScripturePassage(_jn, 9, 1, 11),
@@ -201,7 +201,8 @@ const todayCityParts = <WalkPart>[
       'Israel Antiquities Authority, the excavation of the pool (2023–)',
     ],
     notStated:
-        'How much of it is open, and what its other sides are: drawn dug '
+        'Which pool John meant is disputed. The extent exposed today '
+        'may differ from the model. The basin is drawn dug '
         'out whole and dry, in the shape Herod’s model gives it, its '
         'steps on the north.',
   ),
@@ -405,8 +406,8 @@ const todayCityStations = <WalkStation>[
   WalkStation(
     title: 'The tombs in the Kidron today',
     parts: ['kidronTombsToday', 'kidron'],
-    eye: V3(431, -64, 293),
-    target: V3(543, -90, 299),
+    eye: kidronTombEye,
+    target: kidronTombTarget,
   ),
   WalkStation(
     title: 'Bethesda and St Anne’s',

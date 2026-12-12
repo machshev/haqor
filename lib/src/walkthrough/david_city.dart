@@ -10,6 +10,7 @@
 
 import 'dart:math' as math;
 
+import 'gihon.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'temple_common.dart';
@@ -182,11 +183,8 @@ const davidParts = <WalkPart>[
         '(1 Kings 1:33–40, 45).',
     passages: [ScripturePassage(_k1, 1, 33, 40), ScripturePassage(_k1, 1, 45)],
     seeAlso: [ScripturePassage(_c2, 32, 30)],
-    notStated:
-        'Drawn as the spring at the foot of the ridge’s eastern slope, a pool '
-        'before it and a great tower of stone guarding it, as the Middle '
-        'Bronze tower found over it.',
-    sources: ['Reich and Shukron, the spring tower'],
+    notStated: earlyGihonNote,
+    sources: earlyGihonSources,
   ),
   WalkPart(
     id: 'threshingFloor',
@@ -347,19 +345,19 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'Gihon and the watercourse',
     parts: ['gihon', 'tsinnor'],
-    eye: _on(106, 559, 10),
-    target: _on(13, 540, 4),
+    eye: _on(4, 553, 92),
+    target: _on(6, 545, 3),
   ),
   WalkStation(
     title: 'Millo',
     parts: ['millo'],
-    eye: _on(100, 302, 14),
+    eye: _on(36, 328, 48),
     target: _on(-29, 359, 0),
   ),
   WalkStation(
     title: 'David’s house of cedar',
     parts: ['davidsHouse'],
-    eye: _on(-13, 277, 6),
+    eye: _on(-13, 301, 32),
     target: _on(-48, 353, 8),
   ),
   WalkStation(
@@ -393,7 +391,7 @@ final davidStations = <WalkStation>[
   WalkStation(
     title: 'From the threshing floor',
     parts: ['moriah', 'cityOfDavid'],
-    eye: _on(-36, 31, 6),
+    eye: _on(-36, 31, 74),
     target: _on(-103, 616, -20),
     intro:
         'From the hill’s top south over the city of David: "where Yahweh '
@@ -446,7 +444,7 @@ class DavidCityModel extends WalkModel {
   double floorAt(double x, double z) =>
       (x - _houseX).abs() <= _houseHX && (z - _houseZ).abs() <= _houseHZ
       ? _houseRoof
-      : davidSite.surface(x, z);
+      : davidSite.surface(x, z) - (gihonBed.contains(x, z) ? 2 : 0);
   @override
   Mesh buildMesh() => _build(this);
 
@@ -490,7 +488,12 @@ final davidSite = JerusalemSite(
   gridX: solomonGridX,
   gridZ: solomonGridZ,
   level: 740,
-  flats: [Flat(_floorX - 16, _floorZ - 16, _floorX + 16, _floorZ + 16)],
+  fine: const (-220, 775, 195, 1220),
+  holes: [gihonBed.outline],
+  flats: [
+    gihonBed,
+    Flat(_floorX - 16, _floorZ - 16, _floorX + 16, _floorZ + 16),
+  ],
 );
 
 /// The threshing floor's middle, in cubits: over the rock.
@@ -501,7 +504,7 @@ const _wall = [
   (-102.0, 257.0),
   (61.0, 257.0),
   (46.0, 416.0),
-  (6.0, 543.0),
+  (1.0, 543.0),
   (-24.0, 628.0),
   (-63.0, 726.0),
   (-97.0, 808.0),
@@ -559,7 +562,11 @@ Mesh _build(WalkModel model) {
   part('millo', DavidLayer.city, () => _millo(b));
   part('davidsHouse', DavidLayer.palace, () => _house(b));
   part('tent', DavidLayer.palace, () => _tent(b));
-  part('gihon', DavidLayer.waters, () => _gihon(b));
+  part(
+    'gihon',
+    DavidLayer.waters,
+    () => buildGihon(b, davidSite, passageRuined: false),
+  );
   part('tsinnor', DavidLayer.waters, () => _tsinnor(b));
   part('enRogel', DavidLayer.waters, () => _enRogel(b));
   part('threshingFloor', DavidLayer.threshing, () => _threshingFloor(b));
@@ -572,8 +579,9 @@ bool _nearFeature(double x, double z) {
       (x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r;
   return near(_houseX, _houseZ, 45) ||
       near(_tentX, _tentZ, 26) ||
-      near(138, 631, 70) ||
-      near(237, 907, 20) ||
+      davidSite.near(x, z, _wall, 16) ||
+      (z > 636 && z < 712 && x > _houseX) ||
+      near(_shaftX, _shaftZ, 20) ||
       // Inside the north wall, kept open before the tent and house.
       z < 582;
 }
@@ -797,50 +805,11 @@ void _tent(MeshBuilder b) {
   }
 }
 
-void _gihon(MeshBuilder b) {
-  final (gx, gz) = davidSite.model(27, 543);
-  final y = davidSite.surface(gx, gz);
-  // The pool before the spring, eastward.
-  b
-    ..tex = Tex.ashlar
-    ..color = TempleColor.stone;
-  JerusalemSite.steppedPool(
-    b,
-    gx + 6,
-    gz - 8,
-    gx + 24,
-    gz + 8,
-    y,
-    steps: 3,
-    run: 1.5,
-    rise: .6,
-    water: TempleColor.water,
-  );
-  // The tower over the spring, its walls of great stones, a door on the
-  // east to the water.
-  final (lo, hi) = _span(gx - 22, gz - 13, gx + 4, gz + 13);
-  b
-    ..tex = Tex.rock
-    ..color = 0xFFDCCBA8;
-  block(
-    b,
-    V3(gx - 22, lo - 2, gz - 13),
-    V3(gx + 4, hi + 16, gz + 13),
-    holes: {
-      '+x': [(V3(gx + 4, y, gz - 3), V3(gx + 4, y + 7, gz + 3))],
-    },
-    back: (a, du, dv) => b.scoped(() {
-      b
-        ..tex = Tex.solid
-        ..color = 0xFF2A241C;
-      b.quad(a, a + du, a + du + dv, a + dv, normal: const V3(1, 0, 0));
-    }),
-    cell: 10,
-  );
-}
+// Conjectural entrance on the ridge, west of the spring and inside the wall.
+const _shaftX = -12.0, _shaftZ = 1025.0;
 
 void _tsinnor(MeshBuilder b) {
-  const x = 237.0, z = 907.0;
+  const x = _shaftX, z = _shaftZ;
   final y = davidSite.surface(x, z);
   b
     ..tex = Tex.rock

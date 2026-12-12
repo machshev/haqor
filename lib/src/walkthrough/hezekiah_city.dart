@@ -10,6 +10,7 @@
 
 import 'dart:math' as math;
 
+import 'gihon.dart';
 import 'jerusalem.dart';
 import 'scene.dart';
 import 'solomon_temple.dart';
@@ -240,7 +241,11 @@ const hezekiahParts = <WalkPart>[
     notStated:
         'Drawn as a reservoir at the Tyropoeon’s mouth, between the old wall '
         'of the city of David and the outer wall, where the great pool '
-        '(Birkat el-Ḥamra) lies. That it is Isaiah’s pool is a reading.',
+        '(Birkat el-Ḥamra) lies. The dam dates to about 800 BC. Its '
+        'identification with Isaiah’s pool and the steps shown are uncertain.',
+    sources: [
+      'Radiocarbon dating of Jerusalem’s Siloam Dam (PNAS, 2025, doi:10.1073/pnas.2510396122)',
+    ],
   ),
   WalkPart(
     id: 'upperPool',
@@ -478,7 +483,16 @@ class HezekiahCityModel extends SolomonTempleModel {
   @override
   int get defaultHidden => SolomonLayer.tunnel.bit;
   @override
-  double floorAt(double x, double z) => hezekiahSite.surface(x, z);
+  double floorAt(double x, double z) {
+    // Leave the actual treads to the mesh collider.
+    final ground = hezekiahSite.surface(x, z);
+    if (gihonBed.contains(x, z)) return ground - 2;
+    if (_upperBed.contains(x, z)) return ground + 1 - 3 * .8;
+    if (_outletBed.contains(x, z)) return ground - 4 * .7;
+    if (_lowerBed.contains(x, z)) return ground - 3 * .7;
+    return ground;
+  }
+
   @override
   Mesh buildMesh() => _build(this);
 
@@ -512,9 +526,9 @@ Flat _basin((double, double) centre, double hx, double hz) {
 }
 
 final _upperBed = _basin(_upperPool, 22, 16);
-final _springBed = _basin(_spring, 5, 6);
 
-final _beds = [_upperBed, _springBed, _pit(_poolM), _pit(_lowerPoolM)];
+final _outletBed = _pit(_poolM), _lowerBed = _pit(_lowerPoolM);
+final _beds = [_upperBed, gihonBed, _outletBed, _lowerBed];
 
 final hezekiahSite = JerusalemSite(
   dx: solomonDx,
@@ -523,10 +537,7 @@ final hezekiahSite = JerusalemSite(
   gridZ: solomonGridZ,
   level: 740,
   fine: const (-1100, -800, 220, 1810),
-  holes: [
-    for (final f in _beds)
-      [(f.x0, f.z0), (f.x1, f.z0), (f.x1, f.z1), (f.x0, f.z1)],
-  ],
+  holes: [for (final f in _beds) f.outline],
   flats: [const Flat(-150, -110, 220, 110, y: 0), palaceFlat, ..._beds],
 );
 
@@ -620,13 +631,11 @@ const _mishnehOutline = [
 ];
 
 const _lane = [(-510.0, 160.0), (-510.0, 770.0)];
-const _springApproach = [_spring, (-4.0, 545.0)];
-
-const _spring = (25.0, 545.0);
+const _springApproach = [gihonSpring, (-4.0, 545.0)];
 
 /// The tunnel's course from Gihon to the pool, in metres.
 const _tunnel = [
-  _spring,
+  gihonSpring,
   (-5.0, 520.0),
   (-40.0, 535.0),
   (-62.0, 590.0),
@@ -750,7 +759,11 @@ Mesh _build(WalkModel model) {
   });
   part('kingsHouse', SolomonLayer.city, () => buildKingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => buildForestHouse(b));
-  part('gihon', SolomonLayer.city, () => _gihon(b));
+  part(
+    'gihon',
+    SolomonLayer.city,
+    () => buildGihon(b, hezekiahSite, passageRuined: true),
+  );
   part('pool', SolomonLayer.city, () => _pool(b, _poolM, 4));
   part('lowerPool', SolomonLayer.city, () => _pool(b, _lowerPoolM, 3));
   part('upperPool', SolomonLayer.city, () => _upper(b));
@@ -811,54 +824,6 @@ void _conduit(MeshBuilder b) {
     ..tex = Tex.solid
     ..color = 0xFF2F6FA8;
   _strip(b, _tunnel, 5);
-}
-
-void _gihon(MeshBuilder b) {
-  final (x, z) = hezekiahSite.model(_spring.$1, _spring.$2);
-  final y = hezekiahSite.surface(x, z);
-  final f = _springBed;
-  b
-    ..tex = Tex.rock
-    ..color = 0xFFBAA888;
-  // A small opening into the spring, distinct from the filled rock-cut pool.
-  JerusalemSite.steppedPool(
-    b,
-    f.x0,
-    f.z0,
-    f.x1,
-    f.z1,
-    y,
-    steps: 1,
-    run: .45,
-    rise: 2,
-    water: TempleColor.water,
-    cut: true,
-  );
-
-  // Roughly 16 m across. Leave the west side open to the older passage.
-  b
-    ..tex = Tex.houseStone
-    ..color = 0xFFC5B494;
-  void masonry(double dx, double dz, double hx, double hz, double height) {
-    final p = V3(x + dx, 0, z + dz);
-    hezekiahSite.groundedBox(
-      b,
-      p,
-      V3(hx, 0, 0),
-      V3(0, 0, hz),
-      hezekiahSite.surface(p.x, p.z) + height,
-    );
-  }
-
-  masonry(11, 0, 4, 8, 22);
-  for (final side in [-1.0, 1.0]) {
-    masonry(0, side * 11.5, 15, 3.5, 22);
-    masonry(-11, side * 6, 4, 2, 22);
-    // The western end of the southern wall was largely missing.
-    for (var i = 0; i < (side < 0 ? 4 : 2); i++) {
-      masonry(-20 - i * 10.0, side * 6, 5, 2, 2.5 - i * .5);
-    }
-  }
 }
 
 void _upper(MeshBuilder b) {

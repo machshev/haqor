@@ -227,6 +227,15 @@ class Flat {
   final double? y;
   final double margin, blend;
 
+  bool contains(double x, double z) => x > x0 && x < x1 && z > z0 && z < z1;
+
+  List<(double, double)> get outline => [
+    (x0, z0),
+    (x1, z0),
+    (x1, z1),
+    (x0, z1),
+  ];
+
   double distance(double x, double z) {
     final dx = math.max(0.0, math.max(x0 - x, x - x1));
     final dz = math.max(0.0, math.max(z0 - z, z - z1));
@@ -718,14 +727,16 @@ class JerusalemSite {
     MeshBuilder b,
     int? Function(Land) partOf, {
     bool Function(double x, double z)? trodden,
+    List<List<(double, double)>>? openings,
   }) {
     const reach = landReach, cell = landCell;
     final n = _cornersN;
     double h(int i, int j) => _corners[i * (n + 1) + j];
     V3 at(int i, int j) =>
         V3(gridX - reach + i * cell, h(i, j), gridZ - reach + j * cell);
+    final cuts = openings ?? holes;
     final bounds = [
-      for (final hole in holes)
+      for (final hole in cuts)
         (
           hole.map((p) => p.$1).reduce(math.min),
           hole.map((p) => p.$2).reduce(math.min),
@@ -808,7 +819,7 @@ class JerusalemSite {
         var pieces = [
           [p, q, r],
         ];
-        for (final (k, hole) in holes.indexed) {
+        for (final (k, hole) in cuts.indexed) {
           final (x0, z0, x1, z1) = bounds[k];
           if (hix <= x0 || lox >= x1 || hiz <= z0 || loz >= z1) continue;
           pieces = [for (final piece in pieces) ..._without(piece, hole)];

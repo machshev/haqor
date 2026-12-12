@@ -278,7 +278,7 @@ int _layerOf(HerodLayer l) => switch (l) {
 /// fifth, twelfth and fifteenth legions at Scopus, the tenth on the mount
 /// of Olives, and Titus's camp over against Psephinus (War 5.2.3; 5.3.5).
 const _camps = [
-  (x: 450.0, z: -1650.0, half: 170.0),
+  (x: 450.0, z: -1600.0, half: 170.0),
   (x: 1020.0, z: -180.0, half: 130.0),
   (x: -1020.0, z: -780.0, half: 130.0),
 ];
@@ -381,8 +381,8 @@ class DanielSiegeModel extends WalkModel {
     WalkStation(
       title: _compassed,
       parts: ['armies', 'land'],
-      eye: V3(2300, 900, -3900),
-      target: V3(-100, -60, 200),
+      eye: V3(865, 235, -3350),
+      target: V3(855, 5, -3030),
       intro:
           '"And when ye shall see Jerusalem compassed with armies, then know '
           'that the desolation thereof is nigh" (Luke 21:20): the camps of '
@@ -392,8 +392,8 @@ class DanielSiegeModel extends WalkModel {
     WalkStation(
       title: _trench,
       parts: ['siegeWall'],
-      eye: V3(2200, 380, 3300),
-      target: V3(0, -60, 900),
+      eye: V3(700, 155, 2820),
+      target: V3(570, -35, 2440),
       intro:
           '"Thine enemies shall cast a trench about thee, and compass thee '
           'round, and keep thee in on every side" (Luke 19:43): the wall '

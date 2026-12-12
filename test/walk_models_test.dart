@@ -955,27 +955,121 @@ void main() {
     });
   });
 
-  group('Jerusalem in Hezekiah\'s day', () {
-    test('all four water openings meet level terrain around their rims', () {
-      final site = hezekiahSite;
-      expect(site.holes, hasLength(4));
-      for (final hole in site.holes) {
-        final (x0, z0) = hole.first;
-        final (x1, z1) = hole[2];
-        final y = site.surface((x0 + x1) / 2, (z0 + z1) / 2);
-        for (var i = 0; i < hole.length; i++) {
-          final (x, z) = hole[i];
-          final (endX, endZ) = hole[(i + 1) % hole.length];
-          for (var k = 0; k <= 20; k++) {
-            expect(
-              site.surface(x + (endX - x) * k / 20, z + (endZ - z) * k / 20),
-              closeTo(y, .001),
-            );
-          }
+  group('Jerusalem across the seven periods', () {
+    test('each station is above terrain or inside an excavation', () {
+      for (final entry in jerusalemPeriods.entries) {
+        final site = entry.value;
+        for (final station in entry.key.stations) {
+          final p = station.eye;
+          if (p.y > site.surface(p.x, p.z)) continue;
+          expect(
+            site.holes.any(
+              (hole) => site.inside(p.x, p.z, [
+                for (final (x, z) in hole) site.metres(x, z),
+              ]),
+            ),
+            isTrue,
+            reason: '${entry.key.id} ${station.title}',
+          );
         }
       }
     });
+    for (final model in [
+      davidModel,
+      solomonModel,
+      hezekiahModel,
+      nehemiahModel,
+    ]) {
+      test('${model.id} water rims meet level ground with floors below', () {
+        final site = jerusalemPeriods[model]!;
+        expect(site.holes, hasLength(model == hezekiahModel ? 4 : 1));
+        for (final hole in site.holes) {
+          final (x0, z0) = hole.first;
+          final (x1, z1) = hole[2];
+          final y = site.surface((x0 + x1) / 2, (z0 + z1) / 2);
+          expect(model.floorAt((x0 + x1) / 2, (z0 + z1) / 2), lessThan(y));
+          for (var i = 0; i < hole.length; i++) {
+            final (x, z) = hole[i];
+            final (endX, endZ) = hole[(i + 1) % hole.length];
+            for (var k = 0; k <= 20; k++) {
+              expect(
+                site.surface(x + (endX - x) * k / 20, z + (endZ - z) * k / 20),
+                closeTo(y, .001),
+              );
+            }
+          }
+        }
+      });
+    }
 
+    test('AD 70 keeps terrain under the removed Herodian pools', () {
+      final mesh = danielSiegeModel.mesh;
+      bool covered(double x, double z) {
+        final p = mesh.positions;
+        for (var t = 0; t < mesh.length; t++) {
+          if (mesh.flags[t] & TriFlag.terrain == 0) continue;
+          final i = t * 9;
+          double edge(int a, int b) =>
+              (p[i + b] - p[i + a]) * (z - p[i + a + 2]) -
+              (p[i + b + 2] - p[i + a + 2]) * (x - p[i + a]);
+          final a = edge(0, 3), b = edge(3, 6), c = edge(6, 0);
+          if ((a <= 0 && b <= 0 && c <= 0) || (a >= 0 && b >= 0 && c >= 0)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      for (final hole in herodSite.holes) {
+        final x = hole.map((p) => p.$1).reduce((a, b) => a + b) / hole.length;
+        final z = hole.map((p) => p.$2).reduce((a, b) => a + b) / hole.length;
+        // The pool of Israel remains against the north wall.
+        expect(covered(x, z), hole != herodSite.holes.last, reason: '$x, $z');
+      }
+    });
+
+    test('the wall, gates, stairs and houses clear the pool of Siloah', () {
+      final hole = nehemiahSite.holes.single;
+      final (x0, z0) = hole.first;
+      final (x1, z1) = hole[2];
+      final mesh = nehemiahModel.mesh;
+      final stairs = nehemiahModel.partIndex('stairs');
+      final ruins = nehemiahModel.partIndex('ruins');
+      var south = double.negativeInfinity, north = double.infinity;
+      final pos = mesh.positions;
+      for (var t = 0; t < mesh.length; t++) {
+        if (mesh.layers[t] != NehemiahLayer.wall.index &&
+            mesh.parts[t] != stairs &&
+            mesh.parts[t] != ruins) {
+          continue;
+        }
+        final i = t * 9;
+        final xs = [pos[i], pos[i + 3], pos[i + 6]],
+            zs = [pos[i + 2], pos[i + 5], pos[i + 8]];
+        if (mesh.parts[t] == stairs) {
+          for (var j = 0; j < 3; j++) {
+            final (mx, mz) = nehemiahSite.metres(xs[j], zs[j]);
+            expect(mx, inInclusiveRange(-126, -100));
+            south = math.max(south, mz);
+            north = math.min(north, mz);
+          }
+        }
+        if (xs.reduce(math.max) < x0 ||
+            xs.reduce(math.min) > x1 ||
+            zs.reduce(math.max) < z0 ||
+            zs.reduce(math.min) > z1) {
+          continue;
+        }
+        fail(
+          'Triangle $t of ${nehemiahModel.parts[mesh.parts[t]].id} crosses the pool',
+        );
+      }
+      expect(south, closeTo(870, 2));
+      expect(north, lessThan(750));
+    });
+  });
+
+  group('Jerusalem in Hezekiah\'s day', () {
     test('the Broad Wall view centres on the Jewish Quarter remains', () {
       final (x, z) = hezekiahSite.at(31.776083, 35.231889);
       final target = hezekiahStations

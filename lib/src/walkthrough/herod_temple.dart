@@ -1750,8 +1750,8 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The tombs in the Kidron',
     parts: ['kidronTombs', 'kidron'],
-    eye: V3(_cliffX - 112, _cliffY + 36, _hezirZ - 48),
-    target: V3(_cliffX, _cliffY + 10, _hezirZ - 42),
+    eye: kidronTombEye,
+    target: kidronTombTarget,
     intro:
         'Across the valley from the mount’s south-east: the pillar called '
         'Absalom’s, the tomb of the sons of Hezir, and Zechariah’s.',
@@ -2161,6 +2161,13 @@ const bethesdaOutline = WalkOutline('Ancient pool outlines', bethesdaRim, [
 /// The mount in Jerusalem: its court 737 metres above the sea, the ground
 /// kept level at its foot about the walls and Antonia's rock, and about the
 /// pools and the palace.
+const _israelOpening = [
+  (_israelX0, _israelZ0),
+  (_px, _israelZ0),
+  (_px, _pzN),
+  (_israelX0, _pzN),
+];
+
 final herodSite = JerusalemSite(
   dx: 0,
   dz: 0,
@@ -2241,7 +2248,7 @@ final herodSite = JerusalemSite(
     ],
     bethesdaNorth,
     bethesdaSouth,
-    [(_israelX0, _israelZ0), (_px, _israelZ0), (_px, _pzN), (_israelX0, _pzN)],
+    _israelOpening,
   ],
 );
 
@@ -2432,6 +2439,8 @@ void _land(MeshBuilder b, WalkModel model, String cityGround) {
         Land.westernHill => model.partIndex(cityGround),
         _ => null,
       },
+      // The siege removes all other pool meshes. Keep their ground intact.
+      openings: _layerOf == _ownLayer ? null : const [_israelOpening],
       // Between the houses the ground is trodden bare.
       trodden: (x, z) => herodSite.inside(x, z, _cityOutline),
     );
@@ -6967,8 +6976,10 @@ void _veil(MeshBuilder b) {
 
 // --- Shared with the mount as it is today ---------------------------------------
 
-/// The floors cut before the tombs in the Kidron's east bank, which stand
-/// today as they did.
+const kidronTombEye = V3(_cliffX - 122, _cliffY + 95, _hezirZ - 48);
+const kidronTombTarget = V3(_cliffX - 8, _cliffY + 10, _hezirZ - 35);
+
+/// Terraces in front of the tombs on the east bank of the Kidron.
 const kidronTombFlats = [
   Flat(
     _cliffX - 22,
@@ -6976,8 +6987,8 @@ const kidronTombFlats = [
     _cliffX,
     _zechZ + 24,
     y: _cliffY,
-    margin: 2,
-    blend: 16,
+    margin: 24,
+    blend: 42,
   ),
   Flat(
     _cliffX - 22,
@@ -6985,8 +6996,8 @@ const kidronTombFlats = [
     _cliffX + 2,
     _absalomZ + 12,
     y: _absalomY,
-    margin: 2,
-    blend: 16,
+    margin: 24,
+    blend: 42,
   ),
 ];
 

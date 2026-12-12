@@ -173,12 +173,15 @@ const nehemiahParts = <WalkPart>[
     ],
     notStated:
         'Its line is not given. Drawn round the temple hill and the city of '
-        'David only, its east side on the ridge’s crest above the old wall, '
-        'as excavation found it; the western hill is left outside (3:8, '
+        'David only, its east side on the ridge’s crest above the old wall. '
+        'The western hill is left outside (3:8, '
         '"unto the broad wall"). Some draw it round the western hill too. '
         'The gates are set round it in Nehemiah 3’s order; their places are '
-        'the model’s.',
-    sources: ['Kenyon, the wall on the crest of the eastern slope'],
+        'the model’s. The date of the excavated walls is disputed.',
+    sources: [
+      'Kenyon, the wall on the crest of the eastern slope',
+      'Finkelstein, Jerusalem in the Persian (and Early Hellenistic) Period and the Wall of Nehemiah (2008)',
+    ],
   ),
   WalkPart(
     id: 'sheepGate',
@@ -355,9 +358,12 @@ const nehemiahParts = <WalkPart>[
     ],
     seeAlso: [ScripturePassage(ScripturePassage.isaiah, 22, 11)],
     notStated:
-        'Drawn as the great pool at the Tyropoeon’s mouth, walled in at the '
-        'city’s southern end, and the garden as trees below it at the meeting '
-        'of the valleys.',
+        'The dam at Siloam dates to about 800 BC. The size and shape of '
+        'the reservoir in Nehemiah’s day are uncertain. A basin is shown '
+        'inside the southern wall with the garden below it.',
+    sources: [
+      'Radiocarbon dating of Jerusalem’s Siloam Dam (PNAS, 2025, doi:10.1073/pnas.2510396122)',
+    ],
   ),
   WalkPart(
     id: 'stairs',
@@ -570,14 +576,14 @@ final nehemiahStations = <WalkStation>[
   WalkStation(
     title: 'The fountain gate and the pool',
     parts: ['fountainGate', 'poolOfShelah'],
-    eye: _on(-95, 992, 40),
-    target: _on(-130, 870, 0),
+    eye: _on(-82, 916, 89),
+    target: _on(-137, 857, 2),
   ),
   WalkStation(
     title: 'The stairs of the city of David',
     parts: ['stairs', 'sepulchres'],
-    eye: _on(-114, 855, 8),
-    target: _on(-104, 750, 0),
+    eye: _on(-119, 867, 16),
+    target: _on(-115, 807, 1),
   ),
   WalkStation(
     title: 'The street before the water gate',
@@ -682,7 +688,8 @@ class NehemiahCityModel extends WalkModel {
   @override
   double get ceiling => 900;
   @override
-  double floorAt(double x, double z) => nehemiahSite.surface(x, z);
+  double floorAt(double x, double z) =>
+      nehemiahSite.surface(x, z) - (_siloah.contains(x, z) ? 2.4 : 0);
   @override
   Mesh buildMesh() => _build(this);
 
@@ -728,7 +735,7 @@ class NehemiahCityModel extends WalkModel {
       '• The altar has the measures Hecataeus gives (quoted by Josephus), '
       'which are those of Solomon’s.\n'
       '• The wall goes round the temple hill and the city of David only, '
-      'its east side on the crest as excavation found it. The gates follow '
+      'its east side provisionally placed on the crest. The gates follow '
       'Nehemiah 3 round from the sheep gate; their places are the model’s, '
       'the valley gate’s and the thousand cubits to the dung gate excepted.\n'
       '• The houses are few (7:4), and the old walls lie broken outside.\n\n'
@@ -736,6 +743,24 @@ class NehemiahCityModel extends WalkModel {
 }
 
 // --- Building ---------------------------------------------------------------
+
+// Keep the reconstructed basin between the Dung and Fountain gates.
+// Its rim is independent of the later stepped pool in Herod's model.
+const _siloah = Flat(
+  -164 / cubitMetres - solomonDx,
+  835 / cubitMetres - solomonDz,
+  -131 / cubitMetres - solomonDx,
+  879 / cubitMetres - solomonDz,
+  margin: 34,
+  blend: 60,
+);
+const _ascent = [
+  (-113.0, 870.0),
+  (-118.0, 845.0),
+  (-111.0, 789.0),
+  (-107.0, 747.0),
+  (-105.0, 691.0),
+];
 
 /// Placed as Solomon's temple is, the courts and the street before the
 /// water gate kept level.
@@ -745,9 +770,12 @@ final nehemiahSite = JerusalemSite(
   gridX: solomonGridX,
   gridZ: solomonGridZ,
   level: 740,
+  fine: const (-475, 715, 65, 1850),
+  holes: [_siloah.outline],
   flats: const [
+    _siloah,
     Flat(-150, -110, 220, 110, y: 0),
-    Flat(-124, 819, -39, 914, margin: 10, blend: 50),
+    Flat(-124, 819, -39, 914, margin: 34, blend: 50),
   ],
 );
 
@@ -797,11 +825,10 @@ const _ring = [
 /// north of the furnaces round to the south), and low on the east slope.
 const _westRuin = [
   (-200.0, -30.0),
-  (-300.0, -25.0),
-  (-420.0, -20.0),
-  (-445.0, -65.0),
-  (-470.0, -110.0),
-  (-760.0, -120.0),
+  (-270.0, 105.0),
+  (-374.0, 196.0),
+  (-408.0, 140.0),
+  (-760.0, 48.0),
   (-830.0, 150.0),
   (-780.0, 600.0),
   (-620.0, 900.0),
@@ -810,7 +837,8 @@ const _westRuin = [
 ];
 const _eastRuin = [
   (127.0, 251.0),
-  (-6.0, 592.0),
+  (-11.0, 545.0),
+  (-19.0, 592.0),
   (-67.0, 775.0),
   (-123.0, 895.0),
 ];
@@ -837,7 +865,7 @@ Mesh _build(WalkModel model) {
   part('poolOfShelah', NehemiahLayer.trees, () {
     nehemiahSite.olives(
       b,
-      const (70, 1000, 230, 1180),
+      const (-175, 933, -52, 1030),
       spacing: 22,
       keep: .7,
       seed: 23,
@@ -852,14 +880,7 @@ Mesh _build(WalkModel model) {
     b
       ..tex = Tex.paving
       ..color = 0xFFE6DCC8;
-    nehemiahSite.road(
-      b,
-      const [(38.0, 948.0), (45.0, 900.0), (46.0, 840.0), (44.0, 790.0)],
-      width: 7,
-      tread: 1,
-      rise: .5,
-      landing: 1.5,
-    );
+    nehemiahSite.road(b, _ascent, width: 7, tread: 1, rise: .5, landing: 1.5);
   });
   part('sepulchres', NehemiahLayer.city, () => _sepulchres(b));
   part('broadPlace', NehemiahLayer.city, () => _broadPlace(b));
@@ -985,6 +1006,9 @@ void _houses(MeshBuilder b) {
     seed: 17,
     skip: (x, z) =>
         nehemiahSite.near(x, z, outline, 20) ||
+        nehemiahSite.near(x, z, _ascent, 20) ||
+        _siloah.distance(x, z) < 20 ||
+        nehemiahSite.held(x, z) ||
         nehemiahSite.metres(x, z).$2 < 0,
   );
   // "The people were few therein, and the houses were not builded" (7:4).
@@ -1083,10 +1107,7 @@ void _birah(MeshBuilder b) {
 }
 
 void _pool(MeshBuilder b) {
-  // The great pool at the Tyropoeon's mouth, in metres (as Herod's model
-  // has its remains), a reservoir walled within the city's south end.
-  final (x0, z0) = nehemiahSite.model(-198, 837);
-  final (x1, z1) = nehemiahSite.model(-128, 887);
+  final x0 = _siloah.x0, z0 = _siloah.z0, x1 = _siloah.x1, z1 = _siloah.z1;
   final y = nehemiahSite.surface((x0 + x1) / 2, (z0 + z1) / 2);
   b
     ..tex = Tex.ashlar
@@ -1097,10 +1118,11 @@ void _pool(MeshBuilder b) {
     z0,
     x1,
     z1,
-    y + .5,
-    steps: 3,
+    y,
+    cut: true,
+    steps: 1,
     run: 1.5,
-    rise: .8,
+    rise: 2.4,
     water: TempleColor.water,
   );
 }

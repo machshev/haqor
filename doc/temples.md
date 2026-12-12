@@ -464,7 +464,7 @@ Features set on the land:
 - Solomon: the king's house on a terrace below the great court's south side
   (1 Kings 7:1–12), its buildings in the order the text names them from the
   south, with the house of the forest of Lebanon at its measures and the
-  ascent (10:5) as a stair to the south gate; Gihon as a pool before a cave
+  ascent (10:5) as a stair to the south gate; Gihon as a spring within a tower
   at the foot of the city of David. The city's layer is hidden from within
   the great court, where it would show through the paving (the court has no
   retaining wall to hide it, as Herod's mount does).
@@ -608,7 +608,10 @@ found in the ground or which source is followed.
 - **The tent for the ark** (6:17) is near the house; its size is not
   given.
 - **The watercourse** (5:8) is drawn as the mouth of the rock-cut way down
-  to Gihon, which a stone tower guards.
+  to Gihon. David and Solomon share the spring position and assume the
+  earlier date for the tower. [Regev et al.](https://doi.org/10.1017/RDC.2017.37)
+  discuss both Middle Bronze and Iron Age construction. The passage is
+  shown in ruins by Hezekiah’s day, following the [2025 excavation report](https://hadashot.iaa.org.il/report_detail_eng.aspx?id=27736).
 - **The threshing floor of Araunah** (24:18–25) is on the hill's top to
   the north, where the oracle would stand (2 Chronicles 3:1; a test checks
   this): a round floor, the oxen and sledge, wheat, and David's altar of
@@ -654,11 +657,17 @@ own model lists only those before them.
 - **The altar** has Hecataeus's measures, twenty square and ten high,
   unhewn, with a slope up on the south.
 - **The wall** goes round the temple hill and the city of David only, its
-  east side on the crest as Kenyon found it; the western hill is left
-  outside. The gates and towers go round in Nehemiah 3's order from the
+  east side on the crest in this reconstruction. The dating of the
+  excavated walls is [disputed](https://cris.tau.ac.il/en/publications/jerusalem-in-the-persian-and-early-hellenistic-period-and-the-wal/).
+  The western hill is left outside. The gates and towers go round in Nehemiah 3's order from the
   sheep gate (a test checks the order) and the valley gate is a thousand
   cubits by the wall from the dung gate (3:13; tested). Each gate is two
   towers with the wall carried over the way through and its doors open.
+- **The pool of Siloah** sits inside the southern circuit, between the
+  dung and fountain gates. The [Siloam dam](https://doi.org/10.1073/pnas.2510396122)
+  dates to about 800 BC. The Persian-period shoreline is uncertain.
+  An illustrative ascent runs north inside the eastern wall (Nehemiah
+  3:15, 12:37).
 - **The street before the water gate** has the pulpit of wood (8:4) and
   booths of branches (8:16), as do the courts.
 - **The old walls** lie in broken stubs and heaps over the western hill
