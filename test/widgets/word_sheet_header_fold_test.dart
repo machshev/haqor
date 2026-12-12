@@ -103,7 +103,6 @@ Future<void> _pumpSheet(
       roots: const [],
       greekEquivalents: const [],
       haqorLexicon: haqor,
-      haqorLexiconCoversWord: haqor != null,
       name: null,
       haqorName: null,
     ).bincodeSerialize(),

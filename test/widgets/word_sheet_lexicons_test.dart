@@ -88,7 +88,6 @@ Future<void> _pumpSheet(
   List<LexemeSummary>? lexemes,
   List<GreekEquivalentEntry> greekEquivalents = const [],
   HaqorLexiconEntryText? haqorLexicon,
-  bool haqorLexiconCoversWord = true,
   NameSummaryEntry? name,
   HaqorLexiconNameText? haqorName,
   void Function(GetDictionaryEntry)? onDictionaryRequest,
@@ -153,7 +152,6 @@ Future<void> _pumpSheet(
       roots: const [],
       greekEquivalents: greekEquivalents,
       haqorLexicon: haqorLexicon,
-      haqorLexiconCoversWord: haqorLexiconCoversWord,
       name: name,
       haqorName: haqorName,
     ).bincodeSerialize(),
@@ -265,12 +263,12 @@ void main() {
     await _pumpSheet(
       tester,
       syriac: false,
-      lexemes: const [],
       haqorLexicon: _haqorText,
       onOccurrencesRequest: occurrenceRequests.add,
     );
     expect(find.byType(TabBar), findsOneWidget);
     expect(find.text('Lexicon'), findsNothing);
+    expect(find.textContaining('Other words'), findsNothing);
     occurrenceRequests.clear();
     await tester.tap(find.text('Occurrences'));
     await tester.pump();
@@ -279,31 +277,6 @@ void main() {
     expect(occurrenceRequests, isNotEmpty);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets(
-    "the root's words Haqor's entry does not hold keep the other lexicons",
-    (tester) async {
-      tester.view.physicalSize = const Size(900, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      // The looked-up word is not one of the entry's (a name, say), so the
-      // sheet opens on the words the entry does not hold, as before.
-      await _pumpSheet(
-        tester,
-        syriac: false,
-        haqorLexicon: _haqorText,
-        haqorLexiconCoversWord: false,
-      );
-      expect(find.text('Other words (2)'), findsOneWidget);
-      expect(find.byType(LexiconSourceBadge), findsWidgets);
-      // The entry is a tab away.
-      await tester.tap(find.text('Overview'));
-      await tester.pumpAndSettle();
-      expect(find.text('Whole, sound, at peace.'), findsOneWidget);
-      expect(find.byType(LexiconSourceBadge), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   testWidgets(
     "a person's name shows its meaning, and its root's entry lists it",
@@ -356,7 +329,6 @@ void main() {
           uses: 0,
           names: const [name],
         ),
-        haqorLexiconCoversWord: false,
         name: const NameSummaryEntry(
           id: 1,
           key: 'k1@Gen.1.1',

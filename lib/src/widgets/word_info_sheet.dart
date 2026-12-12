@@ -1417,6 +1417,49 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     WordInfo info,
     double bottomPad,
   ) {
+    // What the name means, where Haqor has an entry for the person's name.
+    final haqorName = info.haqorName == null
+        ? null
+        : _haqorNameEntry(info.haqorName!);
+    if (info.haqorLexicon case final entry?) {
+      final name = info.name;
+      return HaqorLexiconEntryView(
+        key: ValueKey('haqor-lexicon-${entry.id}-${info.word}'),
+        entry: _haqorEntry(entry),
+        onNavigateToPassage: widget.onNavigateToPassage,
+        bottomInset: bottomPad,
+        initialWord: info.haqorLexiconWord,
+        leading: name == null && haqorName == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (name != null)
+                      NameCard(name: name, onOpen: () => _openName(name)),
+                    if (haqorName != null) ...[
+                      const SizedBox(height: 8),
+                      HaqorNameCard(
+                        name: haqorName,
+                        // The root's entry is the sheet below it.
+                        onOpen: () => HaqorLexiconNamePage.open(
+                          context,
+                          name: haqorName,
+                          rootBehind: entry.id,
+                          onNavigateToPassage: widget.onNavigateToPassage,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+        initialOccurrences: _tabController.index == 1,
+        onOccurrencesChanged: (visible) => _showSheetTab(visible ? 1 : 0),
+        occurrences: _buildOccurrencesTab(context, info, bottomPad),
+      );
+    }
+
     final theme = Theme.of(context);
 
     // The lexeme's headword, which opens that word's own sheet.
@@ -1644,88 +1687,6 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       rows.add(sectionHeading(label));
       rows.add(const SizedBox(height: 4));
       rows.addAll(lexemes.map((p) => buildLexeme(p.$1, p.$2)));
-    }
-
-    // Haqor's own entry, where it has one, is the lexicon for the words it
-    // holds: the other lexicons are shown only for the root's words it does
-    // not hold yet, in a tab of their own, which the sheet opens on when the
-    // looked-up word is one of them.
-    // What the name means, where Haqor has an entry for the person's name.
-    final haqorName = info.haqorName == null
-        ? null
-        : _haqorNameEntry(info.haqorName!);
-    if (info.haqorLexicon case final entry?) {
-      final name = info.name;
-      final occurrencesTab = rows.isEmpty ? 0 : 1;
-      return HaqorLexiconEntryView(
-        key: ValueKey('haqor-lexicon-${entry.id}-${info.word}'),
-        entry: _haqorEntry(entry),
-        onNavigateToPassage: widget.onNavigateToPassage,
-        bottomInset: bottomPad,
-        initialWord: info.haqorLexiconWord,
-        leading: name == null && haqorName == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (name != null)
-                      NameCard(name: name, onOpen: () => _openName(name)),
-                    if (haqorName != null) ...[
-                      const SizedBox(height: 8),
-                      HaqorNameCard(
-                        name: haqorName,
-                        // The root's entry is the sheet below it.
-                        onOpen: () => HaqorLexiconNamePage.open(
-                          context,
-                          name: haqorName,
-                          rootBehind: entry.id,
-                          onNavigateToPassage: widget.onNavigateToPassage,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-        // The sheet's Occurrences tab is the last of the entry's, which then
-        // stand for the sheet's Lexicon tab.
-        initialExtraTab: _tabController.index == 1
-            ? occurrencesTab
-            // A name's meaning is the root's entry, on its overview.
-            : !info.haqorLexiconCoversWord &&
-                  rows.isNotEmpty &&
-                  haqorName == null
-            ? 0
-            : null,
-        onExtraTabChanged: (extra) =>
-            _showSheetTab(extra == occurrencesTab ? 1 : 0),
-        extraTabs: [
-          if (rows.isNotEmpty)
-            (
-              label: 'Other words (${info.lexemes.length})',
-              build: (context) => ListView(
-                key: const PageStorageKey('haqor-lexicon-other-words'),
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 8 + bottomPad),
-                children: [
-                  Text(
-                    'Words filed under this root that Haqor\'s entry does '
-                    'not hold yet, as the other lexicons give them.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ...rows,
-                ],
-              ),
-            ),
-          (
-            label: 'Occurrences',
-            build: (context) => _buildOccurrencesTab(context, info, bottomPad),
-          ),
-        ],
-      );
     }
 
     // A resolved word with no dictionary entry (curated function words such

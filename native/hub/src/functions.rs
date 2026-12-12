@@ -153,32 +153,15 @@ fn word_lexicon(
     tree: Vec<BdbEntry>,
     sedra: Vec<SedraLexemeSummary>,
     context: Option<(u8, u8, u8, u32)>,
-    covers: impl FnOnce(&HaqorLexiconEntryText, &HashSet<String>) -> bool,
 ) -> (
     Vec<LexemeSummary>,
     Option<HaqorLexiconEntryText>,
-    bool,
     Option<u32>,
 ) {
-    let Some((entry, lexeme)) =
-        crate::haqor_lexicon::word_entry_at(bible, root, word, prefix, sedra_root, context)
-    else {
-        return (lexicon_rows(bible, tree, sedra), None, false, None);
-    };
-    let keys = bible.haqor_lexicon_keys(&entry.id).unwrap_or_default();
-    // A review can reserve a lexeme index for a word the article still lacks.
-    let covers_word = match lexeme {
-        Some(index) => serde_json::from_str::<serde_json::Value>(&entry.json)
-            .ok()
-            .is_some_and(|article| article["words"].get(index as usize).is_some()),
-        None => covers(&entry, &keys),
-    };
-    // Only an explicit review link to a missing slot warrants a fallback.
-    // Never present the entire remainder of the root as missing words.
-    if lexeme.is_some() && !covers_word {
-        return (lexicon_rows(bible, tree, sedra), None, false, None);
+    match crate::haqor_lexicon::word_entry_at(bible, root, word, prefix, sedra_root, context) {
+        Some((entry, lexeme)) => (Vec::new(), Some(entry), lexeme),
+        None => (lexicon_rows(bible, tree, sedra), None, None),
     }
-    (Vec::new(), Some(entry), covers_word, lexeme)
 }
 
 fn lexicon_summary(e: LexiconEntry) -> BdbSummary {
@@ -1173,19 +1156,16 @@ pub async fn get_word_info(bible: SharedBible) {
                             key: entry.key.clone(),
                         });
                     }
-                    let key = entry.key.clone();
-                    let (lexicon, haqor_lexicon, haqor_lexicon_covers_word, haqor_lexicon_word) =
-                        word_lexicon(
-                            &bible,
-                            &entry.root,
-                            &entry.headword,
-                            "",
-                            None,
-                            tree,
-                            Vec::new(),
-                            None,
-                            |_, keys| keys.contains(&key),
-                        );
+                    let (lexicon, haqor_lexicon, haqor_lexicon_word) = word_lexicon(
+                        &bible,
+                        &entry.root,
+                        &entry.headword,
+                        "",
+                        None,
+                        tree,
+                        Vec::new(),
+                        None,
+                    );
                     WordInfo {
                         request_id: req.request_id,
                         found: true,
@@ -1207,7 +1187,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name: None,
                         haqor_lexicon,
-                        haqor_lexicon_covers_word,
                         haqor_lexicon_word,
                         haqor_name: None,
                         greek_equivalents: Vec::new(),
@@ -1237,7 +1216,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name: None,
                         haqor_lexicon: None,
-                        haqor_lexicon_covers_word: false,
                         haqor_lexicon_word: None,
                         haqor_name: None,
                         greek_equivalents: Vec::new(),
@@ -1284,25 +1262,23 @@ pub async fn get_word_info(bible: SharedBible) {
                         .unwrap_or_default();
                     // Haqor's entry, where it has one, holds the Peshitta's words
                     // of the root beside the Hebrew.
-                    let (lexicon, haqor_lexicon, haqor_lexicon_covers_word, haqor_lexicon_word) =
-                        word_lexicon(
-                            &bible,
-                            &first.root,
-                            "",
-                            "",
-                            Some(first.key_root),
-                            bible
-                                .hebrew_bdb_by_syriac_root(&first.root)
-                                .unwrap_or_default(),
-                            sedra,
-                            match (req.book, req.chapter, req.verse, req.position) {
-                                (Some(book), Some(chapter), Some(verse), Some(position)) => {
-                                    Some((book, chapter, verse, position))
-                                }
-                                _ => None,
-                            },
-                            |_, _| true,
-                        );
+                    let (lexicon, haqor_lexicon, haqor_lexicon_word) = word_lexicon(
+                        &bible,
+                        &first.root,
+                        "",
+                        "",
+                        Some(first.key_root),
+                        bible
+                            .hebrew_bdb_by_syriac_root(&first.root)
+                            .unwrap_or_default(),
+                        sedra,
+                        match (req.book, req.chapter, req.verse, req.position) {
+                            (Some(book), Some(chapter), Some(verse), Some(position)) => {
+                                Some((book, chapter, verse, position))
+                            }
+                            _ => None,
+                        },
+                    );
                     let gloss = first.meanings.first().cloned().unwrap_or_default();
                     WordInfo {
                         request_id: req.request_id,
@@ -1327,7 +1303,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name,
                         haqor_lexicon,
-                        haqor_lexicon_covers_word,
                         haqor_lexicon_word,
                         haqor_name,
                         greek_equivalents: bible
@@ -1366,7 +1341,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name,
                         haqor_lexicon: None,
-                        haqor_lexicon_covers_word: false,
                         haqor_lexicon_word: None,
                         haqor_name,
                         greek_equivalents: Vec::new(),
@@ -1453,29 +1427,21 @@ pub async fn get_word_info(bible: SharedBible) {
                         .unwrap_or_default();
                     // Haqor's own entry, where it has one, stands in for the
                     // other lexicons' on the words it holds.
-                    let (lexicon, haqor_lexicon, haqor_lexicon_covers_word, haqor_lexicon_word) =
-                        word_lexicon(
-                            &bible,
-                            &selected,
-                            &info.word,
-                            info.prefix.as_deref().unwrap_or(""),
-                            None,
-                            tree,
-                            sedra,
-                            match (req.book, req.chapter, req.verse, req.position) {
-                                (Some(book), Some(chapter), Some(verse), Some(position)) => {
-                                    Some((book, chapter, verse, position))
-                                }
-                                _ => None,
-                            },
-                            |entry, _| {
-                                bible
-                                    .haqor_lexicon_covers_surface(&entry.id, &info.word)
-                                    .ok()
-                                    .flatten()
-                                    .unwrap_or(!info.is_name)
-                            },
-                        );
+                    let (lexicon, haqor_lexicon, haqor_lexicon_word) = word_lexicon(
+                        &bible,
+                        &selected,
+                        &info.word,
+                        info.prefix.as_deref().unwrap_or(""),
+                        None,
+                        tree,
+                        sedra,
+                        match (req.book, req.chapter, req.verse, req.position) {
+                            (Some(book), Some(chapter), Some(verse), Some(position)) => {
+                                Some((book, chapter, verse, position))
+                            }
+                            _ => None,
+                        },
+                    );
                     // The headline describes this occurrence, not merely its
                     // dictionary lemma. Keep the BDB entries below as lexeme
                     // definitions, while rendering proclitics and noun/verb
@@ -1502,7 +1468,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense,
                         name,
                         haqor_lexicon,
-                        haqor_lexicon_covers_word,
                         haqor_lexicon_word,
                         haqor_name,
                         greek_equivalents: Vec::new(),
@@ -1528,18 +1493,8 @@ pub async fn get_word_info(bible: SharedBible) {
                         .or(tree.first())
                         .map(|e| e.gloss.clone())
                         .unwrap_or_default();
-                    let (lexicon, haqor_lexicon, haqor_lexicon_covers_word, haqor_lexicon_word) =
-                        word_lexicon(
-                            &bible,
-                            &lookup,
-                            &lookup,
-                            "",
-                            None,
-                            tree,
-                            Vec::new(),
-                            None,
-                            |_, _| true,
-                        );
+                    let (lexicon, haqor_lexicon, haqor_lexicon_word) =
+                        word_lexicon(&bible, &lookup, &lookup, "", None, tree, Vec::new(), None);
                     WordInfo {
                         request_id: req.request_id,
                         found: true,
@@ -1561,7 +1516,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name: None,
                         haqor_lexicon,
-                        haqor_lexicon_covers_word,
                         haqor_lexicon_word,
                         haqor_name: None,
                         greek_equivalents: Vec::new(),
@@ -1591,7 +1545,6 @@ pub async fn get_word_info(bible: SharedBible) {
                         sense: None,
                         name: None,
                         haqor_lexicon: None,
-                        haqor_lexicon_covers_word: false,
                         haqor_lexicon_word: None,
                         haqor_name: None,
                         greek_equivalents: Vec::new(),
@@ -3280,17 +3233,8 @@ mod tests {
         let tree = bible.hebrew_bdb_by_root("דבר")?;
         assert!(tree.iter().any(|e| e.key == "d.ai.ah"));
         assert!(tree.iter().any(|e| e.key == "haqor:dbr:8"));
-        let (rows, article, _, _) = word_lexicon(
-            &bible,
-            "דבר",
-            "דַּבֵּר",
-            "",
-            None,
-            tree,
-            Vec::new(),
-            None,
-            |_, _| true,
-        );
+        let (rows, article, _) =
+            word_lexicon(&bible, "דבר", "דַּבֵּר", "", None, tree, Vec::new(), None);
         assert_eq!(article.as_ref().map(|a| a.id.as_str()), Some("dbr"));
         assert!(rows.is_empty());
         Ok(())
