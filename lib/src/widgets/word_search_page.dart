@@ -241,48 +241,72 @@ class _WordSearchPageState extends State<WordSearchPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Words')),
-                ButtonSegment(value: true, label: Text('Verses')),
-              ],
-              selected: {_verses},
-              onSelectionChanged: (selection) {
-                setState(() {
-                  _verses = WordSearchPage._lastVerses = selection.single;
-                  _matches = const [];
-                  _answered = '';
-                });
-                _changed(_search.text);
-                _focus.requestFocus();
-              },
-            ),
-          ),
-          if (_verses)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
-                const Text('Search within'),
-                const SizedBox(width: 12),
-                DropdownButton<int>(
-                  value: _maxVerses,
-                  items: [
-                    for (final n in [1, 2, 3, 5])
-                      DropdownMenuItem(
-                        value: n,
-                        child: Text(n == 1 ? 'One verse' : 'Up to $n verses'),
-                      ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                  ),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Words')),
+                    ButtonSegment(value: true, label: Text('Verses')),
                   ],
-                  onChanged: (n) {
-                    if (n == null || n == _maxVerses) return;
-                    _maxVerses = WordSearchPage._lastScope = n;
+                  selected: {_verses},
+                  onSelectionChanged: (selection) {
+                    setState(() {
+                      _verses = WordSearchPage._lastVerses = selection.single;
+                      _matches = const [];
+                      _answered = '';
+                    });
                     _changed(_search.text);
                     _focus.requestFocus();
                   },
                 ),
+                if (_verses)
+                  PopupMenuButton<int>(
+                    tooltip: 'Search within consecutive verses',
+                    initialValue: _maxVerses,
+                    itemBuilder: (_) => [
+                      for (final n in [1, 2, 3, 5])
+                        PopupMenuItem(
+                          value: n,
+                          child: Text(n == 1 ? 'One verse' : 'Up to $n verses'),
+                        ),
+                    ],
+                    onSelected: (n) {
+                      if (n == _maxVerses) return;
+                      _maxVerses = WordSearchPage._lastScope = n;
+                      _changed(_search.text);
+                      _focus.requestFocus();
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _maxVerses == 1
+                                ? '1 verse'
+                                : '1–$_maxVerses verses',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          const Icon(Icons.arrow_drop_down),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
+          ),
           Expanded(
             child: _verses
                 ? _verseResults(query)
@@ -306,7 +330,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
     if (_pending) return const SizedBox.shrink();
     if (_hits.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
           Text(
             _failed
@@ -335,12 +359,33 @@ class _WordSearchPageState extends State<WordSearchPage> {
             : hit.greek
             ? ' · Greek'
             : ' · Peshitta';
-        return ListTile(
-          title: Text(
-            '${kEnglishBookNames[hit.book - 1]} ${hit.chapter}:${hit.verse}$range$source',
-          ),
-          subtitle: Text(hit.text),
+        final theme = Theme.of(context);
+        final reference =
+            '${kEnglishBookNames[hit.book - 1]} ${hit.chapter}:${hit.verse}$range$source';
+        return InkWell(
           onTap: () => _choose(hit),
+          child: Container(
+            alignment: AlignmentDirectional.centerStart,
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$reference  ',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  TextSpan(text: hit.text),
+                ],
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
         );
       },
     );
@@ -456,6 +501,8 @@ class _MatchTile extends StatelessWidget {
     ].nonNulls;
     final count = match.occurrences == 1 ? 'once' : '${match.occurrences}×';
     return ListTile(
+      minVerticalPadding: 4,
+      visualDensity: VisualDensity.compact,
       onTap: onTap,
       title: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,

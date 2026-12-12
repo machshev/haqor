@@ -68,6 +68,33 @@ Future<(List<SearchWords>, List<WordSearchEntry?>)> _pump(
 }
 
 void main() {
+  testWidgets('search controls share a row on phones and wrap for large text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Future<void> show(double scale) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: const WordSearchPage(),
+        ),
+      ),
+    );
+    await show(1);
+    await tester.pumpAndSettle();
+    final mode = find.text('Verses');
+    final scope = find.text('1 verse');
+    expect(tester.getCenter(scope).dy, closeTo(tester.getCenter(mode).dy, 2));
+    await show(1.6);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(scope).dy,
+      greaterThan(tester.getBottomLeft(mode).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final verses in [false, true]) {
     testWidgets(
       'typing continues through ${verses ? 'verse' : 'word'} results',
@@ -123,11 +150,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('One verse'), findsOneWidget);
+      expect(find.text('1 verse'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'lamp');
       await tester.pump(wordSearchDebounce);
       expect(requests.single.maxVerses, 1);
-      await tester.tap(find.text('One verse'));
+      await tester.tap(find.text('1 verse'));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       await tester.tap(find.text('Up to 3 verses').last);
@@ -157,12 +185,12 @@ void main() {
 
       answer(requests.first);
       await tester.pump();
-      expect(find.text('Example match'), findsNothing);
+      expect(find.textContaining('Example match'), findsNothing);
       await tester.pump(wordSearchDebounce);
       expect(requests.last.query, 'lamp feet');
       answer(requests.last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Psalms 119:105–107'));
+      await tester.tap(find.textContaining('Psalms 119:105–107'));
       expect(chosen, hit);
     },
   );
