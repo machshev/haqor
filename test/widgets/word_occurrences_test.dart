@@ -969,6 +969,41 @@ void main() {
     expect(_visibleRefs(tester), ['Genesis 1:1']);
   });
 
+  testWidgets('Same lexeme follows the tapped word across parses and forms', (
+    tester,
+  ) async {
+    final rust = await _pumpOccurrences(
+      tester,
+      [
+        _occurrence(book: 1, chapter: 1, verse: 1, word: 'a:0'),
+        _occurrence(book: 1, chapter: 1, verse: 2, word: 'a:1', sense: 's'),
+        _occurrence(
+          book: 1,
+          chapter: 1,
+          verse: 3,
+          word: 'a:1',
+          surface: 'א',
+          stem: 'Niphal',
+        ),
+      ],
+      at: (book: 1, chapter: 1, verse: 2),
+      position: 1,
+    );
+    expect(_scopeCount(tester, 'Same lexeme'), '2');
+    await tester.tap(find.text('Same lexeme'));
+    await tester.pumpAndSettle();
+    rust.deliverVerseTexts();
+    await tester.pumpAndSettle();
+    expect(_visibleRefs(tester), ['Genesis 1:2', 'Genesis 1:3']);
+    await tester.tap(find.byType(ActionChip));
+    await tester.pumpAndSettle();
+    final tabs = tester.widget<TabBar>(find.byType(TabBar).last);
+    expect(
+      [for (final tab in tabs.tabs) (tab as Tab).text],
+      ['Parse', 'Lexeme (1)', 'Sense', 'Form'],
+    );
+  });
+
   testWidgets('Lexeme matches article and word ID across forms', (
     tester,
   ) async {

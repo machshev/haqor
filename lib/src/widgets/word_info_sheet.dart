@@ -614,7 +614,13 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   Map<_ParseDimension, String>? _tappedParse() =>
       _tappedParseMemo.get([_occ], _computeTappedParse);
 
-  Map<_ParseDimension, String>? _computeTappedParse() {
+  final _wordMemo = _Memo<String?>();
+  String? _tappedWord() => _wordMemo.get([_occ], () {
+    final word = _representativeToken((o) => o.haqorWord)?.haqorWord;
+    return word == '' ? null : word;
+  });
+
+  Occurrence? _representativeToken(String Function(Occurrence) identify) {
     final key = _exactFormKey();
     final own = [
       for (final o in _occ?.tokens ?? const <Occurrence>[])
@@ -634,20 +640,25 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     }
     if (token == null) {
       final counts = <String, int>{};
-      final byParse = <String, Occurrence>{};
+      final byValue = <String, Occurrence>{};
       for (final o in own) {
-        final signature = [
-          for (final dimension in _morphology) dimension.of(o),
-        ].join('|');
+        final signature = identify(o);
         counts[signature] = (counts[signature] ?? 0) + 1;
-        byParse.putIfAbsent(signature, () => o);
+        byValue.putIfAbsent(signature, () => o);
       }
       String? best;
       for (final entry in counts.entries) {
         if (best == null || entry.value > counts[best]!) best = entry.key;
       }
-      token = best == null ? null : byParse[best];
+      token = best == null ? null : byValue[best];
     }
+    return token;
+  }
+
+  Map<_ParseDimension, String>? _computeTappedParse() {
+    final token = _representativeToken(
+      (o) => [for (final dimension in _morphology) dimension.of(o)].join('|'),
+    );
     if (token == null) return null;
     final parse = {
       for (final dimension in _morphology)
@@ -669,6 +680,13 @@ class _WordInfoSheetState extends State<WordInfoSheet>
         if (entry.value.isNotEmpty) entry.key: entry.value,
     };
     if (_forms.isEmpty && parse.isEmpty) return _FormScope.all;
+    final word = _tappedWord();
+    if (word != null &&
+        _forms.isEmpty &&
+        parse.length == 1 &&
+        parse[_ParseDimension.haqorWord]?.singleOrNull == word) {
+      return _FormScope.lexeme;
+    }
     if (exactForm != null &&
         parse.isEmpty &&
         _forms.length == 1 &&
@@ -701,6 +719,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       switch (scope) {
         case _FormScope.exact:
           if (exactForm != null) _forms.add(exactForm);
+        case _FormScope.lexeme:
+          final word = _tappedWord();
+          if (word != null) _parse[_ParseDimension.haqorWord] = {word};
         case _FormScope.parse:
           tappedParse?.forEach((dimension, value) {
             _parse[dimension] = {value};
@@ -1842,6 +1863,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     final (:inScope, :scopeCounts) = _tokenScope(occ);
     final scopes = [
       if (exactForm != null) _FormScope.exact,
+      if (_tappedWord() != null) _FormScope.lexeme,
       if (tappedParse != null) _FormScope.parse,
       _FormScope.all,
     ];
@@ -2061,10 +2083,14 @@ class _WordInfoSheetState extends State<WordInfoSheet>
   ) => _tokenScopeMemo.get([occ, _booksKey], () {
     final exactForm = _exactFormKey();
     final tappedParse = _tappedParse();
+    final word = _tappedWord();
     final inScope = occ.tokens.where((o) => _passesBook(o.book)).toList();
     final scopeCounts = {for (final scope in _FormScope.values) scope: 0};
     for (final o in inScope) {
       scopeCounts[_FormScope.all] = scopeCounts[_FormScope.all]! + 1;
+      if (o.haqorWord == word) {
+        scopeCounts[_FormScope.lexeme] = scopeCounts[_FormScope.lexeme]! + 1;
+      }
       if (o.surface == exactForm) {
         scopeCounts[_FormScope.exact] = scopeCounts[_FormScope.exact]! + 1;
       }
@@ -2408,7 +2434,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     );
   }
 
-  /// The filter sheet: parses, forms, lexemes and senses on tabs of their own, searchable
+  /// The filter sheet: parses, lexemes, senses and forms on tabs of their own, searchable
   /// because a common root has hundreds of forms (בוא alone has 320) and a wall
   /// of unsorted checkboxes is not a filter anyone can use.
   Future<void> _openFilterSheet(
@@ -2770,6 +2796,7 @@ class _VerseOccurrence {
 enum _FormScope {
   /// The tapped word's own surface form.
   exact('Exact'),
+  lexeme('Same lexeme'),
 
   /// Every form of the root carrying the tapped token's parse, as one parse
   /// filter selection per dimension.
@@ -2801,7 +2828,7 @@ class _FormScopeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final countStyle = Theme.of(context).textTheme.labelSmall;
-    // Name over count: three segments with the count inline do not fit a
+    // Name over count: four segments with the count inline do not fit a
     // phone's width.
     return SegmentedButton<_FormScope>(
       segments: [
@@ -3857,10 +3884,6 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                       ? 'Parse'
                       : 'Parse ($_parseSelectionCount)',
                 ),
-                Tab(
-                  height: 36,
-                  text: _forms.isEmpty ? 'Form' : 'Form (${_forms.length})',
-                ),
                 if (_hasWords)
                   Tab(
                     height: 36,
@@ -3873,6 +3896,10 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                         ? 'Sense'
                         : 'Sense ($_senseSelectionCount)',
                   ),
+                Tab(
+                  height: 36,
+                  text: _forms.isEmpty ? 'Form' : 'Form (${_forms.length})',
+                ),
               ],
             ),
             Padding(
@@ -3905,10 +3932,10 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                 controller: _tabs,
                 children: [
                   _parseTab(context),
-                  _formTab(context),
                   if (_hasWords)
                     _lexicalTab(context, _ParseDimension.haqorWord),
                   if (_hasSenses) _lexicalTab(context, _ParseDimension.sense),
+                  _formTab(context),
                 ],
               ),
             ),
