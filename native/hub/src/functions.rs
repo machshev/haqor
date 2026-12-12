@@ -141,11 +141,9 @@ fn lexicon_rows(
         .collect()
 }
 
-/// The Lexicon tab's content for a word of `root`: Haqor's own entry where it
-/// has one, with BDB's rows only for the words of the root it does not hold
-/// yet (names, and words BDB files here that it leaves out); else every
-/// lexicon's rows. `covers` says, from the BDB keys the entry holds, whether
-/// the looked-up word is one of its words.
+/// Use the Haqor article when available. A spelling key absent from its
+/// BDB list is not evidence of a missing word. Names, generated keys and
+/// alternate spellings can all refer to words already in the dictionary.
 fn word_lexicon(
     bible: &Bible,
     root: &str,
@@ -175,13 +173,12 @@ fn word_lexicon(
             .is_some_and(|article| article["words"].get(index as usize).is_some()),
         None => covers(&entry, &keys),
     };
-    let lexeme = lexeme.filter(|_| covers_word);
-    let rest: Vec<_> = tree
-        .into_iter()
-        .filter(|e| !keys.contains(&e.key))
-        .collect();
-    let rows = lexicon_rows(bible, rest, Vec::new());
-    (rows, Some(entry), covers_word, lexeme)
+    // Only an explicit review link to a missing slot warrants a fallback.
+    // Never present the entire remainder of the root as missing words.
+    if lexeme.is_some() && !covers_word {
+        return (lexicon_rows(bible, tree, sedra), None, false, None);
+    }
+    (Vec::new(), Some(entry), covers_word, lexeme)
 }
 
 fn lexicon_summary(e: LexiconEntry) -> BdbSummary {
@@ -3272,6 +3269,32 @@ pub async fn get_chapter_translation(bible: SharedBible) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dabar_has_no_extra_spelling_rows() -> anyhow::Result<()> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
+        if !dir.join("haqor.db").exists() {
+            return Ok(());
+        }
+        let bible = Bible::open(&dir)?;
+        let tree = bible.hebrew_bdb_by_root("דבר")?;
+        assert!(tree.iter().any(|e| e.key == "d.ai.ah"));
+        assert!(tree.iter().any(|e| e.key == "haqor:dbr:8"));
+        let (rows, article, _, _) = word_lexicon(
+            &bible,
+            "דבר",
+            "דַּבֵּר",
+            "",
+            None,
+            tree,
+            Vec::new(),
+            None,
+            |_, _| true,
+        );
+        assert_eq!(article.as_ref().map(|a| a.id.as_str()), Some("dbr"));
+        assert!(rows.is_empty());
+        Ok(())
+    }
 
     /// A span keeps its text, its supplied mark and the words it renders,
     /// the main one first.
