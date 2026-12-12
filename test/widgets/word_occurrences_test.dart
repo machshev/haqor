@@ -122,6 +122,7 @@ Occurrence _occurrence({
   String state = '',
   String stemFamily = '',
   String lexeme = '',
+  String word = '',
 }) => Occurrence(
   book: book,
   chapter: chapter,
@@ -129,6 +130,8 @@ Occurrence _occurrence({
   position: position,
   surface: surface,
   lexeme: lexeme,
+  haqorWord: word,
+  haqorLabel: 'same lemma',
   sense: '',
   parse: OccurrenceParse(
     partOfSpeech: partOfSpeech,
@@ -940,6 +943,29 @@ void main() {
     expect(find.text('1 verse'), findsOneWidget);
   });
 
+  testWidgets('Lexeme matches article and word ID across forms', (
+    tester,
+  ) async {
+    final rust = await _pumpOccurrences(tester, [
+      _occurrence(book: 1, chapter: 1, verse: 1, word: 'a:0'),
+      _occurrence(book: 1, chapter: 1, verse: 2, word: 'a:1'),
+      _occurrence(book: 1, chapter: 1, verse: 3, word: 'b:0'),
+      _occurrence(book: 1, chapter: 1, verse: 4, word: 'a:0', surface: 'א'),
+    ]);
+    await _showAllForms(tester);
+    await tester.tap(find.byType(ActionChip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lexeme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('a:0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    rust.deliverVerseTexts();
+    await tester.pumpAndSettle();
+    expect(_visibleRefs(tester), ['Genesis 1:1', 'Genesis 1:4']);
+  });
+
   testWidgets('stem families meet across Hebrew and Aramaic', (tester) async {
     _useTallWindow(tester);
     await _pumpOccurrences(tester, [
@@ -971,7 +997,7 @@ void main() {
     expect(find.text('Qal  1'), findsOneWidget);
     expect(find.text('Peal  1'), findsOneWidget);
     // Only the NT token names a SEDRA lexeme, but the group is offered.
-    expect(find.text('LEXEME'), findsOneWidget);
+    expect(find.text('SEDRA LEXEME'), findsOneWidget);
 
     await tester.tap(find.text('Simple  2'));
     await tester.pumpAndSettle();

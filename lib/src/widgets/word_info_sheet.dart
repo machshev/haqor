@@ -2349,7 +2349,9 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       for (final dimension in _ParseDimension.values)
         if (_parse[dimension] case final selected? when selected.isNotEmpty)
           if (selected.length == 1)
-            selected.first.toLowerCase()
+            dimension == _ParseDimension.haqorWord
+                ? 'Lexeme ${selected.first}'
+                : selected.first.toLowerCase()
           else
             '${selected.length} ${dimension.label.toLowerCase()}',
       if (!exact && forms.length == 1)
@@ -2404,7 +2406,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     );
   }
 
-  /// The filter sheet: parses, forms and senses on tabs of their own, searchable
+  /// The filter sheet: parses, forms, lexemes and senses on tabs of their own, searchable
   /// because a common root has hundreds of forms (בוא alone has 320) and a wall
   /// of unsorted checkboxes is not a filter anyone can use.
   Future<void> _openFilterSheet(
@@ -2611,7 +2613,8 @@ class _WordInfoSheetState extends State<WordInfoSheet>
 /// dimension with no values among the tokens is not offered.
 enum _ParseDimension {
   partOfSpeech('Part of speech'),
-  lexeme('Lexeme'),
+  lexeme('SEDRA lexeme'),
+  haqorWord('Lexeme'),
   stemFamily('Stem family'),
   stem('Stem'),
   tense('Tense'),
@@ -2630,6 +2633,7 @@ enum _ParseDimension {
   /// infinitive has no person, a verb no state).
   String of(Occurrence o) => switch (this) {
     _ParseDimension.partOfSpeech => o.parse.partOfSpeech,
+    _ParseDimension.haqorWord => o.haqorWord,
     _ParseDimension.lexeme => o.lexeme,
     _ParseDimension.stemFamily => o.parse.stemFamily,
     _ParseDimension.stem => o.parse.stem,
@@ -2643,11 +2647,12 @@ enum _ParseDimension {
 }
 
 /// The dimensions of a token's parse proper, which the tapped word's "this
-/// parse" scope matches on: all but its sense, which has a filter tab of its
-/// own.
+/// parse" scope matches on: excluding the separate Haqor lexeme and STEP sense tabs.
 final _morphology = [
   for (final dimension in _ParseDimension.values)
-    if (dimension != _ParseDimension.sense) dimension,
+    if (dimension != _ParseDimension.sense &&
+        dimension != _ParseDimension.haqorWord)
+      dimension,
 ];
 
 /// One remembered result, recomputed only when its keys change.
@@ -3642,8 +3647,14 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
               .length >
           1 ||
       (widget.selectedParse[_ParseDimension.sense]?.isNotEmpty ?? false);
+  late final _labels = {
+    for (final o in widget.occurrences)
+      if (o.haqorWord.isNotEmpty) o.haqorWord: o.haqorLabel,
+  };
+  int get _wordCount => _selected(_ParseDimension.haqorWord).length;
+  late final bool _hasWords = _labels.isNotEmpty || _wordCount > 0;
   late final TabController _tabs = TabController(
-    length: _hasSenses ? 3 : 2,
+    length: 2 + (_hasSenses ? 1 : 0) + (_hasWords ? 1 : 0),
     vsync: this,
   );
   late Set<String> _forms = {...widget.selectedForms};
@@ -3770,8 +3781,17 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
 
   /// Most frequent first, and alphabetically within a count, so the entries a
   /// reader is most likely to want are the ones they do not have to search for.
-  List<String> _entries(Map<String, int> counts) {
-    final keys = counts.keys.where(_matchesSearch).toList();
+  List<String> _entries(
+    Map<String, int> counts, {
+    Map<String, String>? labels,
+  }) {
+    final keys = counts.keys
+        .where(
+          (key) =>
+              _matchesSearch(key) ||
+              (labels != null && _matchesSearch(labels[key] ?? '')),
+        )
+        .toList();
     keys.sort((a, b) {
       final byCount = counts[b]!.compareTo(counts[a]!);
       return byCount != 0 ? byCount : a.compareTo(b);
@@ -3817,6 +3837,10 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
             // the same thing.
             TabBar(
               controller: _tabs,
+              isScrollable: _hasWords || _hasSenses,
+              tabAlignment: _hasWords || _hasSenses
+                  ? TabAlignment.start
+                  : TabAlignment.fill,
               tabs: [
                 Tab(
                   height: 36,
@@ -3828,12 +3852,17 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                   height: 36,
                   text: _forms.isEmpty ? 'Form' : 'Form (${_forms.length})',
                 ),
+                if (_hasWords)
+                  Tab(
+                    height: 36,
+                    text: _wordCount == 0 ? 'Lexeme' : 'Lexeme ($_wordCount)',
+                  ),
                 if (_hasSenses)
                   Tab(
                     height: 36,
                     text: _senseSelectionCount == 0
-                        ? 'Sense'
-                        : 'Sense ($_senseSelectionCount)',
+                        ? 'STEP Sense'
+                        : 'STEP Sense ($_senseSelectionCount)',
                   ),
               ],
             ),
@@ -3868,7 +3897,9 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                 children: [
                   _parseTab(context),
                   _formTab(context),
-                  if (_hasSenses) _senseTab(context),
+                  if (_hasWords)
+                    _lexicalTab(context, _ParseDimension.haqorWord),
+                  if (_hasSenses) _lexicalTab(context, _ParseDimension.sense),
                 ],
               ),
             ),
@@ -4025,11 +4056,12 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
     );
   }
 
-  Widget _senseTab(BuildContext context) {
+  Widget _lexicalTab(BuildContext context, _ParseDimension dimension) {
+    final words = dimension == _ParseDimension.haqorWord;
     final theme = Theme.of(context);
-    final counts = _facets().parse[_ParseDimension.sense]!;
-    final entries = _entries(counts);
-    final selected = _selected(_ParseDimension.sense);
+    final counts = _facets().parse[dimension]!;
+    final entries = _entries(counts, labels: words ? _labels : null);
+    final selected = _selected(dimension);
     // A live selection the search or another filter has hidden stays listed,
     // so it can be turned off.
     final shown = [
@@ -4048,21 +4080,24 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
         if (i == 0) {
           return CheckboxListTile(
             dense: true,
-            title: const Text('All senses'),
+            title: Text(words ? 'All lexemes' : 'All STEP senses'),
             value: selected.isEmpty,
-            onChanged: (_) =>
-                _apply(() => _parse.remove(_ParseDimension.sense)),
+            onChanged: (_) => _apply(() => _parse.remove(dimension)),
           );
         }
         final value = shown[i - 1];
         return CheckboxListTile(
           dense: true,
           title: Text(
-            prefix != null && value.startsWith(prefix)
+            words
+                ? (_labels[value]?.isNotEmpty == true ? _labels[value]! : value)
+                : prefix != null && value.startsWith(prefix)
                 ? value.substring(prefix.length)
                 : value,
           ),
-          subtitle: value == here
+          subtitle: words
+              ? (_labels[value]?.isNotEmpty == true ? Text(value) : null)
+              : value == here
               ? Text(
                   'This occurrence',
                   style: TextStyle(color: theme.colorScheme.primary),
@@ -4074,9 +4109,9 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
             final next = {...selected};
             (on ?? false) ? next.add(value) : next.remove(value);
             if (next.isEmpty) {
-              _parse.remove(_ParseDimension.sense);
+              _parse.remove(dimension);
             } else {
-              _parse[_ParseDimension.sense] = next;
+              _parse[dimension] = next;
             }
           }),
         );

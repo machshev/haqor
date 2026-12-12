@@ -925,40 +925,84 @@ fn to_signal_occurrences(
         .collect()
 }
 
+fn haqor_word_label(bible: &Bible, article: &str, word_id: u32) -> Option<String> {
+    for name in [false, true] {
+        let Some(json) = bible.haqor_lexicon_review_entry(article, name).ok()? else {
+            continue;
+        };
+        let entry: serde_json::Value = serde_json::from_str(&json).ok()?;
+        if name {
+            return Some(format!(
+                "{} · {}",
+                entry["name"].as_str()?,
+                entry["english"].as_str()?
+            ));
+        }
+        let (_, word) = entry["words"]
+            .as_array()?
+            .iter()
+            .enumerate()
+            .find(|(i, w)| w["word_id"].as_u64().unwrap_or(*i as u64) == u64::from(word_id))?;
+        return Some(
+            ["lemma", "pos", "gloss"]
+                .iter()
+                .filter_map(|key| word[*key].as_str())
+                .collect::<Vec<_>>()
+                .join(" · "),
+        );
+    }
+    None
+}
+
 fn to_signal_tokens(
     bible: &Bible,
     occurrences: Vec<haqor_core::bible::Occurrence>,
 ) -> Vec<Occurrence> {
+    let mut labels = std::collections::HashMap::new();
     occurrences
         .into_iter()
-        .map(|o| Occurrence {
-            // TBESH covers the Hebrew Bible, books 1-39.
-            sense: if o.book < 40 {
-                let stored = bible
-                    .word_sense_gloss(o.book, o.chapter, o.verse, o.position)
-                    .unwrap_or_default();
-                // Stored as TBESH writes it, `to lie down: be dead`.
-                let (gloss, meaning) = stored.split_once(": ").unwrap_or((&stored, ""));
-                sense_label(gloss, meaning)
-            } else {
-                String::new()
-            },
-            book: o.book,
-            chapter: o.chapter,
-            verse: o.verse,
-            position: o.position,
-            surface: o.surface,
-            lexeme: o.lexeme,
-            parse: OccurrenceParse {
-                part_of_speech: o.parse.part_of_speech,
-                stem: o.parse.stem,
-                stem_family: o.parse.stem_family,
-                tense: o.parse.tense,
-                person: o.parse.person,
-                gender: o.parse.gender,
-                number: o.parse.number,
-                state: o.parse.state,
-            },
+        .map(|o| {
+            let (haqor_word, haqor_label) = o
+                .haqor_word
+                .map(|(article, id)| {
+                    let key = format!("{article}:{id}");
+                    let label = labels.entry(key.clone()).or_insert_with(|| {
+                        haqor_word_label(bible, &article, id).unwrap_or_default()
+                    });
+                    (key, label.clone())
+                })
+                .unwrap_or_default();
+            Occurrence {
+                haqor_word,
+                haqor_label,
+                // TBESH covers the Hebrew Bible, books 1-39.
+                sense: if o.book < 40 {
+                    let stored = bible
+                        .word_sense_gloss(o.book, o.chapter, o.verse, o.position)
+                        .unwrap_or_default();
+                    // Stored as TBESH writes it, `to lie down: be dead`.
+                    let (gloss, meaning) = stored.split_once(": ").unwrap_or((&stored, ""));
+                    sense_label(gloss, meaning)
+                } else {
+                    String::new()
+                },
+                book: o.book,
+                chapter: o.chapter,
+                verse: o.verse,
+                position: o.position,
+                surface: o.surface,
+                lexeme: o.lexeme,
+                parse: OccurrenceParse {
+                    part_of_speech: o.parse.part_of_speech,
+                    stem: o.parse.stem,
+                    stem_family: o.parse.stem_family,
+                    tense: o.parse.tense,
+                    person: o.parse.person,
+                    gender: o.parse.gender,
+                    number: o.parse.number,
+                    state: o.parse.state,
+                },
+            }
         })
         .collect()
 }
@@ -3222,6 +3266,31 @@ pub async fn get_chapter_translation(bible: SharedBible) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn occurrence_lexemes_span_both_testaments() -> anyhow::Result<()> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
+        if !dir.join("haqor.db").exists() {
+            return Ok(());
+        }
+        let bible = Bible::open(&dir)?;
+        let tokens = to_signal_tokens(
+            &bible,
+            bible.root_occurrences(haqor_core::bible::RootRef::Hebrew("כתב"))?,
+        );
+        assert!(
+            tokens.iter().any(|o| o.book < 40
+                && o.haqor_word.starts_with("ktb:")
+                && !o.haqor_label.is_empty())
+        );
+        assert!(tokens.iter().any(|o| o.book == 40
+            && o.chapter == 1
+            && o.verse == 1
+            && o.position == 0
+            && o.haqor_word == "ktb:5"
+            && o.haqor_label.contains("כְּתָבָא")));
+        Ok(())
+    }
 
     #[test]
     fn dabar_has_no_extra_spelling_rows() -> anyhow::Result<()> {

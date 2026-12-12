@@ -991,6 +991,9 @@ pub struct Occurrence {
     /// The lexicon headword the token belongs to where its source names one
     /// (SEDRA's lexeme, for an NT token). Empty otherwise.
     pub lexeme: String,
+    /// Article and stable Haqor word ID, empty for unlinked tokens.
+    pub haqor_word: String,
+    pub haqor_label: String,
     /// The parse component by component, so the tab can filter one dimension at
     /// a time instead of on the cross-product of whole labels.
     pub parse: OccurrenceParse,

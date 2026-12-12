@@ -1023,6 +1023,8 @@ void main() {
                 position: 0,
                 surface: 'שָׁכַב',
                 lexeme: '',
+                haqorWord: '',
+                haqorLabel: '',
                 sense: sense,
                 parse: OccurrenceParse(
                   partOfSpeech: 'Verb',
@@ -1042,13 +1044,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(ActionChip));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sense'));
+      await tester.tap(find.text('STEP Sense'));
       await tester.pumpAndSettle();
       // Each sense without the gloss they share, the one here marked.
       expect(find.text('This occurrence'), findsOneWidget);
       await tester.tap(find.widgetWithText(CheckboxListTile, 'lay down'));
       await tester.pumpAndSettle();
-      expect(find.text('Sense (1)'), findsOneWidget);
+      expect(find.text('STEP Sense (1)'), findsOneWidget);
       Navigator.of(tester.element(find.text('Filter occurrences'))).pop();
       await tester.pumpAndSettle();
       // The Occurrences tab, narrowed to the one verse with that sense.

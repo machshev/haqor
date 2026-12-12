@@ -126,6 +126,8 @@ Occurrence _occurrence({
   position: 1,
   surface: surface,
   lexeme: '',
+  haqorWord: '',
+  haqorLabel: '',
   sense: '',
   parse: OccurrenceParse(
     partOfSpeech: 'Noun',
