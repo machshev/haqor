@@ -956,6 +956,26 @@ void main() {
   });
 
   group('Jerusalem in Hezekiah\'s day', () {
+    test('all four water openings meet level terrain around their rims', () {
+      final site = hezekiahSite;
+      expect(site.holes, hasLength(4));
+      for (final hole in site.holes) {
+        final (x0, z0) = hole.first;
+        final (x1, z1) = hole[2];
+        final y = site.surface((x0 + x1) / 2, (z0 + z1) / 2);
+        for (var i = 0; i < hole.length; i++) {
+          final (x, z) = hole[i];
+          final (endX, endZ) = hole[(i + 1) % hole.length];
+          for (var k = 0; k <= 20; k++) {
+            expect(
+              site.surface(x + (endX - x) * k / 20, z + (endZ - z) * k / 20),
+              closeTo(y, .001),
+            );
+          }
+        }
+      }
+    });
+
     test('the Broad Wall view centres on the Jewish Quarter remains', () {
       final (x, z) = hezekiahSite.at(31.776083, 35.231889);
       final target = hezekiahStations

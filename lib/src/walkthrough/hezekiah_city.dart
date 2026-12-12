@@ -180,8 +180,17 @@ const hezekiahParts = <WalkPart>[
     passages: [ScripturePassage(_c2, 32, 2, 4), ScripturePassage(_c2, 32, 30)],
     seeAlso: [ScripturePassage(_c2, 33, 14)],
     notStated:
-        'Drawn at the spring at the foot of the city of David’s eastern '
-        'slope: a pool before the mouth of a cave.',
+        'Excavators found massive walls around the spring and a fortified '
+        'passage on the slope. The Iron Age city wall stood uphill, after '
+        'the older passage fell out of use. Its remains are shown low. '
+        'The tower’s date is debated. Its height and the opening over the '
+        'spring are conjectural. The nearby rock-cut pool had been filled and '
+        'built over by the Iron Age. It is omitted here.',
+    sources: [
+      'Israel Antiquities Authority, Jerusalem, City of David, Areas U and C (2025)',
+      'Ronny Reich, The Reich-Shukron Excavations in the City of David (1995–2010)',
+      'Regev et al., Absolute Dating of the Gihon Spring Fortifications, Jerusalem (2017)',
+    ],
   ),
   WalkPart(
     id: 'tunnel',
@@ -252,7 +261,9 @@ const hezekiahParts = <WalkPart>[
     notStated:
         'Its place is not given. Drawn outside the wall on the north-west, '
         'over against the camp, with its channel and the highway; many place '
-        'it elsewhere, some at Gihon.',
+        'it elsewhere, some at Gihon. The basin, steps and course of the '
+        'channel are illustrative. No excavated pool here is securely '
+        'identified with the one in Isaiah.',
   ),
   WalkPart(
     id: 'assyrianCamp',
@@ -350,6 +361,7 @@ final hezekiahStations = <WalkStation>[
     eye: _on(-500, -345, 19),
     target: _on(-478, -311, 0),
     intro:
+        'The location shown is conjectural. '
         '"Then Rabshakeh stood, and cried with a loud voice in the Jews’ '
         'language" (Isaiah 36:13).',
   ),
@@ -396,8 +408,10 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Gihon',
     parts: ['gihon', 'cityOfDavid'],
-    eye: _on(52, 556, 16),
-    target: _on(18, 540, 2),
+    eye: _on(12, 550, 60),
+    target: _on(24, 545, 6),
+    intro:
+        'The spring lies within massive stone walls. The main city wall runs uphill of the spring, beyond the remains of an older passage.',
   ),
   WalkStation(
     title: 'The conduit',
@@ -489,19 +503,31 @@ class HezekiahCityModel extends SolomonTempleModel {
 
 // --- Building ---------------------------------------------------------------
 
-/// Solomon's site with the pools at the Tyropoeon's mouth kept level.
+// The water openings and the terraces around them share one footprint.
+// Allow a full fine-grid diagonal outside each rim so every triangle
+// intersecting the cut is level, including at the corners.
+Flat _basin((double, double) centre, double hx, double hz) {
+  final (x, z) = _model(centre.$1, centre.$2);
+  return Flat(x - hx, z - hz, x + hx, z + hz, margin: 34, blend: 75);
+}
+
+final _upperBed = _basin(_upperPool, 22, 16);
+final _springBed = _basin(_spring, 5, 6);
+
+final _beds = [_upperBed, _springBed, _pit(_poolM), _pit(_lowerPoolM)];
+
 final hezekiahSite = JerusalemSite(
   dx: solomonDx,
   dz: solomonDz,
   gridX: solomonGridX,
   gridZ: solomonGridZ,
   level: 740,
-  flats: [
-    const Flat(-150, -110, 220, 110, y: 0),
-    palaceFlat,
-    _pit(_poolM, 10),
-    _pit(_lowerPoolM, 12),
+  fine: const (-1100, -800, 220, 1810),
+  holes: [
+    for (final f in _beds)
+      [(f.x0, f.z0), (f.x1, f.z0), (f.x1, f.z1), (f.x0, f.z1)],
   ],
+  flats: [const Flat(-150, -110, 220, 110, y: 0), palaceFlat, ..._beds],
 );
 
 /// Metres (x0, z0, x1, z1) of the pool at the tunnel's outlet and of the
@@ -509,10 +535,10 @@ final hezekiahSite = JerusalemSite(
 const _poolM = (-224.4, 776.2, -201.6, 797.8);
 const _lowerPoolM = (-198.0, 837.0, -128.0, 887.0);
 
-Flat _pit((double, double, double, double) m, double margin) {
+Flat _pit((double, double, double, double) m) {
   final (x0, z0) = _model(m.$1, m.$2);
   final (x1, z1) = _model(m.$3, m.$4);
-  return Flat(x0, z0, x1, z1, margin: margin, blend: 60);
+  return Flat(x0, z0, x1, z1, margin: 34, blend: 60);
 }
 
 (double, double) _model(double mx, double mz) =>
@@ -520,6 +546,7 @@ Flat _pit((double, double, double, double) m, double margin) {
 
 /// The outer wall, from the broad wall's east end round by the north and
 /// east and south and the western hill back to its west end, in metres.
+const _aboveSpring = (-11.0, 545.0);
 const _outerWall = [
   _wallEast,
   (-270.0, 105.0),
@@ -528,7 +555,8 @@ const _outerWall = [
   (140.0, -190.0),
   (160.0, 60.0),
   (108.0, 315.0),
-  (-6.0, 592.0),
+  _aboveSpring,
+  (-19.0, 592.0),
   (-67.0, 775.0),
   (-133.0, 905.0),
   (-201.0, 948.0),
@@ -564,7 +592,8 @@ const _davidOutline = [
   (140.0, -190.0),
   (160.0, 60.0),
   (108.0, 315.0),
-  (-6.0, 592.0),
+  _aboveSpring,
+  (-19.0, 592.0),
   (-67.0, 775.0),
   (-136.0, 823.0),
   (-186.0, 826.0),
@@ -591,11 +620,13 @@ const _mishnehOutline = [
 ];
 
 const _lane = [(-510.0, 160.0), (-510.0, 770.0)];
-final _springApproach = _tunnel.take(2).toList();
+const _springApproach = [_spring, (-4.0, 545.0)];
+
+const _spring = (25.0, 545.0);
 
 /// The tunnel's course from Gihon to the pool, in metres.
 const _tunnel = [
-  (25.0, 545.0),
+  _spring,
   (-5.0, 520.0),
   (-40.0, 535.0),
   (-62.0, 590.0),
@@ -639,7 +670,7 @@ Mesh _build(WalkModel model) {
           hezekiahSite.metres(x, z).$2 < 290 ||
           hezekiahSite.near(x, z, _oldWall, 14) ||
           hezekiahSite.near(x, z, _outerWall, 16) ||
-          hezekiahSite.near(x, z, _springApproach, 24) ||
+          hezekiahSite.near(x, z, _springApproach, 32) ||
           hezekiahSite.metres(x, z).$2 > 755,
     )) {
       hezekiahSite.house(b, h, lampLayer: SolomonLayer.cityLamps.index);
@@ -675,7 +706,12 @@ Mesh _build(WalkModel model) {
     b
       ..tex = Tex.ashlar
       ..color = 0xFFE4D8BE;
-    hezekiahSite.wall(b, _outerWall, height: 18, noTower: const {0, 16});
+    hezekiahSite.wall(
+      b,
+      _outerWall,
+      height: 18,
+      noTower: {0, _outerWall.indexOf(_aboveSpring), _outerWall.length - 1},
+    );
   });
   part('broadWall', SolomonLayer.city, () {
     // Broken room walls continue under the later masonry.
@@ -714,7 +750,7 @@ Mesh _build(WalkModel model) {
   });
   part('kingsHouse', SolomonLayer.city, () => buildKingsHouse(b));
   part('forestHouse', SolomonLayer.city, () => buildForestHouse(b));
-  part('gihon', SolomonLayer.city, () => buildGihon(b));
+  part('gihon', SolomonLayer.city, () => _gihon(b));
   part('pool', SolomonLayer.city, () => _pool(b, _poolM, 4));
   part('lowerPool', SolomonLayer.city, () => _pool(b, _lowerPoolM, 3));
   part('upperPool', SolomonLayer.city, () => _upper(b));
@@ -741,6 +777,7 @@ void _pool(MeshBuilder b, (double, double, double, double) m, int steps) {
     steps: steps,
     run: 1.5,
     rise: .7,
+    cut: true,
     water: TempleColor.water,
   );
 }
@@ -776,6 +813,54 @@ void _conduit(MeshBuilder b) {
   _strip(b, _tunnel, 5);
 }
 
+void _gihon(MeshBuilder b) {
+  final (x, z) = hezekiahSite.model(_spring.$1, _spring.$2);
+  final y = hezekiahSite.surface(x, z);
+  final f = _springBed;
+  b
+    ..tex = Tex.rock
+    ..color = 0xFFBAA888;
+  // A small opening into the spring, distinct from the filled rock-cut pool.
+  JerusalemSite.steppedPool(
+    b,
+    f.x0,
+    f.z0,
+    f.x1,
+    f.z1,
+    y,
+    steps: 1,
+    run: .45,
+    rise: 2,
+    water: TempleColor.water,
+    cut: true,
+  );
+
+  // Roughly 16 m across. Leave the west side open to the older passage.
+  b
+    ..tex = Tex.houseStone
+    ..color = 0xFFC5B494;
+  void masonry(double dx, double dz, double hx, double hz, double height) {
+    final p = V3(x + dx, 0, z + dz);
+    hezekiahSite.groundedBox(
+      b,
+      p,
+      V3(hx, 0, 0),
+      V3(0, 0, hz),
+      hezekiahSite.surface(p.x, p.z) + height,
+    );
+  }
+
+  masonry(11, 0, 4, 8, 22);
+  for (final side in [-1.0, 1.0]) {
+    masonry(0, side * 11.5, 15, 3.5, 22);
+    masonry(-11, side * 6, 4, 2, 22);
+    // The western end of the southern wall was largely missing.
+    for (var i = 0; i < (side < 0 ? 4 : 2); i++) {
+      masonry(-20 - i * 10.0, side * 6, 5, 2, 2.5 - i * .5);
+    }
+  }
+}
+
 void _upper(MeshBuilder b) {
   final (x, z) = hezekiahSite.model(_upperPool.$1, _upperPool.$2);
   final y = hezekiahSite.surface(x, z);
@@ -784,14 +869,15 @@ void _upper(MeshBuilder b) {
     ..color = TempleColor.stone;
   JerusalemSite.steppedPool(
     b,
-    x - 22,
-    z - 16,
-    x + 22,
-    z + 16,
+    _upperBed.x0,
+    _upperBed.z0,
+    _upperBed.x1,
+    _upperBed.z1,
     y + 1,
     steps: 3,
     run: 1.5,
     rise: .8,
+    cut: true,
     water: TempleColor.water,
   );
   // A low rim, standing a cubit over the ground about it.
