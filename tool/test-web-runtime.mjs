@@ -1,5 +1,5 @@
 // Run after tool/build-web.sh. Node 22+ and Chrome/Chromium are required.
-// A disposable profile exercises the service worker at the deployed /haqor/ path.
+// Use the build’s base path so the test imports the same Rust module as Rinf.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
@@ -9,6 +9,8 @@ import {extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../build/web/', import.meta.url));
+const index = await readFile(join(root, 'index.html'), 'utf8');
+const base = index.includes('<base href="/">') ? '/' : '/haqor/';
 const manifest = await readFile(new URL('../pubspec.yaml', import.meta.url), 'utf8');
 const version = manifest.match(/^version: (\S+)$/m)[1];
 const types = {'.html': 'text/html', '.js': 'text/javascript',
@@ -25,9 +27,11 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const dart2js = process.argv.includes('--dart2js');
+const webgl = process.argv.includes('--webgl');
 const profile = await mkdtemp(join(tmpdir(), 'haqor-web-test-'));
 const chrome = spawn(process.env.CHROME_EXECUTABLE ?? 'google-chrome', [
-  '--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=0',
+  '--headless=new', '--no-sandbox', '--remote-debugging-port=0',
+  ...(webgl ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu']),
   `--user-data-dir=${profile}`, 'about:blank',
 ], {stdio: ['ignore', 'ignore', 'pipe']});
 let ws;
@@ -83,13 +87,47 @@ try {
       window.haqorLoadingVersion = document.getElementById('haqor-boot-version')?.innerText;
     });
   `});
-  await send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/haqor/?test-service-worker${dart2js ? '&test-dart2js' : ''}`});
+  await send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}${base}?test-service-worker${dart2js ? '&test-dart2js' : ''}`});
   for (let i = 0; i < 60; i++) {
     if (await evaluate('window.haqorBoot?.isDone() === true')) break;
     await pause(1000);
   }
   assert.equal(await evaluate('window.haqorBoot?.isDone() === true'), true, 'App did not paint');
   assert.equal(await evaluate('crossOriginIsolated'), true);
+  if (webgl) {
+    // A red moving wall in front of a green one. Both face the camera.
+    const colors = await evaluate(`(async () => {
+      const {createWalk} = await import('./walk_gl.js');
+      const wall = x => [x,-2,-2, x,2,0, x,-2,2];
+      const renderer = createWalk({
+        positions: new Float32Array([...wall(2), ...wall(3)]),
+        normals: new Float32Array([-1,0,0, -1,0,0]),
+        uvs: new Float32Array(12), cell: 256, columns: 6,
+        colors: new Int32Array([0xffff0000,0xff00ff00]),
+        layers: new Uint8Array([1,0]), parts: new Int16Array([0,1]),
+        flags: new Uint8Array(2), motions: new Uint8Array([1,0]),
+      });
+      const center = (hidden = 0, layers = 0) => {
+        const pixels = renderer.render({
+          width: 32, height: 32, eye: [0,0,0], yaw: 0, pitch: 0, fov: 1,
+          layers: [layers,0], hidden: new Uint8Array([hidden,0]), highlight: -1,
+          indoor: false, dark: false, fog: [100,1000,.5], time: 0,
+          lamp: [0,0,0,0], glow: [0,0,0,0],
+        });
+        const i = (16*32+16)*4;
+        return pixels[i] > 100 ? 'red' : pixels[i+1] > 100 ? 'green' : 'missing';
+      };
+      try {
+        const initial = [center(), center(1), center(0,2)];
+        renderer.move(new Float32Array([...wall(4),-1,0,0]));
+        return [...initial, center()];
+      } finally {
+        renderer.dispose();
+      }
+    })()`);
+    assert.deepEqual(colors, ['red', 'green', 'green', 'green']);
+    console.log('WebGL depth, part and layer visibility, and movement passed.');
+  }
   assert.equal(await evaluate('haqorLoadingVersion'), `Haqor ${version}`);
   assert.equal(await evaluate('new URL(location.href).searchParams.has("_haqor_coi_retry")'), false);
   await evaluate(`(() => {

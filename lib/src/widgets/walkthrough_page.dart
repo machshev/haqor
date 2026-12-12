@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -612,7 +613,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         return KeyEventResult.handled;
       }
       final gpu = _gpu;
-      if (gpu != null && e.logicalKey == LogicalKeyboardKey.keyT) {
+      if (gpu != null &&
+          gpu.rayTracing &&
+          e.logicalKey == LogicalKeyboardKey.keyT) {
         final on = !gpu.shadows;
         gpu
           ..shadows = on
@@ -633,7 +636,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     if (fallBack) {
       void check() {
         if (!mounted || _gpu != gpu) return;
-        if (gpu.error != null && gpu.image == null) {
+        if (gpu.error != null && (kIsWeb || gpu.image == null)) {
           gpu.removeListener(check);
           setState(() => _gpu = null);
           // Not disposed here: this runs inside its notifyListeners.

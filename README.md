@@ -271,12 +271,17 @@ bash tool/build-web-hub.sh
 flutter run -d chrome --release
 ```
 
+Walkthroughs use WebGL 2 by default in supported browsers. Press G to
+switch between WebGL and the Dart renderer. If WebGL fails to open, the
+walkthrough falls back to Dart. Ray tracing is available only on supported
+Linux GPUs in the native app.
+
 Verify the release bundle with Chrome and Node 24 before deploying:
 
 ```shell
 node --test tool/test-web-bootstrap.mjs
-nix develop -c node tool/test-web-runtime.mjs
-nix develop -c node tool/test-web-runtime.mjs --dart2js
+node tool/test-web-runtime.mjs --webgl
+node tool/test-web-runtime.mjs --dart2js
 ```
 
 The browser check uses a disposable profile and verifies startup, verse and
