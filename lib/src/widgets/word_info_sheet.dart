@@ -2832,49 +2832,56 @@ class _FormScopeToggle extends StatelessWidget {
       builder: (context, constraints) {
         final fontSize = Theme.of(context).textTheme.labelLarge?.fontSize ?? 14;
         final segmentWidth = constraints.maxWidth / scopes.length;
-        if (scopes.length == 4 &&
-            segmentWidth <
-                8 * MediaQuery.textScalerOf(context).scale(fontSize)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _row(scopes.take(2), countStyle),
-              const SizedBox(height: 4),
-              _row(scopes.skip(2), countStyle),
-            ],
-          );
-        }
-        return _row(scopes, countStyle);
-      },
-    );
-  }
-
-  Widget _row(Iterable<_FormScope> row, TextStyle? countStyle) {
-    return SegmentedButton<_FormScope>(
-      segments: [
-        for (final scope in row)
-          ButtonSegment(
-            value: scope,
-            label: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(scope.label, textAlign: TextAlign.center, maxLines: 2),
-                Text('${counts[scope] ?? 0}', maxLines: 1, style: countStyle),
-              ],
+        final compact =
+            segmentWidth < 8 * MediaQuery.textScalerOf(context).scale(fontSize);
+        return SegmentedButton<_FormScope>(
+          segments: [
+            for (final scope in scopes)
+              ButtonSegment(
+                value: scope,
+                tooltip: compact ? scope.label : null,
+                label: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        compact
+                            ? switch (scope) {
+                                _FormScope.exact => 'Exact',
+                                _FormScope.parse => 'Parse',
+                                _FormScope.lexeme => 'Lexeme',
+                                _FormScope.all => 'All',
+                              }
+                            : scope.label,
+                        semanticsLabel: scope.label,
+                        maxLines: 1,
+                      ),
+                    ),
+                    Text(
+                      '${counts[scope] ?? 0}',
+                      maxLines: 1,
+                      style: countStyle,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          selected: {?selected},
+          emptySelectionAllowed: true,
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 6),
             ),
           ),
-      ],
-      selected: {if (row.contains(selected)) ?selected},
-      emptySelectionAllowed: true,
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
-      ),
-      onSelectionChanged: (selection) {
-        // Tapping the lit segment would empty the selection; keep it instead.
-        if (selection.isNotEmpty) onChanged(selection.first);
+          onSelectionChanged: (selection) {
+            // Tapping the lit segment would empty the selection; keep it instead.
+            if (selection.isNotEmpty) onChanged(selection.first);
+          },
+        );
       },
     );
   }

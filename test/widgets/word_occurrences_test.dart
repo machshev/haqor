@@ -638,11 +638,13 @@ void main() {
           surface: i.isEven ? 'בָּרָא' : 'וּבָרָא',
         ),
     ]);
+    expect(_scopeToggle, findsOneWidget);
+    expect(find.byTooltip('Same lexeme'), findsOneWidget);
     expect(_scopeCount(tester, 'Exact'), '600');
-    expect(_scopeCount(tester, 'Same parse'), '1200');
-    expect(_scopeCount(tester, 'All forms'), '1200');
+    expect(_scopeCount(tester, 'Parse'), '1200');
+    expect(_scopeCount(tester, 'All'), '1200');
     expect(tester.takeException(), isNull);
-    expect(_scopeCount(tester, 'Same lexeme'), '1200');
+    expect(_scopeCount(tester, 'Lexeme'), '1200');
     for (final paragraph in tester.renderObjectList<RenderParagraph>(
       find.descendant(of: _scopeToggle, matching: find.byType(RichText)),
     )) {
@@ -652,7 +654,7 @@ void main() {
         reason: paragraph.text.toPlainText(),
       );
     }
-    await tester.tap(find.text('Same lexeme'));
+    await tester.tap(find.text('Lexeme'));
     await tester.pumpAndSettle();
     expect(
       tester
