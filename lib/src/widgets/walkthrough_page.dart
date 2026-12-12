@@ -644,7 +644,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// Automatic GPU selection falls back to Dart on failure. When the user
   /// explicitly selects the GPU with G, show the error instead.
   GpuWalkRenderer _openGpu({bool fallBack = false}) {
-    final gpu = GpuWalkRenderer(_m.mesh, _atlas, modelId: _m.id)..moved();
+    final gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
     if (fallBack) {
       void check() {
         if (!mounted || _gpu != gpu) return;

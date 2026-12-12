@@ -1,19 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/walkthrough/gpu_walk.dart';
 
 void main() {
-  test('only Linux Moab starts with GPU shadows off', () {
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    for (final platform in TargetPlatform.values) {
-      debugDefaultTargetPlatformOverride = platform;
-      expect(
-        initialWalkShadows('tabernacle-moab'),
-        !kIsWeb && platform == TargetPlatform.linux ? isFalse : isNull,
-      );
-      expect(initialWalkShadows('tabernacle'), isNull);
-    }
-  });
   test('a transient black readback never replaces the visible frame', () {
     final guard = WalkFrameGuard();
     final night = Uint8List.fromList([0, 0, 0, 255, 0, 0, 2, 255]);
