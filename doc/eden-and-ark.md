@@ -45,9 +45,12 @@ tree of life on the north bank in its midst and the tree of knowledge
 across from it. The four heads part at the garden's lower edge.
 On the plain, meadow colour fades over 3,000 cubits from the river and
 its four heads. The model gives trees near the ground-level tour stops
-branching trunks and layered crowns. The
-cherubim (Ezekiel 1's form, ten cubits high, each face carved in the round) stand
-at the way in at the garden's east edge, hidden until their station.
+branching trunks and layered crowns.
+
+The cherubim stand at the garden’s east entrance, ten cubits high, with
+the four faces and wings described in Ezekiel 1. The tour first shows
+them up close in daylight. At night, fire circles their feet and leaves
+the path between them clear.
 
 ## The ark
 

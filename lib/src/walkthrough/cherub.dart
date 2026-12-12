@@ -141,35 +141,57 @@ class _Face {
     }
   }
 
-  /// A pyramid from the square about [base] ([halfY] by [halfZ] across x)
-  /// to [tip].
-  void point(V3 base, double halfY, double halfZ, V3 tip) {
-    final q = [
-      base + at(0, halfY, -halfZ),
-      base + at(0, halfY, halfZ),
-      base + at(0, -halfY, halfZ),
-      base + at(0, -halfY, -halfZ),
-    ];
-    for (var i = 0; i < 4; i++) {
-      final a = q[i], d = q[(i + 1) % 4];
-      b.tri(tip, a, d, normal: (a - tip).cross(d - tip).unit * -1);
-    }
-  }
-
-  /// The face of a man: brow, eyes, nose, cheeks, lips, chin and hair.
+  /// The jaw narrows below the cheekbones and rounds into the chin.
   void man() {
     b.color = c.skin;
-    ball(.5, -.05, 0, .55, 10, 1.2);
-    ball(.62, -.2, .3, .28, 8);
-    ball(.62, -.2, -.3, .28, 8);
-    ball(.66, -.58, 0, .24, 8, .8);
-    rod(at(.88, .26, -.34), at(.88, .26, .34), .08, seg: 6);
-    point(at(.95, -.08, 0), .2, .1, at(1.2, -.22, 0));
-    eyes(.9, .12, .2, .07);
+    loft(b, [
+      (at(.68, -.73, 0), .14 * s, .16 * s),
+      (at(.66, -.62, 0), .28 * s, .32 * s),
+      (at(.61, -.38, 0), .39 * s, .43 * s),
+      (at(.57, -.12, 0), .48 * s, .50 * s),
+      (at(.54, .13, 0), .49 * s, .48 * s),
+      (at(.54, .31, 0), .51 * s, .47 * s),
+      (at(.5, .55, 0), .44 * s, .43 * s),
+      (at(.48, .69, 0), .3 * s, .31 * s),
+    ], segments: 20);
+    rod(at(1, .19, 0), at(1.13, -.16, 0), .055, r2: .085, seg: 9);
+    ball(1.13, -.16, 0, .09, 10, .8);
+    for (final side in [-1.0, 1.0]) {
+      b.color = c.skin;
+      ball(1.075, -.19, side * .077, .064, 8, .72);
+      b.color = c.dark;
+      ball(1.117, -.21, side * .066, .026, 6, .55);
+      b.color = c == CherubColors.living ? 0xFFEBDFCB : c.skin;
+      ball(.987, .102, side * .187, .092, 10, .55);
+      b.color = c.dark;
+      ball(1.06, .105, side * .18, .044, 8);
+      b.color = c.skin;
+      ball(1.1, .12, side * .17, .012, 5);
+      b.color = c.hair;
+      rod(
+        at(1.019, .225, side * .08),
+        at(.985, .253, side * .22),
+        .03,
+        r2: .032,
+      );
+      rod(at(.985, .253, side * .22), at(.876, .2, side * .37), .032, r2: .012);
+      b.color = c.lips;
+      rod(at(1.01, -.38, 0), at(.962, -.385, side * .17), .033, r2: .012);
+    }
     b.color = c.lips;
-    rod(at(.98, -.4, -.15), at(.98, -.4, .15), .05);
+    ball(.998, -.419, 0, .108, 10, .28);
     b.color = c.hair;
-    ball(.35, .5, 0, .5, 10, .55);
+    ball(.42, .6, 0, .55, 16, .54);
+    for (var i = -4; i <= 4; i++) {
+      final t = i / 4;
+      rod(
+        at(.68, .77, t * .34),
+        at(.93 - .18 * t * t, .57 - .13 * t * t, t * .46),
+        .105,
+        r2: .066,
+        seg: 7,
+      );
+    }
   }
 
   /// The face of a lion: a mane, muzzle, nose, eyes and ears.
@@ -188,7 +210,7 @@ class _Face {
     ball(.95, -.46, 0, .2, 6, .7);
     b.color = c.dark;
     ball(1.3, -.1, 0, .11, 6);
-    eyes(1.0, .18, .2, .07);
+    eyes(1.056, .18, .2, .07);
     b.color = c.lion;
     for (final k in [-1.0, 1.0]) {
       rod(at(.5, .5, k * .28), at(.45, .82, k * .34), .14, r2: 0);
@@ -197,26 +219,14 @@ class _Face {
 
   /// The face of an ox: brow, broad muzzle, nostrils, eyes, ears, horns.
   void ox() {
-    b
-      ..color = c.ox
-      ..frameBox(
-        at(.72, .18, 0),
-        at(.2, 0, 0),
-        at(0, .34, 0),
-        at(0, 0, .36),
-        cell: 2,
-      )
-      ..frameBox(
-        at(1.0, -.32, 0),
-        at(.24, 0, 0),
-        at(0, .26, 0),
-        at(0, 0, .3),
-        cell: 2,
-      );
+    b.color = c.ox;
+    ball(.65, .13, 0, .41, 10, 1.16);
+    ball(.88, -.14, 0, .33, 10, 1.25);
+    ball(1.0, -.33, 0, .34, 10, .72);
     b.color = c.dark;
-    ball(1.24, -.3, .13, .07, 5);
-    ball(1.24, -.3, -.13, .07, 5);
-    eyes(.93, .22, .3, .07);
+    ball(1.31, -.3, .13, .07, 5);
+    ball(1.31, -.3, -.13, .07, 5);
+    eyes(.935, .22, .3, .07);
     for (final k in [-1.0, 1.0]) {
       b.color = c.ox;
       rod(at(.55, .32, k * .38), at(.5, .42, k * .62), .12, r2: .03);
@@ -239,7 +249,7 @@ class _Face {
     b.color = c.beak;
     rod(at(.92, .02, 0), at(1.42, -.12, 0), .2, r2: .03, seg: 8);
     rod(at(1.42, -.12, 0), at(1.34, -.34, 0), .05, r2: .01);
-    eyes(.9, .24, .22, .07);
+    eyes(.98, .24, .22, .07);
     b.color = c.eagle;
     rod(at(.88, .34, -.32), at(.88, .34, .32), .06);
   }
@@ -317,14 +327,22 @@ void feather(
     final (t0, w0) = spine[k];
     final (t1, w1) = spine[k + 1];
     final c0 = at(t0, 0), c1 = at(t1, 0);
-    if (w1 == 0) {
-      b
-        ..tri(c0, at(t0, w0), c1)
-        ..tri(c0, c1, at(t0, -w0));
-    } else {
-      b
-        ..quad(c0, at(t0, w0), at(t1, w1), c1)
-        ..quad(c0, c1, at(t1, -w1), at(t0, -w0));
+    // Keep the shaft continuous across the four sections of each vane.
+    for (final sign in [-1.0, 1.0]) {
+      final edge0 = at(t0, sign * w0), edge1 = at(t1, sign * w1);
+      final u = .5 + sign * .5;
+      final tipU = w1 == 0 ? .5 : u;
+      if (sign > 0) {
+        b.tri(c0, edge0, edge1, ua: (.5, t0), ub: (u, t0), uc: (tipU, t1));
+        if (w1 != 0) {
+          b.tri(c0, edge1, c1, ua: (.5, t0), ub: (u, t1), uc: (.5, t1));
+        }
+      } else {
+        b.tri(c0, edge1, edge0, ua: (.5, t0), ub: (tipU, t1), uc: (u, t0));
+        if (w1 != 0) {
+          b.tri(c0, c1, edge1, ua: (.5, t0), ub: (.5, t1), uc: (u, t1));
+        }
+      }
     }
   }
 }
@@ -346,12 +364,13 @@ void featheredWing(
   required V3 trail,
   required double length,
   required WingColors colors,
+  bool textured = false,
   double cup = 0,
   double wrap = 0,
 }) {
   b.scoped(() {
     b
-      ..tex = Tex.solid
+      ..tex = textured ? Tex.feather : Tex.solid
       ..doubleSided = true;
     final u = span.unit;
     final v = (trail - u * trail.dot(u)).unit;
@@ -418,6 +437,7 @@ void featheredWing(
         w * l * 1.25,
         curl: .04,
       );
+      if (textured) continue;
       // A lighter end, as the long feathers have.
       b.color = _blend(colors.flight, colors.tips, .7 + .3 * t);
       feather(
@@ -461,6 +481,7 @@ void featheredWing(
     // The bone along the leading edge, under its small feathers.
     b
       ..doubleSided = false
+      ..tex = Tex.solid
       ..color = colors.bone;
     final pts = [for (var s = 0.0; s <= 1.001; s += 1 / 6) edge(s)];
     for (var i = 0; i + 1 < pts.length; i++) {

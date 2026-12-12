@@ -143,6 +143,8 @@ enum Tex {
   water,
   tiledBay,
   blindBay,
+  feather,
+  burnishedBrass,
 }
 
 /// The tallest tongue of flame [Tex.flame] can tell of, in cubits.
@@ -198,6 +200,7 @@ abstract final class TriFlag {
 /// The textures that are of metal, and the colours that are when laid on
 /// plain ([Tex.solid]): the models' golds, silvers, bronzes and brasses.
 const _metalTex = {
+  Tex.burnishedBrass,
   Tex.goldCarved,
   Tex.goldPlanks,
   Tex.goldPlates,

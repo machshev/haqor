@@ -323,8 +323,8 @@ const edenParts = <WalkPart>[
         'where at the east are not stated. Two are drawn, in the form '
         'Ezekiel saw, ten cubits high like the cherubim of Solomon\'s oracle '
         '(1 Kings 6:23), either side of the way in at the garden\'s east '
-        'edge, the fire turning about them and going up and down between '
-        'them. Reading the "and" as joining two things, the King James '
+        'edge, with fire turning around their feet. Reading the "and" as '
+        'joining two things, the King James '
         'Version and most since have the cherubim and a separate flaming '
         'sword; here there is no sword besides the cherubim. The way into '
         'the garden is from the east, as into the house Ezekiel saw.',
@@ -466,6 +466,9 @@ class EdenModel extends WalkModel {
     final (ravine, _) = riverAt(gardenStart ~/ 2);
     final start = riverAt(gardenStart).$1;
     final cherub = cherubimAt;
+    final (_, forward) = riverAt(wayIn);
+    final left = V3(forward.z, 0, -forward.x);
+    final face = bank(wayIn, 110 + cherubApart / 2, 8.8);
     final r = land.rivers;
     V3 headAt(String name, int k) {
       final c = r[name]!;
@@ -582,11 +585,21 @@ class EdenModel extends WalkModel {
             'the mountain.',
       ),
       WalkStation(
+        title: 'The faces and wings',
+        night: false,
+        parts: ['cherubim'],
+        shown: {EdenLayer.cherubim},
+        eye: face + forward * 5.5 - left * 2.2,
+        target: face - V3.up * .55,
+        intro:
+            'Here the two cherubim take the form Ezekiel describes, with four faces and four wings each (Ezekiel 1:6, 10–11).',
+      ),
+      WalkStation(
         title: 'The way of the tree of life',
         parts: ['cherubim'],
         shown: {EdenLayer.cherubim},
         night: true,
-        eye: cherub + const V3(24, 6, 7),
+        eye: cherub + forward * 24 + V3.up * 6,
         target: cherub + const V3(0, 6, 0),
         intro:
             '"He placed at the east of the garden of Eden the cherubim, even '
@@ -896,18 +909,10 @@ class EdenModel extends WalkModel {
         cherubFlame(b, side.round());
       });
     }
-    // The fire going up and down among them, and its lightning (Ezekiel
-    // 1:13).
-    b.scoped(() {
-      b
-        ..origin = land.over(at.x, at.z)
-        ..yaw = yaw;
-      flameBetween(b);
-    });
   }
 
-  /// Where the fire among the cherubim lights the land by night.
-  V3 get flameLight => cherubimAt + const V3(0, 6, 0);
+  // The Dart renderer uses one light to approximate both rings of flame.
+  V3 get flameLight => cherubimAt + const V3(0, 2, 0);
 
   @override
   RenderOptions view(
@@ -966,7 +971,7 @@ const cherubApart = 18.0;
 void cherub(MeshBuilder b, {int? headPart, int? wingPart}) {
   b.scoped(() {
     b
-      ..tex = Tex.solid
+      ..tex = Tex.burnishedBrass
       ..maxSegments = 12;
     const brass = 0xFFC99B4E, bright = 0xFFDDB466, deep = 0xFF9A7236;
     // Straight legs, a calf's cloven hoof beneath each (1:7).
@@ -1040,13 +1045,14 @@ void cherub(MeshBuilder b, {int? headPart, int? wingPart}) {
     // right side, the ox on the left, the eagle behind.
     b.scoped(() {
       if (headPart != null) b.part = headPart;
+      b.maxSegments = 20;
       cherubHead(b, head);
     });
     if (wingPart != null) b.part = wingPart;
     const plumage = (
       bone: 0xFFC99D58,
-      coverts: 0xFFCFA660,
-      flight: 0xFFD9B266,
+      coverts: 0xFFB08047,
+      flight: 0xFFCCA965,
       tips: 0xFFF3E4BE,
     );
     for (final s in [-1.0, 1.0]) {
@@ -1055,11 +1061,12 @@ void cherub(MeshBuilder b, {int? headPart, int? wingPart}) {
       featheredWing(
         b,
         root: V3(-.5, 7.45, s * .75),
-        span: V3(-.3, .9, s * .4),
+        span: V3(-.26, .78, s * .67),
         trail: V3(-.35, -.25, s),
         length: 5.6,
         cup: .06 * s,
         colors: plumage,
+        textured: true,
       );
       // Two covering the body, folded down its sides and round toward
       // the front (1:11, 23).
@@ -1071,6 +1078,7 @@ void cherub(MeshBuilder b, {int? headPart, int? wingPart}) {
         length: 4.7,
         wrap: -.6 * s,
         colors: plumage,
+        textured: true,
       );
     }
   });
@@ -1100,79 +1108,6 @@ void cherubFlame(MeshBuilder b, int turn) {
         sway: .14,
         phase: k * 1.3,
       );
-    }
-  });
-}
-
-/// The fire going up and down between the two cherubim, bright, like
-/// burning coals and like lamps, with lightning going forth out of it
-/// (Ezekiel 1:13–14).
-void flameBetween(MeshBuilder b) {
-  b.scoped(() {
-    b
-      ..tex = Tex.solid
-      ..maxSegments = 8;
-    final rnd = math.Random(3);
-    // A bed of coals, glowing.
-    b.emissive = true;
-    for (var k = 0; k < 16; k++) {
-      final a = k * 2.399963, r = 2.2 * math.sqrt((k + .5) / 16);
-      b
-        ..color = k % 3 == 0 ? 0xFFFFB040 : 0xFFE0481A
-        ..sphere(
-          V3(math.cos(a) * r, .2, math.sin(a) * r * 1.3),
-          .35 + rnd.nextDouble() * .25,
-          segments: 6,
-          squash: .55,
-        );
-    }
-    // Tongues of flame out of them, the tallest in the middle.
-    flameTongue(
-      b,
-      const V3(0, .1, 0),
-      height: 6.8,
-      width: 1.5,
-      lean: const V3(.1, 0, .15),
-      sway: .16,
-    );
-    for (var k = 0; k < 9; k++) {
-      final a = k / 9 * math.pi * 2 + rnd.nextDouble() * .4;
-      final r = 1.0 + rnd.nextDouble() * .9;
-      final out = V3(math.cos(a), 0, math.sin(a) * 1.3);
-      flameTongue(
-        b,
-        out * r + const V3(0, .1, 0),
-        height: 3 + rnd.nextDouble() * 3.2,
-        width: .6 + rnd.nextDouble() * .35,
-        lean: out * .25,
-        sway: .18,
-        phase: k * 1.9,
-      );
-    }
-    b.emissive = true;
-    // Lightning, out of the fire, toward each cherub and up.
-    b.color = 0xFFEAF2FF;
-    for (final (to, salt) in [
-      (const V3(.5, 9.5, cherubApart / 2 - 1.5), 1),
-      (const V3(-.5, 8.5, -cherubApart / 2 + 1.5), 2),
-      (const V3(.8, 14, 1.5), 3),
-    ]) {
-      final r = math.Random(salt);
-      var p = const V3(0, 6, 0);
-      for (var s = 1; s <= 5; s++) {
-        final q =
-            lerp3(const V3(0, 6, 0), to, s / 5) +
-            (s < 5
-                ? V3(
-                        r.nextDouble() - .5,
-                        r.nextDouble() - .5,
-                        r.nextDouble() - .5,
-                      ) *
-                      1.6
-                : V3.zero);
-        b.cord(p, q, .12);
-        p = q;
-      }
     }
   });
 }

@@ -14,6 +14,7 @@ import 'package:haqor/src/walkthrough/daniel_siege.dart';
 import 'package:haqor/src/walkthrough/david_city.dart';
 import 'package:haqor/src/walkthrough/aragats.dart';
 import 'package:haqor/src/walkthrough/eden.dart';
+import 'package:haqor/src/walkthrough/textures.dart';
 import 'package:haqor/src/walkthrough/ezekiel_land.dart';
 import 'package:haqor/src/walkthrough/ezekiel_land_data.dart';
 import 'package:haqor/src/walkthrough/ezekiel_temple.dart';
@@ -1041,6 +1042,30 @@ void main() {
   });
 
   group('the garden of Eden', () {
+    test('the cherubim draw with the atlas by day and by night', () {
+      final renderer = SceneRenderer(edenModel.mesh);
+      final views = edenModel.stations.where(
+        (s) => s.parts.contains('cherubim'),
+      );
+      expect(views.map((s) => s.night), [false, true]);
+      for (final s in views) {
+        final recorder = ui.PictureRecorder();
+        renderer.paint(
+          ui.Canvas(recorder),
+          const ui.Size(720, 480),
+          s.camera,
+          atlas: walkAtlas(),
+          options: edenModel.view(
+            s.eye,
+            edenModel.hiddenMask(s),
+            night: s.night!,
+          ),
+        );
+        recorder.endRecording().dispose();
+        expect(renderer.drawn, greaterThan(500));
+      }
+    });
+
     test('one river into the garden, four heads out of it', () {
       final r = edenModel.land.rivers;
       const heads = ['pishon', 'gihon', 'hiddekel', 'euphrates'];

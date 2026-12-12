@@ -242,6 +242,57 @@ void _noise(ui.Canvas canvas, int seed, ui.Color c, int count, double size) {
 
 void _paintCell(ui.Canvas canvas, Tex tex) {
   switch (tex) {
+    case Tex.burnishedBrass:
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 256, 256),
+        _fill(const ui.Color(0xFFFDFBF6)),
+      );
+      _noise(canvas, 38, const ui.Color(0x16543216), 1500, 3);
+      _noise(canvas, 39, const ui.Color(0x28FFFFFF), 800, 2);
+    case Tex.feather:
+      // The shaft follows the centre of the mesh from root to tip.
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 256, 256),
+        ui.Paint()
+          ..shader = ui.Gradient.linear(
+            ui.Offset.zero,
+            const ui.Offset(0, 256),
+            const [
+              ui.Color(0xFF937454),
+              ui.Color(0xFFE8DBBC),
+              ui.Color(0xFFFFFFFF),
+            ],
+            const [0, .52, 1],
+          ),
+      );
+      final rng = math.Random(16);
+      final ink = ui.Paint()..style = ui.PaintingStyle.stroke;
+      for (final side in [-1, 1]) {
+        for (var y = 0.0; y < 315; y += 7 + rng.nextDouble() * 3) {
+          final lift = 40 + rng.nextDouble() * 15;
+          canvas.drawPath(
+            ui.Path()
+              ..moveTo(128, y)
+              ..quadraticBezierTo(
+                128 + side * 85.0,
+                y - 16,
+                128 + side * 132.0,
+                y - lift,
+              ),
+            ink
+              ..color = const ui.Color(0x50422D20)
+              ..strokeWidth = 1 + rng.nextDouble(),
+          );
+        }
+      }
+      canvas.drawPath(
+        ui.Path()
+          ..moveTo(122, 0)
+          ..lineTo(128, 250)
+          ..lineTo(134, 0)
+          ..close(),
+        _fill(const ui.Color(0xFFF8E8BD)),
+      );
     case Tex.tiledBay || Tex.blindBay:
       _tiledBay(canvas, tex == Tex.tiledBay);
     case Tex.solid || Tex.flame || Tex.cloud || Tex.water:
