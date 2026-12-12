@@ -226,12 +226,14 @@ class _WordSearchPageState extends State<WordSearchPage> {
             if (first != null && !_pending) Navigator.of(context).pop(first);
           },
         ),
-        bottom: _pending
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
+        // Adding or removing AppBar.bottom reparents the toolbar and
+        // disconnects the focused text field from the keyboard.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(2),
+          child: _pending
+              ? const LinearProgressIndicator(minHeight: 2)
+              : const SizedBox(height: 2),
+        ),
       ),
       body: Column(
         children: [

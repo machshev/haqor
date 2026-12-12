@@ -65,6 +65,48 @@ Future<(List<SearchWords>, List<WordSearchEntry?>)> _pump(
 }
 
 void main() {
+  for (final verses in [false, true]) {
+    testWidgets(
+      'typing continues through ${verses ? 'verse' : 'word'} results',
+      (tester) async {
+        final words = <SearchWords>[];
+        final passages = <SearchVerses>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WordSearchPage(
+              initialVerses: verses,
+              sendRequest: words.add,
+              sendVerseRequest: passages.add,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final input = tester.testTextInput;
+        input.enterText('l');
+        await tester.pump(wordSearchDebounce);
+        await tester.pump();
+        expect(input.hasAnyClients, isTrue);
+        if (verses) {
+          assignRustSignal['VerseSearchResults']!(
+            VerseSearchResults(
+              requestId: passages.single.requestId,
+              matches: const [],
+              failed: false,
+            ).bincodeSerialize(),
+            Uint8List(0),
+          );
+        } else {
+          _answer(words.single, []);
+        }
+        await tester.pumpAndSettle();
+        expect(input.hasAnyClients, isTrue);
+        input.enterText('la');
+        await tester.pump(wordSearchDebounce);
+        expect(verses ? passages.last.query : words.last.query, 'la');
+      },
+    );
+  }
+
   testWidgets(
     'verse search ignores stale replies and opens the chosen reference',
     (tester) async {
