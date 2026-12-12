@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/walkthrough/herod_temple.dart';
+import 'package:haqor/src/walkthrough/hezekiah_city.dart';
 import 'package:haqor/src/walkthrough/models.dart';
 import 'package:haqor/src/walkthrough/sinai.dart';
 import 'package:haqor/src/walkthrough/tabernacle_model.dart';
@@ -128,6 +129,38 @@ void main() {
       'The raising',
     );
     expect(find.textContaining('1/9 Raising:'), findsOneWidget);
+  });
+
+  testWidgets('Jerusalem periods share the sites menu and map position',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: WalkthroughPage(model: hezekiahModel, textured: false),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('walk-sites')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    for (final period in jerusalemPeriods.keys) {
+      expect(find.widgetWithText(CheckedPopupMenuItem<WalkModel>,
+          period.siteName), findsOneWidget);
+    }
+    await tester.tap(find.widgetWithText(
+        CheckedPopupMenuItem<WalkModel>, herodModel.siteName));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    final page = tester.widget<WalkthroughPage>(find.byType(WalkthroughPage));
+    expect(page.model, herodModel);
+    final camera = page.initialCamera!;
+    final original = hezekiahModel.stations.first.camera;
+    expect(camera.position.x, closeTo(original.position.x - 28, .001));
+    expect(camera.position.z, closeTo(original.position.z - 2, .001));
+    expect(camera.position.y, closeTo(original.position.y + 3 / cubitMetres, .001));
+    expect(camera.yaw, original.yaw);
+    expect(camera.pitch, original.pitch);
   });
 
   testWidgets('moving from Herod’s temple to the mount today keeps the eye '

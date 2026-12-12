@@ -481,8 +481,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     if (site == _m) return;
     // The same place at another time: the eye stays where it is, at the
     // station nearest it.
-    if (way == null && site.frame != null && site.frame == _m.frame) {
-      final eye = _camera.position;
+    final camera = way == null ? periodCamera(_m, site, _camera) : null;
+    if (camera != null) {
+      final eye = camera.position;
       var near = 0;
       for (var i = 1; i < site.stations.length; i++) {
         if ((site.stations[i].eye - eye).length <
@@ -500,7 +501,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             onNavigateToPassage: widget.onNavigateToPassage,
             textured: widget.textured,
             initialStation: near,
-            initialCamera: _camera,
+            initialCamera: camera,
             showOutline: _showOutline,
             initialNight: _chosenNight,
           ),
@@ -864,14 +865,14 @@ class _WalkthroughPageState extends State<WalkthroughPage>
             ],
           ],
         ),
-      if (_m.sites.length > 1)
+      if (siteChoices(_m).length > 1)
         PopupMenuButton<WalkModel>(
           key: const Key('walk-sites'),
-          tooltip: 'Where it stands',
+          tooltip: jerusalemPeriods.containsKey(_m) ? 'Jerusalem through time' : 'Where it stands',
           icon: const Icon(Icons.terrain_outlined),
           onSelected: _moveTo,
           itemBuilder: (_) => [
-            for (final site in _m.sites)
+            for (final site in siteChoices(_m))
               CheckedPopupMenuItem(
                 value: site,
                 checked: site == _m,
