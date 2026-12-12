@@ -3228,6 +3228,7 @@ pub struct GpuWalkFrameDone {
 pub struct SearchVerses {
     pub request_id: u32,
     pub query: String,
+    pub max_verses: u8,
 }
 
 #[derive(Debug, Serialize, SignalPiece)]
@@ -3235,6 +3236,7 @@ pub struct VerseSearchHit {
     pub book: u8,
     pub chapter: u8,
     pub verse: u8,
+    pub end_verse: u8,
     pub text: String,
     pub greek: bool,
 }

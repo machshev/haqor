@@ -85,6 +85,7 @@ impl Index {
                             book,
                             chapter,
                             verse,
+                            end_verse: verse,
                             text,
                             greek,
                         });
@@ -96,7 +97,7 @@ impl Index {
         Ok(index)
     }
 
-    fn search(&self, query: &str) -> Vec<VerseSearchHit> {
+    fn search(&self, query: &str, max_verses: u8) -> Vec<VerseSearchHit> {
         let terms: Vec<_> = words(query).take(32).collect();
         let mut scores = vec![Score::default(); self.rows.len()];
         let mut total = 0.;
@@ -126,8 +127,7 @@ impl Index {
                         score.previous = score.positions;
                         score.positions = 0;
                         score.term = i + 1;
-                        score.best = 0.;
-                        score.count += 1;
+                        score.values.push((i, 0.));
                     }
                     let bit = 1u128.checked_shl(pos.into()).unwrap_or(0);
                     let bonus = if score.previous & (bit >> 1) != 0 {
@@ -139,41 +139,82 @@ impl Index {
                     };
                     score.positions |= bit;
                     let value = quality * (weight + bonus);
-                    if value > score.best {
-                        score.points += value - score.best;
-                        score.best = value;
-                    }
+                    let best = &mut score.values.last_mut().unwrap().1;
+                    *best = best.max(value);
                 }
             }
         }
-        let mut ranked: Vec<_> = scores
-            .into_iter()
-            .zip(&self.rows)
-            .filter(|(s, _)| s.count >= terms.len().clamp(1, 2) && s.points >= total * 0.4)
-            .collect();
-        ranked.sort_by(|(a, _), (b, _)| b.points.total_cmp(&a.points));
+        // Extend only across consecutive verses of the same translation.
+        // Count each query term once, even if it appears in several verses.
+        let mut ranked = Vec::new();
+        for (start, first) in self.rows.iter().enumerate() {
+            if scores[start].values.is_empty() {
+                continue;
+            }
+            let mut best = [0f32; 32];
+            let mut count = 0;
+            let mut points = 0.;
+            for (offset, row) in self.rows[start..]
+                .iter()
+                .take(max_verses.clamp(1, 5) as usize)
+                .enumerate()
+            {
+                if (row.book, row.chapter, row.greek) != (first.book, first.chapter, first.greek)
+                    || first.verse.checked_add(offset as u8) != Some(row.verse)
+                {
+                    break;
+                }
+                let before = count;
+                for &(term, value) in &scores[start + offset].values {
+                    if best[term] == 0. {
+                        count += 1;
+                    }
+                    if value > best[term] {
+                        points += value - best[term];
+                        best[term] = value;
+                    }
+                }
+                if count > before && count >= terms.len().clamp(1, 2) && points >= total * 0.4 {
+                    // Prefer compact passages when coverage is comparable.
+                    ranked.push((points / (1. + 0.08 * offset as f32), start, start + offset));
+                }
+            }
+        }
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut seen = HashSet::new();
-        ranked
-            .into_iter()
-            .filter(|(_, r)| seen.insert((r.book, r.chapter, r.verse)))
-            .take(50)
-            .map(|(_, r)| VerseSearchHit {
+        let mut hits = Vec::new();
+        for (_, start, end) in ranked {
+            let range = &self.rows[start..=end];
+            let key = |r: &VerseSearchHit| (r.book, r.chapter, r.verse);
+            if range.iter().any(|r| seen.contains(&key(r))) {
+                continue;
+            }
+            seen.extend(range.iter().map(key));
+            let r = &self.rows[start];
+            hits.push(VerseSearchHit {
                 book: r.book,
                 chapter: r.chapter,
                 verse: r.verse,
-                text: r.text.clone(),
+                end_verse: self.rows[end].verse,
+                text: range
+                    .iter()
+                    .map(|r| r.text.trim())
+                    .collect::<Vec<_>>()
+                    .join(" "),
                 greek: r.greek,
-            })
-            .collect()
+            });
+            if hits.len() == 50 {
+                break;
+            }
+        }
+        hits
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone)]
 struct Score {
-    points: f32,
-    count: usize,
+    values: Vec<(usize, f32)>,
     term: usize,
-    best: f32,
     // Position masks reward nearby words in order, counting each query term once.
     previous: u128,
     positions: u128,
@@ -189,7 +230,7 @@ pub async fn search_verses(bible: SharedBible) {
                 Some(index) => index,
                 None => Index::build(bible)?,
             };
-            let matches = index.search(&req.query);
+            let matches = index.search(&req.query, req.max_verses);
             Ok((index, matches))
         })
         .await;
@@ -245,14 +286,19 @@ mod tests {
                 .len(),
             66
         );
-        assert!(index.search("...").is_empty());
+        assert!(index.search("...", 1).is_empty());
+        let hits = index.search("sheperd green pastures", 2);
+        let r = &hits[0];
+        assert_eq!((r.book, r.chapter, r.verse, r.end_verse), (27, 23, 1, 2));
+        assert!(r.text.to_lowercase().contains("shepherd"));
+        assert!(r.text.to_lowercase().contains("pastures"));
         for (query, expected) in [
             ("sheperd green pastures", (27, 23, 2)),
             ("thy word lamp feet", (27, 119, 105)),
             ("god loved world whoever", (43, 3, 16)),
             ("new heaven new earth", (66, 21, 1)),
         ] {
-            let hits = index.search(query);
+            let hits = index.search(query, 1);
             let r = &hits[0];
             assert_eq!((r.book, r.chapter, r.verse), expected);
             assert_eq!(

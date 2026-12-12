@@ -49,7 +49,10 @@ Future<(List<SearchWords>, List<WordSearchEntry?>)> _pump(
             chosen.add(
               await Navigator.of(context).push(
                 MaterialPageRoute<WordSearchEntry>(
-                  builder: (_) => WordSearchPage(sendRequest: requests.add),
+                  builder: (_) => WordSearchPage(
+                    initialVerses: false,
+                    sendRequest: requests.add,
+                  ),
                 ),
               ),
             );
@@ -120,15 +123,24 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Verses'));
-      await tester.pump();
+      expect(find.text('One verse'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'lamp');
       await tester.pump(wordSearchDebounce);
+      expect(requests.single.maxVerses, 1);
+      await tester.tap(find.text('One verse'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.tap(find.text('Up to 3 verses').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(requests.last.maxVerses, 3);
+      expect(requests.last.query, 'lamp');
       await tester.enterText(find.byType(TextField), 'lamp feet');
       const hit = VerseSearchHit(
         book: 27,
         chapter: 119,
         verse: 105,
+        endVerse: 107,
         text: 'Example match',
         greek: false,
       );
@@ -143,14 +155,14 @@ void main() {
         );
       }
 
-      answer(requests.single);
+      answer(requests.first);
       await tester.pump();
       expect(find.text('Example match'), findsNothing);
       await tester.pump(wordSearchDebounce);
       expect(requests.last.query, 'lamp feet');
       answer(requests.last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Psalms 119:105'));
+      await tester.tap(find.text('Psalms 119:105–107'));
       expect(chosen, hit);
     },
   );

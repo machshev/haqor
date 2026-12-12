@@ -43,13 +43,14 @@ class WordSearchPage extends StatefulWidget {
     this.initialQuery = '',
     this.sendRequest,
     this.sendVerseRequest,
-    this.initialVerses = false,
+    this.initialVerses = true,
     this.onVerse,
   });
   final bool initialVerses;
   final ValueChanged<SearchVerses>? sendVerseRequest;
   final ValueChanged<VerseSearchHit>? onVerse;
-  static bool _lastVerses = false;
+  static bool _lastVerses = true;
+  static int _lastScope = 1;
 
   final String initialQuery;
 
@@ -87,6 +88,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
   );
   final FocusNode _focus = FocusNode();
   StreamSubscription<RustSignalPack<WordSearchResults>>? _sub;
+  late int _maxVerses = WordSearchPage._lastScope;
   late bool _verses = widget.initialVerses;
   StreamSubscription<RustSignalPack<VerseSearchResults>>? _verseSub;
   List<VerseSearchHit> _hits = const [];
@@ -160,6 +162,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
     if (_verses) {
       _pending = true;
       final request = SearchVerses(
+        maxVerses: _maxVerses,
         requestId: _requestId = _nextRequestId++,
         query: text.trim(),
       );
@@ -256,6 +259,30 @@ class _WordSearchPageState extends State<WordSearchPage> {
               },
             ),
           ),
+          if (_verses)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('Search within'),
+                const SizedBox(width: 12),
+                DropdownButton<int>(
+                  value: _maxVerses,
+                  items: [
+                    for (final n in [1, 2, 3, 5])
+                      DropdownMenuItem(
+                        value: n,
+                        child: Text(n == 1 ? 'One verse' : 'Up to $n verses'),
+                      ),
+                  ],
+                  onChanged: (n) {
+                    if (n == null || n == _maxVerses) return;
+                    _maxVerses = WordSearchPage._lastScope = n;
+                    _changed(_search.text);
+                    _focus.requestFocus();
+                  },
+                ),
+              ],
+            ),
           Expanded(
             child: _verses
                 ? _verseResults(query)
@@ -302,6 +329,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
       itemCount: _hits.length,
       itemBuilder: (context, i) {
         final hit = _hits[i];
+        final range = hit.endVerse == hit.verse ? '' : '–${hit.endVerse}';
         final source = hit.book < 40
             ? ''
             : hit.greek
@@ -309,7 +337,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
             : ' · Peshitta';
         return ListTile(
           title: Text(
-            '${kEnglishBookNames[hit.book - 1]} ${hit.chapter}:${hit.verse}$source',
+            '${kEnglishBookNames[hit.book - 1]} ${hit.chapter}:${hit.verse}$range$source',
           ),
           subtitle: Text(hit.text),
           onTap: () => _choose(hit),
