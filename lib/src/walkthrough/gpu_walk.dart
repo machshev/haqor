@@ -28,6 +28,35 @@ import 'scene.dart';
 /// GPU cannot be opened the walkthrough goes back to the Dart renderer.
 const gpuWalkFirst = bool.fromEnvironment('HAQOR_WALK_GPU', defaultValue: true);
 
+/// Separate thresholds avoid resizing targets for small timing variations.
+class NightQuality {
+  double scale = 1;
+  bool shadows = true;
+  int _slow = 0, _fast = 0;
+
+  bool record(double millis, {required bool tracing}) {
+    _slow = millis > 60 ? _slow + 1 : 0;
+    _fast = millis < 20 ? _fast + 1 : 0;
+    if (_slow >= 3) {
+      _slow = 0;
+      if (tracing && shadows) {
+        shadows = false;
+      } else if (scale > 0.5) {
+        scale -= 0.25;
+      } else {
+        return false;
+      }
+      return true;
+    }
+    if (_fast >= 30 && scale < 1) {
+      _fast = 0;
+      scale += 0.25;
+      return true;
+    }
+    return false;
+  }
+}
+
 /// Sends a [Mesh] to the GPU renderer and asks it for frames, one at a time,
 /// keeping the last that came back.
 class GpuWalkRenderer extends ChangeNotifier {
@@ -56,7 +85,15 @@ class GpuWalkRenderer extends ChangeNotifier {
 
   /// Whether the lights cast shadows, and the corners darken as the view
   /// rests; both need ray tracing.
-  bool shadows = true;
+  bool get shadows => _useShadows(_view?.$3.dark ?? false);
+  set shadows(bool value) => _manualShadows = value;
+  bool? _manualShadows;
+  final _night = NightQuality();
+  bool _measureNight = false;
+  bool _adaptive(bool dark) =>
+      dark && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool _useShadows(bool dark) =>
+      _manualShadows ?? (!_adaptive(dark) || _night.shadows);
 
   /// How many samples more a view at rest is drawn with, a few at a time:
   /// each shifted within the pixel and across the lights, and all gathered
@@ -210,7 +247,7 @@ class GpuWalkRenderer extends ChangeNotifier {
       glow?.z,
       o.glowAcross,
       o.fogStart,
-      shadows,
+      _useShadows(o.dark),
       o.groundHides,
       o.hiddenParts == null ? null : Object.hashAll(o.hiddenParts!),
     ]);
@@ -236,9 +273,11 @@ class GpuWalkRenderer extends ChangeNotifier {
     int samples,
   ) {
     final lamp = o.lamp, glow = o.glow;
+    if (_adaptive(o.dark)) size *= _night.scale;
+    final shadows = _useShadows(o.dark);
     return GpuWalkFrame(
-      width: size.width.round(),
-      height: size.height.round(),
+      width: math.max(1, size.width.round()),
+      height: math.max(1, size.height.round()),
       eyeX: camera.position.x,
       eyeY: camera.position.y,
       eyeZ: camera.position.z,
@@ -275,6 +314,7 @@ class GpuWalkRenderer extends ChangeNotifier {
   void _send(GpuWalkFrame f) {
     if (_motionPending) moved();
     _inFlight = true;
+    _measureNight = _adaptive(f.dark) && f.sample == 0;
     _sentThrough = f.sample == 0 ? 0 : f.sample + f.samples - 1;
     _clock
       ..reset()
@@ -326,6 +366,18 @@ class GpuWalkRenderer extends ChangeNotifier {
         return;
       }
       roundTripMillis = _clock.elapsedMicroseconds / 1000;
+      final view = _view;
+      if (_measureNight &&
+          view != null &&
+          view.$3.dark &&
+          _night.record(
+            roundTripMillis,
+            tracing: rayTracing && _manualShadows == null,
+          )) {
+        // Rebuild even a queued camera move at the new quality.
+        _asked = 0;
+        _pending = _frame(view.$1, view.$2, view.$3, 0, 1);
+      }
       gathered = _sentThrough;
       image?.dispose();
       image = img;
