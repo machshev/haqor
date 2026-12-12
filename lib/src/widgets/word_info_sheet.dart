@@ -1782,18 +1782,18 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     bookmarks: widget.nameBookmarks,
   );
 
-  /// What the word means here, when its root has more than one sense. The
+  /// The Haqor sense assigned to this token. The
   /// senses themselves are on the occurrence filter's Sense tab.
   Widget? _senseLine(BuildContext context, WordInfo info) {
     final sense = info.sense;
-    if (sense == null || sense.senses.length < 2 || sense.meaning.isEmpty) {
+    if (sense == null || sense.meaning.isEmpty) {
       return null;
     }
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(
-        'Here “${sense.gloss}” means “${sense.meaning}”',
+        'Haqor sense · ${sense.meaning}',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -2351,6 +2351,8 @@ class _WordInfoSheetState extends State<WordInfoSheet>
           if (selected.length == 1)
             dimension == _ParseDimension.haqorWord
                 ? 'Lexeme ${selected.first}'
+                : dimension == _ParseDimension.sense
+                ? 'Sense ${selected.first}'
                 : selected.first.toLowerCase()
           else
             '${selected.length} ${dimension.label.toLowerCase()}',
@@ -2647,7 +2649,7 @@ enum _ParseDimension {
 }
 
 /// The dimensions of a token's parse proper, which the tapped word's "this
-/// parse" scope matches on: excluding the separate Haqor lexeme and STEP sense tabs.
+/// parse" scope matches on: excluding the separate Haqor lexeme and sense tabs.
 final _morphology = [
   for (final dimension in _ParseDimension.values)
     if (dimension != _ParseDimension.sense &&
@@ -3591,9 +3593,7 @@ class _BookCategoryHeader extends StatelessWidget {
   }
 }
 
-/// The occurrence filter: the parse by morphology dimension on one tab,
-/// surface forms on the next, and the word's senses on a third when its root
-/// has more than one.
+/// Filter by morphology, surface forms, and available Haqor lexemes and senses.
 ///
 /// The parse tab groups its entries under Part of speech / Lexeme / Stem family
 /// / Stem / Tense / Person / Gender / Number / State rather than listing whole
@@ -3620,8 +3620,7 @@ class _OccurrenceFilterSheet extends StatefulWidget {
   /// sheet exists to do.
   final List<Occurrence> occurrences;
 
-  /// The tapped word's senses, for the Sense tab to mark the one it has here
-  /// and to name each without the gloss they all share.
+  /// The tapped token's assignment, marked in the Sense tab.
   final WordSenseEntry? sense;
   final Set<String> selectedForms;
   final Map<_ParseDimension, Set<String>> selectedParse;
@@ -3637,16 +3636,12 @@ class _OccurrenceFilterSheet extends StatefulWidget {
 
 class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
     with SingleTickerProviderStateMixin {
-  // A Sense tab only where there is a choice of senses, or one still selected
-  // to undo.
+  late final _senseLabels = {
+    for (final o in widget.occurrences)
+      if (o.sense.isNotEmpty) o.sense: o.senseLabel,
+  };
   late final bool _hasSenses =
-      widget.occurrences
-              .map((o) => o.sense)
-              .where((s) => s.isNotEmpty)
-              .toSet()
-              .length >
-          1 ||
-      (widget.selectedParse[_ParseDimension.sense]?.isNotEmpty ?? false);
+      _senseLabels.isNotEmpty || _senseSelectionCount > 0;
   late final _labels = {
     for (final o in widget.occurrences)
       if (o.haqorWord.isNotEmpty) o.haqorWord: o.haqorLabel,
@@ -3861,8 +3856,8 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
                   Tab(
                     height: 36,
                     text: _senseSelectionCount == 0
-                        ? 'STEP Sense'
-                        : 'STEP Sense ($_senseSelectionCount)',
+                        ? 'Sense'
+                        : 'Sense ($_senseSelectionCount)',
                   ),
               ],
             ),
@@ -4060,7 +4055,8 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
     final words = dimension == _ParseDimension.haqorWord;
     final theme = Theme.of(context);
     final counts = _facets().parse[dimension]!;
-    final entries = _entries(counts, labels: words ? _labels : null);
+    final labels = words ? _labels : _senseLabels;
+    final entries = _entries(counts, labels: labels);
     final selected = _selected(dimension);
     // A live selection the search or another filter has hidden stays listed,
     // so it can be turned off.
@@ -4069,18 +4065,13 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
       for (final value in selected)
         if (!entries.contains(value)) value,
     ];
-    final sense = widget.sense;
-    final here = sense == null || sense.meaning.isEmpty
-        ? null
-        : '${sense.gloss}: ${sense.meaning}';
-    final prefix = sense == null ? null : '${sense.gloss}: ';
     return ListView.builder(
       itemCount: shown.length + 1,
       itemBuilder: (context, i) {
         if (i == 0) {
           return CheckboxListTile(
             dense: true,
-            title: Text(words ? 'All lexemes' : 'All STEP senses'),
+            title: Text(words ? 'All lexemes' : 'All Haqor senses'),
             value: selected.isEmpty,
             onChanged: (_) => _apply(() => _parse.remove(dimension)),
           );
@@ -4089,19 +4080,15 @@ class _OccurrenceFilterSheetState extends State<_OccurrenceFilterSheet>
         return CheckboxListTile(
           dense: true,
           title: Text(
-            words
-                ? (_labels[value]?.isNotEmpty == true ? _labels[value]! : value)
-                : prefix != null && value.startsWith(prefix)
-                ? value.substring(prefix.length)
-                : value,
+            labels[value]?.isNotEmpty == true ? labels[value]! : value,
           ),
-          subtitle: words
-              ? (_labels[value]?.isNotEmpty == true ? Text(value) : null)
-              : value == here
+          subtitle: !words && value == widget.sense?.key
               ? Text(
-                  'This occurrence',
+                  'This occurrence · $value',
                   style: TextStyle(color: theme.colorScheme.primary),
                 )
+              : labels[value]?.isNotEmpty == true
+              ? Text(value)
               : null,
           secondary: Text('${counts[value] ?? 0}'),
           value: selected.contains(value),

@@ -123,6 +123,7 @@ Occurrence _occurrence({
   String stemFamily = '',
   String lexeme = '',
   String word = '',
+  String sense = '',
 }) => Occurrence(
   book: book,
   chapter: chapter,
@@ -132,7 +133,8 @@ Occurrence _occurrence({
   lexeme: lexeme,
   haqorWord: word,
   haqorLabel: 'same lemma',
-  sense: '',
+  sense: sense,
+  senseLabel: sense.isEmpty ? '' : 'create',
   parse: OccurrenceParse(
     partOfSpeech: partOfSpeech,
     stem: stem,
@@ -941,6 +943,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Matthew'), findsOneWidget);
     expect(find.text('1 verse'), findsOneWidget);
+  });
+
+  testWidgets('a single assigned Haqor sense filters out unassigned tokens', (
+    tester,
+  ) async {
+    await _pumpOccurrences(tester, [
+      _occurrence(
+        book: 1,
+        chapter: 1,
+        verse: 1,
+        word: 'br2:0',
+        sense: 'br2:0:create',
+      ),
+      _occurrence(book: 1, chapter: 1, verse: 2, word: 'br2:0'),
+    ]);
+    await tester.tap(find.byType(ActionChip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(_visibleRefs(tester), ['Genesis 1:1']);
   });
 
   testWidgets('Lexeme matches article and word ID across forms', (

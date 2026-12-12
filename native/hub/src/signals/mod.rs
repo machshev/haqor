@@ -997,10 +997,9 @@ pub struct Occurrence {
     /// The parse component by component, so the tab can filter one dimension at
     /// a time instead of on the cross-product of whole labels.
     pub parse: OccurrenceParse,
-    /// The sense the token has there (STEP Bible's TBESH: "to lie down: be
-    /// dead"), so the tab can filter by sense. Empty where none is known: the
-    /// New Testament, names.
+    /// Article, word ID and sense ID, empty without a Haqor assignment.
     pub sense: String,
+    pub sense_label: String,
 }
 
 /// One token's parse, split into the dimensions the filter groups by, in the one
@@ -1060,8 +1059,7 @@ pub struct WordInfo {
     /// for an ordinary word; a compound name has one per element, and the sheet
     /// offers the choice only when there is more than one. OT lookups only.
     pub roots: Vec<RootChoice>,
-    /// The sense the word has where it stands, among its word's senses. OT
-    /// lookups at a place in the text only.
+    /// The Haqor sense assigned at this position, if known.
     pub sense: Option<WordSenseEntry>,
     /// The person, place or other named thing the word names there, in brief;
     /// [`GetNameEntity`] has the rest. OT lookups at a place in the text only.
@@ -1102,26 +1100,12 @@ pub struct SyriacEquivalentEntry {
     pub links: u32,
 }
 
-/// The sense a word has where it stands (STEP Bible's TBESH, which splits a
-/// word by sense: שָׁכַב "to lie down" as "sleep" or "be dead").
+/// The Haqor sense assigned to the tapped token.
 #[derive(Debug, Serialize, SignalPiece)]
 pub struct WordSenseEntry {
-    /// The word's gloss, whatever its sense ("to lie down").
+    pub key: String,
     pub gloss: String,
-    /// This occurrence's sense ("be dead"); empty for a word with one sense.
     pub meaning: String,
-    /// The full gloss, as [`Occurrence::sense`] gives it, to filter by.
-    pub full_gloss: String,
-    /// Every sense of the word, this one among them, most used first.
-    pub senses: Vec<SenseChoice>,
-}
-
-#[derive(Debug, Serialize, SignalPiece)]
-pub struct SenseChoice {
-    pub meaning: String,
-    /// Words of the text with this sense.
-    pub occurrences: u32,
-    pub is_current: bool,
 }
 
 /// A person, place or other named thing (STEP Bible's TIPNR), in brief.

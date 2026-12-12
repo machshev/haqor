@@ -25,7 +25,7 @@ use crate::signals::{
     JourneyEntry, JourneyStopEntry, Journeys, LineKinEntry, LineOfChrist, LinePersonEntry,
     NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry, NameVerse,
     People, PersonListEntry, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry,
-    Places, SenseChoice, WordSenseEntry,
+    Places, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -925,31 +925,69 @@ fn to_signal_occurrences(
         .collect()
 }
 
-fn haqor_word_label(bible: &Bible, article: &str, word_id: u32) -> Option<String> {
+#[derive(Default)]
+struct WordLabels {
+    label: String,
+    gloss: String,
+    senses: std::collections::HashMap<String, String>,
+}
+
+impl WordLabels {
+    fn collect_senses(&mut self, word: &serde_json::Value) {
+        if let Some(stems) = word["stems"].as_array() {
+            for stem in stems {
+                self.collect_senses(stem);
+            }
+        }
+        if let Some(senses) = word["senses"].as_array() {
+            for sense in senses {
+                if let (Some(id), Some(gloss)) = (sense["id"].as_str(), sense["gloss"].as_str()) {
+                    if !id.is_empty() && !gloss.is_empty() {
+                        self.senses.insert(id.to_owned(), gloss.to_owned());
+                    }
+                }
+                self.collect_senses(sense);
+            }
+        }
+    }
+}
+
+fn haqor_word_labels(bible: &Bible, article: &str, word_id: u32) -> Option<WordLabels> {
     for name in [false, true] {
         let Some(json) = bible.haqor_lexicon_review_entry(article, name).ok()? else {
             continue;
         };
         let entry: serde_json::Value = serde_json::from_str(&json).ok()?;
         if name {
-            return Some(format!(
-                "{} · {}",
-                entry["name"].as_str()?,
-                entry["english"].as_str()?
-            ));
+            return Some(WordLabels {
+                label: format!(
+                    "{} · {}",
+                    entry["name"].as_str()?,
+                    entry["english"].as_str()?
+                ),
+                ..Default::default()
+            });
         }
         let (_, word) = entry["words"]
             .as_array()?
             .iter()
             .enumerate()
             .find(|(i, w)| w["word_id"].as_u64().unwrap_or(*i as u64) == u64::from(word_id))?;
-        return Some(
-            ["lemma", "pos", "gloss"]
+        let mut labels = WordLabels {
+            label: ["lemma", "pos", "gloss"]
                 .iter()
                 .filter_map(|key| word[*key].as_str())
                 .collect::<Vec<_>>()
                 .join(" · "),
-        );
+            gloss: word["gloss"]
+                .as_str()
+                .or_else(|| word["lemma"].as_str())
+                .unwrap_or_default()
+                .to_owned(),
+            ..Default::default()
+        };
+        labels.collect_senses(word);
+        return Some(labels);
     }
     None
 }
@@ -962,30 +1000,29 @@ fn to_signal_tokens(
     occurrences
         .into_iter()
         .map(|o| {
-            let (haqor_word, haqor_label) = o
+            let (haqor_word, haqor_label, sense, sense_label) = o
                 .haqor_word
                 .map(|(article, id)| {
                     let key = format!("{article}:{id}");
-                    let label = labels.entry(key.clone()).or_insert_with(|| {
-                        haqor_word_label(bible, &article, id).unwrap_or_default()
+                    let word = labels.entry(key.clone()).or_insert_with(|| {
+                        haqor_word_labels(bible, &article, id).unwrap_or_default()
                     });
-                    (key, label.clone())
+                    let (sense, label) = o
+                        .haqor_sense
+                        .and_then(|sid| {
+                            word.senses
+                                .get(&sid)
+                                .map(|gloss| (format!("{key}:{sid}"), gloss.clone()))
+                        })
+                        .unwrap_or_default();
+                    (key, word.label.clone(), sense, label)
                 })
                 .unwrap_or_default();
             Occurrence {
                 haqor_word,
                 haqor_label,
-                // TBESH covers the Hebrew Bible, books 1-39.
-                sense: if o.book < 40 {
-                    let stored = bible
-                        .word_sense_gloss(o.book, o.chapter, o.verse, o.position)
-                        .unwrap_or_default();
-                    // Stored as TBESH writes it, `to lie down: be dead`.
-                    let (gloss, meaning) = stored.split_once(": ").unwrap_or((&stored, ""));
-                    sense_label(gloss, meaning)
-                } else {
-                    String::new()
-                },
+                sense,
+                sense_label,
                 book: o.book,
                 chapter: o.chapter,
                 verse: o.verse,
@@ -1082,34 +1119,16 @@ fn place_image_entry(i: haqor_core::names::PlaceImage) -> PlaceImageEntry {
     }
 }
 
-/// A sense as the occurrence filter names it: the word's gloss, then the
-/// sense's after a colon where it has one. [`Occurrence::sense`] and
-/// [`WordSenseEntry::full_gloss`] are both written by this, so they match.
-fn sense_label(gloss: &str, meaning: &str) -> String {
-    let (gloss, meaning) = (gloss.trim(), meaning.trim());
-    if meaning.is_empty() {
-        gloss.to_string()
-    } else {
-        format!("{gloss}: {meaning}")
-    }
-}
-
-fn word_sense_entry(s: haqor_core::names::WordSense) -> WordSenseEntry {
-    let full_gloss = sense_label(&s.gloss, &s.sense.meaning);
-    WordSenseEntry {
-        meaning: s.sense.meaning.clone(),
-        full_gloss,
-        senses: s
-            .senses
-            .into_iter()
-            .map(|choice| SenseChoice {
-                is_current: choice.id == s.sense.id,
-                meaning: choice.meaning,
-                occurrences: choice.occurrences,
-            })
-            .collect(),
-        gloss: s.gloss,
-    }
+fn assigned_sense(bible: &Bible, req: &GetWordInfo) -> Option<WordSenseEntry> {
+    let (article, id, sid) = bible
+        .haqor_sense_at(req.book?, req.chapter?, req.verse?, req.position?)
+        .ok()??;
+    let mut word = haqor_word_labels(bible, &article, id)?;
+    Some(WordSenseEntry {
+        key: format!("{article}:{id}:{sid}"),
+        gloss: word.gloss,
+        meaning: word.senses.remove(&sid)?,
+    })
 }
 
 /// The OT word a request is about: resolved at its place in the text when the
@@ -1344,7 +1363,7 @@ pub async fn get_word_info(bible: SharedBible) {
                         // NT words reach their root through SEDRA, which files
                         // each lexeme under exactly one.
                         roots: Vec::new(),
-                        sense: None,
+                        sense: assigned_sense(&bible, &req),
                         name,
                         haqor_lexicon,
                         haqor_lexicon_word,
@@ -1367,7 +1386,7 @@ pub async fn get_word_info(bible: SharedBible) {
                     WordInfo {
                         request_id: req.request_id,
                         found: name.is_some(),
-                        word: req.word,
+                        word: req.word.clone(),
                         root: String::new(),
                         gloss: String::new(),
                         part_of_speech: None,
@@ -1382,7 +1401,7 @@ pub async fn get_word_info(bible: SharedBible) {
                         tense: None,
                         form: None,
                         roots: Vec::new(),
-                        sense: None,
+                        sense: assigned_sense(&bible, &req),
                         name,
                         haqor_lexicon: None,
                         haqor_lexicon_word: None,
@@ -1412,11 +1431,7 @@ pub async fn get_word_info(bible: SharedBible) {
                     // names.
                     let (sense, name) = match (req.book, req.chapter, req.verse, req.position) {
                         (Some(book), Some(chapter), Some(verse), Some(position)) => (
-                            bible
-                                .word_sense(book, chapter, verse, position)
-                                .ok()
-                                .flatten()
-                                .map(word_sense_entry),
+                            assigned_sense(&bible, &req),
                             bible
                                 .word_name(book, chapter, verse, position)
                                 .ok()
@@ -3274,6 +3289,14 @@ mod tests {
             return Ok(());
         }
         let bible = Bible::open(&dir)?;
+        assert_eq!(
+            bible.haqor_sense_at(1, 1, 1, 1)?,
+            Some(("br2".into(), 0, "create".into()))
+        );
+        assert_eq!(
+            haqor_word_labels(&bible, "br2", 0).unwrap().senses["create"],
+            "create"
+        );
         let tokens = to_signal_tokens(
             &bible,
             bible.root_occurrences(haqor_core::bible::RootRef::Hebrew("כתב"))?,
@@ -3287,6 +3310,8 @@ mod tests {
             && o.chapter == 1
             && o.verse == 1
             && o.position == 0
+            && o.sense == "ktb:5:book"
+            && o.sense_label == "book"
             && o.haqor_word == "ktb:5"
             && o.haqor_label.contains("כְּתָבָא")));
         Ok(())

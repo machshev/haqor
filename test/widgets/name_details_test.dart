@@ -986,18 +986,10 @@ void main() {
         sense: WordSenseEntry(
           gloss: 'to lie down',
           meaning: 'be dead',
-          fullGloss: 'to lie down: be dead',
-          senses: [
-            SenseChoice(
-              meaning: 'lay down',
-              occurrences: 102,
-              isCurrent: false,
-            ),
-            SenseChoice(meaning: 'be dead', occurrences: 45, isCurrent: true),
-          ],
+          key: 'xkb:0:dead',
         ),
       );
-      expect(find.text('Here “to lie down” means “be dead”'), findsOneWidget);
+      expect(find.text('Haqor sense · be dead'), findsOneWidget);
       // The senses are filters, not header chips.
       expect(find.byType(FilterChip), findsNothing);
 
@@ -1012,10 +1004,7 @@ void main() {
           found: true,
           occurrences: const [],
           tokens: [
-            for (final (verse, sense) in [
-              (29, 'to lie down: be dead'),
-              (30, 'to lie down: lay down'),
-            ])
+            for (final (verse, sense) in [(29, 'dead'), (30, 'lie')])
               Occurrence(
                 book: 11,
                 chapter: 14,
@@ -1025,7 +1014,8 @@ void main() {
                 lexeme: '',
                 haqorWord: '',
                 haqorLabel: '',
-                sense: sense,
+                sense: 'xkb:0:$sense',
+                senseLabel: sense == 'dead' ? 'be dead' : 'lay down',
                 parse: OccurrenceParse(
                   partOfSpeech: 'Verb',
                   stem: 'Qal',
@@ -1044,13 +1034,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(ActionChip));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('STEP Sense'));
+      await tester.tap(find.text('Sense'));
       await tester.pumpAndSettle();
       // Each sense without the gloss they share, the one here marked.
-      expect(find.text('This occurrence'), findsOneWidget);
+      expect(find.text('This occurrence · xkb:0:dead'), findsOneWidget);
       await tester.tap(find.widgetWithText(CheckboxListTile, 'lay down'));
       await tester.pumpAndSettle();
-      expect(find.text('STEP Sense (1)'), findsOneWidget);
+      expect(find.text('Sense (1)'), findsOneWidget);
       Navigator.of(tester.element(find.text('Filter occurrences'))).pop();
       await tester.pumpAndSettle();
       // The Occurrences tab, narrowed to the one verse with that sense.
