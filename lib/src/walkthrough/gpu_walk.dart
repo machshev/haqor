@@ -29,6 +29,16 @@ import 'scene.dart';
 /// GPU cannot be opened the walkthrough goes back to the Dart renderer.
 const gpuWalkFirst = bool.fromEnvironment('HAQOR_WALK_GPU', defaultValue: true);
 
+/// Linux Moab has exhibited whole-frame flicker with ray tracing active.
+/// Keep GPU rasterisation, including water and fire. T can opt back in.
+/// A null override leaves adaptive night quality in charge on Android.
+bool? initialWalkShadows(String modelId) =>
+    !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.linux &&
+        modelId == 'tabernacle-moab'
+    ? false
+    : null;
+
 /// Separate thresholds avoid resizing targets for small timing variations.
 class NightQuality {
   double scale = 1;
@@ -83,7 +93,8 @@ class WalkFrameGuard {
 /// Sends a [Mesh] to the GPU renderer and asks it for frames, one at a time,
 /// keeping the last that came back.
 class GpuWalkRenderer extends ChangeNotifier {
-  GpuWalkRenderer(this.mesh, ui.Image? atlas) {
+  GpuWalkRenderer(this.mesh, ui.Image? atlas, {required String modelId}) {
+    _manualShadows = initialWalkShadows(modelId);
     _sub = GpuWalkFrameDone.rustSignalStream.listen(_done);
     for (var t = 0; t < mesh.length; t++) {
       if (mesh.motions[t] != 0) _moving.add(t);
