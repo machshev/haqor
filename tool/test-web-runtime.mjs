@@ -99,33 +99,51 @@ try {
     const colors = await evaluate(`(async () => {
       const {createWalk} = await import('./walk_gl.js');
       const wall = x => [x,-2,-2, x,2,0, x,-2,2];
+      // An animated water face behind both walls also exercises depth
+      // preservation when the opaque shadow pass is reused.
       const renderer = createWalk({
-        positions: new Float32Array([...wall(2), ...wall(3)]),
-        normals: new Float32Array([-1,0,0, -1,0,0]),
-        uvs: new Float32Array(12), cell: 256, columns: 6,
-        colors: new Int32Array([0xffff0000,0xff00ff00]),
-        layers: new Uint8Array([1,0]), parts: new Int16Array([0,1]),
-        flags: new Uint8Array(2), motions: new Uint8Array([1,0]),
+        positions: new Float32Array([...wall(2), ...wall(3), ...wall(5)]),
+        normals: new Float32Array([-1,0,0, -1,0,0, -1,0,0]),
+        uvs: new Float32Array(18).fill(270,12), cell: 256, columns: 6, water: 7,
+        colors: new Int32Array([0xffff0000,0xff00ff00,0xff0000ff]),
+        layers: new Uint8Array([1,0,0]), parts: new Int16Array([0,1,2]),
+        flags: new Uint8Array(3), motions: new Uint8Array([1,0,0]),
       });
-      const center = (hidden = 0, layers = 0) => {
+      const center = (hidden = 0, layers = 0, shadows = false) => {
         const pixels = renderer.render({
-          width: 32, height: 32, eye: [0,0,0], yaw: 0, pitch: 0, fov: 1,
+          shadows, width: 32, height: 32, eye: [0,0,0], yaw: 0, pitch: 0, fov: 1,
           layers: [layers,0], hidden: new Uint8Array([hidden,0]), highlight: -1,
           indoor: false, dark: false, fog: [100,1000,.5], time: 0,
           lamp: [0,0,0,0], glow: [0,0,0,0],
         });
         const i = (16*32+16)*4;
-        return pixels[i] > 100 ? 'red' : pixels[i+1] > 100 ? 'green' : 'missing';
+        return [pixels[i], pixels[i+1]];
       };
       try {
         const initial = [center(), center(1), center(0,2)];
         renderer.move(new Float32Array([...wall(4),-1,0,0]));
-        return [...initial, center()];
+        initial.push(center());
+        // Above the camera frustum, across the sun ray from the green wall.
+        renderer.move(new Float32Array([2,1.15,-1.4, 2,2.5,-.7, 2,1.15,.1, -1,0,0]));
+        const shadow = center(0,0,true)[1];
+        const cached = center(0,0,true)[1];
+        const lit = center()[1];
+        const hidden = center(1,0,true)[1];
+        renderer.move(new Float32Array([...wall(4),-1,0,0]));
+        const moved = center(0,0,true)[1];
+        return {initial, shadow, cached, lit, hidden, moved, supported: renderer.rayTracing};
       } finally {
         renderer.dispose();
       }
     })()`);
-    assert.deepEqual(colors, ['red', 'green', 'green', 'green']);
+    assert.deepEqual(colors.initial.map(([r,g]) => r > 100 ? 'red' : g > 100 ? 'green' : 'missing'),
+      ['red', 'green', 'green', 'green']);
+    assert.equal(colors.supported, true);
+    assert.ok(colors.shadow + 40 < colors.lit, JSON.stringify(colors));
+    assert.equal(colors.cached, colors.shadow);
+    assert.equal(colors.hidden, colors.lit);
+    assert.equal(colors.moved, colors.lit);
+    console.log('WebGL off-screen ray-traced shadows passed.');
     console.log('WebGL depth, part and layer visibility, and movement passed.');
   }
   assert.equal(await evaluate('haqorLoadingVersion'), `Haqor ${version}`);

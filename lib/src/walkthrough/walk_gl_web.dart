@@ -39,6 +39,7 @@ extension type WalkGl(JSObject _) implements JSObject {
   }
 
   external bool get animated;
+  external bool get rayTracing;
   external void dispose();
   @JS('move')
   external void _move(JSFloat32Array changes);
@@ -59,6 +60,7 @@ extension type WalkGl(JSObject _) implements JSObject {
           'highlight': f.highlightPart,
           'indoor': f.hideIndoor,
           'groundHides': f.groundHides,
+          'shadows': f.shadows,
           'dark': f.dark,
           'fog': [f.fogStart, f.fogRange, f.fogMost],
           'lamp': [f.lampX, f.lampY, f.lampZ, f.hasLamp ? 1 : 0],

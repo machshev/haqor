@@ -273,8 +273,9 @@ flutter run -d chrome --release
 
 Walkthroughs use WebGL 2 by default in supported browsers. Press G to
 switch between WebGL and the Dart renderer. If WebGL fails to open, the
-walkthrough falls back to Dart. Ray tracing is available only on supported
-Linux GPUs in the native app.
+walkthrough falls back to Dart. Press T to toggle ray-traced shadows. WebGL
+traces shadow rays in a shader. The native Linux renderer can use hardware
+ray tracing on supported GPUs.
 
 Verify the release bundle with Chrome and Node 24 before deploying:
 

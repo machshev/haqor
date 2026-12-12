@@ -301,6 +301,7 @@ class GpuWalkRenderer extends ChangeNotifier {
         final pixels = gl.draw(f);
         gpuMillis = _clock.elapsedMicroseconds / 1000;
         adapter = 'WebGL 2';
+        rayTracing = gl.rayTracing;
         _burning = gl.animated;
         _decode(pixels, f.width, f.height);
       } catch (e) {

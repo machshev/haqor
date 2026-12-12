@@ -55,7 +55,9 @@ void main() {
 
 const fragment = `#version 300 es
 precision highp float;
-uniform sampler2D atlas;
+precision highp int;
+uniform sampler2D atlas, background;
+uniform bool restore;
 uniform float cell;
 uniform vec3 eye, fog, haze;
 uniform vec4 lamp, glow;
@@ -69,14 +71,77 @@ flat in int kind;
 flat in int bits;
 out vec4 color;
 
+uniform highp sampler2D tree;
+uniform highp usampler2D hidden;
+uniform uvec2 layers;
+uniform bool hideIndoor, shadows;
+uniform int fixedEnd, mobileStart, mobileEnd;
+
+vec4 readTree(int i) {
+  return texelFetch(tree, ivec2(i & 1023, i >> 10), 0);
+}
+
+// Möller–Trumbore, double-sided. Do not shadow a sunken surface with
+// the uncut ground above it, matching the rasterizer's stencil passes.
+bool hits(int i, vec3 start, vec3 dir, float reach) {
+  vec4 a = readTree(i), b = readTree(i+1), c = readTree(i+2);
+  vec3 p = cross(dir,c.xyz);
+  float det = dot(b.xyz,p);
+  if (abs(det) < 1e-8) return false;
+  vec3 s = start-a.xyz;
+  float u = dot(s,p)/det;
+  if (u < 0. || u > 1.) return false;
+  vec3 q = cross(s,b.xyz);
+  float v = dot(dir,q)/det;
+  float t = dot(c.xyz,q)/det;
+  if (v < 0. || u+v > 1. || t <= .002 || t >= reach) return false;
+  int part = int(a.w), layer = int(b.w), flags = int(c.w);
+  uint mask = layer < 32 ? layers.x : layers.y;
+  if (((mask >> (layer & 31)) & 1u)!=0u || (hideIndoor && (flags & 2)!=0) ||
+      ((bits & 64)!=0 && (flags & 20)!=0)) return false;
+  return part < 0 || texelFetch(hidden,ivec2(part & 255,part >> 8),0).r == 0u;
+}
+
+bool blocked(vec3 normal, vec3 dir, float reach) {
+  if (!shadows || reach <= 0. || dot(normal,dir) <= 0.) return false;
+  vec3 start = world + normal*.008;
+  vec3 inv = 1./mix(dir,vec3(1e-9),lessThan(abs(dir),vec3(1e-9)));
+  int i = 0;
+  // Limit worst-case work for overlapping geometry on browser GPUs.
+  for (int step = 0; step < 256; step++) {
+    if (i == fixedEnd) i = mobileStart;
+    if (i >= mobileEnd) break;
+    vec4 lo = readTree(i), hi = readTree(i+1);
+    vec3 a = (lo.xyz-start)*inv, b = (hi.xyz-start)*inv;
+    vec3 nearT = min(a,b), farT = max(a,b);
+    if (max(max(nearT.x,nearT.y),max(nearT.z,0.)) >
+        min(min(farT.x,farT.y),min(farT.z,reach))) {
+      i = int(lo.w);
+      continue;
+    }
+    i += 2;
+    for (int j = 0; j < int(hi.w); j++) {
+      if (hits(i,start,dir,reach)) return true;
+      i += 3;
+    }
+  }
+  return false;
+}
+
 vec3 light(vec4 source, vec3 normal) {
+  if (source.w <= 0.) return vec3(0.);
   vec3 d = source.xyz-world;
   float falloff = source.w*source.w / max(.01, dot(d,d));
+  if (falloff > .005 && blocked(normal,normalize(d),length(d)-.1)) return vec3(0.);
   return vec3(1.,.67,.32)*min(2.,falloff)*(.25+.75*max(0.,dot(normal,normalize(d))));
 }
 
 void main() {
   if (sky) {
+    if (restore) {
+      color = texelFetch(background,ivec2(gl_FragCoord.xy),0);
+      return;
+    }
     vec3 top = dark ? vec3(.05,.08,.15) : vec3(.43,.62,.82);
     color = vec4(mix(haze,top,smoothstep(0.,.58,normalize(world).y)),1.);
     return;
@@ -92,6 +157,7 @@ void main() {
   vec3 sun = normalize(vec3(-.5,.82,-.36));
   vec3 ambient = dark ? vec3(.20,.24,.36) : vec3(.53,.55,.59);
   vec3 direct = dark ? vec3(.23,.28,.4) : vec3(.64,.59,.48);
+  if ((bits & 8)==0 && blocked(normal,sun,1e5)) direct = vec3(0.);
   vec3 lit = ambient + direct*max(0.,dot(normal,sun));
   if (lamp.w>0. && (bits & 2)!=0) lit = vec3(.21,.16,.12)+light(lamp,normal)*5.;
   lit += light(glow,normal);
@@ -134,7 +200,7 @@ function program(gl) {
 
 export function createWalk(mesh) {
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', {alpha: false, antialias: true, stencil: true});
+  const gl = canvas.getContext('webgl2', {alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: true});
   if (!gl) throw Error('WebGL 2 unavailable');
   const dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
   try {
@@ -143,6 +209,140 @@ export function createWalk(mesh) {
     dispose();
     throw error;
   }
+}
+
+// Stackless bounding volume hierarchy in preorder. Each node stores two
+// RGBA32F texels: bounds, the address after the subtree and a triangle count.
+// A leaf follows these with three texels per triangle (origin, two edges,
+// and the part, layer and flags used by the visibility controls).
+const treeWidth = 1024;
+
+function buildTree(mesh, ids, positions, base, data) {
+  const order = Uint32Array.from(ids.keys());
+  let cursor = 0;
+  function node(begin, end) {
+    const address = cursor;
+    cursor += 8;
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (let i = begin; i < end; i++) {
+      const p = order[i]*9;
+      for (let j = p; j < p+9; j += 3) {
+        for (let k = 0; k < 3; k++) {
+          low[k] = Math.min(low[k], positions[j+k]);
+          high[k] = Math.max(high[k], positions[j+k]);
+        }
+      }
+    }
+    data.set(low, address);
+    data.set(high, address+4);
+    if (end-begin <= 4) {
+      data[address+7] = end-begin;
+      for (let i = begin; i < end; i++) {
+        const index = order[i];
+        const t = ids[index];
+        const p = index*9;
+        for (let k = 0; k < 3; k++) {
+          data[cursor+k] = positions[p+k];
+          data[cursor+4+k] = positions[p+3+k]-positions[p+k];
+          data[cursor+8+k] = positions[p+6+k]-positions[p+k];
+        }
+        data[cursor+3] = mesh.parts[t];
+        data[cursor+7] = mesh.layers[t];
+        data[cursor+11] = mesh.flags[t];
+        cursor += 12;
+      }
+    } else {
+      data[address+7] = 0;
+      let axis = 0;
+      for (let k = 1; k < 3; k++) {
+        if (high[k]-low[k] > high[axis]-low[axis]) axis = k;
+      }
+      const split = 1.5*(low[axis]+high[axis]);
+      let mid = begin;
+      for (let i = begin; i < end; i++) {
+        const p = order[i]*9+axis;
+        if (positions[p]+positions[p+3]+positions[p+6] < split) {
+          const tmp = order[mid];
+          order[mid++] = order[i];
+          order[i] = tmp;
+        }
+      }
+      // Bound recursion even for coincident faces or one very distant outlier.
+      if (Math.min(mid-begin, end-mid) < (end-begin)/8) mid = (begin+end) >> 1;
+      node(begin, mid);
+      node(mid, end);
+    }
+    data[address+3] = base + cursor/4;
+  }
+  if (ids.length) node(0, ids.length);
+  return base + cursor/4;
+}
+
+function shadowTree(gl, mesh, material, u) {
+  const fixed = [], mobile = [], slots = [];
+  let slot = 0;
+  for (let t = 0; t < material.length; t++) {
+    if (!material[t] && !(mesh.flags[t] & 8)) {
+      if (mesh.motions[t]) {
+        mobile.push(t);
+        slots.push(slot);
+      } else {
+        fixed.push(t);
+      }
+    }
+    if (mesh.motions[t]) slot++;
+  }
+  // At most two nodes and three vertex texels per triangle. Float offsets
+  // must remain exact, including the end sentinel.
+  const rows = count => Math.ceil(7*count/treeWidth);
+  const base = rows(fixed.length)*treeWidth;
+  const height = Math.max(1, rows(fixed.length)+rows(mobile.length));
+  const texture = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.uniform1i(u('tree'), 2);
+  for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) {
+    gl.texParameteri(gl.TEXTURE_2D, filter, gl.NEAREST);
+  }
+  const fits = height <= gl.getParameter(gl.MAX_TEXTURE_SIZE) && height*treeWidth <= 2**24;
+  if (fits) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, treeWidth, height);
+  if (!fits || gl.getError() !== gl.NO_ERROR) {
+    // A complete sampler is still required for the unshadowed shader.
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
+    gl.deleteTexture(texture);
+    gl.activeTexture(gl.TEXTURE1);
+    return null;
+  }
+  function upload(ids, offset, positions, data) {
+    const end = buildTree(mesh, ids, positions, offset, data);
+    if (end > offset) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, offset/treeWidth, treeWidth,
+        Math.ceil((end-offset)/treeWidth), gl.RGBA, gl.FLOAT, data);
+    }
+    gl.activeTexture(gl.TEXTURE1);
+    return end;
+  }
+  function gather(ids, source = mesh.positions) {
+    const positions = new Float32Array(ids.length*9);
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = 0; j < 9; j++) positions[i*9+j] = source[ids[i]*9+j];
+    }
+    return positions;
+  }
+  const fixedEnd = upload(fixed, 0, gather(fixed), new Float32Array(base*4));
+  gl.uniform1i(u('fixedEnd'), fixedEnd);
+  gl.uniform1i(u('mobileStart'), base);
+  const scratch = new Float32Array(rows(mobile.length)*treeWidth*4);
+  function update(positions) {
+    gl.uniform1i(u('mobileEnd'), upload(mobile, base, positions, scratch));
+  }
+  update(gather(mobile));
+  return data => {
+    if (mobile.length) update(gather(slots, data));
+  };
 }
 
 function setup(gl, mesh, dispose) {
@@ -234,11 +434,25 @@ function setup(gl, mesh, dispose) {
     const {count, offset} = ranges[name];
     if (count) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset);
   }
+  const updateTree = shadowTree(gl, mesh, material, u);
+  const animated = material.some(k => k === 1 || k === 3 || k === 4);
+  // Only the transparent pass changes with time. Preserve the depth buffer
+  // and restore the opaque colors before blending each new animation frame.
+  let backgroundKey = null;
+  gl.activeTexture(gl.TEXTURE3);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.uniform1i(u('background'), 3);
+  gl.activeTexture(gl.TEXTURE1);
   return {
+    rayTracing: updateTree !== null,
     dispose,
-    animated: material.some(k => k === 1 || k === 3 || k === 4),
+    animated,
     move(data) {
       // GpuWalkRenderer packs moving positions followed by moving normals.
+      backgroundKey = null;
+      updateTree?.(data);
       const movedNormals = expand(data.subarray(moving.length*9), 3);
       for (const [buffer, values] of [[positions, data], [normals, movedNormals]]) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -270,27 +484,46 @@ function setup(gl, mesh, dispose) {
       gl.uniform1i(u('highlight'), f.highlight);
       gl.uniform1i(u('hideIndoor'), f.indoor);
       gl.uniform1i(u('dark'), f.dark);
+      gl.uniform1i(u('shadows'), Boolean(updateTree && f.shadows));
       gl.uniform3fv(u('fog'), f.fog);
       gl.uniform4fv(u('lamp'), f.lamp);
       gl.uniform4fv(u('glow'), f.glow);
       gl.uniform1f(u('time'), f.time);
       const haze = f.dark ? [.16,.17,.23] : [.91,.87,.80];
       gl.uniform3fv(u('haze'), haze);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-      gl.uniform1i(u('sky'), 1);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.uniform1i(u('sky'), 0);
-      if (f.groundHides) draw('ground');
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.ALWAYS, 1, 1);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-      draw('sunk');
-      gl.stencilFunc(gl.EQUAL, 0, 1);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      draw('terrain');
-      if (!f.groundHides) draw('ground');
-      gl.disable(gl.STENCIL_TEST);
-      draw('solid');
+      const key = animated && updateTree && f.shadows
+        ? JSON.stringify({...f, time: undefined}) : null;
+      if (key && key === backgroundKey) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(u('restore'), 1);
+        gl.uniform1i(u('sky'), 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.uniform1i(u('sky'), 0);
+        gl.uniform1i(u('restore'), 0);
+        gl.enable(gl.DEPTH_TEST);
+      } else {
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+        gl.uniform1i(u('sky'), 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.uniform1i(u('sky'), 0);
+        if (f.groundHides) draw('ground');
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilFunc(gl.ALWAYS, 1, 1);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+        draw('sunk');
+        gl.stencilFunc(gl.EQUAL, 0, 1);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+        draw('terrain');
+        if (!f.groundHides) draw('ground');
+        gl.disable(gl.STENCIL_TEST);
+        draw('solid');
+        backgroundKey = key;
+        if (key) {
+          gl.activeTexture(gl.TEXTURE3);
+          gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, width, height, 0);
+          gl.activeTexture(gl.TEXTURE1);
+        }
+      }
       if (ranges.sheer.count) {
         gl.enable(gl.BLEND);
         gl.depthMask(false);

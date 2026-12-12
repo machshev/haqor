@@ -674,7 +674,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final rays = !gpu.rayTracing
         ? 'no ray tracing'
         : gpu.shadows
-        ? 'ray traced · T: off'
+        ? (kIsWeb ? 'ray-traced shadows · T: off' : 'ray traced · T: off')
         : 'T: ray trace';
     return 'GPU ${gpu.adapter}, $rays · '
         '${gpu.gathered > 0 ? '${gpu.gathered} samples · ' : ''}'
