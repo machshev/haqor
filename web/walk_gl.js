@@ -60,7 +60,10 @@ uniform sampler2D atlas, background;
 uniform bool restore;
 uniform float cell;
 uniform vec3 eye, fog, haze;
-uniform vec4 lamp, glow;
+uniform int lightCount;
+uniform vec4 lightAt[16];
+uniform vec2 lightPower[16];
+uniform bool inside, cacheLight;
 uniform bool dark, sky;
 uniform float time;
 in vec2 uv;
@@ -128,22 +131,53 @@ bool blocked(vec3 normal, vec3 dir, float reach) {
   return false;
 }
 
-vec3 light(vec4 source, vec3 normal) {
-  if (source.w <= 0.) return vec3(0.);
-  vec3 d = source.xyz-world;
-  float falloff = source.w*source.w / max(.01, dot(d,d));
-  if (falloff > .005 && blocked(normal,normalize(d),length(d)-.1)) return vec3(0.);
-  return vec3(1.,.67,.32)*min(2.,falloff)*(.25+.75*max(0.,dot(normal,normalize(d))));
+// Direct warm illumination. Power and reach are in the same cubit units as
+// the native renderer. Skip shadow rays for lights too faint to matter.
+vec3 firelight(vec3 normal, vec3 view) {
+  vec3 result = vec3(0.);
+  for (int i = 0; i < lightCount; i++) {
+    vec4 source = lightAt[i];
+    float strength = lightPower[i].x;
+    int type = int(lightPower[i].y);
+    if (!shadows && type != 2 && (type == 1) != ((bits & 2)!=0)) continue;
+    vec3 delta = source.xyz-world;
+    float d2 = dot(delta,delta);
+    float d = sqrt(d2);
+    vec3 dir = delta/max(d,.0001);
+    float within = 0.;
+    if (type == 2) {
+      float radius = source.w*.5;
+      within = 1.-smoothstep(.7*radius,1.3*radius,d);
+      d2 = max(d2,radius*radius);
+    }
+    float toward = dot(normal,dir);
+    float facing = mix(toward,.775+.225*toward,within);
+    float power = strength/(1.+d2)-.02;
+    if (facing <= 0. || power <= 0.) continue;
+    float shadow = smoothstep(.04,.12,power*facing);
+    if (shadow > 0. && blocked(normal,dir,d-.2-source.w)) power *= 1.-shadow;
+    float shine = (bits & 128)!=0 ? pow(max(0.,dot(reflect(-dir,normal),view)),24.) : 0.;
+    result += vec3(1.,.56,.24)*power*(facing+shine);
+  }
+  return result;
+}
+
+// Opaque pixels cache their firelight fraction in alpha. This keeps the
+// light moving without retracing every ray for each flicker.
+vec3 flicker(vec3 rgb, float fraction) {
+  float wave = .09*sin(time*9.7)+.06*sin(time*23.1)+.05*sin(time*4.1);
+  return rgb*(1.+fraction*wave*vec3(1.,.8,.55));
 }
 
 void main() {
   if (sky) {
     if (restore) {
-      color = texelFetch(background,ivec2(gl_FragCoord.xy),0);
+      vec4 base = texelFetch(background,ivec2(gl_FragCoord.xy),0);
+      color = vec4(flicker(base.rgb,base.a),1.);
       return;
     }
     vec3 top = dark ? vec3(.05,.08,.15) : vec3(.43,.62,.82);
-    color = vec4(mix(haze,top,smoothstep(0.,.58,normalize(world).y)),1.);
+    color = vec4(mix(haze,top,smoothstep(0.,.58,normalize(world).y)),cacheLight ? 0. : 1.);
     return;
   }
   vec3 v = eye-world;
@@ -159,11 +193,14 @@ void main() {
   vec3 direct = dark ? vec3(.23,.28,.4) : vec3(.64,.59,.48);
   if ((bits & 8)==0 && blocked(normal,sun,1e5)) direct = vec3(0.);
   vec3 lit = ambient + direct*max(0.,dot(normal,sun));
-  if (lamp.w>0. && (bits & 2)!=0) lit = vec3(.21,.16,.12)+light(lamp,normal)*5.;
-  lit += light(glow,normal);
+  if (inside && (bits & 2)!=0) lit = vec3(.21,.16,.12);
   if ((bits & 128)!=0) lit += direct*pow(max(0.,dot(reflect(-sun,normal),normalize(v))),24.);
   if ((bits & 8)!=0) lit = vec3(1.25);
-  vec3 rgb = tint*tex.rgb*lit;
+  vec3 fire = (bits & 8)==0 ? firelight(normal,normalize(v)) : vec3(0.);
+  // Convert the extra linear light to the browser renderer's display space.
+  vec3 total = sqrt(lit*lit+fire);
+  float fraction = 1.-lit.r/max(.001,total.r);
+  vec3 rgb = tint*tex.rgb*total;
   float alpha = 1.;
   vec2 local = st/cell;
   if (kind==1) {
@@ -173,12 +210,14 @@ void main() {
   } else if (kind==2) {
     alpha = tex.a*.55;
   } else if (kind==3 || kind==4) {
-    float flicker = sin(time*9.+world.x*4.);
+    float pulse = sin(time*9.+world.x*4.);
     float radius = length((local-.5)*2.);
-    alpha = (1.-smoothstep(.1,.99,radius))*(.88+.12*flicker);
+    alpha = (1.-smoothstep(.1,.99,radius))*(.88+.12*pulse);
     rgb = kind==3 ? vec3(1.,.65+.28*local.y,.17) : tint;
   }
   float mist = clamp((length(v)-fog.x)/max(.01,fog.y),0.,1.)*fog.z;
+  if (cacheLight && kind==0) alpha = fraction*(1.-mist);
+  else rgb = flicker(rgb,fraction);
   color = vec4(mix(rgb,haze,mist),alpha);
 }`;
 
@@ -200,7 +239,7 @@ function program(gl) {
 
 export function createWalk(mesh) {
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', {alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: true});
+  const gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: false, antialias: true, stencil: true, preserveDrawingBuffer: true});
   if (!gl) throw Error('WebGL 2 unavailable');
   const dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
   try {
@@ -345,6 +384,75 @@ function shadowTree(gl, mesh, material, u) {
   };
 }
 
+// Match walk_gpu::flames. Combine nearby flame shells and coals using
+// area-weighted centroids. Keep independently hideable parts separate.
+function collectFires(mesh, material) {
+  const faces = [];
+  let slot = 0;
+  for (let t = 0; t < material.length; t++) {
+    const mobile = mesh.motions[t] ? slot++ : -1;
+    if ((mesh.flags[t] & 8) && (!material[t] || material[t] === 3)) {
+      faces.push({t, mobile});
+    }
+  }
+  function group(changes) {
+    const fires = [];
+    for (const {t, mobile} of faces) {
+      const moved = changes && mobile >= 0;
+      const p = moved ? changes : mesh.positions;
+      const i = 9*(moved ? mobile : t);
+      const x = p[i], y = p[i+1], z = p[i+2];
+      const ax = p[i+3]-x, ay = p[i+4]-y, az = p[i+5]-z;
+      const bx = p[i+6]-x, by = p[i+7]-y, bz = p[i+8]-z;
+      const area = .5*Math.hypot(ay*bz-az*by, az*bx-ax*bz, ax*by-ay*bx);
+      if (!area) continue;
+      const mid = [x+(ax+bx)/3, y+(ay+by)/3, z+(az+bz)/3];
+      const part = mesh.parts[t], layer = mesh.layers[t], indoor = !!(mesh.flags[t] & 2);
+      let fire = fires.find(f => f.part === part && f.layer === layer && f.indoor === indoor &&
+        mid.every((value,k) => value > f.lo[k]-5 && value < f.hi[k]+5));
+      if (!fire) {
+        fire = {part, layer, indoor, lo: [...mid], hi: [...mid], sum: [0,0,0], area: 0};
+        fires.push(fire);
+      }
+      fire.area += area;
+      for (let k = 0; k < 3; k++) {
+        fire.sum[k] += mid[k]*area;
+        fire.lo[k] = Math.min(fire.lo[k],mid[k]);
+        fire.hi[k] = Math.max(fire.hi[k],mid[k]);
+      }
+    }
+    return fires.map(f => ({
+      part: f.part, layer: f.layer, indoor: f.indoor,
+      at: f.sum.map(v => v/f.area),
+      radius: Math.min(2.5,Math.max(.3,...f.hi.map((v,k) => v-f.lo[k]))),
+      power: Math.min(700,Math.max(20,20*(f.area/3)**.6)),
+    }));
+  }
+  let fires = group();
+  const moves = faces.some(face => face.mobile >= 0);
+  return {
+    animated: faces.length > 0,
+    move(data) { if (moves) fires = group(data); },
+    lights(f) {
+      const distance2 = (a,b) => (a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2;
+      const lights = [];
+      for (const fire of fires) {
+        const {part,layer,indoor,at,radius,power} = fire;
+        if ((indoor && f.indoor) || f.hidden[part] || (f.layers[layer >> 5] & (1 << (layer & 31)))) continue;
+        lights.push({at, radius, power, kind: indoor ? 1 : 0, score: power/(400+distance2(at,f.eye))});
+      }
+      // The explicit lamp fills in for models without a nearby lamp flame.
+      if (f.lamp[3] && !lights.some(l => l.kind === 1 && distance2(l.at,f.lamp) < 64)) {
+        lights.push({at: f.lamp, radius: .6, power: 160, kind: 1, score: Infinity});
+      }
+      if (f.glow[3]) {
+        lights.push({at: f.glow, radius: f.glow[3], power: 2500, kind: 2, score: Infinity});
+      }
+      return lights.sort((a,b) => b.score-a.score).slice(0,16);
+    },
+  };
+}
+
 function setup(gl, mesh, dispose) {
   const pipeline = program(gl);
   const uniforms = new Map();
@@ -410,7 +518,7 @@ function setup(gl, mesh, dispose) {
   gl.uniform1i(u('hidden'), 1);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
   // Keep the same stencil order as walk_gpu. A visible sunken pool or
   // tunnel masks the uncut terrain above it.
   const passes = {ground: [], sunk: [], terrain: [], solid: [], sheer: []};
@@ -435,9 +543,10 @@ function setup(gl, mesh, dispose) {
     if (count) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset);
   }
   const updateTree = shadowTree(gl, mesh, material, u);
-  const animated = material.some(k => k === 1 || k === 3 || k === 4);
-  // Only the transparent pass changes with time. Preserve the depth buffer
-  // and restore the opaque colors before blending each new animation frame.
+  const fires = collectFires(mesh, material);
+  const animated = fires.animated || material.some(k => k === 1 || k === 4);
+  // Preserve depth and restore opaque colors and firelight before blending
+  // the transparent geometry for each new animation frame.
   let backgroundKey = null;
   gl.activeTexture(gl.TEXTURE3);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -452,6 +561,7 @@ function setup(gl, mesh, dispose) {
     move(data) {
       // GpuWalkRenderer packs moving positions followed by moving normals.
       backgroundKey = null;
+      fires.move(data);
       updateTree?.(data);
       const movedNormals = expand(data.subarray(moving.length*9), 3);
       for (const [buffer, values] of [[positions, data], [normals, movedNormals]]) {
@@ -486,22 +596,20 @@ function setup(gl, mesh, dispose) {
       gl.uniform1i(u('dark'), f.dark);
       gl.uniform1i(u('shadows'), Boolean(updateTree && f.shadows));
       gl.uniform3fv(u('fog'), f.fog);
-      gl.uniform4fv(u('lamp'), f.lamp);
-      gl.uniform4fv(u('glow'), f.glow);
+      gl.uniform1i(u('inside'), Boolean(f.lamp[3]));
       gl.uniform1f(u('time'), f.time);
       const haze = f.dark ? [.16,.17,.23] : [.91,.87,.80];
       gl.uniform3fv(u('haze'), haze);
       const key = animated && updateTree && f.shadows
         ? JSON.stringify({...f, time: undefined}) : null;
-      if (key && key === backgroundKey) {
-        gl.disable(gl.DEPTH_TEST);
-        gl.uniform1i(u('restore'), 1);
-        gl.uniform1i(u('sky'), 1);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.uniform1i(u('sky'), 0);
-        gl.uniform1i(u('restore'), 0);
-        gl.enable(gl.DEPTH_TEST);
-      } else {
+      if (!key || key !== backgroundKey) {
+        const lights = fires.lights(f);
+        gl.uniform1i(u('lightCount'), lights.length);
+        if (lights.length) {
+          gl.uniform4fv(u('lightAt[0]'), lights.flatMap(l => [...l.at.slice(0,3),l.radius]));
+          gl.uniform2fv(u('lightPower[0]'), lights.flatMap(l => [l.power,l.kind]));
+        }
+        gl.uniform1i(u('cacheLight'), Boolean(key));
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
         gl.uniform1i(u('sky'), 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -520,9 +628,19 @@ function setup(gl, mesh, dispose) {
         backgroundKey = key;
         if (key) {
           gl.activeTexture(gl.TEXTURE3);
-          gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, width, height, 0);
+          gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0);
           gl.activeTexture(gl.TEXTURE1);
         }
+      }
+      if (key) {
+        gl.uniform1i(u('cacheLight'), 0);
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(u('restore'), 1);
+        gl.uniform1i(u('sky'), 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.uniform1i(u('sky'), 0);
+        gl.uniform1i(u('restore'), 0);
+        gl.enable(gl.DEPTH_TEST);
       }
       if (ranges.sheer.count) {
         gl.enable(gl.BLEND);

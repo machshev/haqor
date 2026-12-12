@@ -145,6 +145,52 @@ try {
     assert.equal(colors.moved, colors.lit);
     console.log('WebGL off-screen ray-traced shadows passed.');
     console.log('WebGL depth, part and layer visibility, and movement passed.');
+    // A fire outside the camera view lights a grey wall. The screen
+    // between them is off the camera's centre ray and the sun ray.
+    const fire = await evaluate(`(async () => {
+      const {createWalk} = await import('./walk_gl.js');
+      const flame = z => [2,-.5,z-.5, 2,1,z, 2,-.5,z+.5];
+      const renderer = createWalk({
+        positions: new Float32Array([
+          6,-5,-5, 6,5,0, 6,-5,5, ...flame(3),
+          4,-1,.5, 4,1.5,1.5, 4,-1,2.5,
+        ]),
+        normals: new Float32Array([-1,0,0, -1,0,0, -1,0,0]),
+        uvs: new Float32Array(18).fill(270,6,12), cell: 256, columns: 6, flame: 7,
+        colors: new Int32Array([0xff808080,0xffffaa22,0xff333333]),
+        layers: new Uint8Array([0,1,0]), parts: new Int16Array([0,1,2]),
+        flags: new Uint8Array([0,8,0]), motions: new Uint8Array([0,1,0]),
+      });
+      function sample({time = 0, screen = false, hide = false, shadows = true,
+                       layers = 0, glow = [0,0,0,0]} = {}) {
+        const pixels = renderer.render({
+          shadows, width: 32, height: 32, eye: [0,0,0], yaw: 0, pitch: 0, fov: 1,
+          layers: [layers,0], hidden: new Uint8Array([0,+hide,+!screen]), highlight: -1,
+          indoor: false, dark: true, fog: [100,1000,.5], time, lamp: [0,0,0,0], glow,
+        });
+        const i = (16*32+16)*4;
+        return Array.from(pixels.slice(i,i+4));
+      }
+      try {
+        const lit = sample(), flicker = sample({time: .1});
+        const hidden = sample({hide: true}), layer = sample({layers: 2});
+        const blocked = sample({screen: true}), plain = sample({screen: true, shadows: false});
+        renderer.move(new Float32Array([...flame(40),-1,0,0]));
+        const moved = sample(), pillar = sample({glow: [2,20,0,2.5]});
+        return {lit, flicker, hidden, layer, blocked, plain, moved, pillar};
+      } finally {
+        renderer.dispose();
+      }
+    })()`);
+    assert.ok(fire.lit[0] > fire.hidden[0]+30 && fire.lit[0] > fire.lit[2], JSON.stringify(fire));
+    assert.equal(fire.lit[3], 255);
+    assert.notDeepEqual(fire.lit, fire.flicker);
+    assert.deepEqual(fire.hidden, fire.layer);
+    assert.deepEqual(fire.hidden, fire.blocked);
+    assert.deepEqual(fire.hidden, fire.moved);
+    assert.ok(fire.plain[0] > fire.hidden[0]+30);
+    assert.ok(fire.pillar[0] > fire.hidden[0]+30);
+    console.log('WebGL firelight, flicker, visibility, occlusion and movement passed.');
   }
   assert.equal(await evaluate('haqorLoadingVersion'), `Haqor ${version}`);
   assert.equal(await evaluate('new URL(location.href).searchParams.has("_haqor_coi_retry")'), false);
