@@ -1464,6 +1464,8 @@ name = "walk_gpu"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "futures-channel",
+ "js-sys",
  "naga",
  "pollster",
  "serde_json",

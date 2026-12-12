@@ -6,8 +6,7 @@
 // the view is drawn again and again at rest, their shadows soften and the
 // corners darken. Cloud and water are laid over the rest and seen through.
 //
-// RT_BEGIN … RT_END marks what is kept only when the device traces rays; the
-// host strips it otherwise, and swaps `RT_ON` for true or false.
+// The host supplies blocked() from either hardware ray queries or the BVH.
 
 const MAX_LIGHTS: u32 = 16u;
 
@@ -66,9 +65,6 @@ struct Frame {
 @group(0) @binding(1) var<storage, read> hidden_parts: array<u32>;
 @group(0) @binding(2) var atlas: texture_2d<f32>;
 @group(0) @binding(3) var atlas_sampler: sampler;
-// RT_BEGIN
-@group(0) @binding(4) var scene_as: acceleration_structure;
-// RT_END
 
 const DOUBLE_SIDED: u32 = 1u;
 const INDOOR: u32 = 2u;
@@ -218,21 +214,6 @@ fn rand(pixel: vec2f, salt: u32) -> f32 {
     return f32(h & 0xFFFFFFu) / 16777216.0;
 }
 
-// RT_BEGIN
-// Whether anything shown lies between [start] and [dir] * [reach] beyond it.
-// What is hidden, and the flames, are left out of what is traced; [mask]
-// leaves out the land besides, for what is sunk into it.
-fn blocked(start: vec3f, dir: vec3f, reach: f32, mask: u32) -> bool {
-    var q: ray_query;
-    rayQueryInitialize(
-        &q,
-        scene_as,
-        RayDesc(RAY_FLAG_TERMINATE_ON_FIRST_HIT | RAY_FLAG_FORCE_OPAQUE, mask, 0.0, reach, start, dir),
-    );
-    rayQueryProceed(&q);
-    return rayQueryGetCommittedIntersection(&q).kind != RAY_QUERY_INTERSECTION_NONE;
-}
-
 // How open to the sky the point is, 0…1, from a few short rays.
 fn openness(p: vec3f, n: vec3f, pixel: vec2f, rays: u32, mask: u32) -> f32 {
     let t = normalize(select(cross(n, vec3f(0.0, 1.0, 0.0)), cross(n, vec3f(1.0, 0.0, 0.0)), abs(n.y) > 0.9));
@@ -248,7 +229,6 @@ fn openness(p: vec3f, n: vec3f, pixel: vec2f, rays: u32, mask: u32) -> f32 {
     }
     return open / f32(rays);
 }
-// RT_END
 
 // The sky toward [dir]: haze at the horizon deepening upward; by day the
 // sun's glare, by night the moon and the stars.
@@ -416,7 +396,7 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
     let indoor = inside && (flags & INDOOR) != 0u;
     let metal = (flags & METAL) != 0u;
     let at = in.world + n * (0.01 + dist * 0.0004);
-    let rt = RT_ON && frame.look.x != 0u;
+    let rt = frame.look.x != 0u;
     // What is sunk into the land is not shadowed by the land over it.
     let mask = select(0xFFu, 1u, (flags & SUNK) != 0u);
     let soft = frame.jitter.z > 0.0;
@@ -441,11 +421,9 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
         c = albedo * 3.5;
     } else {
         var open = 1.0;
-        // RT_BEGIN
-        if RT_ON && frame.look.y != 0u {
+        if frame.look.y != 0u {
             open = openness(at, n, in.clip.xy, frame.look.y, mask);
         }
-        // RT_END
         let rough = 0.3;
         // Beaten metal is nowhere quite flat: its face leans a little this
         // way and that, plate by plate and dint by dint, and so glints.
@@ -469,9 +447,7 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
                 sun = normalize(sun + (t * cos(a) + cross(sun, t) * sin(a)) * r);
             }
             var lit = max(0.0, dot(n, sun));
-            // RT_BEGIN
             if rt && lit > 0.0 && blocked(at, sun, 1e5, mask) { lit = 0.0; }
-            // RT_END
             if lit > 0.0 {
                 diffuse += frame.sun_light.rgb * lit;
                 if metal { shine += gleam(n, v, sun, albedo, rough, frame.sun_light.rgb * PI); }
@@ -485,9 +461,7 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
                 let above = mix(frame.haze.rgb, frame.sky_top.rgb, smoothstep(0.0, 1.0, mirrored.y));
                 let earth = frame.haze.rgb * 0.6;
                 var mirror = mix(earth, above, smoothstep(-0.3, 0.15, mirrored.y));
-                // RT_BEGIN
                 if rt && soft && blocked(at, mirrored, 200.0, mask) { mirror = earth; }
-                // RT_END
                 shine += mirror * fresnel * open * 0.55;
             }
         }
@@ -521,12 +495,10 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
             // Where they are, each light casts its shadow; but while the
             // view moves, only where its light is more than a glimmer, the
             // shadow fading out toward where it is no more than that.
-            // RT_BEGIN
             let shadowed = select(smoothstep(GLIMMER, 3.0 * GLIMMER, power.r * facing), 1.0, soft);
             if rt && shadowed > 0.0 && blocked(at, l / d, max(d - 0.2 - light.at.w, 0.0), mask) {
                 power *= 1.0 - shadowed;
             }
-            // RT_END
             diffuse += power * facing;
             if metal {
                 // Within a great fire the metal mirrors it wherever it looks.

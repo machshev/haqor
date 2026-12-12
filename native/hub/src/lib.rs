@@ -15,7 +15,6 @@ mod question_review;
 mod reading_plans;
 mod signals;
 mod sync_client;
-#[cfg(target_os = "linux")]
 mod walk_gpu;
 mod word_search;
 
@@ -229,8 +228,7 @@ async fn main() {
     // Always use non-blocking async functions like `tokio::fs::File::open`.
     // If you must use blocking code, use `tokio::task::spawn_blocking`
     // or the equivalent provided by your async library.
-    #[cfg(target_os = "linux")]
-    spawn(walk_gpu::serve());
+    walk_gpu::start();
     let Some((bible, data_dir)) = open_bible().await else {
         return;
     };

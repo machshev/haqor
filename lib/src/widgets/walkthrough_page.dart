@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -159,8 +158,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   late final SceneRenderer _renderer = SceneRenderer(_m.mesh);
   ui.Image? _atlas;
 
-  /// The GPU renderer, while it is drawing in place of [_renderer]: a
-  /// spike, toggled with G (and its ray tracing with T) on Linux.
+  /// G switches renderers and T toggles ray tracing.
   GpuWalkRenderer? _gpu;
 
   /// How long the Dart renderer took over its last frame.
@@ -266,7 +264,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   void initState() {
     super.initState();
     if (widget.textured) _atlas = walkAtlas();
-    if (gpuWalkAvailable && gpuWalkFirst) {
+    if (gpuWalkFirst) {
       _gpu = _openGpu(fallBack: true);
     }
     _ticker.start();
@@ -607,7 +605,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
   /// Keeps the movement keys from moving focus or scrolling; what is held
   /// is read in [_tick].
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (gpuWalkAvailable && e is KeyDownEvent) {
+    if (e is KeyDownEvent) {
       if (e.logicalKey == LogicalKeyboardKey.keyG) {
         _toggleGpu();
         return KeyEventResult.handled;
@@ -628,15 +626,14 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     return _movementKey(e);
   }
 
-  /// Opens the GPU renderer. With [fallBack], as when the walkthrough opens
-  /// on it unasked, a GPU that fails before drawing anything gives way to
-  /// the Dart renderer; asked for with G, its failure is shown.
+  /// Automatic GPU selection falls back to Dart on failure. When the user
+  /// explicitly selects the GPU with G, show the error instead.
   GpuWalkRenderer _openGpu({bool fallBack = false}) {
     final gpu = GpuWalkRenderer(_m.mesh, _atlas)..moved();
     if (fallBack) {
       void check() {
         if (!mounted || _gpu != gpu) return;
-        if (gpu.error != null && (kIsWeb || gpu.image == null)) {
+        if (gpu.error != null) {
           gpu.removeListener(check);
           setState(() => _gpu = null);
           // Not disposed here: this runs inside its notifyListeners.
@@ -674,7 +671,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     final rays = !gpu.rayTracing
         ? 'no ray tracing'
         : gpu.shadows
-        ? (kIsWeb ? 'ray-traced shadows · T: off' : 'ray traced · T: off')
+        ? 'ray-traced shadows · T: off'
         : 'T: ray trace';
     return 'GPU ${gpu.adapter}, $rays · '
         '${gpu.gathered > 0 ? '${gpu.gathered} samples · ' : ''}'
@@ -996,29 +993,28 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                           options: _viewOptions,
                           atlas: _atlas,
                           repaint: _frame,
-                          timing: gpuWalkAvailable ? _dartMillis : null,
+                          timing: _dartMillis,
                         ),
                 ),
               ),
             ),
           ),
-          if (gpuWalkAvailable)
-            Positioned(
-              left: 8,
-              bottom: 8,
-              child: IgnorePointer(
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([_dartMillis, ?_gpu]),
-                  builder: (context, _) => Text(
-                    _rendererLabel(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white,
-                      shadows: const [Shadow(blurRadius: 3)],
-                    ),
+          Positioned(
+            left: 8,
+            bottom: 8,
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_dartMillis, ?_gpu]),
+                builder: (context, _) => Text(
+                  _rendererLabel(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Colors.white,
+                    shadows: const [Shadow(blurRadius: 3)],
                   ),
                 ),
               ),
             ),
+          ),
           Positioned(
             left: 8,
             right: 8,

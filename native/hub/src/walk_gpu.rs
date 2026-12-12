@@ -1,39 +1,19 @@
-//! The walkthroughs' GPU renderer, on a thread of its own: Dart sends the
+//! The walkthroughs' GPU renderer, on a native thread or browser event loop: Dart sends the
 //! scene, then asks for frames one at a time, each answered with its pixels.
-
-use std::sync::mpsc;
 
 use rinf::{DartSignal, DartSignalBinary, RustSignalBinary};
 use walk_gpu::{Atlas, FrameParams, MeshData, Renderer};
 
 use crate::signals::{GpuWalkFrame, GpuWalkFrameDone, GpuWalkLoad, GpuWalkMoved};
 
-enum Job {
-    Load(GpuWalkLoad, Vec<u8>),
-    Moved(Vec<u8>),
-    Frame(GpuWalkFrame),
-}
-
-pub async fn serve() {
-    let (jobs, inbox) = mpsc::channel::<Job>();
-    std::thread::spawn(move || render_loop(inbox));
-    let load = GpuWalkLoad::get_dart_signal_receiver();
-    let moved = GpuWalkMoved::get_dart_signal_receiver();
-    let frame = GpuWalkFrame::get_dart_signal_receiver();
-    let (j1, j2, j3) = (jobs.clone(), jobs.clone(), jobs);
-    tokio_with_wasm::alias::spawn(async move {
-        while let Some(p) = load.recv().await {
-            let _ = j1.send(Job::Load(p.message, p.binary));
-        }
-    });
-    tokio_with_wasm::alias::spawn(async move {
-        while let Some(p) = moved.recv().await {
-            let _ = j2.send(Job::Moved(p.binary));
-        }
-    });
-    while let Some(p) = frame.recv().await {
-        let _ = j3.send(Job::Frame(p.message));
+pub fn start() {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let handle = tokio::runtime::Handle::current();
+        std::thread::spawn(move || handle.block_on(render_loop()));
     }
+    #[cfg(target_arch = "wasm32")]
+    tokio_with_wasm::alias::task::spawn_local(render_loop());
 }
 
 fn fail(error: String) {
@@ -49,35 +29,53 @@ fn fail(error: String) {
     .send_signal_to_dart(Vec::new());
 }
 
-fn render_loop(inbox: mpsc::Receiver<Job>) {
+async fn render_loop() {
+    let loads = GpuWalkLoad::get_dart_signal_receiver();
+    let moves = GpuWalkMoved::get_dart_signal_receiver();
+    let frames = GpuWalkFrame::get_dart_signal_receiver();
     let mut renderer: Option<Renderer> = None;
-    let mut open_error = None;
-    while let Ok(job) = inbox.recv() {
-        if renderer.is_none() && open_error.is_none() {
-            match Renderer::new() {
-                Ok(r) => renderer = Some(r),
-                Err(e) => open_error = Some(e),
+    let mut scene_error = None;
+    loop {
+        // Signals have separate queues. Apply the mesh and its movement
+        // before drawing when they arrive in the same event-loop turn.
+        let request = tokio::select! {
+            biased;
+            packet = loads.recv() => {
+                let Some(packet) = packet else { return };
+                if renderer.is_none() {
+                    match Renderer::open().await {
+                        Ok(r) => renderer = Some(r),
+                        Err(e) => { scene_error = Some(e); continue; }
+                    }
+                }
+                if let Some(r) = &mut renderer {
+                    scene_error = load(r, &packet.message, &packet.binary).err();
+                }
+                continue;
             }
+            packet = moves.recv() => {
+                let Some(packet) = packet else { return };
+                if let Some(r) = &mut renderer && scene_error.is_none() {
+                    let floats = f32s(&packet.binary);
+                    let n = floats.len() / 12;
+                    scene_error = r.update_moving(&floats[..n*9], &floats[n*9..]).err();
+                }
+                continue;
+            }
+            packet = frames.recv() => {
+                let Some(packet) = packet else { return };
+                packet.message
+            }
+        };
+        if let Some(e) = &scene_error {
+            fail(e.clone());
+            continue;
         }
-        let Some(r) = renderer.as_mut() else {
-            if let Job::Frame(_) = job {
-                fail(open_error.clone().unwrap_or_default());
-            }
+        let Some(r) = &mut renderer else {
+            fail("No walkthrough scene loaded".into());
             continue;
         };
-        let Job::Frame(mut f) = job else {
-            apply(r, job);
-            continue;
-        };
-        // Only the latest frame asked for matters; what came with it is
-        // applied first.
-        while let Ok(next) = inbox.try_recv() {
-            match next {
-                Job::Frame(n) => f = n,
-                other => apply(r, other),
-            }
-        }
-        match r.render(&params(&f)) {
+        match r.render_async(&params(&request)).await {
             Ok(frame) => GpuWalkFrameDone {
                 width: frame.width,
                 height: frame.height,
@@ -90,22 +88,6 @@ fn render_loop(inbox: mpsc::Receiver<Job>) {
             .send_signal_to_dart(frame.rgba),
             Err(e) => fail(e),
         }
-    }
-}
-
-/// Takes a scene or moves its pieces.
-fn apply(r: &mut Renderer, job: Job) {
-    let result = match job {
-        Job::Load(head, binary) => load(r, &head, &binary),
-        Job::Moved(binary) => {
-            let floats = f32s(&binary);
-            let n = floats.len() / 12;
-            r.update_moving(&floats[..n * 9], &floats[n * 9..n * 12])
-        }
-        Job::Frame(_) => Ok(()),
-    };
-    if let Err(e) = result {
-        fail(e);
     }
 }
 

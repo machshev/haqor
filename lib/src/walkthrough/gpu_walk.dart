@@ -7,7 +7,7 @@
 // softens its shadows and darkens its corners. Each frame is drawn off
 // screen in Rust and its pixels sent back to be shown here.
 //
-// WebGL 2 draws the same meshes in browsers. The Dart renderer still
+// WebGPU runs the same pipeline in browsers. The Dart renderer still
 // picks what is tapped.
 
 import 'dart:async';
@@ -22,11 +22,6 @@ import 'package:rinf/rinf.dart';
 
 import '../bindings/bindings.dart';
 import 'scene.dart';
-import 'walk_gl_stub.dart' if (dart.library.js_interop) 'walk_gl_web.dart';
-
-/// Whether the GPU renderer can be tried on this platform.
-bool get gpuWalkAvailable =>
-    kIsWeb || defaultTargetPlatform == TargetPlatform.linux;
 
 /// Whether walkthroughs open on the GPU renderer, where it can be tried:
 /// they do, unless built with `--dart-define=HAQOR_WALK_GPU=false`. If the
@@ -37,7 +32,7 @@ const gpuWalkFirst = bool.fromEnvironment('HAQOR_WALK_GPU', defaultValue: true);
 /// keeping the last that came back.
 class GpuWalkRenderer extends ChangeNotifier {
   GpuWalkRenderer(this.mesh, ui.Image? atlas) {
-    if (!kIsWeb) _sub = GpuWalkFrameDone.rustSignalStream.listen(_done);
+    _sub = GpuWalkFrameDone.rustSignalStream.listen(_done);
     for (var t = 0; t < mesh.length; t++) {
       if (mesh.motions[t] != 0) _moving.add(t);
     }
@@ -46,8 +41,8 @@ class GpuWalkRenderer extends ChangeNotifier {
 
   final Mesh mesh;
   final _moving = <int>[];
-  StreamSubscription<RustSignalPack<GpuWalkFrameDone>>? _sub;
-  WalkGl? _gl;
+  late final StreamSubscription<RustSignalPack<GpuWalkFrameDone>> _sub;
+  Timer? _timeout;
 
   /// The last frame drawn.
   ui.Image? image;
@@ -85,6 +80,7 @@ class GpuWalkRenderer extends ChangeNotifier {
   Object? _lastKey;
   bool _disposed = false;
   bool _loaded = false;
+  bool _motionPending = false;
   int _sentThrough = 0;
 
   // By which the flames move; and whether the last frame had a fire
@@ -94,10 +90,18 @@ class GpuWalkRenderer extends ChangeNotifier {
   Timer? _again;
 
   // The atlas is immutable and shared between walkthroughs. Keep one
-  // readback per image when switching between WebGL and Flutter.
+  // readback per image when switching between WebGPU and Flutter.
   static final _atlasBytes = Expando<Future<ByteData?>>();
 
   Future<void> _load(ui.Image? atlas) async {
+    try {
+      await _upload(atlas);
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  Future<void> _upload(ui.Image? atlas) async {
     ByteData? rgba;
     if (atlas != null) {
       try {
@@ -107,26 +111,10 @@ class GpuWalkRenderer extends ChangeNotifier {
       } catch (e) {
         if (!kIsWeb) rethrow;
         _atlasBytes[atlas] = null;
-        _webFailure(e);
-        return;
+        rethrow;
       }
     }
     if (_disposed) return;
-    if (kIsWeb) {
-      try {
-        final gl = await WalkGl.open(mesh, atlas, rgba);
-        if (_disposed) {
-          gl.dispose();
-          return;
-        }
-        _gl = gl;
-        _loaded = true;
-        _next();
-      } catch (e) {
-        _webFailure(e);
-      }
-      return;
-    }
     final m = mesh;
     final b = BytesBuilder(copy: false)
       ..add(
@@ -157,9 +145,9 @@ class GpuWalkRenderer extends ChangeNotifier {
       ..add(m.layers)
       ..add(m.flags)
       ..add(m.motions);
-    if (rgba != null) b.add(rgba.buffer.asUint8List());
-    if (_disposed) return;
-    _loaded = true;
+    if (rgba != null) {
+      b.add(rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes));
+    }
     GpuWalkLoad(
       triangles: m.length,
       atlasWidth: rgba == null ? 0 : atlas!.width,
@@ -173,6 +161,8 @@ class GpuWalkRenderer extends ChangeNotifier {
       waterCellX: (Tex.water.index % atlasColumns) * atlasCell,
       waterCellY: (Tex.water.index ~/ atlasColumns) * atlasCell,
     ).sendSignalToRust(b.takeBytes());
+    _loaded = true;
+    _next();
   }
 
   /// Sends where the moving triangles are now, after [MovingPiece.set].
@@ -180,18 +170,19 @@ class GpuWalkRenderer extends ChangeNotifier {
     // Before the scene is sent there is none to move, and Rust would call
     // it an error; the scene goes with its pieces where they then are.
     if (_moving.isEmpty || !_loaded) return;
+    _lastKey = null;
+    if (_inFlight) {
+      _motionPending = true;
+      return;
+    }
+    _motionPending = false;
     final n = _moving.length;
     final out = Float32List(n * 12);
     for (final (i, t) in _moving.indexed) {
       out.setRange(i * 9, i * 9 + 9, mesh.positions, t * 9);
       out.setRange(n * 9 + i * 3, n * 9 + i * 3 + 3, mesh.normals, t * 3);
     }
-    if (kIsWeb) {
-      _gl?.moved(out);
-    } else {
-      GpuWalkMoved().sendSignalToRust(out.buffer.asUint8List());
-    }
-    _lastKey = null;
+    GpuWalkMoved().sendSignalToRust(out.buffer.asUint8List());
   }
 
   /// Asks for the view of [camera] in [size] device pixels, unless that is
@@ -228,9 +219,7 @@ class GpuWalkRenderer extends ChangeNotifier {
     _view = (camera.copy(), size, o);
     _asked = 0;
     final f = _frame(camera, size, o, 0, 1);
-    // A frame not back in a second is taken as lost.
-    if ((kIsWeb && !_loaded) ||
-        (_inFlight && _clock.elapsedMilliseconds < 1000)) {
+    if (!_loaded || _inFlight) {
       _pending = f;
     } else {
       _send(f);
@@ -284,34 +273,28 @@ class GpuWalkRenderer extends ChangeNotifier {
   }
 
   void _send(GpuWalkFrame f) {
+    if (_motionPending) moved();
     _inFlight = true;
     _sentThrough = f.sample == 0 ? 0 : f.sample + f.samples - 1;
     _clock
       ..reset()
       ..start();
-    if (!kIsWeb) {
+    _timeout = Timer(
+      const Duration(seconds: 15),
+      () => _fail('GPU frame timed out'),
+    );
+    try {
       f.sendSignalToRust();
-      return;
+    } catch (e) {
+      scheduleMicrotask(() => _fail(e));
     }
-    // Leave paint before reporting errors or notifying the page.
-    scheduleMicrotask(() {
-      if (_disposed) return;
-      try {
-        final gl = _gl!;
-        final pixels = gl.draw(f);
-        gpuMillis = _clock.elapsedMicroseconds / 1000;
-        adapter = 'WebGL 2';
-        rayTracing = gl.rayTracing;
-        _burning = gl.animated;
-        _decode(pixels, f.width, f.height);
-      } catch (e) {
-        _webFailure(e);
-      }
-    });
   }
 
-  void _webFailure(Object cause) {
+  void _fail(Object cause) {
     if (_disposed) return;
+    _timeout?.cancel();
+    _again?.cancel();
+    _pending = null;
     _inFlight = false;
     _loaded = false;
     error = cause.toString();
@@ -320,11 +303,10 @@ class GpuWalkRenderer extends ChangeNotifier {
 
   void _done(RustSignalPack<GpuWalkFrameDone> pack) {
     final d = pack.message;
-    if (_disposed) return;
+    if (_disposed || !_inFlight) return;
+    _timeout?.cancel();
     if (d.error.isNotEmpty) {
-      error = d.error;
-      _next();
-      notifyListeners();
+      _fail(d.error);
       return;
     }
     error = null;
@@ -395,8 +377,8 @@ class GpuWalkRenderer extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _again?.cancel();
-    _sub?.cancel();
-    _gl?.dispose();
+    _timeout?.cancel();
+    _sub.cancel();
     image?.dispose();
     super.dispose();
   }

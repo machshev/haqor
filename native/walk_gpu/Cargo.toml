@@ -6,8 +6,14 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 wgpu = "31"
-pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+futures-channel = "0.3"
 
 [dev-dependencies]
 naga = { version = "31", features = ["wgsl-in"] }

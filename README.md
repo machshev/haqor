@@ -271,17 +271,26 @@ bash tool/build-web-hub.sh
 flutter run -d chrome --release
 ```
 
-Walkthroughs use WebGL 2 by default in supported browsers. Press G to
-switch between WebGL and the Dart renderer. If WebGL fails to open, the
-walkthrough falls back to Dart. Press T to toggle ray-traced shadows. WebGL
-traces shadow rays in a shader. The native Linux renderer can use hardware
-ray tracing on supported GPUs.
+Walkthroughs share the Rust wgpu renderer and WGSL shaders across native
+and web builds. Native GPUs with ray queries use hardware acceleration.
+WebGPU and other GPUs without ray queries trace rays through a bounding
+volume hierarchy in the shader. Press T to toggle ray tracing and G to
+switch between GPU and Dart. If the GPU is unavailable, including in
+browsers without WebGPU, the walkthrough falls back to Dart.
+
+If Chrome on Linux cannot find a WebGPU adapter, try enabling Vulkan
+for the launch.
+
+```shell
+flutter run -d chrome --release --web-browser-flag=--enable-gpu \
+  --web-browser-flag=--use-angle=vulkan --web-browser-flag=--enable-features=Vulkan
+```
 
 Verify the release bundle with Chrome and Node 24 before deploying:
 
 ```shell
 node --test tool/test-web-bootstrap.mjs
-node tool/test-web-runtime.mjs --webgl
+node tool/test-web-runtime.mjs --webgpu
 node tool/test-web-runtime.mjs --dart2js
 ```
 

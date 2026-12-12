@@ -9,10 +9,12 @@
 //! darkens the corners. Frames are drawn off screen, toned for the screen
 //! and read back as RGBA for Flutter to show.
 //!
-//! A spike: Linux first, measured against the Dart renderer.
+//! Native and browser targets share the render pipeline and shader sources.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
+mod bvh;
 mod trace;
 use trace::Trace;
 
@@ -377,6 +379,7 @@ struct Scene {
     hidden_parts: wgpu::Buffer,
     hidden_parts_len: usize,
     trace: Option<Trace>,
+    bvh: Option<bvh::Bvh>,
 }
 
 struct Targets {
@@ -398,7 +401,8 @@ struct Targets {
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    ray_tracing: bool,
+    hardware: bool,
+    allow_rays: bool,
     depth_format: wgpu::TextureFormat,
     adapter_name: String,
     layout: wgpu::BindGroupLayout,
@@ -426,29 +430,13 @@ pub struct Renderer {
     gathered: u32,
 }
 
-fn shader_source(ray_tracing: bool) -> String {
-    let src = include_str!("scene.wgsl");
-    let mut out = String::new();
-    if ray_tracing {
-        out.push_str("enable wgpu_ray_query;\n");
-    }
-    let mut keep = true;
-    for line in src.lines() {
-        let t = line.trim();
-        if t == "// RT_BEGIN" {
-            keep = ray_tracing;
-            continue;
-        }
-        if t == "// RT_END" {
-            keep = true;
-            continue;
-        }
-        if keep {
-            out.push_str(&line.replace("RT_ON", if ray_tracing { "true" } else { "false" }));
-            out.push('\n');
-        }
-    }
-    out
+fn shader_source(hardware: bool) -> String {
+    let query = if hardware {
+        include_str!("hardware.wgsl")
+    } else {
+        include_str!("bvh.wgsl")
+    };
+    format!("{query}\n{}", include_str!("scene.wgsl"))
 }
 
 /// The atlas and its mipmaps, each cell shrunk within itself: a cell is a
@@ -500,23 +488,33 @@ fn atlas_levels(a: &Atlas) -> Vec<(u32, u32, Vec<u8>)> {
 
 impl Renderer {
     /// Opens the GPU; [`Renderer::ray_tracing`] says whether it traces rays.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new() -> Result<Self, String> {
+        pollster::block_on(Self::open())
+    }
+
+    pub async fn open() -> Result<Self, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
+            backends: wgpu::Backends::PRIMARY | wgpu::Backends::GL,
             ..wgpu::InstanceDescriptor::new_without_display_handle_from_env()
         });
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            force_fallback_adapter: false,
-            compatible_surface: None,
-            apply_limit_buckets: false,
-        }))
-        .map_err(|e| format!("no GPU adapter: {e}"))?;
-        let ray_tracing = std::env::var_os("HAQOR_NO_RT").is_none()
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: false,
+                compatible_surface: None,
+                apply_limit_buckets: false,
+            })
+            .await
+            .map_err(|e| format!("no GPU adapter: {e}"))?;
+        let allow_rays = cfg!(target_arch = "wasm32") || std::env::var_os("HAQOR_NO_RT").is_none();
+        let hardware = !cfg!(target_arch = "wasm32")
+            && allow_rays
+            && std::env::var_os("HAQOR_PORTABLE_RT").is_none()
             && adapter
                 .features()
                 .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY);
-        let features = if ray_tracing {
+        let features = if hardware {
             wgpu::Features::EXPERIMENTAL_RAY_QUERY
         } else {
             wgpu::Features::empty()
@@ -539,31 +537,34 @@ impl Renderer {
         let mut limits = wgpu::Limits::default().using_resolution(adapter.limits());
         limits.max_buffer_size = adapter.limits().max_buffer_size;
         limits.max_storage_buffer_binding_size = adapter.limits().max_storage_buffer_binding_size;
-        if ray_tracing {
+        if hardware {
             limits = limits.using_minimum_supported_acceleration_structure_values();
             let a = adapter.limits();
             limits.max_blas_primitive_count = a.max_blas_primitive_count;
             limits.max_blas_geometry_count = a.max_blas_geometry_count;
             limits.max_tlas_instance_count = a.max_tlas_instance_count;
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("walk"),
-            required_features: features,
-            required_limits: limits,
-            experimental_features: if ray_tracing {
-                // SAFETY: ray queries are wgpu's experimental feature; the
-                // spike accepts that they may misbehave.
-                unsafe { wgpu::ExperimentalFeatures::enabled() }
-            } else {
-                wgpu::ExperimentalFeatures::disabled()
-            },
-            ..Default::default()
-        }))
-        .map_err(|e| format!("no GPU device: {e}"))?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("walk"),
+                required_features: features,
+                required_limits: limits,
+                experimental_features: if hardware {
+                    // SAFETY: ray queries are wgpu's experimental feature; the
+                    // spike accepts that they may misbehave.
+                    unsafe { wgpu::ExperimentalFeatures::enabled() }
+                } else {
+                    wgpu::ExperimentalFeatures::disabled()
+                },
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| format!("no GPU device: {e}"))?;
 
+        let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("scene"),
-            source: wgpu::ShaderSource::Wgsl(shader_source(ray_tracing).into()),
+            source: wgpu::ShaderSource::Wgsl(shader_source(hardware).into()),
         });
         let post = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("post"),
@@ -610,12 +611,23 @@ impl Renderer {
                 count: None,
             },
         ];
-        if ray_tracing {
+        if hardware {
             entries.push(wgpu::BindGroupLayoutEntry {
                 binding: 4,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::AccelerationStructure {
                     vertex_return: false,
+                },
+                count: None,
+            });
+        } else {
+            entries.push(wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
                 },
                 count: None,
             });
@@ -906,11 +918,18 @@ impl Renderer {
             anisotropy_clamp: 8,
             ..Default::default()
         });
+        if let Some(error) = validation.pop().await {
+            return Err(format!("GPU pipeline validation failed: {error}"));
+        }
+        #[cfg(target_arch = "wasm32")]
+        let adapter_name = "WebGPU".to_string();
+        #[cfg(not(target_arch = "wasm32"))]
         let adapter_name = adapter.get_info().name;
         Ok(Self {
             device,
             queue,
-            ray_tracing,
+            hardware,
+            allow_rays,
             depth_format,
             adapter_name,
             layout,
@@ -933,7 +952,7 @@ impl Renderer {
     }
 
     pub fn ray_tracing(&self) -> bool {
-        self.ray_tracing
+        self.hardware || self.scene.as_ref().is_some_and(|s| s.bvh.is_some())
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -1091,7 +1110,7 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
-        let trace = self.ray_tracing.then(|| {
+        let trace = self.hardware.then(|| {
             let still = |of: &[Pass]| -> Vec<Run> {
                 of.iter()
                     .map(|&p| Run {
@@ -1133,12 +1152,30 @@ impl Renderer {
                 resource: wgpu::BindingResource::Sampler(&self.sampler),
             },
         ];
-        if let Some(trace) = &trace {
-            entries.push(wgpu::BindGroupEntry {
-                binding: 4,
-                resource: trace.tlas.as_binding(),
+        let bvh = if self.allow_rays && !self.hardware {
+            bvh::Bvh::new(&self.device, &vertices, &passes, &moving)
+        } else {
+            None
+        };
+        // A too-large scene can still be drawn with shadows disabled.
+        let empty;
+        let resource = if let Some(trace) = &trace {
+            trace.tlas.as_binding()
+        } else if let Some(tree) = &bvh {
+            tree.buffer.as_entire_binding()
+        } else {
+            empty = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("empty shadow tree"),
+                size: 16,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
             });
-        }
+            empty.as_entire_binding()
+        };
+        entries.push(wgpu::BindGroupEntry {
+            binding: 4,
+            resource,
+        });
         let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("scene"),
             layout: &self.layout,
@@ -1158,6 +1195,7 @@ impl Renderer {
             hidden_parts,
             hidden_parts_len,
             trace,
+            bvh,
         });
         self.gathered = 0;
         Ok(())
@@ -1190,6 +1228,16 @@ impl Renderer {
                 (from * std::mem::size_of::<Vertex>()) as u64,
                 bytemuck::cast_slice(&scene.vertices[from..to]),
             );
+        }
+        if let Some(tree) = &mut scene.bvh {
+            tree.moved(&self.queue, &scene.vertices);
+        }
+        if scene
+            .moving_slots
+            .iter()
+            .any(|&slot| (scene.vertices[slot as usize * 3].info >> 24) as u8 & EMISSIVE != 0)
+        {
+            scene.flames = flames(&scene.vertices, &scene.cells);
         }
         if let Some(t) = &mut scene.trace {
             t.moved();
@@ -1342,8 +1390,16 @@ impl Renderer {
     /// Draws a frame and reads it back: [FrameParams::samples] samples of
     /// the view from [FrameParams::sample], gathered into the mean with
     /// those before.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, p: &FrameParams) -> Result<Frame, String> {
+        pollster::block_on(self.render_async(p))
+    }
+
+    pub async fn render_async(&mut self, p: &FrameParams) -> Result<Frame, String> {
+        #[cfg(not(target_arch = "wasm32"))]
         let started = Instant::now();
+        #[cfg(target_arch = "wasm32")]
+        let started = js_sys::Date::now();
         let width = p.width.clamp(1, 8192);
         let height = p.height.clamp(1, 8192);
         let (cy, sy) = (p.yaw.cos(), p.yaw.sin());
@@ -1471,7 +1527,7 @@ impl Renderer {
                 p.hide_indoor as u32,
             ],
             look: [
-                (p.shadows && self.ray_tracing) as u32,
+                (p.shadows && self.ray_tracing()) as u32,
                 0,
                 atlas_size.0,
                 atlas_size.1,
@@ -1489,7 +1545,7 @@ impl Renderer {
         }
 
         self.targets(width, height);
-        let tracing = self.ray_tracing && (p.shadows || p.ao_rays > 0);
+        let tracing = self.ray_tracing() && (p.shadows || p.ao_rays > 0);
         // In what order the passes are drawn, and what each does with the
         // stencil: the land keeps off what is sunk into it, where that is
         // seen; the built ground too, unless it hides what is under it,
@@ -1518,7 +1574,7 @@ impl Renderer {
                 let (jx, jy) = (halton(sample, 2) - 0.5, halton(sample, 3) - 0.5);
                 uniform.jitter[0] = 2.0 * jx / width as f32;
                 uniform.jitter[1] = 2.0 * jy / height as f32;
-                uniform.look[1] = if self.ray_tracing {
+                uniform.look[1] = if self.ray_tracing() {
                     p.ao_rays.min(16)
                 } else {
                     0
@@ -1692,15 +1748,28 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        let submission = self.queue.submit([encoder.finish()]);
+        let _submission = self.queue.submit([encoder.finish()]);
         let slice = targets.readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |_| {});
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: submission,
-                timeout: None,
-            })
-            .map_err(|e| format!("GPU wait failed: {e}"))?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            let (tx, rx) = futures_channel::oneshot::channel();
+            slice.map_async(wgpu::MapMode::Read, move |result| {
+                let _ = tx.send(result);
+            });
+            rx.await
+                .map_err(|_| "GPU readback cancelled")?
+                .map_err(|e| format!("GPU readback failed: {e}"))?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            slice.map_async(wgpu::MapMode::Read, |_| {});
+            self.device
+                .poll(wgpu::PollType::Wait {
+                    submission_index: _submission,
+                    timeout: None,
+                })
+                .map_err(|e| format!("GPU wait failed: {e}"))?;
+        }
         let mut rgba = Vec::with_capacity((width * height * 4) as usize);
         {
             let data = slice
@@ -1716,6 +1785,9 @@ impl Renderer {
             width,
             height,
             rgba,
+            #[cfg(target_arch = "wasm32")]
+            millis: (js_sys::Date::now() - started) as f32,
+            #[cfg(not(target_arch = "wasm32"))]
             millis: started.elapsed().as_secs_f32() * 1000.0,
             burning,
         })
@@ -1904,11 +1976,11 @@ mod tests {
             eprintln!("no GPU here; skipped");
             return;
         };
+        r.load(&post_scene(), None).expect("loads");
         if !r.ray_tracing() {
             eprintln!("{} traces no rays; skipped", r.adapter_name());
             return;
         }
-        r.load(&post_scene(), None).expect("loads");
         // From behind the wall, where the sun throws its shadow.
         let mut p = FrameParams {
             eye: [-15.0, 6.0, -8.0],
@@ -1951,12 +2023,12 @@ mod shader_tests {
     }
 
     #[test]
-    fn shader_is_valid() {
+    fn portable_shader_is_valid() {
         validate(false);
     }
 
     #[test]
-    fn ray_traced_shader_is_valid() {
+    fn hardware_shader_is_valid() {
         validate(true);
     }
 }

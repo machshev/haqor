@@ -3140,7 +3140,6 @@ pub struct ChapterQuestionSaveStatus {
 /// (u8), motions (u8); then the texture atlas as RGBA, if [atlas_width] is
 /// not 0.
 #[derive(Debug, Deserialize, DartSignalBinary)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub struct GpuWalkLoad {
     pub triangles: u32,
     pub atlas_width: u32,
@@ -3164,14 +3163,12 @@ pub struct GpuWalkLoad {
 /// Where the loaded scene's moving triangles are now. The binary holds their
 /// positions (9 f32 each) then normals (3 f32 each), in mesh order.
 #[derive(Debug, Deserialize, DartSignalBinary)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub struct GpuWalkMoved {}
 
 /// Ask for a frame of the loaded scene; answered by [`GpuWalkFrameDone`].
 /// Mirrors the Dart `Camera` and `RenderOptions`. `highlight_part` is -1
 /// for none; `hidden_parts` is a flag per part index.
 #[derive(Debug, Deserialize, DartSignal)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub struct GpuWalkFrame {
     pub width: u32,
     pub height: u32,
@@ -3214,7 +3211,6 @@ pub struct GpuWalkFrame {
 
 /// A drawn frame: RGBA rows in the binary, or `error` set and no binary.
 #[derive(Debug, Serialize, RustSignalBinary)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub struct GpuWalkFrameDone {
     pub width: u32,
     pub height: u32,
