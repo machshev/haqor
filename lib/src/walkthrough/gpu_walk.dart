@@ -17,7 +17,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 
 import 'package:rinf/rinf.dart';
 
@@ -58,28 +57,6 @@ class NightQuality {
   }
 }
 
-/// A valid walkthrough has some visible light even at night. The tone
-/// shader can dither black up to one byte value. Stop scanning as soon
-/// as a single visible pixel rules out a blank readback.
-class WalkFrameGuard {
-  int _blank = 0;
-
-  bool accepts(Uint8List rgba, int width, int height) {
-    if (width > 0 && height > 0 && rgba.length == width * height * 4) {
-      for (var i = 0; i < rgba.length; i += 4) {
-        if (rgba[i + 3] != 0 && (rgba[i] | rgba[i + 1] | rgba[i + 2]) > 1) {
-          _blank = 0;
-          return true;
-        }
-      }
-    }
-    _blank++;
-    return false;
-  }
-
-  bool get exhausted => _blank >= 3;
-}
-
 /// Sends a [Mesh] to the GPU renderer and asks it for frames, one at a time,
 /// keeping the last that came back.
 class GpuWalkRenderer extends ChangeNotifier {
@@ -95,13 +72,9 @@ class GpuWalkRenderer extends ChangeNotifier {
   final _moving = <int>[];
   late final StreamSubscription<RustSignalPack<GpuWalkFrameDone>> _sub;
   Timer? _timeout;
-  final _guard = WalkFrameGuard();
 
   /// The last frame drawn.
   ui.Image? image;
-  ui.Image? _retiring;
-
-  bool get _linux => !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
 
   /// How long the last frame took to draw and read back in Rust, and, with
   /// decoding here, to reach the screen.
@@ -376,19 +349,6 @@ class GpuWalkRenderer extends ChangeNotifier {
       _fail(d.error);
       return;
     }
-    if (_linux && !_guard.accepts(pack.binary, d.width, d.height)) {
-      // Leave the displayed image alone. Retry the newest camera even
-      // when there is no fire or water to schedule the next frame.
-      final view = _view;
-      if (_guard.exhausted || view == null) {
-        _fail('Repeated blank GPU frames on ${d.adapter}');
-        return;
-      }
-      _asked = 0;
-      _pending = _frame(view.$1, view.$2, view.$3, 0, 1);
-      _next();
-      return;
-    }
     error = null;
     gpuMillis = d.millis;
     _burning = d.burning;
@@ -419,21 +379,8 @@ class GpuWalkRenderer extends ChangeNotifier {
         _pending = _frame(view.$1, view.$2, view.$3, 0, 1);
       }
       gathered = _sentThrough;
-      // Keep the previous image alive until Flutter has painted its
-      // replacement. A decode can finish between two display frames.
-      final old = image;
+      image?.dispose();
       image = img;
-      if (_linux && old != null && _retiring == null) {
-        _retiring = old;
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          _retiring?.dispose();
-          _retiring = null;
-        });
-      } else {
-        // If several decodes arrive before paint (e.g. minimised), only
-        // the first superseded image could still be on screen.
-        old?.dispose();
-      }
       _next();
       notifyListeners();
     });
@@ -484,8 +431,6 @@ class GpuWalkRenderer extends ChangeNotifier {
     _again?.cancel();
     _timeout?.cancel();
     _sub.cancel();
-    _retiring?.dispose();
-    _retiring = null;
     image?.dispose();
     super.dispose();
   }
