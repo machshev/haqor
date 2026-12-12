@@ -65,7 +65,7 @@ uniform vec4 lightAt[16];
 uniform vec2 lightPower[16];
 uniform bool inside, cacheLight;
 uniform bool dark, sky;
-uniform float time;
+uniform float time, exposure;
 in vec2 uv;
 in vec3 world;
 flat in vec3 n;
@@ -131,9 +131,74 @@ bool blocked(vec3 normal, vec3 dir, float reach) {
   return false;
 }
 
+// Match the two scales of beaten-metal relief in walk_gpu/scene.wgsl.
+// Anchor them in world space so the glints move with the viewing angle.
+vec3 drift(vec3 p) {
+  vec3 cellIndex = floor(p);
+  vec3 u = smoothstep(vec3(0.),vec3(1.),fract(p));
+  vec3 sum = vec3(0.);
+  for (int k = 0; k < 8; k++) {
+    vec3 corner = vec3(k & 1, (k >> 1) & 1, k >> 2);
+    vec3 c = cellIndex + corner;
+    vec3 h = fract(sin(vec3(
+      dot(c,vec3(127.1,311.7,74.7)),
+      dot(c,vec3(269.5,183.3,246.1)),
+      dot(c,vec3(113.5,271.9,124.6))))*43758.5453);
+    vec3 w = mix(1.-u,u,corner);
+    sum += (h*2.-1.)*w.x*w.y*w.z;
+  }
+  return sum;
+}
+
+vec3 fresnel(vec3 albedo, float cosine) {
+  return albedo + (1.-albedo)*pow(clamp(1.-cosine,0.,1.),5.);
+}
+
+// GGX reflection for a directional light. The native shader's incident
+// radiance and distribution contain cancelling factors of pi.
+vec3 gleam(vec3 normal, vec3 view, vec3 dir, vec3 albedo, float roughness) {
+  float nl = dot(normal,dir);
+  if (nl <= 0.) return vec3(0.);
+  float nv = max(dot(normal,view),.001);
+  vec3 halfDir = normalize(dir+view);
+  float nh = max(dot(normal,halfDir),0.);
+  float a = roughness*roughness;
+  float d = nh*nh*(a*a-1.)+1.;
+  float visibility = .5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a));
+  return fresnel(albedo,dot(view,halfDir))*(a*a*visibility*nl/(d*d));
+}
+
+vec3 metalLight(vec3 normal, vec3 view, vec3 sun, bool shade, vec3 albedo) {
+  if (inside && (bits & 2)!=0) {
+    vec3 room = dark ? vec3(.030,.026,.022) : vec3(.115,.100,.078);
+    return room*albedo*(.35+1.5);
+  }
+  vec3 ground = dark ? vec3(.005,.006,.009) : vec3(.30,.26,.20);
+  vec3 skyLight = dark ? vec3(.012,.017,.030) : vec3(.42,.55,.82);
+  vec3 direct = dark ? vec3(.050,.064,.100) : vec3(3.2,2.85,2.3);
+  if (shade) direct = vec3(0.);
+  vec3 diffuse = mix(ground,skyLight,.5+.5*normal.y)+direct*max(0.,dot(normal,sun));
+  vec3 reflected = reflect(-view,normal);
+  vec3 horizon = pow(haze,vec3(2.2))*(dark ? .55 : .75)/exposure;
+  vec3 top = pow(dark ? vec3(.05,.08,.15) : vec3(.43,.62,.82),vec3(2.2))
+    *(dark ? .55 : .8)/exposure;
+  vec3 above = mix(horizon,top,smoothstep(0.,1.,reflected.y));
+  vec3 mirror = mix(horizon*.6,above,smoothstep(-.3,.15,reflected.y));
+  return .35*albedo*diffuse + direct*gleam(normal,view,sun,albedo,.3)
+    + .55*mirror*fresnel(albedo,dot(normal,view));
+}
+
+// The native post pass rolls intense reflections toward white before
+// display conversion. Limit this to metals to preserve other materials.
+vec3 metalTone(vec3 linear) {
+  vec3 x = linear*exposure;
+  vec3 c = x*(2.51*x+.03)/(x*(2.43*x+.59)+.14);
+  return pow(clamp(c,0.,1.),vec3(1./2.2));
+}
+
 // Direct warm illumination. Power and reach are in the same cubit units as
 // the native renderer. Skip shadow rays for lights too faint to matter.
-vec3 firelight(vec3 normal, vec3 view) {
+vec3 firelight(vec3 normal, vec3 view, vec3 albedo, bool metal, vec3 geometric) {
   vec3 result = vec3(0.);
   for (int i = 0; i < lightCount; i++) {
     vec4 source = lightAt[i];
@@ -155,9 +220,13 @@ vec3 firelight(vec3 normal, vec3 view) {
     float power = strength/(1.+d2)-.02;
     if (facing <= 0. || power <= 0.) continue;
     float shadow = smoothstep(.04,.12,power*facing);
-    if (shadow > 0. && blocked(normal,dir,d-.2-source.w)) power *= 1.-shadow;
-    float shine = (bits & 128)!=0 ? pow(max(0.,dot(reflect(-dir,normal),view)),24.) : 0.;
-    result += vec3(1.,.56,.24)*power*(facing+shine);
+    if (shadow > 0. && blocked(geometric,dir,d-.2-source.w)) power *= 1.-shadow;
+    vec3 response = vec3(facing);
+    if (metal) {
+      vec3 whence = normalize(mix(dir,reflect(-view,normal),within));
+      response = .35*albedo*facing + gleam(normal,view,whence,albedo,mix(.3,.7,within));
+    }
+    result += vec3(1.,.56,.24)*power*response;
   }
   return result;
 }
@@ -189,18 +258,31 @@ void main() {
   vec2 st = clamp(uv-origin,vec2(margin),vec2(cell-margin));
   vec4 tex = textureGrad(atlas,(origin+st)/size,dx/size,dy/size);
   vec3 sun = normalize(vec3(-.5,.82,-.36));
-  vec3 ambient = dark ? vec3(.20,.24,.36) : vec3(.53,.55,.59);
-  vec3 direct = dark ? vec3(.23,.28,.4) : vec3(.64,.59,.48);
-  if ((bits & 8)==0 && blocked(normal,sun,1e5)) direct = vec3(0.);
-  vec3 lit = ambient + direct*max(0.,dot(normal,sun));
-  if (inside && (bits & 2)!=0) lit = vec3(.21,.16,.12);
-  if ((bits & 128)!=0) lit += direct*pow(max(0.,dot(reflect(-sun,normal),normalize(v))),24.);
-  if ((bits & 8)!=0) lit = vec3(1.25);
-  vec3 fire = (bits & 8)==0 ? firelight(normal,normalize(v)) : vec3(0.);
-  // Convert the extra linear light to the browser renderer's display space.
-  vec3 total = sqrt(lit*lit+fire);
-  float fraction = 1.-lit.r/max(.001,total.r);
-  vec3 rgb = tint*tex.rgb*total;
+  bool metal = (bits & 128)!=0;
+  bool emissive = (bits & 8)!=0;
+  vec3 view = normalize(v);
+  vec3 albedo = metal ? pow(tint,vec3(2.2)) : tint;
+  vec3 surface = normal;
+  if (metal) surface = normalize(normal+.022*drift(world*2.3)+.03*drift(world*9.));
+  bool shade = !emissive && blocked(normal,sun,1e5);
+  vec3 fire = emissive ? vec3(0.) : firelight(surface,view,albedo,metal,normal);
+  vec3 rgb;
+  float fraction;
+  if (metal) {
+    vec3 base = metalLight(surface,view,sun,shade,albedo);
+    vec3 total = base+fire;
+    fraction = fire.r/max(.001,total.r);
+    rgb = metalTone(total*pow(tex.rgb,vec3(2.2)));
+  } else {
+    vec3 ambient = dark ? vec3(.20,.24,.36) : vec3(.53,.55,.59);
+    vec3 direct = dark ? vec3(.23,.28,.4) : vec3(.64,.59,.48);
+    vec3 lit = ambient + (shade ? vec3(0.) : direct*max(0.,dot(normal,sun)));
+    if (inside && (bits & 2)!=0) lit = vec3(.21,.16,.12);
+    if (emissive) lit = vec3(1.25);
+    vec3 total = sqrt(lit*lit+fire);
+    fraction = 1.-lit.r/max(.001,total.r);
+    rgb = tint*tex.rgb*total;
+  }
   float alpha = 1.;
   vec2 local = st/cell;
   if (kind==1) {
@@ -453,6 +535,20 @@ function collectFires(mesh, material) {
   };
 }
 
+// Match the native camera exposure near lamps and at night.
+function metalExposure(f, lights) {
+  const inside = Boolean(f.lamp[3]);
+  if (!inside && !f.dark) return .33;
+  let about = 0;
+  for (const {at, radius, power, kind} of lights) {
+    if (kind !== 2 && (kind === 1) !== inside) continue;
+    let d2 = (at[0]-f.eye[0])**2 + (at[1]-f.eye[1])**2 + (at[2]-f.eye[2])**2;
+    if (kind === 2) d2 = Math.max(d2/6.25, .25*radius*radius);
+    about += power/(d2+25);
+  }
+  return (inside ? 1.15 : 1.5)/(1+1.6*about);
+}
+
 function setup(gl, mesh, dispose) {
   const pipeline = program(gl);
   const uniforms = new Map();
@@ -604,6 +700,7 @@ function setup(gl, mesh, dispose) {
         ? JSON.stringify({...f, time: undefined}) : null;
       if (!key || key !== backgroundKey) {
         const lights = fires.lights(f);
+        gl.uniform1f(u('exposure'), metalExposure(f, lights));
         gl.uniform1i(u('lightCount'), lights.length);
         if (lights.length) {
           gl.uniform4fv(u('lightAt[0]'), lights.flatMap(l => [...l.at.slice(0,3),l.radius]));

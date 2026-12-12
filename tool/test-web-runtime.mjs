@@ -191,6 +191,46 @@ try {
     assert.ok(fire.plain[0] > fire.hidden[0]+30);
     assert.ok(fire.pillar[0] > fire.hidden[0]+30);
     console.log('WebGL firelight, flicker, visibility, occlusion and movement passed.');
+    // Look straight at a gold plate with a stationary lamp between it and
+    // the camera. Moving the eye sideways should move the reflection across
+    // the plate, while the same matte paint responds only to the lamp.
+    const gold = await evaluate(`(async () => {
+      const {createWalk} = await import('./walk_gl.js');
+      function plate(metal) {
+        const renderer = createWalk({
+          positions: new Float32Array([6,-12,-30, 6,16,0, 6,-12,30]),
+          normals: new Float32Array([-1,0,0]),
+          uvs: new Float32Array(6), cell: 256, columns: 6,
+          colors: new Int32Array([0xffe3b649]), layers: new Uint8Array(1),
+          parts: new Int16Array([0]), flags: new Uint8Array([metal ? 130 : 2]),
+          motions: new Uint8Array(1),
+        });
+        function sample(z) {
+          const pixels = renderer.render({
+            width: 128, height: 64, eye: [0,0,z], yaw: 0, pitch: 0, fov: 1,
+            layers: [0,0], hidden: new Uint8Array(0), highlight: -1,
+            indoor: false, dark: false, shadows: true, fog: [100,1000,.5],
+            time: 0, lamp: [1,0,0,1], glow: [0,0,0,0],
+          });
+          // Blue distinguishes bright, nearly white glints from yellow gold.
+          const row = Array.from({length: 128}, (_,x) => pixels[(32*128+x)*4+2]);
+          const peak = Math.max(...row);
+          return {peak, x: row.indexOf(peak), edge: row[4]};
+        }
+        try {
+          return [sample(-3), sample(3)];
+        } finally {
+          renderer.dispose();
+        }
+      }
+      return {metal: plate(true), matte: plate(false)};
+    })()`);
+    assert.ok(gold.metal[0].x > 70 && gold.metal[1].x < 58, JSON.stringify(gold));
+    for (const [i, glint] of gold.metal.entries()) {
+      assert.ok(glint.peak > glint.edge+80, JSON.stringify(gold));
+      assert.ok(glint.peak > gold.matte[i].peak+50, JSON.stringify(gold));
+    }
+    console.log('WebGL view-dependent gold reflections passed.');
   }
   assert.equal(await evaluate('haqorLoadingVersion'), `Haqor ${version}`);
   assert.equal(await evaluate('new URL(location.href).searchParams.has("_haqor_coi_retry")'), false);
