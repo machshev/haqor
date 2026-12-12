@@ -1528,7 +1528,7 @@ class SceneRenderer {
       var c = _scale(m.colors[t], light);
       if (options.highlightPart != null &&
           m.parts[t] == options.highlightPart) {
-        c = _mix(c, _highlight, .38);
+        c = _mix(c, _highlight, .10);
       }
       final dist = math.sqrt(tx * tx + ty * ty + tz * tz);
       final fog = ((dist - options.fogStart) / options.fogRange).clamp(

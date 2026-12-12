@@ -8,6 +8,7 @@
 //
 // The host supplies blocked() from either hardware ray queries or the BVH.
 
+const HIGHLIGHT_STRENGTH: f32 = 0.10;
 const MAX_LIGHTS: u32 = 16u;
 
 struct Light {
@@ -512,7 +513,7 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
     }
 
     if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
-        c = mix(c, frame.highlight.rgb, 0.38);
+        c = mix(c, frame.highlight.rgb, HIGHLIGHT_STRENGTH);
     }
     let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
     // Hazed as the eye sees it, not as the light adds: a far hill pales
@@ -609,7 +610,7 @@ fn cloud(in: VertexOut, v: vec3f, dist: f32) -> vec4f {
         c = in.color * sheer_light(in.world, n, 0.75) * (0.62 + 0.5 * wisp);
     }
     if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
-        c = mix(c, frame.highlight.rgb, 0.38);
+        c = mix(c, frame.highlight.rgb, HIGHLIGHT_STRENGTH);
     }
     let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
     c = mix(c, frame.haze.rgb, fog);
@@ -663,7 +664,7 @@ fn water(in: VertexOut, v: vec3f, dist: f32) -> vec4f {
     var c = body * thick * (1.0 - mirrors) + mirror * mirrors;
     let cover = thick * (1.0 - mirrors) + mirrors;
     if frame.hide.z != 0u && part_of(in.info) == i32(frame.hide.z) - 1 {
-        c = mix(c, frame.highlight.rgb * cover, 0.38);
+        c = mix(c, frame.highlight.rgb * cover, HIGHLIGHT_STRENGTH);
     }
     let fog = clamp((dist - frame.fog.x) / frame.fog.y, 0.0, frame.fog.z);
     c = mix(c, frame.haze.rgb * cover, fog);
