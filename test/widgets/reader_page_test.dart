@@ -1969,7 +1969,7 @@ void main() {
     double x(String tooltip) => tester
         .getCenter(find.descendant(of: bar, matching: find.byTooltip(tooltip)))
         .dx;
-    expect(x('New reader tab'), lessThan(x('Find a word')));
+    expect(x('New reader tab'), lessThan(x('Find a word or verse')));
     expect(x('Settings'), lessThan(x('Reader options')));
     expect(
       tester.getTopRight(bar).dx - x('Reader options'),

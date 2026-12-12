@@ -3223,3 +3223,25 @@ pub struct GpuWalkFrameDone {
     pub adapter: String,
     pub error: String,
 }
+
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct SearchVerses {
+    pub request_id: u32,
+    pub query: String,
+}
+
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct VerseSearchHit {
+    pub book: u8,
+    pub chapter: u8,
+    pub verse: u8,
+    pub text: String,
+    pub greek: bool,
+}
+
+#[derive(Debug, Serialize, RustSignal)]
+pub struct VerseSearchResults {
+    pub request_id: u32,
+    pub matches: Vec<VerseSearchHit>,
+    pub failed: bool,
+}

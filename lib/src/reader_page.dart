@@ -1650,7 +1650,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.reportIssue => (Icons.flag_outlined, 'Report an issue'),
     _ReaderMenuAction.settings => (Icons.settings_outlined, 'Settings'),
     _ReaderMenuAction.about => (Icons.info_outline, 'About'),
-    _ReaderMenuAction.wordSearch => (Icons.search, 'Find a word'),
+    _ReaderMenuAction.wordSearch => (Icons.search, 'Find a word or verse'),
   };
 
   PopupMenuEntry<_ReaderMenuAction> _workspaceMenuItem(
@@ -1902,13 +1902,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                               ],
                             ),
                           ),
-                          // Finding a word opens it in a word pane, not in a
-                          // passage, so it sits here in every layout rather
-                          // than on each reader's bar.
+                          // Search is shared across all reader layouts.
                           IconButton(
                             key: const ValueKey('reader-word-search'),
                             icon: const Icon(Icons.search),
-                            tooltip: 'Find a word',
+                            tooltip: 'Find a word or verse',
                             onPressed: () => _handleWorkspaceMenuAction(
                               _ReaderMenuAction.wordSearch,
                             ),
@@ -5027,11 +5025,14 @@ class _ReaderSessionState extends State<_ReaderSession>
     }
   }
 
-  /// Finds a word by what the reader types, and opens the word chosen in a
-  /// word pane at its occurrences, switching the New Testament to the Greek
-  /// or the Peshitta first for a word of either, as a bookmark does.
+  /// Open a verse in this reader or a dictionary word in its word pane.
   Future<void> _openWordSearch() async {
-    final match = await WordSearchPage.open(context);
+    final match = await WordSearchPage.open(
+      context,
+      onVerse: (hit) {
+        if (mounted) _navigateTo(hit.book - 1, hit.chapter, verse: hit.verse);
+      },
+    );
     if (match == null || !mounted) return;
     final language = WordSearchLanguage.of(match);
     switch (language) {

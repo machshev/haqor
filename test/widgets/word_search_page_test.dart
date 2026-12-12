@@ -65,6 +65,53 @@ Future<(List<SearchWords>, List<WordSearchEntry?>)> _pump(
 }
 
 void main() {
+  testWidgets(
+    'verse search ignores stale replies and opens the chosen reference',
+    (tester) async {
+      final requests = <SearchVerses>[];
+      VerseSearchHit? chosen;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WordSearchPage(
+            sendVerseRequest: requests.add,
+            onVerse: (hit) => chosen = hit,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Verses'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'lamp');
+      await tester.pump(wordSearchDebounce);
+      await tester.enterText(find.byType(TextField), 'lamp feet');
+      const hit = VerseSearchHit(
+        book: 27,
+        chapter: 119,
+        verse: 105,
+        text: 'Example match',
+        greek: false,
+      );
+      void answer(SearchVerses req) {
+        assignRustSignal['VerseSearchResults']!(
+          VerseSearchResults(
+            requestId: req.requestId,
+            matches: const [hit],
+            failed: false,
+          ).bincodeSerialize(),
+          Uint8List(0),
+        );
+      }
+
+      answer(requests.single);
+      await tester.pump();
+      expect(find.text('Example match'), findsNothing);
+      await tester.pump(wordSearchDebounce);
+      expect(requests.last.query, 'lamp feet');
+      answer(requests.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Psalms 119:105'));
+      expect(chosen, hit);
+    },
+  );
   testWidgets('a query is asked for once typing pauses', (tester) async {
     final (requests, _) = await _pump(tester);
     final field = find.byKey(const ValueKey('word-search-field'));

@@ -15,6 +15,7 @@ mod question_review;
 mod reading_plans;
 mod signals;
 mod sync_client;
+mod verse_search;
 mod walk_gpu;
 mod word_search;
 
@@ -308,6 +309,7 @@ async fn main() {
         memorise::get_memory_stats,
         memorise::set_memory_settings,
         word_search::search_words,
+        verse_search::search_verses,
     );
     // The browser keeps progress in memory; Dart is sent it when it asks rather
     // than after every write.

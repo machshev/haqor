@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:rinf/rinf.dart';
 
+import '../bible_data.dart';
 import '../bindings/bindings.dart';
 
 /// How long the search waits after a keystroke before asking Rust, so a word
@@ -33,13 +34,22 @@ enum WordSearchLanguage {
       values.firstWhere((l) => l.name == entry.language, orElse: () => hebrew);
 }
 
-/// Finds the Bible's words by what the reader types: a Hebrew or Aramaic word
-/// or root, pointed or not, a Greek word with or without its accents, a
-/// Syriac word, or an English meaning. Each match is a dictionary word with
-/// its gloss and how often the text uses it; choosing one closes the page
-/// with it, for the reader to open at its occurrences.
+/// Searches dictionary words or remembered English verse fragments.
+/// Choosing a word returns it to the reader for its occurrences. Choosing
+/// a verse calls [onVerse] so the reader can jump to that passage.
 class WordSearchPage extends StatefulWidget {
-  const WordSearchPage({super.key, this.initialQuery = '', this.sendRequest});
+  const WordSearchPage({
+    super.key,
+    this.initialQuery = '',
+    this.sendRequest,
+    this.sendVerseRequest,
+    this.initialVerses = false,
+    this.onVerse,
+  });
+  final bool initialVerses;
+  final ValueChanged<SearchVerses>? sendVerseRequest;
+  final ValueChanged<VerseSearchHit>? onVerse;
+  static bool _lastVerses = false;
 
   final String initialQuery;
 
@@ -52,12 +62,18 @@ class WordSearchPage extends StatefulWidget {
 
   /// Opens the page over [context]'s navigator; completes with the word
   /// chosen, or null when the page is left without choosing one.
-  static Future<WordSearchEntry?> open(BuildContext context) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<WordSearchEntry>(
-          builder: (_) => WordSearchPage(initialQuery: lastQuery),
-        ),
-      );
+  static Future<WordSearchEntry?> open(
+    BuildContext context, {
+    required ValueChanged<VerseSearchHit> onVerse,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<WordSearchEntry>(
+      builder: (_) => WordSearchPage(
+        initialQuery: lastQuery,
+        initialVerses: _lastVerses,
+        onVerse: onVerse,
+      ),
+    ),
+  );
 
   @override
   State<WordSearchPage> createState() => _WordSearchPageState();
@@ -71,6 +87,10 @@ class _WordSearchPageState extends State<WordSearchPage> {
   );
   final FocusNode _focus = FocusNode();
   StreamSubscription<RustSignalPack<WordSearchResults>>? _sub;
+  late bool _verses = widget.initialVerses;
+  StreamSubscription<RustSignalPack<VerseSearchResults>>? _verseSub;
+  List<VerseSearchHit> _hits = const [];
+  bool _failed = false;
   Timer? _debounce;
   int? _requestId;
 
@@ -82,6 +102,15 @@ class _WordSearchPageState extends State<WordSearchPage> {
   @override
   void initState() {
     super.initState();
+    _verseSub = VerseSearchResults.rustSignalStream.listen((pack) {
+      final results = pack.message;
+      if (!mounted || results.requestId != _requestId) return;
+      setState(() {
+        _hits = results.matches;
+        _failed = results.failed;
+        _pending = false;
+      });
+    });
     _sub = WordSearchResults.rustSignalStream.listen((pack) {
       final results = pack.message;
       if (!mounted || results.requestId != _requestId) return;
@@ -100,6 +129,7 @@ class _WordSearchPageState extends State<WordSearchPage> {
 
   @override
   void dispose() {
+    _verseSub?.cancel();
     _sub?.cancel();
     _debounce?.cancel();
     _search.dispose();
@@ -109,6 +139,9 @@ class _WordSearchPageState extends State<WordSearchPage> {
 
   void _changed(String text) {
     WordSearchPage.lastQuery = text;
+    _requestId = null;
+    _failed = false;
+    _hits = const [];
     _debounce?.cancel();
     if (text.trim().isEmpty) {
       setState(() {
@@ -124,6 +157,20 @@ class _WordSearchPageState extends State<WordSearchPage> {
   }
 
   void _send(String text) {
+    if (_verses) {
+      _pending = true;
+      final request = SearchVerses(
+        requestId: _requestId = _nextRequestId++,
+        query: text.trim(),
+      );
+      final send = widget.sendVerseRequest;
+      if (send != null) {
+        send(request);
+      } else {
+        request.sendSignalToRust();
+      }
+      return;
+    }
     final request = SearchWords(
       requestId: _requestId = _nextRequestId++,
       query: text.trim(),
@@ -157,7 +204,9 @@ class _WordSearchPageState extends State<WordSearchPage> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Search Hebrew, Aramaic, Greek or English',
+            hintText: _verses
+                ? 'Words you remember…'
+                : 'Search Hebrew, Aramaic, Greek or English',
             border: InputBorder.none,
             suffixIcon: query.isEmpty
                 ? null
@@ -169,6 +218,10 @@ class _WordSearchPageState extends State<WordSearchPage> {
           ),
           onChanged: _changed,
           onSubmitted: (_) {
+            if (_verses) {
+              if (!_pending && _hits.isNotEmpty) _choose(_hits.first);
+              return;
+            }
             final first = _matches.firstOrNull;
             if (first != null && !_pending) Navigator.of(context).pop(first);
           },
@@ -180,11 +233,86 @@ class _WordSearchPageState extends State<WordSearchPage> {
               )
             : null,
       ),
-      body: query.isEmpty
-          ? _buildExamples(context)
-          : _matches.isEmpty && !_pending && _answered == query
-          ? _buildNothingFound(context, query)
-          : _buildMatches(context),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Words')),
+                ButtonSegment(value: true, label: Text('Verses')),
+              ],
+              selected: {_verses},
+              onSelectionChanged: (selection) {
+                setState(() {
+                  _verses = WordSearchPage._lastVerses = selection.single;
+                  _matches = const [];
+                  _answered = '';
+                });
+                _changed(_search.text);
+                _focus.requestFocus();
+              },
+            ),
+          ),
+          Expanded(
+            child: _verses
+                ? _verseResults(query)
+                : query.isEmpty
+                ? _buildExamples(context)
+                : _matches.isEmpty && !_pending && _answered == query
+                ? _buildNothingFound(context, query)
+                : _buildMatches(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _choose(VerseSearchHit hit) {
+    Navigator.of(context).pop();
+    widget.onVerse?.call(hit);
+  }
+
+  Widget _verseResults(String query) {
+    if (_pending) return const SizedBox.shrink();
+    if (_hits.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            _failed
+                ? 'Verse search failed. Try again.'
+                : query.isEmpty
+                ? 'Enter part of a verse in English. Try a few distinctive words, such as lamp feet path. Gaps and spelling mistakes are fine.'
+                : 'No matching verses. Try fewer words or a different spelling.',
+          ),
+          if (_failed)
+            TextButton(
+              onPressed: () => _changed(query),
+              child: const Text('Retry'),
+            ),
+        ],
+      );
+    }
+    return ListView.builder(
+      key: ValueKey(query),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: _hits.length,
+      itemBuilder: (context, i) {
+        final hit = _hits[i];
+        final source = hit.book < 40
+            ? ''
+            : hit.greek
+            ? ' · Greek'
+            : ' · Peshitta';
+        return ListTile(
+          title: Text(
+            '${kEnglishBookNames[hit.book - 1]} ${hit.chapter}:${hit.verse}$source',
+          ),
+          subtitle: Text(hit.text),
+          onTap: () => _choose(hit),
+        );
+      },
     );
   }
 
