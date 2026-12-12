@@ -182,6 +182,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   late Camera _camera =
       widget.initialCamera?.copy() ?? _m.stations[_station].camera;
+  bool _fullScreen = false;
+  bool _showDescription = false;
+  final _viewportKey = GlobalKey();
   int? _selected;
   late bool _showOutline = widget.showOutline;
   late int _hidden =
@@ -604,8 +607,20 @@ class _WalkthroughPageState extends State<WalkthroughPage>
 
   /// Keeps the movement keys from moving focus or scrolling; what is held
   /// is read in [_tick].
+  void _toggleFullScreen() {
+    setState(() {
+      _fullScreen = !_fullScreen;
+      _showDescription = false;
+    });
+    _focus.requestFocus();
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is KeyDownEvent) {
+      if (_fullScreen && e.logicalKey == LogicalKeyboardKey.escape) {
+        _toggleFullScreen();
+        return KeyEventResult.handled;
+      }
       if (e.logicalKey == LogicalKeyboardKey.keyG) {
         _toggleGpu();
         return KeyEventResult.handled;
@@ -697,7 +712,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       final recorder = ui.PictureRecorder();
       _renderer.paint(
         ui.Canvas(recorder),
-        context.size ?? Size.zero,
+        _viewportKey.currentContext?.size ?? Size.zero,
         _camera,
         options: _viewOptions(),
         atlas: _atlas,
@@ -705,7 +720,10 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       recorder.endRecording().dispose();
     }
     final part = _renderer.pick(at);
-    setState(() => _selected = part);
+    setState(() {
+      _selected = part;
+      if (_fullScreen && part != null) _showDescription = true;
+    });
     _redraw();
   }
 
@@ -792,161 +810,166 @@ class _WalkthroughPageState extends State<WalkthroughPage>
     );
   }
 
+  AppBar _appBar(ThemeData theme) => AppBar(
+    title: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (_m.tours.length > 1)
+          Text(
+            _m.tours[_tour].title,
+            key: const Key('walk-way-title'),
+            style: theme.textTheme.labelMedium,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    ),
+    actions: [
+      if (_m.tours.length > 1 || _m.sites.length > 1)
+        PopupMenuButton<(WalkModel, int)>(
+          key: const Key('walk-ways'),
+          tooltip: 'Ways through it',
+          icon: const Icon(Icons.route_outlined),
+          onSelected: _chooseWay,
+          itemBuilder: (_) => [
+            for (final (site, tours) in _allWays) ...[
+              if (_m.sites.length > 1)
+                PopupMenuItem(
+                  enabled: false,
+                  height: 36,
+                  child: Text(
+                    site == _m ? 'Here: ${site.siteName}' : site.siteName,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              for (final i in tours)
+                CheckedPopupMenuItem(
+                  value: (site, i),
+                  checked: site == _m && i == _tour,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(site.tours[i].title),
+                    subtitle: site.tours[i].summary == null
+                        ? null
+                        : Text(site.tours[i].summary!),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      if (_m.sites.length > 1)
+        PopupMenuButton<WalkModel>(
+          key: const Key('walk-sites'),
+          tooltip: 'Where it stands',
+          icon: const Icon(Icons.terrain_outlined),
+          onSelected: _moveTo,
+          itemBuilder: (_) => [
+            for (final site in _m.sites)
+              CheckedPopupMenuItem(
+                value: site,
+                checked: site == _m,
+                child: Text(site.siteName),
+              ),
+          ],
+        ),
+      PopupMenuButton<Object>(
+        key: const Key('walk-layers'),
+        tooltip: 'Show and hide',
+        icon: const Icon(Icons.layers_outlined),
+        onSelected: (v) {
+          if (v is WalkOutline) {
+            setState(() => _showOutline = !_showOutline);
+          } else if (v is WalkLayer) {
+            _toggleLayer(v);
+          } else {
+            _showAllParts();
+          }
+        },
+        itemBuilder: (_) => [
+          if (_m.stations[_station].outline case final outline?)
+            CheckedPopupMenuItem(
+              key: const Key('walk-outline'),
+              value: outline,
+              checked: _showOutline,
+              child: Text(outline.label),
+            ),
+          if (_unfinished)
+            const PopupMenuItem(
+              key: Key('walk-show-all'),
+              value: 'all',
+              child: Text('Show the finished work'),
+            ),
+          for (final layer in _m.layers.skip(1))
+            if (layer.menu && _m.drawnLayers.contains(layer.index))
+              CheckedPopupMenuItem(
+                value: layer,
+                checked: _hidden & layer.bit == 0,
+                child: Text(layer.label),
+              ),
+        ],
+      ),
+      IconButton(
+        key: const Key('walk-night'),
+        tooltip: _night ? 'Day' : 'Night',
+        icon: Icon(
+          _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        ),
+        onPressed: () {
+          setState(() {
+            _night = _chosenNight = !_night;
+            _atStation = false;
+          });
+          _redraw();
+        },
+      ),
+      IconButton(
+        key: const Key('walk-reference'),
+        tooltip: 'Reference this view',
+        icon: const Icon(Icons.bookmark_add_outlined),
+        onPressed: _reference,
+      ),
+      IconButton(
+        tooltip: 'About this model',
+        icon: const Icon(Icons.info_outline),
+        onPressed: () => _showAbout(context),
+      ),
+    ],
+  );
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (_m.tours.length > 1)
-              Text(
-                _m.tours[_tour].title,
-                key: const Key('walk-way-title'),
-                style: theme.textTheme.labelMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-          ],
-        ),
-        actions: [
-          if (_m.tours.length > 1 || _m.sites.length > 1)
-            PopupMenuButton<(WalkModel, int)>(
-              key: const Key('walk-ways'),
-              tooltip: 'Ways through it',
-              icon: const Icon(Icons.route_outlined),
-              onSelected: _chooseWay,
-              itemBuilder: (_) => [
-                for (final (site, tours) in _allWays) ...[
-                  if (_m.sites.length > 1)
-                    PopupMenuItem(
-                      enabled: false,
-                      height: 36,
-                      child: Text(
-                        site == _m ? 'Here: ${site.siteName}' : site.siteName,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  for (final i in tours)
-                    CheckedPopupMenuItem(
-                      value: (site, i),
-                      checked: site == _m && i == _tour,
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(site.tours[i].title),
-                        subtitle: site.tours[i].summary == null
-                            ? null
-                            : Text(site.tours[i].summary!),
-                      ),
-                    ),
+      appBar: _fullScreen ? null : _appBar(theme),
+      body: SafeArea(
+        top: _fullScreen,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= 900;
+            final view = _viewport(theme);
+            final showPanel = !_fullScreen || _showDescription;
+            final panel = _panel(theme);
+            if (wide) {
+              return Row(
+                children: [
+                  Expanded(child: view),
+                  if (showPanel) const VerticalDivider(width: 1),
+                  if (showPanel) SizedBox(width: 380, child: panel),
                 ],
-              ],
-            ),
-          if (_m.sites.length > 1)
-            PopupMenuButton<WalkModel>(
-              key: const Key('walk-sites'),
-              tooltip: 'Where it stands',
-              icon: const Icon(Icons.terrain_outlined),
-              onSelected: _moveTo,
-              itemBuilder: (_) => [
-                for (final site in _m.sites)
-                  CheckedPopupMenuItem(
-                    value: site,
-                    checked: site == _m,
-                    child: Text(site.siteName),
-                  ),
-              ],
-            ),
-          PopupMenuButton<Object>(
-            key: const Key('walk-layers'),
-            tooltip: 'Show and hide',
-            icon: const Icon(Icons.layers_outlined),
-            onSelected: (v) {
-              if (v is WalkOutline) {
-                setState(() => _showOutline = !_showOutline);
-              } else if (v is WalkLayer) {
-                _toggleLayer(v);
-              } else {
-                _showAllParts();
-              }
-            },
-            itemBuilder: (_) => [
-              if (_m.stations[_station].outline case final outline?)
-                CheckedPopupMenuItem(
-                  key: const Key('walk-outline'),
-                  value: outline,
-                  checked: _showOutline,
-                  child: Text(outline.label),
-                ),
-              if (_unfinished)
-                const PopupMenuItem(
-                  key: Key('walk-show-all'),
-                  value: 'all',
-                  child: Text('Show the finished work'),
-                ),
-              for (final layer in _m.layers.skip(1))
-                if (layer.menu && _m.drawnLayers.contains(layer.index))
-                  CheckedPopupMenuItem(
-                    value: layer,
-                    checked: _hidden & layer.bit == 0,
-                    child: Text(layer.label),
-                  ),
-            ],
-          ),
-          IconButton(
-            key: const Key('walk-night'),
-            tooltip: _night ? 'Day' : 'Night',
-            icon: Icon(
-              _night ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-            onPressed: () {
-              setState(() {
-                _night = _chosenNight = !_night;
-                _atStation = false;
-              });
-              _redraw();
-            },
-          ),
-          IconButton(
-            key: const Key('walk-reference'),
-            tooltip: 'Reference this view',
-            icon: const Icon(Icons.bookmark_add_outlined),
-            onPressed: _reference,
-          ),
-          IconButton(
-            tooltip: 'About this model',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => _showAbout(context),
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          final wide = box.maxWidth >= 900;
-          final view = _viewport(theme);
-          final panel = _panel(theme);
-          if (wide) {
-            return Row(
+              );
+            }
+            return Column(
               children: [
-                Expanded(child: view),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 380, child: panel),
+                Expanded(flex: 3, child: view),
+                if (showPanel) const Divider(height: 1),
+                if (showPanel) Expanded(flex: 2, child: panel),
               ],
             );
-          }
-          return Column(
-            children: [
-              Expanded(flex: 3, child: view),
-              const Divider(height: 1),
-              Expanded(flex: 2, child: panel),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -968,6 +991,7 @@ class _WalkthroughPageState extends State<WalkthroughPage>
         fit: StackFit.expand,
         children: [
           Listener(
+            key: _viewportKey,
             onPointerSignal: _scroll,
             onPointerDown: (_) => _focus.requestFocus(),
             child: GestureDetector(
@@ -1122,6 +1146,27 @@ class _WalkthroughPageState extends State<WalkthroughPage>
                             ? null
                             : () => _goTo(stops[stop + 1], tour: _tour),
                       ),
+                    if (_fullScreen)
+                      IconButton(
+                        tooltip: _showDescription
+                            ? "Hide description"
+                            : "Show description",
+                        icon: Icon(
+                          _showDescription
+                              ? Icons.menu_book
+                              : Icons.menu_book_outlined,
+                        ),
+                        onPressed: () => setState(
+                          () => _showDescription = !_showDescription,
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: _fullScreen ? "Exit full screen" : "Full screen",
+                      icon: Icon(
+                        _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                      ),
+                      onPressed: _toggleFullScreen,
+                    ),
                   ],
                 ),
               ),

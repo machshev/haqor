@@ -63,6 +63,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  testWidgets('full screen can dock the description and exit with Escape', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final view = find.byKey(const Key('walk-view'));
+    final panel = find.byKey(const Key('walk-panel'));
+    final original = tester.getSize(view);
+    await tester.tap(find.byTooltip('Full screen'));
+    await tester.pump();
+    expect(tester.getSize(view), const Size(1200, 800));
+    expect(panel, findsNothing);
+    await tester.tap(find.byTooltip('Show description'));
+    await tester.pump();
+    expect(
+      tester.getTopLeft(panel).dx,
+      greaterThanOrEqualTo(tester.getTopRight(view).dx),
+    );
+    await tester.tap(find.byTooltip('Hide description'));
+    await tester.pump();
+    expect(panel, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(tester.getSize(view), original);
+    expect(panel, findsOneWidget);
+  });
+
   testWidgets('moving to Sinai opens on Sinai’s own way, and the ways menu '
       'walks another', (tester) async {
     await pumpPage(tester);
