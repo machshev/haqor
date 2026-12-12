@@ -1154,7 +1154,7 @@ class ArkModel extends WalkModel {
         final princely = site == _cemeteries.first && i < _eight.length;
         b.part = partIndex(princely ? 'eightMounds' : 'tomb');
         b.color = princely
-            ? 0xFFB7A17B
+            ? 0xFF593526
             : rnd.nextBool()
             ? 0xFF8E8F5E
             : 0xFF999264;

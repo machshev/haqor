@@ -1166,13 +1166,20 @@ void main() {
       final mesh = arkModel.mesh;
       final part = arkModel.partIndex('tomb');
       final eight = arkModel.partIndex('eightMounds');
+      final steppe = ui.Color(
+        arkModel.land.groundColor(1100, 0, 0),
+      ).computeLuminance();
       final group = <(double, double)>{};
       final peaks = <(double, double)>{};
       for (var i = 0; i < mesh.length; i++) {
         if (mesh.parts[i] == part || mesh.parts[i] == eight) {
           final point = (mesh.positions[9 * i], mesh.positions[9 * i + 2]);
           peaks.add(point);
-          if (mesh.parts[i] == eight) group.add(point);
+          if (mesh.parts[i] == eight) {
+            group.add(point);
+            final mound = ui.Color(mesh.colors[i]).computeLuminance();
+            expect((steppe + .05) / (mound + .05), greaterThan(3));
+          }
         }
       }
       expect(group, hasLength(8));
