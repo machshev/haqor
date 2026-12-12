@@ -156,6 +156,15 @@ jobs:
     needs: [preflight, databases]
     runs-on: windows-latest
     steps:
+      # flutter-action extracts the SDK with unzip from Git Bash. Some
+      # Windows runner images no longer include it.
+      - name: Ensure Flutter can extract the SDK
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            choco install unzip --yes --no-progress
+          fi
+          unzip -v
       - name: Checkout haqor
         uses: actions/checkout@v4
         with:
