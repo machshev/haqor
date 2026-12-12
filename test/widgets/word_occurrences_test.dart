@@ -634,6 +634,7 @@ void main() {
           book: 1 + i ~/ 100,
           chapter: 1 + i % 100 ~/ 10,
           verse: 1 + i % 10,
+          word: 'a:0',
           surface: i.isEven ? 'בָּרָא' : 'וּבָרָא',
         ),
     ]);
@@ -641,16 +642,24 @@ void main() {
     expect(_scopeCount(tester, 'Same parse'), '1200');
     expect(_scopeCount(tester, 'All forms'), '1200');
     expect(tester.takeException(), isNull);
-    // The counts grow with the corpus, so they are what must not be cut. The
-    // scope names are not measured: the test font's square glyphs are far
-    // wider than a real font's.
-    for (final count in const ['600', '1200']) {
-      for (final paragraph in tester.renderObjectList<RenderParagraph>(
-        find.descendant(of: find.text(count), matching: find.byType(RichText)),
-      )) {
-        expect(paragraph.didExceedMaxLines, isFalse, reason: '$count is cut');
-      }
+    expect(_scopeCount(tester, 'Same lexeme'), '1200');
+    for (final paragraph in tester.renderObjectList<RenderParagraph>(
+      find.descendant(of: _scopeToggle, matching: find.byType(RichText)),
+    )) {
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: paragraph.text.toPlainText(),
+      );
     }
+    await tester.tap(find.text('Same lexeme'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<SegmentedButton<Object>>(_scopeToggle)
+          .expand((button) => button.selected),
+      hasLength(1),
+    );
   });
 
   testWidgets('the filter sheet offers parse before form', (tester) async {

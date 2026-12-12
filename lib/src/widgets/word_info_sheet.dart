@@ -2828,23 +2828,43 @@ class _FormScopeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final countStyle = Theme.of(context).textTheme.labelSmall;
-    // Name over count: four segments with the count inline do not fit a
-    // phone's width.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fontSize = Theme.of(context).textTheme.labelLarge?.fontSize ?? 14;
+        final segmentWidth = constraints.maxWidth / scopes.length;
+        if (scopes.length == 4 &&
+            segmentWidth <
+                8 * MediaQuery.textScalerOf(context).scale(fontSize)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _row(scopes.take(2), countStyle),
+              const SizedBox(height: 4),
+              _row(scopes.skip(2), countStyle),
+            ],
+          );
+        }
+        return _row(scopes, countStyle);
+      },
+    );
+  }
+
+  Widget _row(Iterable<_FormScope> row, TextStyle? countStyle) {
     return SegmentedButton<_FormScope>(
       segments: [
-        for (final scope in scopes)
+        for (final scope in row)
           ButtonSegment(
             value: scope,
             label: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(scope.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(scope.label, textAlign: TextAlign.center, maxLines: 2),
                 Text('${counts[scope] ?? 0}', maxLines: 1, style: countStyle),
               ],
             ),
           ),
       ],
-      selected: {?selected},
+      selected: {if (row.contains(selected)) ?selected},
       emptySelectionAllowed: true,
       showSelectedIcon: false,
       style: const ButtonStyle(
