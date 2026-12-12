@@ -11,6 +11,7 @@
 
 import 'dart:math' as math;
 
+import 'figures.dart';
 import 'gibeon_land_data.dart';
 import 'kadesh_land_data.dart';
 import 'moab_land_data.dart';
@@ -18,6 +19,8 @@ import 'scene.dart';
 import 'shiloh_land_data.dart';
 import 'site_land.dart';
 import 'tabernacle_model.dart';
+
+part 'moab.dart';
 
 const _num = ScripturePassage.numbers, _deut = ScripturePassage.deuteronomy;
 const _josh = ScripturePassage.joshua, _judg = ScripturePassage.judges;
@@ -93,7 +96,16 @@ class TabernacleSite extends WalkModel {
   /// only the level.
   final bool Function(V3 c, double steep)? flat;
 
-  late final SiteLand siteLand = SiteLand(land, blend: blend);
+  late final SiteLand siteLand = land == moabLand
+      ? _moabTerrain()
+      : SiteLand(land, blend: blend);
+  @override
+  late final List<WalkMotion> motions = land == moabLand
+      ? _jerichoMotions(siteLand)
+      : const [];
+  @override
+  Set<String> get eventParts =>
+      land == moabLand ? const {'spies', 'procession', 'entry'} : const {};
 
   @override
   String get indexTitle => title;
@@ -165,6 +177,9 @@ class TabernacleSite extends WalkModel {
         layer: TabernacleLayer.ground.index,
         plain: partIndex(plain),
         face: face(this),
+        surfaceLayer: land == moabLand
+            ? _saltSea(b, partIndex('saltSea'))
+            : null,
         flat: flat,
         ground: ground,
         groundTex: groundTex,
@@ -533,13 +548,16 @@ final moabModel = TabernacleSite(
     final sea = m.partIndex('saltSea');
     final (nx, nz, _) = m.siteLand.place('nebo');
     return (c, steep, metres) {
-      if (metres < -404 && steep < .01) return (0xFF3E6E88, sea);
+      if (metres < -408) return (0xFF799993, sea);
+      if (metres < -401 && c.z > 11000) return (0xFFE6DCC4, plains);
       // Grey-buff marl of the plain, tan limestone on the slopes, the thick
       // green of the Jordan's own valley floor.
       var color = _slope(steep, 0xFFD6C6A2, 0xFFC4A57C, 0xFF8C6E50);
       if (metres > 600) color = _mix(color, 0xFFB9A07A, .4);
       // The Jordan's own floor, the thicket of its banks (Jeremiah 12:5).
-      if (metres < -358 && steep < .06) return (0xFF6C8048, jordan);
+      if (metres < -358 && steep < .06) {
+        return (_scrub(0xFF969461, c, .55, 0xFF627444), jordan);
+      }
       if (metres < -330 && steep < .06) {
         return (_scrub(color, c, .35, 0xFF7E8C55), jordan);
       }
@@ -634,17 +652,17 @@ final moabModel = TabernacleSite(
           WalkStation(
             title: 'The Jordan',
             parts: ['jordanRiver'],
-            eye: land.over(ford.x + 160, ford.z + 120, 30),
-            target: V3(ford.x - 40, ford.y, ford.z - 260),
+            eye: land.over(ford.x + 49, ford.z + 64, 19),
+            target: V3(ford.x, ford.y, ford.z - 35),
             intro:
                 '"For Jordan overfloweth all his banks all the time of '
                 'harvest" (Joshua 3:15). The river where it runs nearest the '
-                'camp, some 7 km west of it.',
+                'camp, some 8 km west of it.',
           ),
           WalkStation(
             title: 'Jericho, straitly shut up',
             parts: ['jericho'],
-            eye: land.over(jx + 520, jz + 260, 90),
+            eye: land.over(jx + 327, jz + 170, 126),
             target: V3(jx, jy + 10, jz),
             intro:
                 '"Now Jericho was straitly shut up because of the children of '
@@ -652,20 +670,44 @@ final moabModel = TabernacleSite(
           ),
           WalkStation(
             title: 'The house upon the wall',
-            parts: ['rahab'],
+            parts: ['rahab', 'spies'],
             eye: () {
               final (hx, hz) = _rahabAt(jx, jz, 150, 320);
-              return land.over(hx + 60, hz + 20, 34);
+              return land.over(hx + 23, hz + 10, 18);
             }(),
             target: () {
               final (hx, hz) = _rahabAt(jx, jz, 150, 320);
-              return V3(hx, land.surface(hx, hz) + 14, hz);
+              return V3(hx, land.surface(hx, hz) + 11, hz);
             }(),
             intro:
                 '"Then she let them down by a cord through the window: for her '
                 'house was upon the town wall, and she dwelt upon the wall" '
                 '(Joshua 2:15). "Thou shalt bind this line of scarlet thread in '
                 'the window" (2:18).',
+          ),
+          WalkStation(
+            title: _circuits,
+            parts: ['jericho', 'procession'],
+            eye: land.over(jx + 280, jz + 105, 415),
+            target: V3(jx, jy, jz),
+            intro:
+                'One circuit each day for six days, then seven on the seventh day (Joshua 6:3–4, 12–16). Time is compressed.',
+          ),
+          WalkStation(
+            title: _fall,
+            parts: ['jericho', 'entry'],
+            eye: land.over(jx + 230, jz + 46, 32),
+            target: V3(jx + 145, jy + 6, jz),
+            intro:
+                'At the shout the wall falls and the people go up into the city (Joshua 6:20).',
+          ),
+          WalkStation(
+            title: 'The Jordan enters Yam haMelach',
+            parts: ['saltSea', 'jordanRiver'],
+            eye: land.over(-13165, 12000, 103),
+            target: river.last,
+            intro:
+                'The Jordan flows into the Salt Sea (Joshua 3:16). The ancient shoreline is uncertain.',
           ),
           WalkStation(
             title: 'The acacias of Shittim',
@@ -698,7 +740,8 @@ final moabModel = TabernacleSite(
   extras: (b, m) {
     final land = m.siteLand;
     b.part = m.partIndex('jordanRiver');
-    _river(b, _jordan(land), 26);
+    _river(b, _jordan(land));
+
     b.part = m.partIndex('jordanValley');
     _thicket(b, land, _jordan(land), seed: 3);
     final (jx, jz, _) = land.place('jericho');
@@ -706,6 +749,7 @@ final moabModel = TabernacleSite(
     _walledCity(b, land, jx, jz, 150, 320, seed: 31);
     b.part = m.partIndex('rahab');
     _rahabHouse(b, land, jx, jz, 150, 320);
+    _actors(b, m);
     final (ax, az, _) = land.place('abelShittim');
     b.part = m.partIndex('acacias');
     _acacias(b, land, ax, az, 520, 60, seed: 41);
@@ -723,6 +767,37 @@ final moabModel = TabernacleSite(
 );
 
 const _moabParts = <WalkPart>[
+  WalkPart(
+    id: 'spies',
+    name: 'The two spies',
+    hebrew: 'מְרַגְּלִים',
+    transliteration: 'meraggelim',
+    text: 'Rahab lets the two men down from the window.',
+    passages: [ScripturePassage(_josh, 2, 15, 16)],
+    notStated: 'Their dress and route are illustrative.',
+  ),
+  WalkPart(
+    id: 'entry',
+    name: 'Into Jericho',
+    hebrew: 'וַיַּעַל',
+    transliteration: 'vayyaʿal',
+    text: 'The people go up into the city.',
+    passages: [ScripturePassage(_josh, 6, 20)],
+    notStated: 'The group and its route are illustrative.',
+  ),
+  WalkPart(
+    id: 'procession',
+    name: 'The circuits of Jericho',
+    hebrew: 'סַבּוּ',
+    transliteration: 'sabbu',
+    text: 'The people circle Jericho and enter when the wall falls.',
+    passages: [
+      ScripturePassage(_josh, 6, 3, 5),
+      ScripturePassage(_josh, 6, 20),
+    ],
+    notStated:
+        'A small group represents the company. The direction, pace and manner of collapse are illustrative.',
+  ),
   WalkPart(
     id: 'plainsOfMoab',
     name: 'The plains of Moab',
@@ -790,9 +865,7 @@ const _moabParts = <WalkPart>[
     ],
     seeAlso: [ScripturePassage(_josh, 2, 1)],
     notStated:
-        'The river itself is not drawn, only its valley floor, green where '
-        'it lies lowest; Jericho stands on the land beyond, its walls not '
-        'drawn.',
+        'The river follows the low ground. Its banks and vegetation are illustrative.',
     sources: [_srtm],
   ),
   WalkPart(
@@ -828,7 +901,7 @@ const _moabParts = <WalkPart>[
     ],
     notStated:
         'The river is drawn along the lowest ground of the satellite heights, '
-        'smoothed, about 14 m broad, its windings the model’s; its bed in '
+        'with an estimated downhill grade, about 14 m broad, its windings the model’s; its bed in '
         'Joshua’s day and the place of '
         'the crossing are not stated.',
     sources: [_srtm],
@@ -853,10 +926,13 @@ const _moabParts = <WalkPart>[
       ScripturePassage(ScripturePassage.hebrews, 11, 30, 31),
     ],
     notStated:
-        'Jericho is taken as Tell es-Sultan. The wall, its gate on the east '
-        'and the houses are drawn round the mound’s shape; their measures are '
-        'not given.',
-    sources: [_srtm],
+        'The earthen rampart, mudbrick wall and palace draw on Middle Bronze '
+        'Tell es-Sultan. This comparison does not date Joshua’s account. '
+        'The east gate, houses and dimensions are illustrative.',
+    sources: [
+      _srtm,
+      'L. Nigro, The Italian-Palestinian Expedition to Tell es-Sultan, in Digging Up Jericho (2020), MB II ramparts and Spring Hill palace.',
+    ],
   ),
   WalkPart(
     id: 'rahab',
@@ -1382,66 +1458,31 @@ void _town(
       hi = math.max(hi, y);
     }
     b.color = SiteLand.mix(0xFFCFC2A6, 0xFFA89A80, rnd.nextDouble());
+    final roof = hi + 5 + rnd.nextDouble() * 3;
     b.box(
       V3(hx - w / 2, lo - 1, hz - l / 2),
-      V3(hx + w / 2, hi + 5 + rnd.nextDouble() * 3, hz + l / 2),
+      V3(hx + w / 2, roof, hz + l / 2),
       cell: 4,
     );
-  }
-}
-
-final _rivers = Expando<List<V3>>();
-
-/// The Jordan through the plains: in each row of the raster, the lowest
-/// ground in the valley west of the camp, smoothed, from the raster's north
-/// edge to where it meets the salt sea.
-List<V3> _jordan(SiteLand land) => _rivers[land] ??= () {
-  final reach = land.reach - 600;
-  final raw = <(double, double)>[];
-  for (var z = -reach; z <= reach; z += 130) {
-    var best = (0.0, double.infinity);
-    for (var x = -26000.0; x <= -6000; x += 130) {
-      final y = land.surface(x, z);
-      if (y < best.$2) best = (x, y);
+    if (land.data == moabLand) {
+      b.scoped(() {
+        b
+          ..tex = Tex.earth
+          ..color = 0xFFE1CCAA
+          ..box(
+            V3(hx - w / 2 - .2, roof, hz - l / 2 - .2),
+            V3(hx + w / 2 + .2, roof + .45, hz + l / 2 + .2),
+            cell: 8,
+          )
+          ..tex = Tex.wood
+          ..color = 0xFF64442E
+          ..box(
+            V3(hx + w / 2, lo, hz - 1),
+            V3(hx + w / 2 + .1, hi + 3.6, hz + 1),
+          );
+      });
     }
-    raw.add((best.$1, z));
-    if (land.metres(best.$2) < -404) break;
   }
-  // A running mean, so it winds rather than zigzags from cell to cell.
-  return [
-    for (var i = 0; i < raw.length; i++)
-      () {
-        var sx = 0.0, n = 0;
-        for (
-          var k = math.max(0, i - 3);
-          k <= math.min(raw.length - 1, i + 3);
-          k++
-        ) {
-          sx += raw[k].$1;
-          n++;
-        }
-        // Windings, which the raster is too coarse to find: the model's.
-        final z = raw[i].$2;
-        final x = sx / n + math.sin(z / 900) * 160 + math.sin(z / 310) * 70;
-        return V3(x, land.surface(x, z) + 1, z);
-      }(),
-  ];
-}();
-
-/// Water along [path], [width] cubits broad, drawn over the land.
-void _river(MeshBuilder b, List<V3> path, double width) {
-  b.scoped(() {
-    b
-      ..overlay = true
-      ..tex = Tex.solid
-      ..color = 0xFF4F7F95;
-    for (var i = 0; i + 1 < path.length; i++) {
-      final a = path[i], c = path[i + 1];
-      final d = c - a;
-      final side = V3(-d.z, 0, d.x).unit * (width / 2);
-      b.quad(a - side, c - side, c + side, a + side, normal: V3.up);
-    }
-  });
 }
 
 /// A town wall round an oval [rx] by [rz] cubits about ([x], [z]), its gate
@@ -1467,24 +1508,49 @@ void _walledCity(
   for (var i = 0; i < n; i++) {
     // The gate: a gap on the east.
     if (i == 0 || i == n - 1) continue;
+    b.motion = 1 + i ~/ 8;
     final o0 = ring(i, 0), o1 = ring(i + 1, 0);
     final i0 = ring(i, -thick), i1 = ring(i + 1, -thick);
     double ground(V3 p) => land.surface(p.x, p.z);
     final lo = [o0, o1, i0, i1].map(ground).reduce(math.min) - 2;
-    final top = [o0, o1, i0, i1].map(ground).reduce(math.max) + high;
+    final top0 = ground(o0) + high, top1 = ground(o1) + high;
     V3 at(V3 p, double y) => V3(p.x, y, p.z);
+    final foot0 = ring(i, 22), foot1 = ring(i + 1, 22);
+    b.scoped(() {
+      b
+        ..motion = 0
+        ..tex = Tex.earth
+        ..color = 0xFFD8BF94
+        ..quad(
+          at(foot0, ground(foot0) - 1),
+          at(foot1, ground(foot1) - 1),
+          at(o1, top1 - 10),
+          at(o0, top0 - 10),
+          normal: V3.up,
+        );
+    });
     b
-      ..quad(at(o0, lo), at(o1, lo), at(o1, top), at(o0, top))
-      ..quad(at(i1, lo), at(i0, lo), at(i0, top), at(i1, top))
-      ..quad(at(o0, top), at(o1, top), at(i1, top), at(i0, top), normal: V3.up);
+      ..color = i.isEven ? 0xFFC69F75 : 0xFFCBA67C
+      ..quad(at(o1, lo), at(o0, lo), at(o0, top0), at(o1, top1))
+      ..quad(at(i0, lo), at(i1, lo), at(i1, top1), at(i0, top0))
+      ..quad(
+        at(o0, top0),
+        at(o1, top1),
+        at(i1, top1),
+        at(i0, top0),
+        normal: V3.up,
+      );
   }
+  _gateAndPalace(b, land, x, z);
+  b.motion = 0;
   _town(
     b,
     land,
     x,
     z,
-    math.min(rx, rz) - 10,
-    houses: 70,
+    math.min(rx, rz) - 16,
+    avoid: [(x + 52, z + 60, 54), (x + 130, z, 36), (x + 95, z, 17)],
+    houses: 225,
     seed: seed,
     squash: rz / rx,
   );
@@ -1508,12 +1574,14 @@ void _rahabHouse(
   b
     ..tex = Tex.solid
     ..color = 0xFF2A2420;
+  b.doubleSided = true;
   b.quad(
     V3(wx + 3.05, y + 15.5, z - 1),
     V3(wx + 3.05, y + 15.5, z + 1),
     V3(wx + 3.05, y + 17.5, z + 1),
     V3(wx + 3.05, y + 17.5, z - 1),
   );
+  b.doubleSided = false;
   b.color = 0xFFC0182A;
   b.cylinder(
     V3(wx + 3.3, y + 15.6, z),
@@ -1656,14 +1724,24 @@ void _thicket(
     final a = path[i], c = path[i + 1];
     final d = c - a;
     final side = V3(-d.z, 0, d.x).unit;
-    for (var k = 0; k < 3; k++) {
+    if (a.z < 11900) {
       final t = rnd.nextDouble();
-      final off = (20 + rnd.nextDouble() * 60) * (rnd.nextBool() ? 1 : -1);
+      final off = (40 + rnd.nextDouble() * 60) * (rnd.nextBool() ? 1 : -1);
       final p = a + d * t + side * off;
       final y = land.surface(p.x, p.z);
       final r = 4 + rnd.nextDouble() * 4;
       b.color = SiteLand.mix(0xFF4E6B34, 0xFF6F8A47, rnd.nextDouble());
-      b.sphere(V3(p.x, y + r * .7, p.z), r, segments: 5, squash: .8);
+      b.sphere(V3(p.x, y + r * .68, p.z), r, segments: 5, squash: .72);
+      if (p.z.abs() < 800) {
+        for (final dx in [-.8, .65]) {
+          b.sphere(
+            V3(p.x + dx * r, y + r * .5, p.z + r * .35),
+            r * .72,
+            segments: 6,
+            squash: .8,
+          );
+        }
+      }
     }
   }
 }

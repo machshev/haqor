@@ -382,6 +382,11 @@ fn gleam(n: vec3f, v: vec3f, l: vec3f, f0: vec3f, rough: f32, radiance: vec3f) -
 fn fs_scene(in: VertexOut) -> @location(0) vec4f {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
+    // Fixed ground scale on broad terrain faces. Take gradients before
+    // mirroring the tile so the mip level stays continuous across folds.
+    let ground_uv = in.world.xz / 24.0;
+    let gx = dpdx(ground_uv) * (CELL * 0.84);
+    let gy = dpdy(ground_uv) * (CELL * 0.84);
     let flags = flags_of(in.info);
     let to_eye = frame.eye.xyz - in.world;
     let dist = length(to_eye);
@@ -415,6 +420,17 @@ fn fs_scene(in: VertexOut) -> @location(0) vec4f {
         let uv = clamp(in.uv, cell + margin, cell + CELL - margin);
         let size = vec2f(f32(frame.look.z), f32(frame.look.w));
         texel = textureSampleGrad(atlas, atlas_sampler, uv / size, dx / size, dy / size).rgb;
+        if (flags & TERRAIN) != 0u {
+            let footprint = max(dot(gx, gx), dot(gy, gy));
+            let stretch = footprint / max(1e-6, max(dot(dx, dx), dot(dy, dy)));
+            let amount = smoothstep(4.0, 64.0, stretch) * (1.0 - smoothstep(16.0, 256.0, footprint));
+            if amount > 0.0 {
+                let tile = abs(fract(ground_uv * 0.5) * 2.0 - 1.0);
+                let detail_uv = cell + CELL * (0.08 + 0.84 * tile);
+                let detail = textureSampleGrad(atlas, atlas_sampler, detail_uv / size, gx / size, gy / size).rgb;
+                texel = mix(texel, detail, amount * 0.72);
+            }
+        }
     }
 
     var c: vec3f;

@@ -54,14 +54,20 @@ typedef LandFace = (int color, int part) Function(V3 c, double steep, double m);
 
 /// The land about a site, in the walkthrough's cubits.
 class SiteLand {
-  SiteLand(this.data, {this.blend = 600}) {
+  SiteLand(
+    this.data, {
+    this.blend = 600,
+    this.detail,
+    double Function(double x, double z, double y)? shape,
+  }) {
     final bytes = ByteData.sublistView(base64.decode(data.heights));
     _h = Float64List(data.count * data.count);
     for (var j = 0; j < data.count; j++) {
       for (var i = 0; i < data.count; i++) {
         final k = j * data.count + i;
         final raw = bytes.getInt16(k * 2, Endian.little) / 10 / cubitMetres;
-        _h[k] = raw * (1 - hold(_x(i), _x(j)));
+        _h[k] =
+            (shape?.call(_x(i), _x(j), raw) ?? raw) * (1 - hold(_x(i), _x(j)));
       }
     }
     _sandLo = ((-sand - data.origin) / data.step).round();
@@ -72,6 +78,7 @@ class SiteLand {
   }
 
   final LandData data;
+  final bool Function(double x, double z, double span)? detail;
 
   /// The rectangle about the middle held level and laid with [build]'s
   /// ground: half its length and width in cubits.
@@ -160,6 +167,9 @@ class SiteLand {
     if (s == 1) return false;
     if (_meetsSand(i, j, s) && !_inSand(i, j, s)) return true;
     final x0 = _x(i), x1 = _x(i + s), z0 = _x(j), z1 = _x(j + s);
+    if (detail?.call((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0) ?? false) {
+      return true;
+    }
     final dx = math.max(0.0, math.max(x0, -x1));
     final dz = math.max(0.0, math.max(z0, -z1));
     final d = math.sqrt(dx * dx + dz * dz);
@@ -387,6 +397,7 @@ class SiteLand {
     Tex groundTex = Tex.earth,
     bool Function(V3 c, double steep)? flat,
     bool Function(double m)? water,
+    void Function(V3, V3, V3)? surfaceLayer,
   }) {
     b.scoped(() {
       b
@@ -416,6 +427,7 @@ class SiteLand {
       }
 
       void tri(V3 p, V3 q, V3 r, int salt, int size) {
+        surfaceLayer?.call(p, q, r);
         var nrm = (q - p).cross(r - p).unit;
         if (nrm.y < 0) nrm = -nrm;
         final c = (p + q + r) * (1 / 3);

@@ -1343,6 +1343,62 @@ void main() {
       expect(ezekielModel.floorAt(2000, 0), lessThan(0));
     });
   });
+  test('the Jordan descends to one level Salt Sea with shallow edges', () {
+    final model = allWalkModels.firstWhere((m) => m.id == 'tabernacle-moab');
+    final mesh = model.mesh;
+    final river = model.partIndex('jordanRiver'),
+        sea = model.partIndex('saltSea');
+    final levels = <double>{}, depths = <double>{};
+    final profile = <double, double>{};
+    for (var t = 0; t < mesh.length; t++) {
+      final part = mesh.parts[t];
+      if (part != river && part != sea) continue;
+      final u = mesh.uvs[t * 6], v = mesh.uvs[t * 6 + 1];
+      if (u ~/ atlasCell + atlasColumns * (v ~/ atlasCell) != Tex.water.index) {
+        continue;
+      }
+      for (var k = 0; k < 3; k++) {
+        final y = mesh.positions[t * 9 + 3 * k + 1];
+        if (part == sea) {
+          levels.add(y);
+        } else {
+          depths.add(mesh.uvs[t * 6 + 2 * k] % atlasCell);
+          final z = mesh.positions[t * 9 + 3 * k + 2];
+          expect(profile.putIfAbsent(z, () => y), y);
+        }
+      }
+    }
+    expect(depths.length, greaterThan(1));
+    final rows = profile.keys.toList()..sort();
+    for (var i = 1; i < rows.length; i++) {
+      expect(profile[rows[i]], lessThanOrEqualTo(profile[rows[i - 1]]!));
+    }
+    expect(levels.single, profile[rows.last]);
+  });
+  test('Jericho events reset away from their own station', () {
+    final m = allWalkModels.firstWhere((m) => m.id == 'tabernacle-moab');
+    final spies = m.motions
+        .where((mo) => mo.plays.containsKey('The house upon the wall'))
+        .toList();
+    expect(spies, hasLength(2));
+    expect(spies.first.pose(2).offset.y, isNegative);
+    final march = m.motions.firstWhere(
+      (mo) => mo.plays.containsKey('Around Jericho'),
+    );
+    for (var i = 0; i < 13; i++) {
+      expect(march.pose(i * 3 + 1.5).offset.x, lessThan(-300));
+    }
+    expect(march.pose(39).isRest, isTrue);
+    final fall = m.motions.where(
+      (mo) => mo.plays.containsKey('The wall falls'),
+    );
+    expect(fall.any((mo) => mo.at('The wall falls', 3).offset.y < -10), isTrue);
+    expect(
+      fall.any((mo) => mo.at('The wall falls', 14).offset.x < -80),
+      isTrue,
+    );
+    expect(fall.every((mo) => mo.at('Around Jericho', 14).isRest), isTrue);
+  });
   test('what moves has triangles, plays at real stations, and comes to '
       'rest', () {
     for (final m in allWalkModels) {

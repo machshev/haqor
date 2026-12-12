@@ -286,8 +286,11 @@ with its land's own parts and its events as a way of its own.
 - **The plains of Moab** (Numbers 22:1; 25:6; 27:2; 31:54; 33:48–49;
   Deuteronomy 31:14–15; 34:1). Camp on the flattest ground between Tell
   el-Azeimeh (Beth-jeshimoth) and Tall el-Hammam (Abel-shittim). The raster
-  is every 260 cubits out to Jericho; the Jordan's floor is green below
-  −358 m and the salt sea is drawn where the ground lies at its surface.
+  is every 260 cubits out to Jericho. The river follows selected low points
+  with a reconstructed downhill grade and modelled meanders. It widens at
+  the mouth where the terrain is clipped at −408 m for Yam haMelach.
+  The shoreline approximates the raster era. Water depth controls colour
+  and transparency and does not represent measured bathymetry.
 - **Shiloh** (Joshua 18:1; 19:51; 1 Samuel 1:9; 3:3; Jeremiah 7:12). The
   court alone, no camp, no cloud or fire, on the level court north of the
   tell (Wilson 1873, Kaufman 1988): the held ground is a rectangle 160 × 80
@@ -326,6 +329,21 @@ north of the gate, the acacias of Abel-shittim, Pisgah; Gibeon's town and
 the great pool (Pritchard's shaft, drawn as its rim, dark shaft and the
 stair's first turns); Shiloh's city and vineyards. Land sites pass
 `landHides` to `tabernacleView`, so nothing shows through a rise.
+
+### Jericho on the Moab tour
+
+The rampart with its mudbrick crown and the palace on the spring side
+draw on the Middle Bronze remains described in [Lorenzo Nigro’s report on
+Tell es-Sultan](https://www.lasapienzatojericho.it/files/biblioteca/jericho/nigro%202020_jericho%20ucl_diggin%20up%20jerichor.pdf#page=24).
+The comparison leaves the date of Joshua’s account open. The houses,
+courtyard, gate, position of Rahab’s window and paths of the people are
+illustrative.
+
+Revisit **The house upon the wall** for the two descents (Joshua 2:15).
+**Around Jericho** compresses six daily circuits and seven more on the
+seventh day into 39 seconds. A small company carries the ark.
+**The wall falls** shows the collapse and entry (Joshua 6:20).
+Leaving each station restores the city and hides its event figures.
 
 ## The making and the journey (at Sinai)
 
