@@ -110,6 +110,36 @@ Future<void> _openTab(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets(
+    'all five phone tabs are reachable without horizontal scrolling',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _host(
+          HaqorLexiconEntryView(
+            entry: _draft(),
+            occurrences: const Text('Matches'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Overview',
+        'Words (1)',
+        'Cognates (1)',
+        'Doctrine (2)',
+        'Occurrences',
+      ]) {
+        expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.byTooltip('Occurrences'));
+      await tester.pumpAndSettle();
+      expect(find.text('Matches'), findsOneWidget);
+    },
+  );
+
   testWidgets('opens the resolved word after its article is reordered', (
     tester,
   ) async {
@@ -191,10 +221,10 @@ void main() {
     // The root has scrolled up out of view; the tab bar is pinned in it.
     expect(root.hitTestable(), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Overview')).dy,
+      tester.getTopLeft(find.byTooltip('Overview')).dy,
       greaterThanOrEqualTo(0),
     );
-    expect(find.text('Overview').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Overview').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

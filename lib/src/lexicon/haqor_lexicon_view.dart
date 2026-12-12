@@ -477,30 +477,52 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                     ],
                   ),
                 ),
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _PinnedTabBar(
-                    height: _tabHeight,
-                    color: theme.colorScheme.surface,
-                    tabBar: TabBar(
-                      controller: _controller,
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      tabs: [
-                        for (final tab in _tabs)
-                          Tab(
-                            height: _tabHeight,
-                            text: switch (tab) {
-                              _Tab.overview => 'Overview',
-                              _Tab.occurrences => 'Occurrences',
-                              _Tab.words => counted('Words', 'words'),
-                              _Tab.cognates => counted('Cognates', 'cognates'),
-                              _Tab.doctrine => counted('Doctrine', 'doctrine'),
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact =
+                        constraints.crossAxisExtent <
+                        _tabs.length *
+                            MediaQuery.textScalerOf(context).scale(120);
+                    final height = compact ? 46.0 : _tabHeight;
+                    Tab buildTab(_Tab tab) {
+                      final label = switch (tab) {
+                        _Tab.overview => 'Overview',
+                        _Tab.occurrences => 'Occurrences',
+                        _Tab.words => counted('Words', 'words'),
+                        _Tab.cognates => counted('Cognates', 'cognates'),
+                        _Tab.doctrine => counted('Doctrine', 'doctrine'),
+                      };
+                      if (!compact) return Tab(height: height, text: label);
+                      final icon = switch (tab) {
+                        _Tab.overview => Icons.dashboard_outlined,
+                        _Tab.words => Icons.menu_book_outlined,
+                        _Tab.cognates => Icons.account_tree_outlined,
+                        _Tab.doctrine => Icons.lightbulb_outline,
+                        _Tab.occurrences => Icons.manage_search,
+                      };
+                      return Tab(
+                        height: height,
+                        child: Tooltip(message: label, child: Icon(icon)),
+                      );
+                    }
+
+                    return SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _PinnedTabBar(
+                        height: height,
+                        color: theme.colorScheme.surface,
+                        tabBar: TabBar(
+                          controller: _controller,
+                          isScrollable: !compact,
+                          tabAlignment: compact
+                              ? TabAlignment.fill
+                              : TabAlignment.start,
+                          labelPadding: compact ? EdgeInsets.zero : null,
+                          tabs: [for (final tab in _tabs) buildTab(tab)],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
               body: Builder(
