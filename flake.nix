@@ -132,6 +132,12 @@
           # sqlite-wasm-rs needs an unwrapped compiler when targeting the
           # browser; the Nix clang wrapper injects host-only flags.
           WASM_CC = "${pkgs.llvmPackages.clang-unwrapped}/bin/clang";
+          # Rustup's bundled host lld wrapper can point at a collected Nix
+          # store path. Link host build scripts and macros with this shell.
+          WASM_HOST_LINKER = pkgs.lib.optionalString (system == "x86_64-linux")
+            (toString (pkgs.writeShellScript "wasm-host-linker" ''
+              exec cc "$@" -fuse-ld=bfd
+            ''));
 
           # https://github.com/rust-lang/rust-bindgen#environment-variables
           LIBCLANG_PATH = pkgs.lib.makeLibraryPath [pkgs.llvmPackages_latest.libclang.lib];

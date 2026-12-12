@@ -25,6 +25,9 @@ rustup target add --toolchain "$nightly" wasm32-unknown-unknown
 # while preparing the module. Build the same hub with that one additional
 # export, then run wasm-bindgen exactly as Rinf does.
 export CC_wasm32_unknown_unknown="$WASM_CC"
+if [[ -n "${WASM_HOST_LINKER:-}" ]]; then
+  export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER:-$WASM_HOST_LINKER}"
+fi
 export CFLAGS_wasm32_unknown_unknown='--target=wasm32-unknown-unknown -matomics -mbulk-memory'
 export RUSTFLAGS='-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--max-memory=1073741824 -C link-arg=--import-memory -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base -C link-arg=--export=__heap_base'
 
