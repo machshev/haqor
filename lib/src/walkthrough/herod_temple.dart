@@ -1519,8 +1519,9 @@ const herodStations = <WalkStation>[
   WalkStation(
     title: 'The south gates',
     parts: ['southGates', 'mount'],
-    eye: V3(-10, _ground + 14, 600),
-    target: V3(-10, -26, 465),
+    // Look over the houses towards both gate landings.
+    eye: V3(27, 8, 595),
+    target: V3(27, -26, 465),
     intro:
         'The steps before the double gate remain, below the al-Aqsa mosque; '
         'the Davidson centre is by them, to the west.',

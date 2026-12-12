@@ -289,6 +289,30 @@ void main() {
       expect(total, closeTo(560 * 900 - open, 1));
     });
 
+    test('the south gates station sees both gate landings', () {
+      final s = herodModel.stations[herodModel.stationIndex('The south gates')];
+      final camera = s.camera;
+      final renderer = SceneRenderer(herodModel.mesh);
+      final recorder = ui.PictureRecorder();
+      renderer.paint(
+        ui.Canvas(recorder),
+        const ui.Size(400, 300),
+        camera,
+        options: herodModel.view(s.eye, herodModel.hiddenMask(s)),
+      );
+      recorder.endRecording().dispose();
+      final up = camera.right.cross(camera.forward);
+      for (final x in [-41.0, 96.0]) {
+        final d = V3(x, -34, 472) - s.eye;
+        final scale = 150 / math.tan(camera.fovY / 2) / d.dot(camera.forward);
+        final pixel = ui.Offset(
+          200 + d.dot(camera.right) * scale,
+          150 - d.dot(up) * scale,
+        );
+        expect(renderer.pick(pixel), herodModel.partIndex('southGates'));
+      }
+    });
+
     test('the south gates seventy metres apart, six over the street', () {
       // The double gate's middle to the triple gate's, in metres.
       expect((96 - -41) * cubitMetres, closeTo(70, 3));
