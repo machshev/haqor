@@ -884,6 +884,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
       },
       child: Scaffold(
         appBar: AppBar(
+          leading: Navigator.of(context).canPop() ? const BackButton() : null,
+          automaticallyImplyLeading: false,
           title: entry == null
               ? const Text('Lexicon review')
               : Tooltip(
@@ -904,20 +906,30 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                   ),
                 ),
           actions: [
+            if (!wide && review != null && review.entries.length > 1)
+              Builder(
+                builder: (context) => IconButton(
+                  key: const ValueKey('lexicon-entry-list'),
+                  tooltip: 'Entries',
+                  icon: const Icon(Icons.list),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
             if ((review?.editable ?? false) &&
                 entry != null &&
                 _detailsLoaded.contains(_detailKey(entry))) ...[
               _signOffButton(entry),
               const SizedBox(width: 8),
-              Row(
-                children: [
-                  const Text('Edit'),
-                  Switch(
-                    value: _editing,
-                    onChanged: (v) => setState(() => _editing = v),
-                  ),
-                ],
-              ),
+              if (wide)
+                Row(
+                  children: [
+                    const Text('Edit'),
+                    Switch(
+                      value: _editing,
+                      onChanged: (v) => setState(() => _editing = v),
+                    ),
+                  ],
+                ),
               IconButton(
                 tooltip: 'Save (checked first)',
                 icon: _saving
@@ -940,21 +952,50 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                 onPressed: _saving ? null : () => _note('entry', ''),
               ),
             ],
-            IconButton(
-              tooltip: 'Semitic sounds',
-              icon: const Icon(Icons.record_voice_over_outlined),
-              onPressed: () => SemiticSoundsPage.open(
-                context,
-                onNavigateToPassage: widget.onNavigateToPassage,
+            if (wide) ...[
+              IconButton(
+                tooltip: 'Semitic sounds',
+                icon: const Icon(Icons.record_voice_over_outlined),
+                onPressed: _openSemiticSounds,
               ),
-            ),
-            IconButton(
-              tooltip: 'Reload from disk',
-              icon: const Icon(Icons.refresh),
-              onPressed: () async {
-                if (await _confirmDiscard()) await _load();
-              },
-            ),
+              IconButton(
+                tooltip: 'Reload from disk',
+                icon: const Icon(Icons.refresh),
+                onPressed: _reload,
+              ),
+            ] else
+              // A phone has no room for these beside the sign-off button.
+              PopupMenuButton<String>(
+                key: const ValueKey('lexicon-more'),
+                onSelected: (choice) {
+                  switch (choice) {
+                    case 'edit':
+                      setState(() => _editing = !_editing);
+                    case 'sounds':
+                      _openSemiticSounds();
+                    case 'reload':
+                      _reload();
+                  }
+                },
+                itemBuilder: (_) => [
+                  if ((review?.editable ?? false) &&
+                      entry != null &&
+                      _detailsLoaded.contains(_detailKey(entry)))
+                    CheckedPopupMenuItem(
+                      value: 'edit',
+                      checked: _editing,
+                      child: const Text('Edit'),
+                    ),
+                  const PopupMenuItem(
+                    value: 'sounds',
+                    child: Text('Semitic sounds'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'reload',
+                    child: Text('Reload from disk'),
+                  ),
+                ],
+              ),
           ],
         ),
         drawer: wide || review == null || review.entries.length < 2
@@ -963,6 +1004,15 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
         body: _body(review, entry, wide),
       ),
     );
+  }
+
+  void _openSemiticSounds() => SemiticSoundsPage.open(
+    context,
+    onNavigateToPassage: widget.onNavigateToPassage,
+  );
+
+  Future<void> _reload() async {
+    if (await _confirmDiscard()) await _load();
   }
 
   Widget _signOffButton(LexiconEntryDraft entry) {

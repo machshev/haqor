@@ -861,4 +861,60 @@ void main() {
     expect(find.text('20/40'), findsOneWidget);
     expect(find.byTooltip('40 names: 20 signed off, 20 draft'), findsOneWidget);
   });
+
+  testWidgets('a narrow screen keeps the back button beside the entry list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = _FakeStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => HaqorLexiconReviewPage(
+                  store: store,
+                  today: () => '2026-11-08',
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BackButton), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lexicon-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckedPopupMenuItem<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lexicon-more')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CheckedPopupMenuItem<String>>(
+            find.byType(CheckedPopupMenuItem<String>),
+          )
+          .checked,
+      isTrue,
+    );
+    await tester.tapAt(const Offset(10, 700));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lexicon-entry-list')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsOneWidget);
+    expect(_listed('changed'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(Drawer))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+  });
 }
