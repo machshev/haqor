@@ -162,35 +162,118 @@ void Function(V3, V3, V3) _saltSea(MeshBuilder b, int part) {
   };
 }
 
+// Local cubits, east and south. Interpretive MB II envelope, starting
+// south of the spring gate and returning along the east side. Nigro
+// (2020), pp. 196–198, describes the lower town extending south and
+// east beyond the mound. These are model coordinates, not survey points.
+const _wall = <(double, double)>[
+  (200, 160),
+  (200, 194),
+  (180, 230),
+  (147, 264),
+  (110, 282),
+  (63, 303),
+  (10, 308),
+  (-46, 309),
+  (-88, 297),
+  (-116, 268),
+  (-135, 219),
+  (-140, 176),
+  (-157, 117),
+  (-168, 66),
+  (-164, 10),
+  (-151, -49),
+  (-146, -118),
+  (-130, -184),
+  (-108, -241),
+  (-72, -285),
+  (-32, -312),
+  (12, -319),
+  (49, -304),
+  (82, -270),
+  (104, -216),
+  (111, -158),
+  (129, -112),
+  (153, -66),
+  (180, -30),
+  (200, 16),
+  (200, 75),
+  (200, 140),
+];
+const _gate = V3(200, 0, 150);
+V3 _corner(int i, [double offset = 0]) {
+  final (x, z) = _wall[i % _wall.length];
+  final p = V3(x, 0, z);
+  V3 normal(int edge) {
+    final (ax, az) = _wall[edge % _wall.length];
+    final (bx, bz) = _wall[(edge + 1) % _wall.length];
+    return V3(bz - az, 0, ax - bx).unit;
+  }
+
+  final n = normal(i);
+  final bisector = (n + normal(i - 1)).unit;
+  return p + bisector * (offset / bisector.dot(n));
+}
+
+// Keep dwellings behind the wall, with a lane around the rampart.
+final _residentialRim = [
+  for (var i = 0; i < _wall.length; i++) _corner(i, -17),
+];
+bool _insideTown(double x, double z) {
+  var inside = false;
+  for (var i = 0; i < _wall.length; i++) {
+    final a = _residentialRim[i], b = _residentialRim[(i + 1) % _wall.length];
+    if ((a.z > z) != (b.z > z) &&
+        x < a.x + (z - a.z) * (b.x - a.x) / (b.z - a.z)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+// Walk at constant speed along a parallel path outside the rampart.
+final _track = [for (var i = 0; i < _wall.length; i++) _corner(i, 53)];
+final _lengths = [
+  for (var i = 0; i < _track.length; i++)
+    (_track[(i + 1) % _track.length] - _track[i]).length,
+];
+final _circuitLength = _lengths.reduce((a, b) => a + b);
+V3 _along(double angle) {
+  var left = (angle / (2 * math.pi) % 1) * _circuitLength;
+  for (var i = 0; i < _track.length; i++) {
+    if (left <= _lengths[i]) {
+      final p = _track[i];
+      return p + (_track[(i + 1) % _track.length] - p) * (left / _lengths[i]);
+    }
+    left -= _lengths[i];
+  }
+  return _track.first;
+}
+
 void _gateAndPalace(MeshBuilder b, SiteLand land, double x, double z) {
-  final y = land.surface(x + 150, z);
+  final gate = land.over(x + _gate.x, z + _gate.z, 0);
   b
     ..motion = 9
     ..tex = Tex.wood
     ..color = 0xFF67472F
-    ..box(V3(x + 146, y - 3, z - 9), V3(x + 149, y + 12, z + 9), cell: 6);
-  b
-    ..tex = Tex.rock
-    ..color = 0xFFC4A37D;
-  for (final side in [-1, 1]) {
-    final mid = z + side * 21;
+    ..box(gate + const V3(-4, -4, -10), gate + const V3(0, 12, 10), cell: 5);
+  // A1 on a stone foundation with a court to its west, the East Tower
+  // below Spring Hill. Their dimensions and upper storeys are inferred.
+  for (final (index, motion) in [(4, 2), (30, 8)]) {
+    final p = _corner(index);
+    final base = land.over(x + p.x, z + p.z, 0);
     b
-      ..box(
-        V3(x + 135, y - 5, mid - 13),
-        V3(x + 157, y + 18, mid + 13),
-        cell: 8,
-      )
-      ..box(
-        V3(x + 134, y + 17, mid - 14),
-        V3(x + 158, y + 19, mid + 14),
-        cell: 8,
-      );
+      ..motion = motion
+      ..tex = Tex.rock
+      ..color = 0xFF9B896D
+      ..box(base + const V3(-17, -5, -15), base + const V3(13, 5, 15), cell: 6)
+      ..color = 0xFFC4A37D
+      ..box(base + const V3(-16, 5, -14), base + const V3(12, 22, 14), cell: 6);
   }
-  b
-    ..motion = 0
-    ..color = 0xFFDBC59D;
+  b.motion = 0;
+  _upperTown(b, land, x, z);
   // Palace wings enclosing a court on the spring side of the mound.
-  final base = land.surface(x + 52, z + 60);
+  final base = _summit(land, x, z);
   for (final (west, north, east, south, h)
       in <(double, double, double, double, double)>[
         (20, 29, 36, 91, 14),
@@ -219,7 +302,7 @@ void _gateAndPalace(MeshBuilder b, SiteLand land, double x, double z) {
   for (var i = 0; i < 52; i++) {
     final a = random.nextDouble() * math.pi * 2;
     if (math.cos(a) > .9) continue;
-    final r = 60 + random.nextDouble() * 75;
+    final r = 120 + random.nextDouble() * 75;
     _palm(
       b,
       land,
@@ -234,16 +317,18 @@ const _circuits = 'Around Jericho', _fall = 'The wall falls';
 const _ranks = 12;
 V3 _route(SiteLand land, double angle) {
   final (x, z, _) = land.place('jericho');
-  return land.over(x + 205 * math.cos(angle), z + 375 * math.sin(angle), 0);
+  final p = _along(angle);
+  return land.over(x + p.x, z + p.z, 0);
 }
 
 List<WalkMotion> _jerichoMotions(SiteLand land) {
   final (x, z, _) = land.place('jericho');
-  final (hx, hz) = _rahabAt(x, z, 150, 320);
+  final (hx, hz) = _rahabAt(x, z);
   final start = land.over(hx + 4, hz, 15);
   WalkMotion collapse(int i) {
-    final a = i == 8 ? 0.0 : (i + .5) * math.pi / 4;
-    final pivot = land.over(x + 150 * math.cos(a), z + 320 * math.sin(a), 0);
+    final p = i == 8 ? _gate : _corner(4 * i + 2);
+    final a = math.atan2(p.z, p.x);
+    final pivot = land.over(x + p.x, z + p.z, 0);
     Pose fall(double t) => Pose(
       offset: V3(0, -(i == 8 ? 20.0 : 11.0) * t, 0),
       axis: V3(math.sin(a), 0, -math.cos(a)),
@@ -296,18 +381,19 @@ List<WalkMotion> _jerichoMotions(SiteLand land) {
         final day = (t / 3).floor();
         final phase = (t % 3) / (day < 6 ? 2.55 : 3);
         final angle = a + 2 * math.pi * phase.clamp(0.0, 1.0);
+        final tangent = _along(angle + .015) - _along(angle - .015);
         return Pose(
           offset: _route(land, angle) - pivot,
-          yaw: math.atan2(205 * math.sin(angle), 375 * math.cos(angle)),
+          yaw: math.atan2(-tangent.x, tangent.z),
         );
       },
     );
   }
 
   WalkMotion enter(int i) {
-    final pivot = land.over(x + 188 + i * 4, z, 0);
+    final pivot = land.over(x + _gate.x + 38 + i * 4, z + _gate.z, 0);
     Pose move(double f) =>
-        Pose(offset: land.over(pivot.x - 92 * f, z, 0) - pivot);
+        Pose(offset: land.over(pivot.x - 92 * f, pivot.z, 0) - pivot);
     final end = move(1);
     return WalkMotion(
       plays: {_fall: 2.4 + i * .14},
@@ -375,4 +461,86 @@ void _actors(MeshBuilder b, TabernacleSite m) {
       });
     }
   }
+}
+
+// The 136 m DEM cannot resolve the two summits or the saddle between them.
+double _summit(SiteLand land, double x, double z) =>
+    land.surface(x + 52, z + 60) + 15;
+
+void _upperTown(MeshBuilder b, SiteLand land, double x, double z) {
+  final high = _summit(land, x, z);
+  // Retained terraces below the palace and the southern sanctuary.
+  void terrace(List<(double, double)> rim, double y) {
+    final centre = V3(x + rim.first.$1, y, z + rim.first.$2);
+    for (var i = 0; i < rim.length; i++) {
+      final (ax, az) = rim[i];
+      final (bx, bz) = rim[(i + 1) % rim.length];
+      final a = V3(x + ax, y, z + az), c = V3(x + bx, y, z + bz);
+      b
+        ..tex = Tex.rock
+        ..color = 0xFFB39B77
+        ..doubleSided = true
+        ..quad(land.over(a.x, a.z, -1), land.over(c.x, c.z, -1), c, a);
+      if (i > 0 && i < rim.length - 1) {
+        b
+          ..tex = Tex.earth
+          ..color = 0xFFD8C39B
+          ..tri(centre, a, c, normal: V3.up);
+      }
+    }
+  }
+
+  b.scoped(() {
+    terrace([
+      (1, -44),
+      (59, -35),
+      (93, 6),
+      (95, 86),
+      (69, 105),
+      (3, 99),
+      (-9, 48),
+    ], high);
+    final lower = high - 5;
+    terrace([
+      (-93, 11),
+      (-37, -12),
+      (-25, 49),
+      (-30, 88),
+      (-52, 110),
+      (-83, 104),
+      (-96, 73),
+    ], lower);
+    // Illustrative temple hall on the second summit and a projecting buttress.
+    b
+      ..tex = Tex.rock
+      ..color = 0xFFE1C89C
+      ..box(V3(x - 80, lower, z + 29), V3(x - 48, lower + 14, z + 75), cell: 7)
+      ..color = 0xFFAC9473
+      ..box(
+        V3(x - 63, lower - 14, z + 100),
+        V3(x - 51, lower + 1, z + 114),
+        cell: 5,
+      );
+    // Palms around the spring on the east side of the lower town.
+    final pool = land.over(x + 139, z + 43, 1.1);
+    b.pool(0xEA417F77, () {
+      b.quad(
+        pool + const V3(-9, 0, -12),
+        pool + const V3(-7, 0, 10),
+        pool + const V3(8, 0, 12),
+        pool + const V3(6, 0, -9),
+        normal: V3.up,
+      );
+    });
+    final random = math.Random(25);
+    for (var i = 0; i < 13; i++) {
+      _palm(
+        b,
+        land,
+        x + (i.isEven ? 113 : 151) + random.nextDouble() * 10,
+        z + 12 + random.nextDouble() * 74,
+        random,
+      );
+    }
+  });
 }

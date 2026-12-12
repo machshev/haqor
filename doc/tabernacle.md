@@ -335,9 +335,12 @@ stair's first turns); Shiloh's city and vineyards. Land sites pass
 The rampart with its mudbrick crown and the palace on the spring side
 draw on the Middle Bronze remains described in [Lorenzo Nigro’s report on
 Tell es-Sultan](https://www.lasapienzatojericho.it/files/biblioteca/jericho/nigro%202020_jericho%20ucl_diggin%20up%20jerichor.pdf#page=24).
-The comparison leaves the date of Joshua’s account open. The houses,
-courtyard, gate, position of Rahab’s window and paths of the people are
-illustrative.
+The report (pp. 196–198) places the gate between Tower A1 in the south
+and the East Tower below Spring Hill. The lower town extends east and
+south of the two summits, enclosing part of the oasis. The wall follows
+an illustrative outline based on those relationships. Its bends, terrace
+heights, house plots, Rahab’s window and the procession route are estimates.
+The comparison leaves the date of Joshua’s account open.
 
 Revisit **The house upon the wall** for the two descents (Joshua 2:15).
 **Around Jericho** compresses six daily circuits and seven more on the

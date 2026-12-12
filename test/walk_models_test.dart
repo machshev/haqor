@@ -1375,6 +1375,43 @@ void main() {
     }
     expect(levels.single, profile[rows.last]);
   });
+  test(
+    'Jericho gate lies between the towers and the procession stays outside',
+    () {
+      final model = allWalkModels.firstWhere((m) => m.id == 'tabernacle-moab');
+      final mesh = model.mesh;
+      final gate = model.motions[8].pivot;
+      final towers = <int, double>{};
+      final wall = <(double, double)>[];
+      for (var t = 0; t < mesh.length; t++) {
+        final motion = mesh.motions[t];
+        if (motion < 1 || motion > 8) continue;
+        for (var k = 0; k < 3; k++) {
+          final o = t * 9 + k * 3;
+          final x = mesh.positions[o], z = mesh.positions[o + 2];
+          wall.add((x, z));
+          if (mesh.positions[o + 1] > gate.y + 18 &&
+              (motion == 2 || motion == 8)) {
+            towers[motion] = z;
+          }
+        }
+      }
+      expect(towers[2], greaterThan(gate.z + 70));
+      expect(towers[8], lessThan(gate.z - 35));
+      final rank = model.motions.firstWhere(
+        (m) => m.plays.containsKey('Around Jericho'),
+      );
+      for (var i = 0; i < 120; i++) {
+        final p = rank.pivot + rank.pose(2.55 * i / 120).offset;
+        expect(
+          wall.every(
+            (v) => math.pow(v.$1 - p.x, 2) + math.pow(v.$2 - p.z, 2) > 25 * 25,
+          ),
+          isTrue,
+        );
+      }
+    },
+  );
   test('Jericho events reset away from their own station', () {
     final m = allWalkModels.firstWhere((m) => m.id == 'tabernacle-moab');
     final spies = m.motions

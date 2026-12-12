@@ -672,11 +672,11 @@ final moabModel = TabernacleSite(
             title: 'The house upon the wall',
             parts: ['rahab', 'spies'],
             eye: () {
-              final (hx, hz) = _rahabAt(jx, jz, 150, 320);
+              final (hx, hz) = _rahabAt(jx, jz);
               return land.over(hx + 23, hz + 10, 18);
             }(),
             target: () {
-              final (hx, hz) = _rahabAt(jx, jz, 150, 320);
+              final (hx, hz) = _rahabAt(jx, jz);
               return V3(hx, land.surface(hx, hz) + 11, hz);
             }(),
             intro:
@@ -688,7 +688,7 @@ final moabModel = TabernacleSite(
           WalkStation(
             title: _circuits,
             parts: ['jericho', 'procession'],
-            eye: land.over(jx + 280, jz + 105, 415),
+            eye: land.over(jx + 307, jz + 105, 470),
             target: V3(jx, jy, jz),
             intro:
                 'One circuit each day for six days, then seven on the seventh day (Joshua 6:3–4, 12–16). Time is compressed.',
@@ -696,8 +696,12 @@ final moabModel = TabernacleSite(
           WalkStation(
             title: _fall,
             parts: ['jericho', 'entry'],
-            eye: land.over(jx + 230, jz + 46, 32),
-            target: V3(jx + 145, jy + 6, jz),
+            eye: land.over(jx + _gate.x + 85, jz + _gate.z + 51, 32),
+            target: V3(
+              jx + _gate.x,
+              land.surface(jx + _gate.x, jz + _gate.z) + 6,
+              jz + _gate.z,
+            ),
             intro:
                 'At the shout the wall falls and the people go up into the city (Joshua 6:20).',
           ),
@@ -746,9 +750,9 @@ final moabModel = TabernacleSite(
     _thicket(b, land, _jordan(land), seed: 3);
     final (jx, jz, _) = land.place('jericho');
     b.part = m.partIndex('jericho');
-    _walledCity(b, land, jx, jz, 150, 320, seed: 31);
+    _walledCity(b, land, jx, jz);
     b.part = m.partIndex('rahab');
-    _rahabHouse(b, land, jx, jz, 150, 320);
+    _rahabHouse(b, land, jx, jz);
     _actors(b, m);
     final (ax, az, _) = land.place('abelShittim');
     b.part = m.partIndex('acacias');
@@ -928,10 +932,10 @@ const _moabParts = <WalkPart>[
     notStated:
         'The earthen rampart, mudbrick wall and palace draw on Middle Bronze '
         'Tell es-Sultan. This comparison does not date Joshua’s account. '
-        'The east gate, houses and dimensions are illustrative.',
+        'The lower city extends south and east, with the gate between Tower A1 and the East Tower. The perimeter, streets and dimensions are approximate.',
     sources: [
       _srtm,
-      'L. Nigro, The Italian-Palestinian Expedition to Tell es-Sultan, in Digging Up Jericho (2020), MB II ramparts and Spring Hill palace.',
+      'L. Nigro, The Italian-Palestinian Expedition to Tell es-Sultan, in Digging Up Jericho (2020), pp. 196–198, MB II ramparts, towers and Spring Hill palace.',
     ],
   ),
   WalkPart(
@@ -1421,16 +1425,36 @@ void _town(
   double radius, {
   required int houses,
   required int seed,
-  double squash = 1,
+  bool lowerTown = false,
   List<(double, double, double)> avoid = const [],
 }) {
   final rnd = math.Random(seed);
   final placed = <(double, double, double)>[];
   b.tex = Tex.rock;
   for (var tries = 0; placed.length < houses && tries < houses * 20; tries++) {
-    final a = rnd.nextDouble() * math.pi * 2;
-    final d = math.sqrt(rnd.nextDouble()) * radius;
-    final hx = x + math.cos(a) * d, hz = z + math.sin(a) * d * squash;
+    final double hx, hz;
+    if (lowerTown) {
+      // Cluster along lanes and leave a clear approach from the gate.
+      final dx = rnd.nextDouble() * 370 - 168;
+      final dz = rnd.nextDouble() * 625 - 318;
+      if (!_insideTown(dx, dz) ||
+          (dx > 86 && (dz - _gate.z).abs() < 19) ||
+          (dx > -107 && dx < 108 && dz > -59 && dz < 122) ||
+          (dx > 77 && dz > 213) ||
+          (dx > 117 && dz < 108) ||
+          ((dx - 20 * math.sin(dz / 70)).abs() < 12 && dz < 0) ||
+          ((dz + 155 + dx * .18).abs() < 10 && dx < 40) ||
+          ((dz - 175 + dx * .26).abs() < 10 && dx < 86)) {
+        continue;
+      }
+      hx = x + dx;
+      hz = z + dz;
+    } else {
+      final a = rnd.nextDouble() * math.pi * 2;
+      final d = math.sqrt(rnd.nextDouble()) * radius;
+      hx = x + math.cos(a) * d;
+      hz = z + math.sin(a) * d;
+    }
     if (avoid.any((o) {
       final dx = hx - o.$1, dz = hz - o.$2;
       return dx * dx + dz * dz < o.$3 * o.$3;
@@ -1441,6 +1465,7 @@ void _town(
     final s = math.max(w, l);
     if (placed.any((p) {
       final dx = p.$1 - hx, dz = p.$2 - hz;
+      if (lowerTown) return math.max(dx.abs(), dz.abs()) < (p.$3 + s) / 2 + 1;
       return dx * dx + dz * dz < math.pow((p.$3 + s) * .62, 2);
     })) {
       continue;
@@ -1458,13 +1483,17 @@ void _town(
       hi = math.max(hi, y);
     }
     b.color = SiteLand.mix(0xFFCFC2A6, 0xFFA89A80, rnd.nextDouble());
-    final roof = hi + 5 + rnd.nextDouble() * 3;
+    final roof =
+        hi +
+        5 +
+        rnd.nextDouble() * 3 +
+        (lowerTown && rnd.nextDouble() < .22 ? 4 : 0);
     b.box(
       V3(hx - w / 2, lo - 1, hz - l / 2),
       V3(hx + w / 2, roof, hz + l / 2),
       cell: 4,
     );
-    if (land.data == moabLand) {
+    if (lowerTown) {
       b.scoped(() {
         b
           ..tex = Tex.earth
@@ -1485,32 +1514,16 @@ void _town(
   }
 }
 
-/// A town wall round an oval [rx] by [rz] cubits about ([x], [z]), its gate
-/// on the east, set on the ground as it lies, with houses within.
-void _walledCity(
-  MeshBuilder b,
-  SiteLand land,
-  double x,
-  double z,
-  double rx,
-  double rz, {
-  required int seed,
-}) {
-  const n = 64, high = 14.0, thick = 4.0;
-  b
-    ..tex = Tex.rock
-    ..color = 0xFFC9B48E;
-  V3 ring(int i, double out) {
-    final a = i / n * math.pi * 2;
-    return V3(x + math.cos(a) * (rx + out), 0, z + math.sin(a) * (rz + out));
-  }
-
-  for (var i = 0; i < n; i++) {
-    // The gate: a gap on the east.
-    if (i == 0 || i == n - 1) continue;
-    b.motion = 1 + i ~/ 8;
+/// Mudbrick crown and sloping earthen rampart. The final edge is the gate.
+void _walledCity(MeshBuilder b, SiteLand land, double x, double z) {
+  const high = 14.0;
+  final centre = V3(x, 0, z);
+  V3 ring(int i, double out) => centre + _corner(i, out);
+  b.tex = Tex.rock;
+  for (var i = 0; i < _wall.length - 1; i++) {
+    b.motion = 1 + i ~/ 4;
     final o0 = ring(i, 0), o1 = ring(i + 1, 0);
-    final i0 = ring(i, -thick), i1 = ring(i + 1, -thick);
+    final i0 = ring(i, -4), i1 = ring(i + 1, -4);
     double ground(V3 p) => land.surface(p.x, p.z);
     final lo = [o0, o1, i0, i1].map(ground).reduce(math.min) - 2;
     final top0 = ground(o0) + high, top1 = ground(o1) + high;
@@ -1543,29 +1556,12 @@ void _walledCity(
   }
   _gateAndPalace(b, land, x, z);
   b.motion = 0;
-  _town(
-    b,
-    land,
-    x,
-    z,
-    math.min(rx, rz) - 16,
-    avoid: [(x + 52, z + 60, 54), (x + 130, z, 36), (x + 95, z, 17)],
-    houses: 225,
-    seed: seed,
-    squash: rz / rx,
-  );
+  _town(b, land, x, z, 320, lowerTown: true, houses: 295, seed: 31);
 }
 
 /// Rahab's house on the east wall, the scarlet line from its window.
-void _rahabHouse(
-  MeshBuilder b,
-  SiteLand land,
-  double cx,
-  double cz,
-  double rx,
-  double rz,
-) {
-  final (wx, z) = _rahabAt(cx, cz, rx, rz);
+void _rahabHouse(MeshBuilder b, SiteLand land, double cx, double cz) {
+  final (wx, z) = _rahabAt(cx, cz);
   final y = land.surface(wx, z);
   b
     ..tex = Tex.rock
@@ -1746,9 +1742,8 @@ void _thicket(
   }
 }
 
-/// Where Rahab's house stands on the wall round ([x], [z]): on the east, a
-/// little north of the gate.
-(double, double) _rahabAt(double x, double z, double rx, double rz) {
-  const a = -.3;
-  return (x + math.cos(a) * (rx - 2), z + math.sin(a) * (rz - 2));
+/// Illustrative window on the straight wall north of the East Tower.
+(double, double) _rahabAt(double x, double z) {
+  final point = (_corner(29) + _corner(30)) * .5;
+  return (x + point.x - 2, z + point.z);
 }
