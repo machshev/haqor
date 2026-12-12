@@ -601,6 +601,18 @@ class EdenModel extends WalkModel {
   Mesh buildMesh() {
     final b = MeshBuilder();
     final garden = partIndex('garden'), eden = partIndex('eden');
+    // Group short reaches so distant triangles can skip whole stretches.
+    final reaches = <(RiverCourse, int, int, double, double)>[];
+    for (final course in land.rivers.values) {
+      for (
+        var k = course == _river ? gardenStart : 0;
+        k < course.length - 1;
+        k += 16
+      ) {
+        final (x, z) = course[k];
+        reaches.add((course, k, math.min(k + 16, course.length - 1), x, z));
+      }
+    }
     final landPart = partIndex('land');
     final summit = land.place('summit');
     land.build(
@@ -614,14 +626,43 @@ class EdenModel extends WalkModel {
       },
       tint: (c, m, steep, salt) {
         final d = fromGarden(c.x, c.z);
-        if (d >= gardenReach + 200) return null;
+        // Low, flat banks stay green beyond the planted garden. The
+        // 16 segments of each reach span at most 1280 cubits.
+        final low = ((2250 - m) / 300).clamp(0.0, 1.0);
+        final flat = (1 - steep * 12).clamp(0.0, 1.0);
+        var base = land.groundColor(m, steep, salt);
+        if (low * flat > 0 && d > gardenReach - 200) {
+          var distance = 3000.0;
+          for (final (course, start, end, x, z) in reaches) {
+            if ((x - c.x).abs() > distance + 1300 ||
+                (z - c.z).abs() > distance + 1300) {
+              continue;
+            }
+            distance = math.min(
+              distance,
+              AragatsLand.distanceTo(course, c.x, c.z, from: start, to: end),
+            );
+          }
+          final wet = ((3000 - distance) / 2400).clamp(0.0, 1.0);
+          final meadow = AragatsLand.mix(
+            0xFF608A41,
+            0xFF789E48,
+            AragatsLand.hash(salt, 17),
+          );
+          base = AragatsLand.mix(
+            base,
+            meadow,
+            low * flat * wet * wet * (3 - 2 * wet),
+          );
+        }
+        if (d >= gardenReach + 200) return base;
         final lush = AragatsLand.mix(
           0xFF4F7E37,
           0xFF3F6B2E,
           AragatsLand.hash(salt, 11),
         );
         final t = (1 - (d - gardenReach + 200) / 400).clamp(0.0, 1.0);
-        return AragatsLand.mix(land.groundColor(m, steep, salt), lush, t);
+        return AragatsLand.mix(base, lush, t);
       },
       fineRadius: 0,
     );
@@ -702,6 +743,7 @@ class EdenModel extends WalkModel {
     }
     const crowns = [0xFF4C7A33, 0xFF3E6A2C, 0xFF5A8A3A, 0xFF6B8F3E, 0xFF35602A];
     final keep = [treeOfLife, treeOfKnowledge];
+    final closeViews = [keep.first, bank(midst + 8, 160), cherubimAt];
     for (
       var gz = (minZ - gardenReach) ~/ spacing;
       gz <= (maxZ + gardenReach) ~/ spacing;
@@ -723,35 +765,98 @@ class EdenModel extends WalkModel {
         }
         final h = 14 + AragatsLand.hash(gx, gz + 5) * 12;
         final crown = crowns[(AragatsLand.hash(gx + 9, gz) * 5).floor()];
-        AragatsLand.tree(b, land.over(x, z, -.5), h, crown);
+        final at = land.over(x, z, -.5);
+        if (closeViews.any((v) => (at - v).length < 350)) {
+          _crown(b, at, h, h * .36, crown);
+        } else {
+          AragatsLand.tree(b, at, h, crown);
+        }
       }
     }
   }
 
-  void _crown(MeshBuilder b, V3 at, double height, double r, int color) {
-    b
-      ..color = 0xFF5B4632
-      ..cylinder(at, at + V3(0, height - r, 0), height * .045, segments: 6);
-    // Spreading boughs.
-    for (var i = 0; i < 5; i++) {
-      final a = i / 5 * math.pi * 2;
-      final end =
-          at + V3(math.cos(a) * r * .7, height - r * .9, math.sin(a) * r * .7);
-      b.cylinder(
-        at + V3(0, height * .45, 0),
-        end,
-        height * .02,
-        segments: 4,
-        caps: false,
-      );
+  void _crown(
+    MeshBuilder b,
+    V3 at,
+    double height,
+    double r,
+    int color, {
+    List<int> fruit = const [],
+  }) {
+    final rnd = math.Random(at.x.round() ^ (at.z.round() << 12));
+    final detailed = fruit.isNotEmpty;
+    void limb(V3 a, V3 end, double radius, double tip) {
+      b
+        ..color = 0xFF58412B
+        ..cylinder(
+          a,
+          end,
+          radius,
+          r2: tip,
+          segments: detailed ? 8 : 5,
+          caps: false,
+          piece: height,
+        );
     }
-    b.color = color;
-    b.sphere(at + V3(0, height - r * .55, 0), r, segments: 10, squash: .7);
+
+    final fork = at + V3((rnd.nextDouble() - .5) * r * .28, height * .38, 0);
+    limb(at - V3.up * .45, fork, height * .047, height * .027);
+    final top = at + V3(0, height - r * .42, 0);
+    limb(fork, top, height * .03, height * .009);
+    b
+      ..color = AragatsLand.mix(color, 0xFFA5BA54, .2)
+      ..sphere(top, r * .57, segments: detailed ? 9 : 5, squash: .82);
+    final phase = rnd.nextDouble() * math.pi * 2;
+    final count = detailed ? 12 : 5;
+    for (var i = 0; i < count; i++) {
+      final a = phase + i * 2.399963;
+      final out = V3(math.cos(a), 0, math.sin(a));
+      final side = V3(-out.z, 0, out.x);
+      final tier = i / count;
+      final joint =
+          fork + V3.up * (height * (.13 + tier * .19)) + out * (r * .32);
+      final end =
+          at +
+          V3.up * (height - r * (1.18 - tier * .64)) +
+          out * (r * (.62 + rnd.nextDouble() * .18 - tier * .25));
+      limb(
+        fork + (top - fork) * (tier * .38),
+        joint,
+        height * .019,
+        height * .012,
+      );
+      limb(joint, end, height * .013, height * .004);
+      final size = r * (.42 + rnd.nextDouble() * .14);
+      final shade = AragatsLand.mix(
+        color,
+        tier < .45 ? 0xFF213F21 : 0xFFA4B953,
+        .1 + rnd.nextDouble() * .24,
+      );
+      b
+        ..color = shade
+        ..sphere(end, size, segments: detailed ? 7 : 5, squash: .82);
+      if (!detailed) continue;
+      final tip = end + side * (size * .72) + out * (size * .2);
+      limb(joint, tip, height * .009, height * .003);
+      b
+        ..color = AragatsLand.mix(shade, 0xFF93AE4D, .22)
+        ..sphere(tip, size * .6, segments: 6, squash: .88);
+      // Hang fruit from the lower outer edge of each foliage cluster.
+      final n = fruit.length == 1 ? 2 : 3;
+      for (var k = 0; k < n; k++) {
+        final offset = k - (n - 1) * .5;
+        final stem =
+            end + (out * .62 + side * (offset * .44) - V3.up * .44) * size;
+        final f = stem - V3.up * (.95 + rnd.nextDouble() * .55);
+        limb(stem, f, .055, .04);
+        b
+          ..color = fruit[(i + k * 4) % fruit.length]
+          ..sphere(f, .48 + rnd.nextDouble() * .16, segments: 6, squash: 1.1);
+      }
+    }
   }
 
   void _treeOfLife(MeshBuilder b, V3 at) {
-    const height = 34.0, r = 13.0;
-    _crown(b, at, height, r, 0xFF3F7A34);
     // Twelve manner of fruits (Revelation 22:2).
     const fruit = [
       0xFFD93A2B,
@@ -767,33 +872,11 @@ class EdenModel extends WalkModel {
       0xFFF4C46A,
       0xFF4A2A6E,
     ];
-    final centre = at + V3(0, height - r * .55, 0);
-    for (var k = 0; k < 36; k++) {
-      final a = k * 2.399963, y = 1 - (k + .5) / 36 * 1.6;
-      final s = math.sqrt(math.max(0.0, 1 - y * y));
-      b
-        ..color = fruit[k % 12]
-        ..bead(
-          centre + V3(math.cos(a) * s * r, y * r * .7, math.sin(a) * s * r),
-          .7,
-        );
-    }
+    _crown(b, at, 34, 13, 0xFF3F7A34, fruit: fruit);
   }
 
   void _treeOfKnowledge(MeshBuilder b, V3 at) {
-    const height = 26.0, r = 10.0;
-    _crown(b, at, height, r, 0xFF557F35);
-    final centre = at + V3(0, height - r * .55, 0);
-    for (var k = 0; k < 24; k++) {
-      final a = k * 2.399963, y = 1 - (k + .5) / 24 * 1.6;
-      final s = math.sqrt(math.max(0.0, 1 - y * y));
-      b
-        ..color = 0xFFE0A93A
-        ..bead(
-          centre + V3(math.cos(a) * s * r, y * r * .7, math.sin(a) * s * r),
-          .65,
-        );
-    }
+    _crown(b, at, 26, 10, 0xFF557F35, fruit: const [0xFFE0A93A]);
   }
 
   /// Two cherubim either side of the way in, facing east, and the flame of

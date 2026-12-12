@@ -42,7 +42,10 @@ east ravine and down the eastern slope. The garden is
 its last 8.8 km above the parting at the east foot, reaching 600 cubits
 either side of the river (the model's choice); fruit trees through it, the
 tree of life on the north bank in its midst and the tree of knowledge
-across from it. The four heads part at the garden's lower edge. The
+across from it. The four heads part at the garden's lower edge.
+On the plain, meadow colour fades over 3,000 cubits from the river and
+its four heads. The model gives trees near the ground-level tour stops
+branching trunks and layered crowns. The
 cherubim (Ezekiel 1's form, ten cubits high, each face carved in the round) stand
 at the way in at the garden's east edge, hidden until their station.
 
