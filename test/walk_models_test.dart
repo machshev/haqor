@@ -956,6 +956,39 @@ void main() {
   });
 
   group('Jerusalem in Hezekiah\'s day', () {
+    test('the Broad Wall view centres on the Jewish Quarter remains', () {
+      final (x, z) = hezekiahSite.at(31.776083, 35.231889);
+      final target = hezekiahStations
+          .singleWhere((s) => s.parts.first == 'broadWall')
+          .target;
+      expect(target.x, closeTo(x, 1));
+      expect(target.z, closeTo(z, 1));
+    });
+
+    test(
+      'both quarters have window lamps visible only with the city at night',
+      () {
+        final m = hezekiahModel;
+        final mesh = m.mesh;
+        final lamps = SolomonLayer.cityLamps;
+        expect(
+          {
+            for (var i = 0; i < mesh.layers.length; i++)
+              if (mesh.layers[i] == lamps.index) mesh.parts[i],
+          },
+          {m.partIndex('mishneh'), m.partIndex('cityOfDavid')},
+        );
+        final eye = m.stations.first.eye;
+        expect(m.view(eye, 0).hiddenLayers & lamps.bit, isNonZero);
+        expect(m.view(eye, 0, night: true).hiddenLayers & lamps.bit, isZero);
+        expect(
+          m.view(eye, SolomonLayer.city.bit, night: true).hiddenLayers &
+              lamps.bit,
+          isNonZero,
+        );
+      },
+    );
+
     test(
       'the tunnel runs about 533 metres, the inscription\'s 1,200 cubits',
       () {

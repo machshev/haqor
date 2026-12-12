@@ -56,7 +56,8 @@ enum SolomonLayer implements WalkLayer {
   /// shown and hidden with it.
   glory('The cloud and the fire'),
   gloryWithin('The cloud in the holy place', menu: false),
-  gloryOracle('The cloud in the oracle', menu: false);
+  gloryOracle('The cloud in the oracle', menu: false),
+  cityLamps('Window lamps', menu: false);
 
   const SolomonLayer(this.label, {this.menu = true});
   @override
@@ -1158,7 +1159,12 @@ class SolomonTempleModel extends WalkModel {
   List<WalkStation> get stations => solomonStations;
   @override
   List<WalkLayer> get layers => SolomonLayer.values
-      .where((l) => l != SolomonLayer.assyrians && l != SolomonLayer.tunnel)
+      .where(
+        (l) =>
+            l != SolomonLayer.cityLamps &&
+            l != SolomonLayer.assyrians &&
+            l != SolomonLayer.tunnel,
+      )
       .toList();
   @override
   int get defaultHidden => SolomonLayer.glory.bit;
@@ -1214,6 +1220,7 @@ class SolomonTempleModel extends WalkModel {
       // Outside a roofed house, its inside cannot be seen.
       hideIndoor = shown(SolomonLayer.house);
     }
+    if (!night || !shown(SolomonLayer.city)) mask |= SolomonLayer.cityLamps.bit;
     return RenderOptions(
       hiddenLayers: mask,
       highlightPart: highlightPart,

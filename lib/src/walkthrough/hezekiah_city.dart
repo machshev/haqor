@@ -105,7 +105,7 @@ const hezekiahParts = <WalkPart>[
     ],
     notStated:
         'Its old wall is drawn on the ridge’s west side, inside the newer '
-        'wall that takes in the western hill; the houses are a scatter.',
+        'wall that takes in the western hill; the lanes and houses are illustrative.',
   ),
   WalkPart(
     id: 'mishneh',
@@ -124,7 +124,7 @@ const hezekiahParts = <WalkPart>[
     notStated:
         'Where it was is not said. Drawn as the western hill, which was '
         'built over and walled in in the eighth century, as excavation '
-        'shows.',
+        'shows. The courts and lanes illustrate a possible layout.',
     sources: ['Avigad, the Jewish Quarter excavations'],
   ),
   WalkPart(
@@ -145,7 +145,7 @@ const hezekiahParts = <WalkPart>[
     ],
     notStated:
         'Its line is not given. Drawn round both hills where Josephus’s '
-        '"first wall" ran (War 5.4.2), which keeps this wall’s course.',
+        '"first wall" ran (War 5.4.2), as a guide. The links to the excavated stretch are conjectural.',
     sources: ['Josephus, War 5.4.2'],
   ),
   WalkPart(
@@ -163,7 +163,7 @@ const hezekiahParts = <WalkPart>[
         'Drawn where a wall some seven metres thick was found across the '
         'western hill’s north, built over houses pulled down for it (compare '
         'Isaiah 22:10). That it is Hezekiah’s, and Nehemiah’s broad wall, is '
-        'the excavator’s reading.',
+        'the excavator’s reading. The low foundations illustrate the demolished houses.',
     sources: ['Avigad, the broad wall (1970)'],
   ),
   WalkPart(
@@ -337,7 +337,7 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Jerusalem in Hezekiah’s day',
     parts: ['wall', 'mishneh', 'cityOfDavid'],
-    eye: _on(-790, -340, 265),
+    eye: _on(-860, -285, 485),
     target: _on(-248, 371, 0),
     intro:
         'The city has spread west over the second hill and is walled in: '
@@ -347,8 +347,8 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'The conduit of the upper pool',
     parts: ['upperPool'],
-    eye: _on(-520, -380, 5),
-    target: _on(-450, -100, 8),
+    eye: _on(-500, -345, 19),
+    target: _on(-478, -311, 0),
     intro:
         '"Then Rabshakeh stood, and cried with a loud voice in the Jews’ '
         'language" (Isaiah 36:13).',
@@ -357,8 +357,8 @@ final hezekiahStations = <WalkStation>[
     title: 'The camp of the Assyrians',
     parts: ['assyrianCamp'],
     night: true,
-    eye: _on(-560, -420, 40),
-    target: _on(-760, -760, 0),
+    eye: _on(-616, -665, 6),
+    target: _on(-617, -674, 2),
     intro:
         '"And it came to pass that night, that the angel of Yahweh went out, '
         'and smote in the camp of the Assyrians" (2 Kings 19:35).',
@@ -366,20 +366,22 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'The broad wall',
     parts: ['broadWall', 'wall'],
-    eye: _on(-360, -210, 80),
-    target: _on(-445, -65, 0),
+    eye: _on(-350, 125, 64),
+    target: _on(broadWallCentre.$1, broadWallCentre.$2, 9),
+    intro:
+        'Low walls of houses run beneath the fortification (compare Isaiah 22:10).',
   ),
   WalkStation(
     title: 'The second quarter',
     parts: ['mishneh'],
-    eye: _on(-430, 200, 30),
+    eye: _on(-470, 262, 46),
     target: _on(-620, 480, 0),
   ),
   const WalkStation(
     title: 'The house of Yahweh',
     parts: ['temple'],
-    eye: V3(190, 120, 170),
-    target: V3(-10, 10, 0),
+    eye: V3(94, 100, 183),
+    target: V3(-10, 39, 0),
     intro:
         '"And Hezekiah received the letter of the hand of the messengers, '
         'and read it: and Hezekiah went up into the house of Yahweh, and '
@@ -394,7 +396,7 @@ final hezekiahStations = <WalkStation>[
   WalkStation(
     title: 'Gihon',
     parts: ['gihon', 'cityOfDavid'],
-    eye: _on(119, 554, 10),
+    eye: _on(52, 556, 16),
     target: _on(18, 540, 2),
   ),
   WalkStation(
@@ -424,6 +426,14 @@ final hezekiahStations = <WalkStation>[
     parts: ['hinnom'],
     eye: _on(-420, 1160, 20),
     target: _on(-185, 1027, 0),
+  ),
+  WalkStation(
+    title: 'A lane on the western hill',
+    parts: ['mishneh'],
+    eye: _on(-510, 342, 4),
+    target: _on(-510, 307, 5),
+    intro:
+        'An imagined walk among the houses of the second quarter. The course of this lane is unknown.',
   ),
 ];
 
@@ -511,8 +521,8 @@ Flat _pit((double, double, double, double) m, double margin) {
 /// The outer wall, from the broad wall's east end round by the north and
 /// east and south and the western hill back to its west end, in metres.
 const _outerWall = [
-  (-420.0, -20.0),
-  (-300.0, -25.0),
+  _wallEast,
+  (-270.0, 105.0),
   (-200.0, -30.0),
   (-200.0, -190.0),
   (140.0, -190.0),
@@ -526,11 +536,15 @@ const _outerWall = [
   (-620.0, 900.0),
   (-780.0, 600.0),
   (-830.0, 150.0),
-  (-760.0, -120.0),
-  (-470.0, -110.0),
+  (-760.0, 48.0),
+  _wallWest,
 ];
 
-const _broadWall = [(-470.0, -110.0), (-445.0, -65.0), (-420.0, -20.0)];
+// Centre of the exposed remains in the Jewish Quarter. Only this point
+// is fixed by the map. Continue the wall roughly 65 m around it.
+final broadWallCentre = mountMetres(31.776083, 35.231889);
+const _wallWest = (-408.0, 140.0), _wallEast = (-374.0, 196.0);
+final _broadWall = [_wallWest, broadWallCentre, _wallEast];
 
 /// The city of David's old wall on its west, inside the outer wall.
 const _oldWall = [
@@ -561,9 +575,10 @@ const _davidOutline = [
 ];
 const _mishnehOutline = [
   (-200.0, -30.0),
-  (-420.0, -20.0),
-  (-470.0, -110.0),
-  (-760.0, -120.0),
+  (-270.0, 105.0),
+  _wallEast,
+  _wallWest,
+  (-760.0, 48.0),
   (-830.0, 150.0),
   (-780.0, 600.0),
   (-620.0, 900.0),
@@ -574,6 +589,9 @@ const _mishnehOutline = [
   (-156.0, 315.0),
   (-200.0, 40.0),
 ];
+
+const _lane = [(-510.0, 160.0), (-510.0, 770.0)];
+final _springApproach = _tunnel.take(2).toList();
 
 /// The tunnel's course from Gihon to the pool, in metres.
 const _tunnel = [
@@ -614,27 +632,43 @@ Mesh _build(WalkModel model) {
   });
   part('cityOfDavid', SolomonLayer.city, () {
     b.tex = Tex.ashlar;
-    for (final h in hezekiahSite.houses(
+    for (final h in hezekiahSite.blocks(
       _davidOutline,
       seed: 2,
-      skip: (x, z) => hezekiahSite.metres(x, z).$2 < 290,
+      skip: (x, z) =>
+          hezekiahSite.metres(x, z).$2 < 290 ||
+          hezekiahSite.near(x, z, _oldWall, 14) ||
+          hezekiahSite.near(x, z, _outerWall, 16) ||
+          hezekiahSite.near(x, z, _springApproach, 24) ||
+          hezekiahSite.metres(x, z).$2 > 755,
     )) {
-      hezekiahSite.groundedHouse(b, h);
+      hezekiahSite.house(b, h, lampLayer: SolomonLayer.cityLamps.index);
     }
     b.color = 0xFFDCCDB0;
     hezekiahSite.wall(b, _oldWall, height: 14, noTower: const {0, 7});
   });
   part('mishneh', SolomonLayer.city, () {
+    b.scoped(() {
+      b
+        ..ground = true
+        ..tex = Tex.earth
+        ..color = 0xFFD8C7A2;
+      _strip(b, _lane, 10);
+    });
     b.tex = Tex.ashlar;
-    for (final h in hezekiahSite.houses(
+    for (final h in hezekiahSite.blocks(
       _mishnehOutline,
-      spacing: 38,
+      size: 31,
+      lane: 7,
+      courts: .32,
       seed: 9,
       skip: (x, z) =>
+          hezekiahSite.near(x, z, _lane, 12) ||
+          hezekiahSite.near(x, z, _broadWall, 52) ||
           hezekiahSite.near(x, z, _oldWall, 20) ||
           hezekiahSite.near(x, z, _outerWall, 20),
     )) {
-      hezekiahSite.groundedHouse(b, h);
+      hezekiahSite.house(b, h, lampLayer: SolomonLayer.cityLamps.index);
     }
   });
   part('wall', SolomonLayer.city, () {
@@ -644,6 +678,29 @@ Mesh _build(WalkModel model) {
     hezekiahSite.wall(b, _outerWall, height: 18, noTower: const {0, 16});
   });
   part('broadWall', SolomonLayer.city, () {
+    // Broken room walls continue under the later masonry.
+    final (x, z) = hezekiahSite.model(broadWallCentre.$1, broadWallCentre.$2);
+    b
+      ..tex = Tex.houseStone
+      ..color = 0xFFBDA785;
+    void footing(double dx, double dz, double hx, double hz, double rise) {
+      final y = hezekiahSite.surface(x + dx, z + dz);
+      hezekiahSite.groundedBox(
+        b,
+        V3(x + dx, y, z + dz),
+        V3(hx, 0, 0),
+        V3(0, 0, hz),
+        y + rise,
+      );
+    }
+
+    for (final dz in [-16.0, 0.0, 16.0]) {
+      footing(0, dz, 24, .8, dz == 0 ? 2.4 : 1.7);
+    }
+    footing(-23, 0, .8, 16, 2);
+    footing(23, -10, .8, 6, 1.6);
+    footing(23, 8, .8, 8, 2.1);
+
     b
       ..tex = Tex.ashlar
       ..color = 0xFFE0D2B4;
@@ -752,7 +809,13 @@ void _upper(MeshBuilder b) {
     b
       ..tex = Tex.solid
       ..color = 0xFF3F7AAE;
-    _strip(b, const [(-480.0, -312.0), (-470.0, -230.0), (-440.0, -150.0)], 2);
+    _strip(b, const [
+      (-480.0, -312.0),
+      (-470.0, -230.0),
+      (-440.0, -150.0),
+      (-450.0, 0.0),
+      (-460.0, 125.0),
+    ], 2);
     b
       ..tex = Tex.earth
       ..color = 0xFFD8C7A2;
@@ -762,6 +825,8 @@ void _upper(MeshBuilder b) {
       (-505.0, -330.0),
       (-470.0, -180.0),
       (-460.0, -125.0),
+      (-470.0, 0.0),
+      (-480.0, 118.0),
     ], 10);
   });
 }
@@ -774,6 +839,12 @@ double _hash(int i, int j, int seed) {
 }
 
 void _camp(MeshBuilder b) {
+  // Keep the tents around the tour stop fixed across platforms.
+  final (cx, cz) = hezekiahSite.model(-616, -673);
+  _campFire(b, cx, cz);
+  _tent(b, cx - 9, cz - 5, true, .3);
+  _tent(b, cx + 9, cz - 6, false, .7);
+  _tent(b, cx, cz - 16, true, .4);
   const step = 24.0;
   for (var i = 0; i < 26; i++) {
     for (var j = 0; j < 22; j++) {
@@ -784,28 +855,53 @@ void _camp(MeshBuilder b) {
       if ((mx - _upperPool.$1).abs() < 70 && (mz - _upperPool.$2).abs() < 60) {
         continue;
       }
-      if (mz > -400) continue;
+      if (mz > -400 || ((mx + 616).abs() < 14 && (mz + 673).abs() < 14)) {
+        continue;
+      }
       final (x, z) = hezekiahSite.model(mx, mz);
       final along = _hash(i, j, 6) < .5;
       _tent(b, x, z, along, _hash(i, j, 7));
-      if (_hash(i, j, 8) < .12) {
-        final y = hezekiahSite.surface(x + 8, z + 8);
-        b.scoped(() {
-          b
-            ..emissive = true
-            ..tex = Tex.solid
-            ..color = TempleColor.ember;
-          b.cylinder(
-            V3(x + 8, y - .2, z + 8),
-            V3(x + 8, y + 1.4, z + 8),
-            .8,
-            r2: .05,
-            segments: 5,
-          );
-        });
-      }
+      if (_hash(i, j, 8) < .12) _campFire(b, x + 8, z + 8);
     }
   }
+}
+
+void _campFire(MeshBuilder b, double x, double z) {
+  final y = hezekiahSite.surface(x, z);
+  b.scoped(() {
+    b
+      ..tex = Tex.wood
+      ..color = 0xFF60412C;
+    for (final side in [-1.0, 1.0]) {
+      b.cylinder(
+        V3(x - 1.4, y + .15, z + side * .7),
+        V3(x + 1.4, y + .15, z + side * .7),
+        .22,
+        segments: 5,
+      );
+    }
+    b
+      ..emissive = true
+      ..tex = Tex.solid
+      ..color = TempleColor.ember;
+    b.cylinder(
+      V3(x, y - .2, z),
+      V3(x + .15, y + 2.2, z),
+      .7,
+      r2: .05,
+      segments: 5,
+    );
+    b.color = 0xFFFFD075;
+    for (final side in [-1.0, 1.0]) {
+      b.cylinder(
+        V3(x + side * .54, y + .1, z + .2),
+        V3(x + side * .8, y + 1.35 + side * .25, z + .1),
+        .38,
+        r2: .03,
+        segments: 4,
+      );
+    }
+  });
 }
 
 void _tent(MeshBuilder b, double x, double z, bool along, double shade) {
