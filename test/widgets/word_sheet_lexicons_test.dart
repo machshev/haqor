@@ -85,6 +85,7 @@ const _haqorText = HaqorLexiconEntryText(
 Future<void> _pumpSheet(
   WidgetTester tester, {
   required bool syriac,
+  bool detailed = false,
   List<LexemeSummary>? lexemes,
   List<GreekEquivalentEntry> greekEquivalents = const [],
   HaqorLexiconEntryText? haqorLexicon,
@@ -124,9 +125,9 @@ Future<void> _pumpSheet(
       root: 'שלם',
       gloss: 'peace',
       partOfSpeech: 'noun',
-      gender: null,
-      number: null,
-      prefix: null,
+      gender: detailed ? 'Masculine' : null,
+      number: detailed ? 'Singular' : null,
+      prefix: detailed ? 'Preposition' : null,
       suffix: null,
       vavCon: false,
       lexemes:
@@ -146,7 +147,7 @@ Future<void> _pumpSheet(
             ),
           ],
       person: null,
-      state: null,
+      state: detailed ? 'Absolute' : null,
       tense: null,
       form: null,
       roots: const [],
@@ -186,6 +187,23 @@ void tapLink(WidgetTester tester, String text) {
 }
 
 void main() {
+  testWidgets('morphology stays on one line and keeps full labels', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpSheet(tester, syriac: false, detailed: true);
+    final y = tester.getCenter(find.text('Masc')).dy;
+    for (final label in ['Sg', 'Abs', 'Prep']) {
+      expect(tester.getCenter(find.text(label).hitTestable()).dy, y);
+    }
+    expect(find.byTooltip('Gender: Masculine'), findsOneWidget);
+    tester.view.physicalSize = const Size(900, 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Masculine'), findsOneWidget);
+  });
+
   testWidgets('a reviewed name opens without an entity record', (tester) async {
     const name = HaqorLexiconNameText(
       id: 'ya3eaqob',

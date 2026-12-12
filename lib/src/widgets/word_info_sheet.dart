@@ -1121,31 +1121,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (info.partOfSpeech != null)
-                          _chip(context, 'Part of speech', info.partOfSpeech!),
-                        if (info.gender != null)
-                          _chip(context, 'Gender', info.gender!),
-                        if (info.person != null)
-                          _chip(context, 'Person', info.person!),
-                        if (info.number != null)
-                          _chip(context, 'Number', info.number!),
-                        if (morphologyStateLabel(info.state) case final state?)
-                          _chip(context, 'State', state),
-                        if (info.tense != null)
-                          _chip(context, 'Tense', info.tense!),
-                        if (info.form != null)
-                          _chip(context, 'Form', info.form!),
-                        if (info.prefix != null)
-                          _chip(context, 'Prefix', info.prefix!),
-                        if (info.suffix != null)
-                          _chip(context, 'Suffix', info.suffix!),
-                        if (info.vavCon) _chip(context, 'Vav', 'consecutive'),
-                      ],
-                    ),
+                    _morphologyRow(info),
                     ?_senseLine(context, info),
                     // The notes on its root; their buttons are in the title row.
                     ElementActions(
@@ -2609,20 +2585,92 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     );
   }
 
-  Widget _chip(BuildContext context, String label, String value) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        value,
-        style: theme.textTheme.labelSmall?.copyWith(
+  Widget _morphologyRow(WordInfo info) {
+    final fields = <String, String>{
+      if (info.partOfSpeech case final value?) 'Part of speech': value,
+      if (info.gender case final value?) 'Gender': value,
+      if (info.person case final value?) 'Person': value,
+      if (info.number case final value?) 'Number': value,
+      if (morphologyStateLabel(info.state) case final value?) 'State': value,
+      if (info.tense case final value?) 'Tense': value,
+      if (info.form case final value?) 'Form': value,
+      if (info.prefix case final value?) 'Prefix': value,
+      if (info.suffix case final value?) 'Suffix': value,
+      if (info.vavCon) 'Vav': 'consecutive',
+    }..removeWhere((_, value) => value.isEmpty);
+    if (fields.isEmpty) return const SizedBox.shrink();
+    const short = {
+      'masculine': 'Masc',
+      'feminine': 'Fem',
+      'common': 'Com',
+      'first': '1st',
+      'second': '2nd',
+      'third': '3rd',
+      'singular': 'Sg',
+      'plural': 'Pl',
+      'dual': 'Du',
+      'absolute': 'Abs',
+      'construct': 'Constr',
+      'emphatic': 'Emph',
+      'perfect': 'Perf',
+      'imperfect': 'Impf',
+      'participle': 'Part',
+      'infinitive': 'Inf',
+      'imperative': 'Impv',
+      'consecutive': 'Consec',
+      'adjective': 'Adj',
+      'pronoun': 'Pron',
+      'preposition': 'Prep',
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final theme = Theme.of(context);
+        final style = theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.onSecondaryContainer,
-        ),
-      ),
+        );
+        const spacing = 4.0;
+        const padding = EdgeInsets.symmetric(horizontal: 5, vertical: 2);
+        final measure = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        var width = (fields.length - 1) * spacing;
+        for (final value in fields.values) {
+          measure.text = TextSpan(text: value, style: style);
+          measure.layout();
+          width += measure.width.ceil() + padding.horizontal;
+        }
+        measure.dispose();
+        final compact = width > constraints.maxWidth;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: spacing,
+            children: [
+              for (final entry in fields.entries)
+                Tooltip(
+                  message: '${entry.key}: ${entry.value}',
+                  excludeFromSemantics: true,
+                  child: Container(
+                    padding: padding,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      compact
+                          ? short[entry.value.toLowerCase()] ?? entry.value
+                          : entry.value,
+                      semanticsLabel: '${entry.key}: ${entry.value}',
+                      style: style,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
