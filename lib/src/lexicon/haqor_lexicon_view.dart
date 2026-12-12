@@ -496,7 +496,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                       final icon = switch (tab) {
                         _Tab.overview => Icons.dashboard_outlined,
                         _Tab.words => Icons.menu_book_outlined,
-                        _Tab.cognates => Icons.account_tree_outlined,
+                        _Tab.cognates => Icons.language,
                         _Tab.doctrine => Icons.lightbulb_outline,
                         _Tab.occurrences => Icons.manage_search,
                       };
