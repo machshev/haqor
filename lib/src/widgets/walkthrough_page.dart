@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../bible_data.dart';
 import '../study_workspace.dart';
+import '../walkthrough/catalogue.dart';
 import '../walkthrough/collision.dart';
 import '../walkthrough/gpu_walk.dart';
 import '../walkthrough/scene.dart';
@@ -19,6 +20,8 @@ import 'apologetics_page.dart' show NavigateToPassage;
 import 'element_actions.dart';
 import 'element_preview.dart';
 import 'walk_item_page.dart';
+
+part 'walkthrough_index.dart';
 
 /// A walk through one of the 3D models ([walkModels]): a guided way from
 /// station to station, free walking (drag to look; keys, the stick or the
@@ -1559,139 +1562,4 @@ class _RoundButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The index of 3D models: the tabernacle and the temples, each with a view
-/// from its first station.
-class WalkthroughIndexPage extends StatelessWidget {
-  const WalkthroughIndexPage({
-    super.key,
-    this.useEnglishBookNames = false,
-    this.onNavigateToPassage,
-    this.models,
-    this.textured = true,
-  });
-
-  final bool useEnglishBookNames;
-  final NavigateToPassage? onNavigateToPassage;
-
-  /// The models listed; [walkModels] when null.
-  final List<WalkModel>? models;
-
-  /// Whether to paint the textures; off in some tests.
-  final bool textured;
-
-  static Future<void> open(
-    BuildContext context, {
-    bool useEnglishBookNames = false,
-    NavigateToPassage? onNavigateToPassage,
-  }) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => WalkthroughIndexPage(
-        useEnglishBookNames: useEnglishBookNames,
-        onNavigateToPassage: onNavigateToPassage,
-      ),
-    ),
-  );
-
-  void _open(BuildContext context, WalkModel model) {
-    final go = onNavigateToPassage;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => WalkthroughPage(
-          model: model,
-          useEnglishBookNames: useEnglishBookNames,
-          textured: textured,
-          // A verse leaves the model and the index for the reader.
-          onNavigateToPassage: go == null
-              ? null
-              : (book, chapter, verse) {
-                  Navigator.of(context).pop();
-                  go(book, chapter, verse);
-                },
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final list = models ?? walkModels;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Bible walkthroughs')),
-      body: ListView(
-        key: const Key('walk-index'),
-        padding: const EdgeInsets.all(12),
-        children: [
-          for (final model in list)
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                key: Key('walk-model-${model.id}'),
-                onTap: () => _open(context, model),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final wide = box.maxWidth >= 560;
-                    final picture = SizedBox(
-                      width: wide ? 240 : double.infinity,
-                      height: wide ? 150 : 170,
-                      child: _Thumbnail(model: model),
-                    );
-                    final words = Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            model.indexTitle,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(model.summary),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${model.stations.length} stations · '
-                            '${model.parts.length} parts named',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    );
-                    return wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              picture,
-                              Expanded(child: words),
-                            ],
-                          )
-                        : Column(children: [picture, words]);
-                  },
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A model seen from its first station: an image rendered ahead of time by
-/// tool/build-walk-thumbnails.sh, so the index builds no model to show it.
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.model});
-  final WalkModel model;
-
-  /// Where [model]'s thumbnail is kept.
-  static String asset(WalkModel model) => 'assets/walkthroughs/${model.id}.png';
-
-  @override
-  Widget build(BuildContext context) => Image.asset(
-    asset(model),
-    fit: BoxFit.cover,
-    gaplessPlayback: true,
-    errorBuilder: (context, _, _) =>
-        ColoredBox(color: Theme.of(context).colorScheme.surfaceContainer),
-  );
 }

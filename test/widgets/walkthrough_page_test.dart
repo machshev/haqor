@@ -11,7 +11,7 @@ void main() {
   // A passage's preview reads no verses from the core.
   scripturePreviewVerses = (_, _) async => const [];
 
-  testWidgets('the index lists every model and opens one', (tester) async {
+  testWidgets('the explorer opens the tabernacle from its collection', (tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -19,9 +19,8 @@ void main() {
       const MaterialApp(home: WalkthroughIndexPage(textured: false)),
     );
     await tester.pump();
-    for (final m in walkModels) {
-      expect(find.text(m.indexTitle), findsOneWidget);
-    }
+    await tester.tap(find.text("Tabernacle and camp"));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('walk-model-tabernacle')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

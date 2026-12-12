@@ -28,6 +28,6 @@ final walkModels = <WalkModel>[
   danielModel,
 ];
 
-/// Every model, with the other sites of each ([WalkModel.sites]), which the
-/// index does not list.
+/// Every model, with the other sites of each ([WalkModel.sites]), including
+/// the alternate settings listed separately in the explorer.
 final allWalkModels = <WalkModel>[for (final m in walkModels) ...m.sites];

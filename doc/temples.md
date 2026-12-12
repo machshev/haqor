@@ -806,10 +806,16 @@ titles as slugs: renaming a station breaks links to it.
 
 ## Index thumbnails
 
-The index shows images rendered ahead of time, `assets/walkthroughs/<id>.png`
-(800 x 400, quantised by pngquant), so it builds no model. After changing a
-model or its first station run `tool/build-walk-thumbnails.sh [id]`; a test
-checks that every model in the index has one.
+The explorer uses `lib/src/walkthrough/catalogue.dart` for the six collections,
+timeline and Scripture browser. Register a new site's narrative order and
+collection there. Link events by station title and passage so a shared
+furnishing does not supply the event's verse. The gallery lists shared parts
+once and opens the existing item viewer.
+
+The index loads pre-rendered images from `assets/walkthroughs/` as readers
+scroll. After changing a model, station or part run
+`tool/build-walk-thumbnails.sh [id]` with the site ID or omit it for all
+sites. The catalogue test checks that every entry has a thumbnail.
 
 ### Ritmeyer's reconstruction
 
