@@ -9,7 +9,7 @@
 /// be maintained by hand.
 library;
 
-const appVersion = '0.9.45+67';
+const appVersion = '0.9.46+68';
 
 /// Haqor's own licence, as the SPDX identifier the Rust crates declare, and
 /// where its source is. The About view shows both: the AGPL asks that a
