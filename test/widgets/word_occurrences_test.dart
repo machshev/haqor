@@ -989,6 +989,10 @@ void main() {
       at: (book: 1, chapter: 1, verse: 2),
       position: 1,
     );
+    expect(
+      tester.getCenter(find.text('Same parse')).dx,
+      lessThan(tester.getCenter(find.text('Same lexeme')).dx),
+    );
     expect(_scopeCount(tester, 'Same lexeme'), '2');
     await tester.tap(find.text('Same lexeme'));
     await tester.pumpAndSettle();

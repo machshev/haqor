@@ -1863,8 +1863,8 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     final (:inScope, :scopeCounts) = _tokenScope(occ);
     final scopes = [
       if (exactForm != null) _FormScope.exact,
-      if (_tappedWord() != null) _FormScope.lexeme,
       if (tappedParse != null) _FormScope.parse,
+      if (_tappedWord() != null) _FormScope.lexeme,
       _FormScope.all,
     ];
     final proximity = _proximityResult();
