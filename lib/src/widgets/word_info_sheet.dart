@@ -1112,8 +1112,8 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                           _chip(context, 'Person', info.person!),
                         if (info.number != null)
                           _chip(context, 'Number', info.number!),
-                        if (info.state != null)
-                          _chip(context, 'State', info.state!),
+                        if (morphologyStateLabel(info.state) case final state?)
+                          _chip(context, 'State', state),
                         if (info.tense != null)
                           _chip(context, 'Tense', info.tense!),
                         if (info.form != null)
@@ -2599,6 +2599,20 @@ class _WordInfoSheetState extends State<WordInfoSheet>
       ),
     );
   }
+}
+
+/// Generated noun analyses can carry a dictionary gloss in place of
+/// grammatical state. Keep any attached suffix and the irregular marker.
+@visibleForTesting
+String? morphologyStateLabel(String? state) {
+  if (state == null) return null;
+  final irregular = state.startsWith('Irregular (');
+  if (!irregular && !state.startsWith('Noun (')) return state;
+  final end = state.lastIndexOf(')');
+  if (end < 0) return null;
+  final tail = state.substring(end + 1);
+  if (irregular) return 'Irregular$tail';
+  return tail.startsWith(' + ') ? tail.substring(3) : null;
 }
 
 /// One dimension of the parse filter.
