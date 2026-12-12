@@ -74,7 +74,7 @@ const rivers = <String, String>{
 /// Places to mark, each the highest ground within [search] metres of the
 /// coordinates given, or (search 0) taken as given.
 const places = <String, (double, double, double)>{
-  // Aragats's highest peak, the northern, where the river rises.
+  // Aragats's highest peak, the northern, above the river source.
   'summit': (40.5142, 44.1769, 500),
   // The caldera's middle, where its water gathers.
   'caldera': (40.505, 44.2, 0),

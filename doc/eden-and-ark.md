@@ -15,7 +15,7 @@ place_overrides.json:
 - a fine raster every 200 cubits (105 m), 320 × 352 cells, from Agarak and
   the ark's slope in the south to the caldera's northern rim, meshed as a
   quadtree like the land at Sinai: finer near the model's middle, on level
-  pads, along the rivers and wherever a model asks for detail (the garden);
+  pads, along the rivers and wherever a model asks for detail (the garden and the caldera in Eden);
 - a far raster every 3,200 cubits (1.7 km), its lines on the fine raster's
   edges, south to Masis. Each far height is the highest ground within half
   a cell, so the peaks keep their height on the skyline; a wall joins it to
@@ -37,8 +37,8 @@ ark).
 
 ## The garden of Eden
 
-`eden.dart`. The one river rises at the highest peak, runs into the
-caldera, out by the east ravine and down the eastern slope. The garden is
+`eden.dart`. The one river rises on the caldera floor, flows out by the
+east ravine and down the eastern slope. The garden is
 its last 8.8 km above the parting at the east foot, reaching 600 cubits
 either side of the river (the model's choice); fruit trees through it, the
 tree of life on the north bank in its midst and the tree of knowledge

@@ -1054,12 +1054,16 @@ void main() {
           reason: head,
         );
       }
-      // The river rises at the summit.
-      final summit = edenModel.land.place('summit');
-      final source = r['river']!.first;
+      final land = edenModel.land;
+      final caldera = land.place("caldera");
+      final source = edenModel.riverAt(0).$1;
       expect(
-        (source.$1 - summit.x).abs() + (source.$2 - summit.z).abs(),
-        lessThan(500),
+        (source.x - caldera.x).abs() + (source.z - caldera.z).abs(),
+        lessThan(250),
+      );
+      expect(
+        land.metres(land.place("summit").y) - land.metres(source.y),
+        greaterThan(500),
       );
     });
 

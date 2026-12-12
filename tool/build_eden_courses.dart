@@ -10,9 +10,8 @@
 // waters it as one stream, and parts only there. As in the house Ezekiel saw,
 // whose waters go out eastward as one river (Ezekiel 47:1-12).
 //
-// The one river runs from the highest peak down into the caldera, by the way
-// of least climbing over the Aragats layer, and from the middle of the
-// caldera as the water runs, over the Ararat layer with its hollows filled:
+// The river begins on the caldera floor and follows the drainage of the
+// Ararat layer with its hollows filled:
 // out by the east ravine, the caldera's outlet, and down the eastern slope.
 // The garden is the gentle ground on that slope: it begins where the river
 // first falls less than fifty metres in a kilometre, taken over the two
@@ -406,7 +405,6 @@ void main(List<String> args) {
     ).readAsLinesSync())
       line.split('\t')[1]: line.split('\t')[7],
   };
-  final eden = first('3eedaen@Gen.2.8');
   final rivers = {
     'Gihon@Gen.2.13': course(first('ggiy7won@Gen.2.13')['shape'] as String),
     'Tigris@Gen.2.14': course(openbible['Tigris@Gen.2.14']!),
@@ -414,22 +412,6 @@ void main(List<String> args) {
     'Pishon@Gen.2.11': course(first('ppiyxwon@Gen.2.11')['shape'] as String),
   };
 
-  // The one river: from the peak into the caldera, by the least climbing.
-  final aragats = Grid('assets/map/relief/aragats.png', [
-    44.05,
-    40.36,
-    44.33,
-    40.6,
-  ], 3200);
-  final (_, toCaldera) = aragats.toward({
-    aragats.cell(caldera.$2, caldera.$1),
-  }, {});
-  final upper = [aragats.cell(eden['latitude'], eden['longitude'])];
-  while (toCaldera[upper.last] >= 0) {
-    upper.add(toCaldera[upper.last]);
-  }
-
-  // And on from the caldera as the water runs, out by the east ravine.
   final ararat = Grid('assets/map/relief/ararat.png', [
     43.75,
     39.55,
@@ -474,14 +456,10 @@ void main(List<String> args) {
   }
 
   final out = <String, dynamic>{};
-  final one = [
-    for (final i in upper) aragats.lonLat(i),
-    for (final i in water.take(parts + 1)) ararat.lonLat(i),
-  ];
+  final one = [for (final i in water.take(parts + 1)) ararat.lonLat(i)];
   out['Eden@Gen.2.8'] = {
     'shape': encode(simplify(one, .0006)),
     'climb': climb([
-      for (final i in upper) aragats.metres[i],
       for (final i in water.take(parts + 1)) ararat.metres[i],
     ]).round(),
     'km':

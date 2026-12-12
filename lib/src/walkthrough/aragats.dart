@@ -589,6 +589,7 @@ class AragatsLand {
     MeshBuilder b,
     RiverCourse course, {
     required double width,
+    double? sourceWidth,
     required int part,
     required int layer,
     int from = 0,
@@ -611,7 +612,10 @@ class AragatsLand {
         dx /= l;
         dz /= l;
         final (x, z) = course[k];
-        final ox = -dz * width / 2, oz = dx * width / 2;
+        final w = sourceWidth == null
+            ? width
+            : sourceWidth + (width - sourceWidth) * math.min(1.0, k / 40);
+        final ox = -dz * w / 2, oz = dx * w / 2;
         return (over(x - ox, z - oz, 1.5), over(x + ox, z + oz, 1.5));
       }
 

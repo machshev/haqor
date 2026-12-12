@@ -1,6 +1,6 @@
 // The garden of Eden on Mount Aragats, as Haqor places it (haqor-core's
-// data/place_overrides.json): Eden the mountain, the one river rising at its
-// highest peak, running into the caldera and out by the east ravine, down
+// data/place_overrides.json): Eden the mountain, the one river rising on the
+// caldera floor and running out by the east ravine, down
 // through the garden "eastward in Eden" on the eastern slope, and parting at
 // the garden's lower edge, on the level ground at the east foot, into the
 // four heads (Genesis 2:8–14).
@@ -13,6 +13,7 @@
 import 'dart:math' as math;
 
 import 'aragats.dart';
+import 'aragats_land_data.dart' show aragatsPlaces;
 import 'cherub.dart';
 import 'fire.dart';
 import 'scene.dart';
@@ -105,8 +106,8 @@ const edenParts = <WalkPart>[
       ScripturePassage(ScripturePassage.psalms, 46, 5),
     ],
     notStated:
-        'Its course is not stated. It is drawn from the highest peak into '
-        'the caldera and out by the east ravine, the caldera\'s outlet, down '
+        'Its course is not stated. Here it rises on the caldera floor and '
+        'flows out by the east ravine, down '
         'the eastern slope, as the water runs today (the haqor app\'s '
         'tool/build_eden_courses.dart). Its breadth is the model\'s choice.',
     sources: ['SRTM heights, through the Terrain Tiles (public domain)'],
@@ -369,15 +370,20 @@ class EdenModel extends WalkModel {
 
   late final land = AragatsLand(
     centre: 'garden',
-    // The garden and its edge in full.
-    detail: (land, x, z, reach) =>
-        AragatsLand.distanceTo(
-          land.rivers['river']!,
-          x,
-          z,
-          from: gardenStartOf(land.rivers['river']!),
-        ) <
-        gardenReach + 250 + reach,
+    // Keep the rim and floor at full detail even far from the garden.
+    detail: (land, x, z, reach) {
+      final (cx, cz, _) = aragatsPlaces["caldera"]!;
+      final dx = x + land.cx - cx, dz = z + land.cz - cz;
+      final radius = 5300 + reach;
+      return dx * dx + dz * dz <= radius * radius ||
+          AragatsLand.distanceTo(
+                land.rivers['river']!,
+                x,
+                z,
+                from: gardenStartOf(land.rivers['river']!),
+              ) <
+              gardenReach + 250 + reach;
+    },
   );
 
   RiverCourse get _river => land.rivers['river']!;
@@ -483,11 +489,11 @@ class EdenModel extends WalkModel {
         title: 'Where the river goes out',
         parts: ['eden', 'river'],
         eye: summit + const V3(500, 200, 900),
-        target: caldera,
+        target: riverAt(0).$1,
         intro:
             '"And a river went out of Eden to water the garden" (Genesis '
-            '2:10). From the highest peak the river runs down into the '
-            'caldera.',
+            '2:10). Here the river begins on the caldera floor, below the '
+            'four peaks.',
       ),
       WalkStation(
         title: 'The caldera',
@@ -632,6 +638,7 @@ class EdenModel extends WalkModel {
         part: river,
         layer: EdenLayer.rivers.index,
         to: near,
+        sourceWidth: 5,
       )
       ..river(
         b,
@@ -847,7 +854,7 @@ class EdenModel extends WalkModel {
       '28:13–14), and the garden is "eastward in Eden" (Genesis 2:8), on its '
       'eastern slope.\n'
       '• One river goes out of Eden to water the garden (2:10): it is drawn '
-      'from the highest peak into the caldera, out by the east ravine and '
+      'from the caldera floor, out by the east ravine and '
       'down the slope, as the water runs today.\n'
       '• The garden is the gentle ground along that river, from where it '
       'first falls less than fifty metres in a kilometre to the level ground '
