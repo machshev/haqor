@@ -283,8 +283,36 @@ const arkParts = <WalkPart>[
         'Where is not stated. Haqor follows McFarland\'s candidate, Agarak '
         '("landed property"), the first level plateau below the resting '
         'place, an ancient site of the early third millennium BC, some 17 km '
-        'to the south-east. The rows are the model\'s.',
-    sources: ['Kevin McFarland, "Eden and the Ark" (intofarlands.com, 2026)'],
+        'to the south-east. The rows and winepress layout are illustrative. '
+        'The excavated wineries are much later than the early settlement.',
+    sources: [
+      'Ruzan Palanjyan, Classical Period Rock-Cut Wineries of Agarak (2022)',
+      'Kevin McFarland, "Eden and the Ark" (intofarlands.com, 2026)',
+    ],
+  ),
+  WalkPart(
+    id: 'eightMounds',
+    name: 'Eight princely mounds at Nerkin Naver',
+    hebrew: 'קֶבֶר',
+    transliteration: 'qever',
+    text:
+        'Genesis 8:18 describes Noah leaving the ark with his family. '
+        'Genesis 9:29 records his death without naming a burial place.',
+    passages: [
+      ScripturePassage(_gen, 8, 18, 18),
+      ScripturePassage(_gen, 9, 29, 29),
+    ],
+    notStated:
+        'An early report counted eight excavated princely mounds at '
+        'Nerkin Naver. McFarland compares that count with the eight people '
+        'on the ark. Later surveys show more mounds. The eight shown here '
+        'illustrate the proposal. Their identities and layout are unverified, '
+        'and no burial has been identified as Noah’s.',
+    sources: [
+      'PAN.am, Armenia, cradle of Indo-European civilization (2010)',
+      'Kevin McFarland, The Land Noah Lived',
+      'ISPRS Archives XLVIII-2/W5 (2024), p. 124, fig. 2',
+    ],
   ),
   WalkPart(
     id: 'tomb',
@@ -298,10 +326,15 @@ const arkParts = <WalkPart>[
     passages: [ScripturePassage(_gen, 9, 28, 29)],
     notStated:
         'No burial place is given. McFarland names as a candidate the Nerkin '
-        'and Verin Naver ("ships") burial mounds between Oshakan and '
-        'Ashtarak; they are drawn as low mounds between the two, their '
-        'number and size the model\'s.',
-    sources: ['Kevin McFarland, "Eden and the Ark" (intofarlands.com, 2026)'],
+        'and Verin Naver cemeteries. Over 500 mounds have been recorded '
+        'across both sites. Here about 500 are distributed by site area. '
+        'The centres are approximate and individual locations and sizes '
+        'are illustrative.',
+    sources: [
+      'Kevin McFarland, "Eden and the Ark" (2026)',
+      'Symbols of Power, Verin Naver (2021), fig. 3',
+      'Ashtarak–Talin road EIA (2011), map 1, and OpenStreetMap contributors',
+    ],
   ),
 ];
 
@@ -362,7 +395,7 @@ class ArkModel extends WalkModel {
     final summit = land.place('summit');
     final masis = land.place('masis');
     final vineyard = land.place('vineyard');
-    final tomb = land.place('tomb');
+
     return [
       WalkStation(
         title: 'Upon the mountains of Ararat',
@@ -472,15 +505,36 @@ class ArkModel extends WalkModel {
             '(Genesis 9:20). Agarak, the first plateau below the mountain.',
       ),
       WalkStation(
-        title: 'The Naver mounds',
-        parts: ['tomb'],
-        eye: tomb + const V3(260, 90, 260),
-        target: tomb,
+        title: 'The rock-cut winepress at Agarak',
+        parts: ['vineyard'],
+        eye: _press + const V3(6, 10, 9),
+        target: _press + const V3(0, 2, 0),
         intro:
-            '"And all the days of Noah were nine hundred and fifty years: and '
-            'he died" (Genesis 9:29). Burial mounds named as a candidate for '
-            'his tomb.',
+            'Agarak has rock-cut wineries from the second half of the '
+            'first millennium BC. This example shows a shallow pressing floor '
+            'and a drain leading to a collecting basin. Its shape is illustrative.',
       ),
+      WalkStation(
+        title: 'Eight princely mounds at Nerkin Naver',
+        parts: ['eightMounds'],
+        eye: _cemeteries.first.at + const V3(0, 340, 190),
+        target: _cemeteries.first.at,
+        intro:
+            'An early report describes eight excavated princely mounds. '
+            'McFarland compares this with the eight aboard the ark. The layout '
+            'is illustrative. No tomb has been identified as Noah’s.',
+      ),
+      for (final site in _cemeteries)
+        WalkStation(
+          title: 'The Naver mounds at ${site.name}',
+          parts: ['tomb', if (site == _cemeteries.first) 'eightMounds'],
+          eye: site.at + V3(0, site.radius * .95, site.radius * 1.15),
+          target: site.at,
+          intro:
+              'Genesis 9:29 gives no burial location. ${site.name} and its '
+              'neighbour together contain over 500 recorded mounds. The model '
+              'approximates their distribution.',
+        ),
     ];
   }
 
@@ -517,8 +571,14 @@ class ArkModel extends WalkModel {
         ..layer = ArkLayer.places.index
         ..part = partIndex('vineyard');
       _vineyard(b, land.place('vineyard'));
+      b.scoped(() {
+        b
+          ..overlay = false
+          ..origin = _press;
+        _winepress(b);
+      });
       b.part = partIndex('tomb');
-      _mounds(b, land.place('tomb'));
+      _mounds(b);
     });
     return b.build();
   }
@@ -953,6 +1013,9 @@ class ArkModel extends WalkModel {
     for (var row = -20; row <= 20; row++) {
       final z = at.z + row * 6.0;
       for (var x = at.x - 120; x < at.x + 120; x += 20) {
+        if ((z - _press.z).abs() < 12 && (x + 10 - _press.x).abs() < 20) {
+          continue;
+        }
         final a = land.over(x, z), c = land.over(x + 20, z);
         const h = 2.4, w = .7;
         b
@@ -974,18 +1037,138 @@ class ArkModel extends WalkModel {
     }
   }
 
-  /// Low burial mounds, scattered.
-  void _mounds(MeshBuilder b, V3 at) {
-    final rnd = math.Random(29);
+  // Site reference points projected with tool/build_aragats_land.dart.
+  // Agarak reserve (40.29529 N, 44.27787 E), not a surveyed press.
+  late final _press = land.over(382 - land.cx, 30794 - land.cz);
+
+  void _winepress(MeshBuilder b) {
+    // The carved surface is continuous across the floor, spout and vat.
+    const xs = [-5.0, -4.0, .6, 2.0, 4.0, 5.0];
+    const zs = [-4.0, -2.5, -1.2, -.25, .25, 1.2, 2.5, 4.0];
+    double height(int i, int j) {
+      if (i == 1 && j >= 1 && j <= 5) return 1.95;
+      if (i == 2 && j == 3) return 1.85;
+      if (i == 3 && j >= 2 && j <= 4) return 1.15;
+      return 2.3;
+    }
+
     b
-      ..tex = Tex.solid
-      ..color = 0xFF8E8F5E;
-    for (var k = 0; k < 7; k++) {
-      final p =
-          at +
-          V3(rnd.nextDouble() * 500 - 250, 0, rnd.nextDouble() * 300 - 150);
-      final r = 14 + rnd.nextDouble() * 16;
-      b.sphere(land.over(p.x, p.z, -r * .12), r, segments: 10, squash: .22);
+      ..tex = Tex.rock
+      ..doubleSided = true;
+    for (var i = 0; i < xs.length - 1; i++) {
+      for (var j = 0; j < zs.length - 1; j++) {
+        final y = height(i, j);
+        final a = V3(xs[i], y, zs[j]), c = V3(xs[i + 1], y, zs[j + 1]);
+        b
+          ..color = y == 2.3 ? 0xFFB48369 : 0xFF905E49
+          ..rect(V3.up, a, c);
+        void edge(V3 p, V3 q, double h) {
+          if (h == y) return;
+          final d = V3(0, h - y, 0);
+          b.quad(p, q, q + d, p + d);
+        }
+
+        final right = V3(c.x, y, a.z), far = V3(a.x, y, c.z);
+        if (i == 0) edge(a, far, -1);
+        if (j == 0) edge(a, right, -1);
+        edge(right, c, i == xs.length - 2 ? -1 : height(i + 1, j));
+        edge(far, c, j == zs.length - 2 ? -1 : height(i, j + 1));
+      }
+    }
+    // Weathered edges of the outcrop.
+    for (var i = 0; i < 16; i++) {
+      final a = i * math.pi / 8;
+      b.sphere(
+        V3(5 * math.cos(a), 0, 4 * math.sin(a)),
+        2.3 + .4 * math.sin(i * 3),
+        segments: 7,
+        squash: .67,
+      );
+    }
+  }
+
+  // Equivalent circular areas of 40 and 100 ha. Split the illustrative
+  // sample by area, since the published total covers both cemeteries.
+  late final _cemeteries = [
+    // Road EIA map 1, 40°17′40.8″ N, 44°18′32″ E.
+    (
+      name: 'Nerkin Naver',
+      at: land.over(5388 - land.cx, 30926 - land.cz),
+      radius: 680.0,
+      count: 143,
+    ),
+    // OpenStreetMap, 40.31110 N, 44.31671 E.
+    (
+      name: 'Verin Naver',
+      at: land.over(6650 - land.cx, 27464 - land.cz),
+      radius: 1075.0,
+      count: 357,
+    ),
+  ];
+
+  // Illustrative group only. No assignment to numbered excavations.
+  static const _eight = <(double, double, double)>[
+    (-82, -115, 38),
+    (34, -99, 45),
+    (-52, -30, 42),
+    (86, -18, 34),
+    (-112, 43, 35),
+    (8, 48, 44),
+    (-53, 123, 36),
+    (87, 103, 40),
+  ];
+
+  void _mounds(MeshBuilder b) {
+    final rnd = math.Random(29);
+    b.tex = Tex.solid;
+    for (final site in _cemeteries) {
+      final placed = <(double, double, double)>[];
+      for (
+        var attempt = 0;
+        placed.length < site.count && attempt < site.count * 20;
+        attempt++
+      ) {
+        if (site == _cemeteries.first && placed.length < _eight.length) {
+          final (dx, dz, r) = _eight[placed.length];
+          placed.add((site.at.x + dx, site.at.z + dz, r));
+          continue;
+        }
+        final r = placed.isEmpty ? 47.6 : 10 + 20 * rnd.nextDouble();
+        final angle = rnd.nextDouble() * 2 * math.pi;
+        final d = placed.isEmpty
+            ? 0.0
+            : math.sqrt(rnd.nextDouble()) * (site.radius - r);
+        final x = site.at.x + d * math.cos(angle),
+            z = site.at.z + d * math.sin(angle);
+        if (site == _cemeteries.first && d < 215 + r) continue;
+        if (placed.any(
+          (p) =>
+              (x - p.$1) * (x - p.$1) + (z - p.$2) * (z - p.$2) <
+              (r + p.$3) * (r + p.$3),
+        )) {
+          continue;
+        }
+        placed.add((x, z, r));
+      }
+      for (final (i, (x, z, r)) in placed.indexed) {
+        final princely = site == _cemeteries.first && i < _eight.length;
+        b.part = partIndex(princely ? 'eightMounds' : 'tomb');
+        b.color = princely
+            ? 0xFFB7A17B
+            : rnd.nextBool()
+            ? 0xFF8E8F5E
+            : 0xFF999264;
+        // Follow the slope with a low stone and earth cap.
+        final peak = land.over(x, z, r * .08);
+        V3 rim(int i) => land.over(
+          x + r * math.cos(i * math.pi / 4),
+          z + r * math.sin(i * math.pi / 4),
+          -.1,
+        );
+        for (var i = 0; i < 8; i++) {
+          b.tri(peak, rim(i + 1), rim(i));
+        }
+      }
     }
   }
 

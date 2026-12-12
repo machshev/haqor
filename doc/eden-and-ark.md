@@ -59,11 +59,26 @@ the light a cubit high round the top under a covering of skins on a low
 ridge; three storeys of ten; stalls along both sides of each storey; the
 door in the eastern side of the lowest storey. It is turned
 `aragatsArkTurn` (82°) from east toward south, the way its ground at the
-mark is most nearly level, and the ground under it is held level. Each
-storey's inside is its own layer, shown only while the eye is in it (or,
-for the third, from above with the covering lifted, Genesis 8:13). Noah's
-altar is on Kizil Ziyaret beside it; the vineyard's candidate at Agarak
-and the Naver mounds lie below.
+mark is most nearly level, and the ground under it is held level. Two timber
+flights connect the three storeys. Inside, all decks are visible through
+the stairwells. Outside, lifting the covering reveals the top deck.
+The stairs and lamps are conjectural.
+
+The vineyard and burial locations are proposals by [Kevin McFarland](https://www.intofarlands.com/thelandnoahlived).
+The carved tuff at [Agarak](https://mapcarta.com/W403421854) illustrates
+a later winery. See Ruzan Palanjyan, *Classical Period Rock-Cut Wineries
+of Agarak* (2022). The pressing floor, channel and basin are a schematic
+reconstruction.
+
+The walkthrough uses separate reference points for [Nerkin Naver](https://www.eib.org/attachments/registers/53218872.pdf)
+(road survey, map 1) and [Verin Naver](https://mapcarta.com/34808076).
+[Symbols of Power](https://arar.sci.am/Content/368862/2021.pdf#page=100)
+reports over 500 mounds across the two sites. The model distributes 500
+by approximate site area, including an illustrative group of eight at
+Nerkin Naver. The [early report](https://www.pan.am/en/51219) counts
+eight excavated princely mounds. [Figure 2 of the 2024 study](https://isprs-archives.copernicus.org/articles/XLVIII-2-W5-2024/123/2024/isprs-archives-XLVIII-2-W5-2024-123-2024.pdf#page=2)
+shows additional mounds. Individual coordinates and the identities of
+the eight remain unverified.
 
 Readings not yet confirmed by the user: the ark's turn (the mark's own
 lie is not known to the model), the door's side and storey, the tsohar as a

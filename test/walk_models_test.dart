@@ -1162,6 +1162,48 @@ void main() {
       expect(hi.y - lo.y, closeTo(29, .01));
     });
 
+    test('the Naver sample is split between the two mapped cemeteries', () {
+      final mesh = arkModel.mesh;
+      final part = arkModel.partIndex('tomb');
+      final eight = arkModel.partIndex('eightMounds');
+      final group = <(double, double)>{};
+      final peaks = <(double, double)>{};
+      for (var i = 0; i < mesh.length; i++) {
+        if (mesh.parts[i] == part || mesh.parts[i] == eight) {
+          final point = (mesh.positions[9 * i], mesh.positions[9 * i + 2]);
+          peaks.add(point);
+          if (mesh.parts[i] == eight) group.add(point);
+        }
+      }
+      expect(group, hasLength(8));
+      expect(peaks, hasLength(500));
+      for (final (x, z, r, n) in [
+        (5388, 30926, 680, 143),
+        (6650, 27464, 1075, 357),
+      ]) {
+        expect(
+          peaks.where((p) {
+            final dx = p.$1 + arkModel.land.cx - x,
+                dz = p.$2 + arkModel.land.cz - z;
+            return dx * dx + dz * dz < r * r;
+          }),
+          hasLength(n),
+        );
+      }
+    });
+
+    test('Agarak pressing floor drains into a deeper rock-cut basin', () {
+      final at = arkModel.stations
+          .firstWhere((s) => s.title.contains('winepress'))
+          .target;
+      final walker = Walker(arkModel);
+      double floor(double x) =>
+          walker.groundAt(at.x + x, at.z, at.y + 1) - at.y;
+      expect(floor(-1), closeTo(-.05, .01));
+      expect(floor(1), closeTo(-.15, .01));
+      expect(floor(3), closeTo(-.85, .01));
+    });
+
     test('walk both flights up and down from the lowest station', () {
       final station = arkModel.stations.firstWhere(
         (s) => s.title == 'The lowest storey',
