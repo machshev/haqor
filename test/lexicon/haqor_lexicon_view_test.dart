@@ -110,6 +110,26 @@ Future<void> _openTab(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets('opens the resolved word after its article is reordered', (
+    tester,
+  ) async {
+    final entry = _draft();
+    final words = entry.data['words'] as List;
+    (words.first as Map)['word_id'] = 0;
+    words.insert(0, {
+      'word_id': 8,
+      'lemma': 'אֵמֶר',
+      'pos': 'noun',
+      'gloss': 'saying',
+    });
+    await tester.pumpWidget(
+      _host(HaqorLexiconEntryView(entry: entry, initialWord: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Qal'), findsOneWidget);
+    expect(find.text('Genesis 1:3'), findsWidgets);
+  });
+
   testWidgets('shows the distilled entry first, then its evidence', (
     tester,
   ) async {
