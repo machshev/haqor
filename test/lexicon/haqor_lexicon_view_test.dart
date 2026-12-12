@@ -125,6 +125,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(TabBar)).height, 36);
       for (final label in [
         'Overview',
         'Words (1)',

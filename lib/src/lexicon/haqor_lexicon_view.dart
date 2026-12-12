@@ -483,7 +483,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
                         constraints.crossAxisExtent <
                         _tabs.length *
                             MediaQuery.textScalerOf(context).scale(120);
-                    final height = compact ? 46.0 : _tabHeight;
+                    final height = compact ? 34.0 : _tabHeight;
                     Tab buildTab(_Tab tab) {
                       final label = switch (tab) {
                         _Tab.overview => 'Overview',
