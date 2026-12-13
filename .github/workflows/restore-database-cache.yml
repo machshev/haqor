@@ -180,7 +180,7 @@ jobs:
           test "$(sqlite3 haqor-core/data/haqor.db 'SELECT count(*) FROM word_info;')" -gt 50000
           test "$(sqlite3 haqor-core/data/haqor.db 'SELECT count(*) FROM syntax_tree;')" -eq 23213
           test "$(sqlite3 haqor-core/data/haqor.db 'SELECT count(*) FROM translation_verse;')" -gt 23150
-          test "$(sqlite3 haqor-core/data/haqor.db 'SELECT count(*) FROM word WHERE gloss_id IS NOT NULL;')" -gt 250000
+          test "$(sqlite3 haqor-core/data/haqor.db 'SELECT count(*) FROM word w JOIN word_info i USING(info_id) JOIN gloss g ON g.gloss_id=i.gloss_id WHERE i.flags & 4;')" -gt 300000
           echo "validated zstd database for core $CORE_SHA (built $built)"
 
       - name: Check for an existing exact cache

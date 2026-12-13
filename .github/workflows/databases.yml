@@ -236,10 +236,9 @@ jobs:
           test "$plain" -lt 20
           echo "$unresolved tokens resolve to no word info ($plain outside a qere)"
 
-          # The reader glosses TAHOT supplies have to survive curation; they
-          # have been silently empty before now, so assert rather than hope.
-          reader_glosses="$(query "SELECT count(*) FROM word WHERE gloss_id IS NOT NULL;")"
-          test "$reader_glosses" -gt 250000
+          # Reviewed Haqor glosses are linked through each token’s analysis.
+          reader_glosses="$(query "SELECT count(*) FROM word w JOIN word_info i USING(info_id) JOIN gloss g ON g.gloss_id=i.gloss_id WHERE i.flags & 4;")"
+          test "$reader_glosses" -gt 300000
           echo "Verified $reader_glosses reader glosses"
 
       # Everything above reads the database with sqlite3, which cannot tell
