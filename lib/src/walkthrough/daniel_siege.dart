@@ -438,7 +438,7 @@ class DanielSiegeModel extends WalkModel {
   Mesh buildMesh() {
     final b = MeshBuilder();
     int p(String id) => partIndex(id);
-    addHerodMesh(b, this, layerOf: _layerOf, cityGround: 'land');
+    addHerodMesh(b, this, layerOf: _layerOf, cityGround: 'land', ruined: true);
 
     b.scoped(() {
       b

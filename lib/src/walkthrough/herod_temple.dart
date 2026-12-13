@@ -1961,16 +1961,22 @@ void addHerodMesh(
   WalkModel model, {
   int Function(HerodLayer) layerOf = _ownLayer,
   String cityGround = 'city',
+  bool ruined = false,
 }) {
   _layerOf = layerOf;
   try {
-    b.scoped(() => _addHerodMesh(b, model, cityGround));
+    b.scoped(() => _addHerodMesh(b, model, cityGround, ruined));
   } finally {
     _layerOf = _ownLayer;
   }
 }
 
-void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
+void _addHerodMesh(
+  MeshBuilder b,
+  WalkModel model,
+  String cityGround,
+  bool ruined,
+) {
   void part(String id, HerodLayer layer, void Function() build) {
     b.scoped(() {
       b.part = model.partIndex(id);
@@ -1986,7 +1992,7 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
         build();
       });
 
-  _land(b, model, cityGround);
+  _land(b, model, cityGround, ruined);
   part('olives', HerodLayer.ground, () {
     herodSite.olives(b, const (
       420,
@@ -2017,7 +2023,19 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   part('davidTombs', HerodLayer.city, () => _davidTombs(b));
   part('kidronTombs', HerodLayer.city, () => _kidronTombs(b));
   part('poolIsrael', HerodLayer.city, () => _poolOfIsrael(b));
-  part('courtGentiles', HerodLayer.ground, () => _paving(b));
+  part('courtGentiles', HerodLayer.ground, () {
+    if (!ruined) return _paving(b);
+    // The cloisters and women's court normally supply their own paving.
+    // Their meshes are removed in AD 70, including those floors.
+    _floor(
+      b,
+      const V3(-_px + _pw, 0, _pzN + _pw),
+      const V3(_px - _pw, 0, _pzS - _pw),
+      holes: passageExits,
+    );
+    // The rock beneath Antonia remains at the court's level.
+    _floor(b, const V3(-_px, 0, _antoniaN), const V3(_antoniaE, 0, _pzN));
+  });
   inner('terrace', HerodLayer.courts, () => _terrace(b));
   inner('courtWomen', HerodLayer.courts, () => _womenCourt(b));
   inner('innerCourt', HerodLayer.courts, () => _innerCourtFloor(b));
@@ -2053,7 +2071,8 @@ void _addHerodMesh(MeshBuilder b, WalkModel model, String cityGround) {
   });
   part('trumpetingStone', HerodLayer.cloisters, () => _trumpetingStone(b));
   part('trumpetStair', HerodLayer.cloisters, () => _trumpetStair(b));
-  part('antonia', HerodLayer.antonia, () => _antonia(b));
+  part(ruined ? 'mount' : 'antonia', HerodLayer.below, () => _antoniaRock(b));
+  if (!ruined) part('antonia', HerodLayer.antonia, () => _antonia(b));
   inner('soreg', HerodLayer.courts, () => _soreg(b));
   inner('courtWomen', HerodLayer.courts, () => _womenWalls(b));
   inner('innerCourt', HerodLayer.courts, () => _innerWalls(b));
@@ -2425,7 +2444,7 @@ const _cityOutline = [
   (-668.0, 92.0),
 ];
 
-void _land(MeshBuilder b, WalkModel model, String cityGround) {
+void _land(MeshBuilder b, WalkModel model, String cityGround, bool ruined) {
   b.scoped(() {
     b.layer = _layerOf(HerodLayer.ground);
     herodSite.land(
@@ -2440,7 +2459,7 @@ void _land(MeshBuilder b, WalkModel model, String cityGround) {
         _ => null,
       },
       // The siege removes all other pool meshes. Keep their ground intact.
-      openings: _layerOf == _ownLayer ? null : const [_israelOpening],
+      openings: ruined ? const [_israelOpening] : null,
       // Between the houses the ground is trodden bare.
       trodden: (x, z) => herodSite.inside(x, z, _cityOutline),
     );
@@ -5659,23 +5678,21 @@ void _trumpetStair(MeshBuilder b) {
 /// Umariyya school is: Ritmeyer's plateau, 120 metres east and west by 45.
 const _antoniaE = -_px + 120 / cubitMetres, _antoniaN = _pzN - 45 / cubitMetres;
 
+void _antoniaRock(MeshBuilder b) {
+  b
+    ..tex = Tex.paving
+    ..color = 0xFFE4DAC6;
+  block(
+    b,
+    const V3(-_px, _ground, _antoniaN),
+    const V3(_antoniaE, 0, _pzN),
+    open: {'+z', 'top'},
+    cell: 12,
+  );
+}
+
 void _antonia(MeshBuilder b) {
   const x0 = -_px, x1 = _antoniaE, z0 = _antoniaN, z1 = _pzN;
-  // The rock, fifty cubits (War 5.5.8): from the ground to the court.
-  b.scoped(() {
-    b
-      ..layer = _layerOf(HerodLayer.below)
-      // Faced from its foot with smooth slabs of stone.
-      ..tex = Tex.paving
-      ..color = 0xFFE4DAC6;
-    block(
-      b,
-      const V3(x0, _ground, z0),
-      const V3(x1, 0, z1),
-      open: {'+z', 'top'},
-      cell: 12,
-    );
-  });
   b
     ..tex = Tex.ashlar
     ..color = _white;

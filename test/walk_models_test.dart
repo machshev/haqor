@@ -1002,6 +1002,61 @@ void main() {
       });
     }
 
+    test('AD 70 paving reaches every wall and leaves the stairwells open', () {
+      final m = danielSiegeModel;
+      final mesh = m.mesh;
+      final mount = m.partIndex('mount');
+      final hidden = m.view(const V3(0, 4, 0), m.defaultHidden).hiddenLayers;
+      final collider = WalkCollider(mesh);
+      for (final (x, z) in [
+        (-270.0, 30.0),
+        (270.0, 30.0),
+        (0.0, -430.0),
+        (2.0, 447.0),
+        (145.0, 0.0),
+        (-170.0, -460.0),
+      ]) {
+        expect(
+          collider.floorBelow(x, z, .01, hiddenLayers: hidden),
+          closeTo(0, .001),
+          reason: '$x, $z',
+        );
+      }
+      var area = 0.0;
+      final p = mesh.positions;
+      for (var t = 0; t < mesh.length; t++) {
+        if (mesh.parts[t] != mount ||
+            mesh.flags[t] & TriFlag.ground == 0 ||
+            hidden & (1 << mesh.layers[t]) != 0) {
+          continue;
+        }
+        final i = t * 9;
+        if (p[i + 1] != 0 ||
+            p[i + 4] != 0 ||
+            p[i + 7] != 0 ||
+            p[i + 2] <= mountNorth) {
+          continue;
+        }
+        area +=
+            ((p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]) -
+                    (p[i + 6] - p[i]) * (p[i + 5] - p[i + 2]))
+                .abs() /
+            2;
+      }
+      var expected =
+          2 * (mountX - mountWall) * (mountSouth - mountNorth - 2 * mountWall);
+      for (final (lo, hi) in passageExits) {
+        expected -= (hi.x - lo.x) * (hi.z - lo.z);
+        final floor = collider.floorBelow(
+          (lo.x + hi.x) / 2,
+          (lo.z + hi.z) / 2,
+          .01,
+        );
+        expect(floor == null || floor < 0, isTrue);
+      }
+      expect(area, closeTo(expected, 1));
+    });
+
     test('AD 70 keeps terrain under the removed Herodian pools', () {
       final mesh = danielSiegeModel.mesh;
       bool covered(double x, double z) {
