@@ -868,7 +868,9 @@ class _WalkthroughPageState extends State<WalkthroughPage>
       if (siteChoices(_m).length > 1)
         PopupMenuButton<WalkModel>(
           key: const Key('walk-sites'),
-          tooltip: jerusalemPeriods.containsKey(_m) ? 'Jerusalem through time' : 'Where it stands',
+          tooltip: jerusalemPeriods.containsKey(_m)
+              ? 'Jerusalem through time'
+              : 'Where it stands',
           icon: const Icon(Icons.terrain_outlined),
           onSelected: _moveTo,
           itemBuilder: (_) => [

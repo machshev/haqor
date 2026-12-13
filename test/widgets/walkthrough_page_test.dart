@@ -12,7 +12,9 @@ void main() {
   // A passage's preview reads no verses from the core.
   scripturePreviewVerses = (_, _) async => const [];
 
-  testWidgets('the explorer opens the tabernacle from its collection', (tester) async {
+  testWidgets('the explorer opens the tabernacle from its collection', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -131,24 +133,28 @@ void main() {
     expect(find.textContaining('1/9 Raising:'), findsOneWidget);
   });
 
-  testWidgets('Jerusalem periods share the sites menu and map position',
-      (tester) async {
+  testWidgets('Jerusalem periods share the sites menu and map position', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: WalkthroughPage(model: hezekiahModel, textured: false),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: WalkthroughPage(model: hezekiahModel, textured: false)),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('walk-sites')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     for (final period in jerusalemPeriods.keys) {
-      expect(find.widgetWithText(CheckedPopupMenuItem<WalkModel>,
-          period.siteName), findsOneWidget);
+      expect(
+        find.widgetWithText(CheckedPopupMenuItem<WalkModel>, period.siteName),
+        findsOneWidget,
+      );
     }
-    await tester.tap(find.widgetWithText(
-        CheckedPopupMenuItem<WalkModel>, herodModel.siteName));
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<WalkModel>, herodModel.siteName),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
@@ -158,7 +164,10 @@ void main() {
     final original = hezekiahModel.stations.first.camera;
     expect(camera.position.x, closeTo(original.position.x - 28, .001));
     expect(camera.position.z, closeTo(original.position.z - 2, .001));
-    expect(camera.position.y, closeTo(original.position.y + 3 / cubitMetres, .001));
+    expect(
+      camera.position.y,
+      closeTo(original.position.y + 3 / cubitMetres, .001),
+    );
     expect(camera.yaw, original.yaw);
     expect(camera.pitch, original.pitch);
   });

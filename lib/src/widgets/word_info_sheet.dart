@@ -2587,15 +2587,15 @@ class _WordInfoSheetState extends State<WordInfoSheet>
 
   Widget _morphologyRow(WordInfo info) {
     final fields = <String, String>{
-      if (info.partOfSpeech case final value?) 'Part of speech': value,
-      if (info.gender case final value?) 'Gender': value,
-      if (info.person case final value?) 'Person': value,
-      if (info.number case final value?) 'Number': value,
-      if (morphologyStateLabel(info.state) case final value?) 'State': value,
-      if (info.tense case final value?) 'Tense': value,
-      if (info.form case final value?) 'Form': value,
-      if (info.prefix case final value?) 'Prefix': value,
-      if (info.suffix case final value?) 'Suffix': value,
+      'Part of speech': ?info.partOfSpeech,
+      'Gender': ?info.gender,
+      'Person': ?info.person,
+      'Number': ?info.number,
+      'State': ?morphologyStateLabel(info.state),
+      'Tense': ?info.tense,
+      'Form': ?info.form,
+      'Prefix': ?info.prefix,
+      'Suffix': ?info.suffix,
       if (info.vavCon) 'Vav': 'consecutive',
     }..removeWhere((_, value) => value.isEmpty);
     if (fields.isEmpty) return const SizedBox.shrink();
