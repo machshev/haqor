@@ -862,7 +862,7 @@ void main() {
     expect(find.byTooltip('40 names: 20 signed off, 20 draft'), findsOneWidget);
   });
 
-  testWidgets('a narrow screen keeps the back button beside the entry list', (
+  testWidgets('a narrow screen keeps the close button beside the entry list', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 800);
@@ -889,7 +889,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BackButton), findsOneWidget);
+    // Nothing has been looked at yet, so there is no entry to go back to.
+    expect(find.byKey(const ValueKey('lexicon-close')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lexicon-back')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('lexicon-more')));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckedPopupMenuItem<String>));
@@ -910,10 +912,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Drawer), findsOneWidget);
     expect(_listed('changed'), findsOneWidget);
-    Navigator.of(tester.element(find.byType(Drawer))).pop();
+    await tester.tap(_listed('changed'));
     await tester.pumpAndSettle();
+    expect(find.text('Lexicon: changed'), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    // The arrow goes back an entry and stays in the review; so does the
+    // system back. A phone shows the arrow alone, with closing in the menu.
+    expect(find.byKey(const ValueKey('lexicon-close')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('lexicon-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Close the review'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 700));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lexicon-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lexicon: amar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lexicon-back')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('lexicon-entry-list')));
+    await tester.pumpAndSettle();
+    await tester.tap(_listed('changed'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Lexicon: amar'), findsOneWidget);
+
+    // Only the cross leaves it.
+    await tester.tap(find.byKey(const ValueKey('lexicon-close')));
     await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);
   });

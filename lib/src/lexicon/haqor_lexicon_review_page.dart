@@ -282,6 +282,11 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   /// The root entry the selected name entry was opened from, which the
   /// name's root link goes back to.
   int? _nameFrom;
+
+  /// The entries looked at before this one, latest last, each with the
+  /// [_nameFrom] it was shown with: the app bar's back arrow steps through
+  /// them, and only its close button leaves the review.
+  final List<(int, int?)> _history = [];
   bool _editing = false;
   bool _saving = false;
   final Set<String> _detailsLoaded = {};
@@ -830,22 +835,61 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
   }
 
   /// Select the entry at [index]; [from] is the root entry a name entry is
-  /// opened from.
-  Future<void> _select(int index, {int? from}) async {
-    if (index == _selected) return;
-    if (!await _confirmDiscard()) return;
-    if (!mounted) return;
+  /// opened from. The entry left is kept in [_history] unless [record] is
+  /// false. False if the entry was not changed.
+  Future<bool> _select(int index, {int? from, bool record = true}) async {
+    if (index == _selected) return false;
+    if (!await _confirmDiscard()) return false;
+    if (!mounted) return false;
     final entry = _entry;
     if (entry != null && entry.dirty) {
       await _load();
     }
-    if (mounted) {
-      setState(() {
-        _selected = index;
-        _nameFrom = from;
-        _detailError = null;
-      });
-      unawaited(_loadDetails());
+    if (!mounted) return false;
+    setState(() {
+      if (record) {
+        _history.add((_selected, _nameFrom));
+        if (_history.length > 100) _history.removeAt(0);
+      }
+      _selected = index;
+      _nameFrom = from;
+      _detailError = null;
+    });
+    unawaited(_loadDetails());
+    return true;
+  }
+
+  /// The entry [_back] returns to, if there is one.
+  LexiconEntryDraft? get _behind {
+    final entries = _review?.entries;
+    if (entries == null) return null;
+    while (_history.isNotEmpty &&
+        (_history.last.$1 >= entries.length || _history.last.$1 == _selected)) {
+      _history.removeLast();
+    }
+    return _history.isEmpty ? null : entries[_history.last.$1];
+  }
+
+  /// Go back to the entry looked at before this one.
+  Future<void> _back() async {
+    if (_behind == null) return;
+    final (index, from) = _history.last;
+    final entries = _review!.entries;
+    if (await _select(
+          index,
+          from: from != null && from < entries.length ? from : null,
+          record: false,
+        ) &&
+        mounted) {
+      setState(_history.removeLast);
+    }
+  }
+
+  /// Leave the review, asking first if there are unsaved changes.
+  Future<void> _close() async {
+    if (await _confirmDiscard() && mounted) {
+      _entry?.dirty = false;
+      Navigator.of(context).pop();
     }
   }
 
@@ -873,18 +917,44 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     final review = _review;
     final entry = _entry;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final behind = _behind;
+    final canClose = Navigator.of(context).canPop();
     return PopScope(
-      canPop: !(entry?.dirty ?? false),
+      // The system back steps through the entries looked at, as the back
+      // arrow does, before it leaves the review.
+      canPop: behind == null && !(entry?.dirty ?? false),
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        if (await _confirmDiscard() && context.mounted) {
-          entry?.dirty = false;
-          Navigator.of(context).pop();
-        }
+        await (behind == null ? _close() : _back());
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: Navigator.of(context).canPop() ? const BackButton() : null,
+          // Closing the review is a cross, apart from the arrow that goes
+          // back an entry, so neither is taken for the other. A phone has
+          // room for one: with an entry to go back to, closing is in its
+          // menu.
+          leadingWidth: wide && canClose && behind != null ? 96 : null,
+          leading: !canClose && behind == null
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canClose && (wide || behind == null))
+                      IconButton(
+                        key: const ValueKey('lexicon-close'),
+                        tooltip: 'Close the review',
+                        icon: const Icon(Icons.close),
+                        onPressed: _close,
+                      ),
+                    if (behind != null)
+                      IconButton(
+                        key: const ValueKey('lexicon-back'),
+                        tooltip: 'Back to ${behind.id}',
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: _back,
+                      ),
+                  ],
+                ),
           automaticallyImplyLeading: false,
           title: entry == null
               ? const Text('Lexicon review')
@@ -975,6 +1045,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                       _openSemiticSounds();
                     case 'reload':
                       _reload();
+                    case 'close':
+                      _close();
                   }
                 },
                 itemBuilder: (_) => [
@@ -994,6 +1066,11 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                     value: 'reload',
                     child: Text('Reload from disk'),
                   ),
+                  if (canClose && behind != null)
+                    const PopupMenuItem(
+                      value: 'close',
+                      child: Text('Close the review'),
+                    ),
                 ],
               ),
           ],

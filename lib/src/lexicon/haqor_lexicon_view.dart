@@ -947,6 +947,8 @@ class _Header extends StatelessWidget {
     final data = entry.data;
     final root = _str(data, 'root');
     final homograph = data['homograph'];
+    // A phone has no room for the sign-off chip beside the root and gloss.
+    final chipBelow = showSignOff && MediaQuery.sizeOf(context).width < 600;
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -975,7 +977,7 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        if (showSignOff) _SignOffChip(entry: entry),
+        if (showSignOff && !chipBelow) _SignOffChip(entry: entry),
       ],
     );
     return Padding(
@@ -989,6 +991,14 @@ class _Header extends StatelessWidget {
                 row,
                 const SizedBox(height: 4),
                 LexiconUnreviewedMark(entry: entry),
+              ],
+            )
+          : chipBelow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                row,
+                _SignOffChip(entry: entry),
               ],
             )
           : row,
