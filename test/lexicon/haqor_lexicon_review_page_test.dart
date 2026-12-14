@@ -892,6 +892,11 @@ void main() {
     // Nothing has been looked at yet, so there is no entry to go back to.
     expect(find.byKey(const ValueKey('lexicon-close')), findsOneWidget);
     expect(find.byKey(const ValueKey('lexicon-back')), findsNothing);
+    // The entry list opens from the left, where its drawer slides out.
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('lexicon-entry-list'))).dx,
+      lessThan(100),
+    );
     await tester.tap(find.byKey(const ValueKey('lexicon-more')));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckedPopupMenuItem<String>));

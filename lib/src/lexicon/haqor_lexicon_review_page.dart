@@ -919,6 +919,13 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final behind = _behind;
     final canClose = Navigator.of(context).canPop();
+    // A narrow screen keeps the entry list in a drawer, opened from the side
+    // it slides out of.
+    final listInDrawer = !wide && review != null && review.entries.length > 1;
+    final leadingCount =
+        (canClose && (wide || behind == null) ? 1 : 0) +
+        (behind != null ? 1 : 0) +
+        (listInDrawer ? 1 : 0);
     return PopScope(
       // The system back steps through the entries looked at, as the back
       // arrow does, before it leaves the review.
@@ -933,8 +940,8 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
           // back an entry, so neither is taken for the other. A phone has
           // room for one: with an entry to go back to, closing is in its
           // menu.
-          leadingWidth: wide && canClose && behind != null ? 96 : null,
-          leading: !canClose && behind == null
+          leadingWidth: leadingCount > 1 ? 48.0 * leadingCount : null,
+          leading: leadingCount == 0
               ? null
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -952,6 +959,15 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                         tooltip: 'Back to ${behind.id}',
                         icon: const Icon(Icons.arrow_back),
                         onPressed: _back,
+                      ),
+                    if (listInDrawer)
+                      Builder(
+                        builder: (context) => IconButton(
+                          key: const ValueKey('lexicon-entry-list'),
+                          tooltip: 'Entries',
+                          icon: const Icon(Icons.list),
+                          onPressed: () => Scaffold.of(context).openDrawer(),
+                        ),
                       ),
                   ],
                 ),
@@ -976,15 +992,6 @@ class _HaqorLexiconReviewPageState extends State<HaqorLexiconReviewPage> {
                   ),
                 ),
           actions: [
-            if (!wide && review != null && review.entries.length > 1)
-              Builder(
-                builder: (context) => IconButton(
-                  key: const ValueKey('lexicon-entry-list'),
-                  tooltip: 'Entries',
-                  icon: const Icon(Icons.list),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
             if ((review?.editable ?? false) &&
                 entry != null &&
                 _detailsLoaded.contains(_detailKey(entry))) ...[
