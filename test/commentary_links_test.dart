@@ -10,6 +10,24 @@ List<(String, String)> _links(String markdown) => [
 ];
 
 void main() {
+  test('prose references are linked, a bare one in the book last named', () {
+    final linked = linkProseReferences(
+      '3:16 has no book before it. Clothed (Ezk 16:8–13); she trusted (16:15–18). Priests (Exo 28:39; '
+      '39:27–28), and [Rev 19:8](haqor:/Rev.19.8) stays. '
+      'Jhn 3:16, Sng 5:15, 1Sa 2:1.',
+    );
+    expect(_links(linked), [
+      ('Ezk 16:8–13', 'passage:13:16:8-16:13'),
+      ('16:15–18', 'passage:13:16:15-16:18'),
+      ('Exo 28:39', 'passage:1:28:39'),
+      ('39:27–28', 'passage:1:39:27-39:28'),
+      ('Rev 19:8', 'passage:65:19:8'),
+      ('Jhn 3:16', 'passage:42:3:16'),
+      ('Sng 5:15', 'passage:29:5:15'),
+      ('1Sa 2:1', 'passage:7:2:1'),
+    ]);
+  });
+
   test('references are read with a book or, alone, in the note\'s book', () {
     final found = textReferences(
       'Compare Song 4:12, Exo 16:33, Num 3:7–8 and Matthew 4:5, 8; in 2:15 '

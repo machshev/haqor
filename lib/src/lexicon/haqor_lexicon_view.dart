@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart' show HaqorLexiconNameRoot;
+import '../commentary_links.dart' show linkProseReferences;
 import '../element_ref.dart';
 import '../tutor/pronunciation_data.dart' show semiticSoundFor;
 import '../tutor/sound_popout.dart';
@@ -908,7 +909,11 @@ class _EditableText extends StatelessWidget {
     Widget shown(String text, {bool open = true}) => markdown
         ? Directionality(
             textDirection: direction,
-            child: MarkdownNote(text, style: style, openElements: open),
+            child: MarkdownNote(
+              linkProseReferences(text),
+              style: style,
+              openElements: open,
+            ),
           )
         : Text(text, style: style, textDirection: direction);
     if (!scope.editing || scope.onEdit == null) {

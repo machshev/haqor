@@ -56,8 +56,50 @@ final Map<String, int> _bookNames = () {
   for (final MapEntry(:key, :value) in common.entries) {
     names[key] ??= value;
   }
+  // The codes Haqor's own data writes references with ("Ezk 16:10").
+  for (final (i, code) in _dataBookCodes.indexed) {
+    names[code] ??= i < 39 ? _tanakhOrder[i] - 1 : i;
+  }
   return names;
 }();
+
+/// The book codes of Haqor's data (`Gen`, `1Sa`, `Mat`), in the English
+/// Bible's order, and the Old Testament ones' book numbers in the reader's
+/// order, the Tanakh's.
+const _dataBookCodes = [
+  'Gen', 'Exo', 'Lev', 'Num', 'Deu', 'Jos', 'Jdg', 'Rut', '1Sa', '2Sa', //
+  '1Ki', '2Ki', '1Ch', '2Ch', 'Ezr', 'Neh', 'Est', 'Job', 'Psa', 'Pro', //
+  'Ecc', 'Sng', 'Isa', 'Jer', 'Lam', 'Ezk', 'Dan', 'Hos', 'Jol', 'Amo', //
+  'Oba', 'Jon', 'Mic', 'Nam', 'Hab', 'Zep', 'Hag', 'Zec', 'Mal', 'Mat', //
+  'Mrk', 'Luk', 'Jhn', 'Act', 'Rom', '1Co', '2Co', 'Gal', 'Eph', 'Php', //
+  'Col', '1Th', '2Th', '1Ti', '2Ti', 'Tit', 'Phm', 'Heb', 'Jas', '1Pe', //
+  '2Pe', '1Jn', '2Jn', '3Jn', 'Jud', 'Rev',
+];
+const _tanakhOrder = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  31,
+  8,
+  9,
+  10,
+  11,
+  38,
+  39,
+  36,
+  37,
+  34,
+  29,
+  27,
+  28,
+  33,
+  30, //
+  12, 13, 32, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+];
 
 /// A book's name, longest first so "1 John" is not read as "John", with an
 /// optional full stop ("Gen."), before a chapter and verse.
@@ -79,7 +121,7 @@ final _bare = RegExp(
 );
 
 /// A further verse of the same chapter after a reference (", 8").
-final _verseOn = RegExp(r', (\d+)(?![\d:])');
+final _verseOn = RegExp(r', (\d+)(?![\d:\p{L}])', unicode: true);
 
 /// A passage written in running text, and where.
 typedef TextReference = ({int start, int end, StudyPassage passage});
@@ -156,6 +198,46 @@ List<TextReference> textReferences(String text, {int? contextBook}) {
     }
   }
   return found..sort((a, b) => a.start.compareTo(b.start));
+}
+
+/// The passages prose names, as [textReferences] finds them, where a
+/// chapter and verse alone is of the book last named before it: "(Ezk
+/// 16:8–13) … (16:15–18)", "Exo 28:39; 39:27–28".
+List<TextReference> proseReferences(String text) {
+  final named = textReferences(text);
+  final found = [...named];
+  for (final m in _bare.allMatches(text)) {
+    if (named.any((r) => r.start < m.end && m.start < r.end)) continue;
+    final before = named.where((r) => r.end <= m.start).lastOrNull;
+    if (before == null) continue;
+    final passage = _passage(before.passage.bookIndex, m);
+    if (passage != null) {
+      found.add((start: m.start, end: m.end, passage: passage));
+    }
+  }
+  return found..sort((a, b) => a.start.compareTo(b.start));
+}
+
+/// A Markdown link or a run of code, which [linkProseReferences] leaves be.
+final _linkedOrCode = RegExp(r'\[[^\]]*\]\([^)]*\)|`[^`]*`');
+
+/// [markdown] with each passage its prose names ([proseReferences]) made a
+/// link to it, for text written without links: a lexicon summary.
+String linkProseReferences(String markdown) {
+  final taken = _linkedOrCode.allMatches(markdown).toList();
+  var linked = markdown;
+  for (final ref in proseReferences(markdown).reversed) {
+    if (taken.any((t) => t.start < ref.end && ref.start < t.end)) continue;
+    linked = linked.replaceRange(
+      ref.start,
+      ref.end,
+      elementLinkMarkdown(
+        ElementRef.passage(ref.passage),
+        reference: markdown.substring(ref.start, ref.end),
+      ),
+    );
+  }
+  return linked;
 }
 
 // --- a note's links -----------------------------------------------------------
