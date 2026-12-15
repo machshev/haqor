@@ -10,6 +10,7 @@ import '../element_ref.dart';
 import '../tutor/pronunciation_data.dart' show semiticSoundFor;
 import '../tutor/sound_popout.dart';
 import '../widgets/element_actions.dart';
+import '../widgets/markdown_note.dart';
 import 'haqor_lexicon_review_page.dart';
 import 'haqor_lexicon_store.dart';
 
@@ -643,6 +644,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           field: 'summary',
           label: 'summary',
           multiline: true,
+          markdown: true,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
         ),
         if (tags.isNotEmpty) ...[
@@ -881,6 +883,7 @@ class _EditableText extends StatelessWidget {
     required this.label,
     this.style,
     this.multiline = false,
+    this.markdown = false,
   });
 
   final Map<String, dynamic> node;
@@ -888,6 +891,10 @@ class _EditableText extends StatelessWidget {
   final String label;
   final TextStyle? style;
   final bool multiline;
+
+  /// Whether the text is Markdown (a summary: paragraphs and lists), shown
+  /// rendered. It is still edited as its source.
+  final bool markdown;
 
   @override
   Widget build(BuildContext context) {
@@ -897,9 +904,15 @@ class _EditableText extends StatelessWidget {
     // word, so they always run left to right; the forms themselves are
     // shown by their own widgets.
     const direction = TextDirection.ltr;
+    Widget shown(String text, {bool open = true}) => markdown
+        ? Directionality(
+            textDirection: direction,
+            child: MarkdownNote(text, style: style, openElements: open),
+          )
+        : Text(text, style: style, textDirection: direction);
     if (!scope.editing || scope.onEdit == null) {
       if (text.isEmpty) return const SizedBox.shrink();
-      return Text(text, style: style, textDirection: direction);
+      return shown(text);
     }
     final theme = Theme.of(context);
     return InkWell(
@@ -920,7 +933,7 @@ class _EditableText extends StatelessWidget {
                         color: theme.colorScheme.outline,
                       ),
                     )
-                  : Text(text, style: style, textDirection: direction),
+                  : shown(text, open: false),
             ),
             Icon(
               Icons.edit_outlined,
@@ -1433,6 +1446,7 @@ class _WordCard extends StatelessWidget {
                           field: 'summary',
                           label: 'summary',
                           multiline: true,
+                          markdown: true,
                           style: theme.textTheme.bodyMedium,
                         ),
                         for (final stem in stems) _StemBlock(stem: stem),
@@ -2690,6 +2704,7 @@ class _NameEntryBody extends StatelessWidget {
           field: 'summary',
           label: 'summary',
           multiline: true,
+          markdown: true,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
         ),
         const SizedBox(height: 16),
@@ -3072,7 +3087,7 @@ class HaqorNameCard extends StatelessWidget {
               ],
               const SizedBox(height: 2),
               Text(
-                _str(data, 'summary'),
+                markdownPlainText(_str(data, 'summary')),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall,

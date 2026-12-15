@@ -633,6 +633,18 @@ void main() {
     expect(gloss.textDirection, TextDirection.ltr);
   });
 
+  testWidgets('a summary is Markdown: paragraphs and a list', (tester) async {
+    final data = jsonDecode(_entry) as Map<String, dynamic>;
+    data['summary'] = 'Two accounts.\n\n- The number.\n- A loan.';
+    final entry = LexiconEntryDraft(id: 'amar', data: data, verses: const {});
+    await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
+    expect(find.text('Two accounts.'), findsOneWidget);
+    // Each item is its own line, its marker drawn and not written out.
+    expect(find.text('The number.'), findsOneWidget);
+    expect(find.text('A loan.'), findsOneWidget);
+    expect(find.textContaining('- The number'), findsNothing);
+  });
+
   testWidgets('marks an entry not yet signed off, and only that', (
     tester,
   ) async {

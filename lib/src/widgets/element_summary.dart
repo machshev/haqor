@@ -15,6 +15,7 @@ import '../study_workspace.dart';
 import '../tutor/pronunciation_data.dart' show soundSignFor;
 import 'bible_timeline_page.dart' show bibleTimeline, bibleTimelineEntries;
 import 'idioms_page.dart' show idiomElement;
+import 'markdown_note.dart' show markdownPlainText;
 import 'prophecy_card.dart' show prophecyElement;
 import 'name_details.dart'
     show mentionsLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
@@ -765,7 +766,7 @@ Future<ElementSummary?> _word(StudyWord word) async {
         ? word.surface
         : (info.root.isNotEmpty ? info.root : word.root),
     lead: gloss,
-    body: _str(entry, 'summary'),
+    body: markdownPlainText(_str(entry, 'summary')),
     facts: [
       if (form && info.root.isNotEmpty) ('Root', info.root),
       if (info.name case final name?) ('Name of', name.name),
@@ -806,7 +807,9 @@ Future<ElementSummary?> _lexiconPart(ElementRef element) async {
       kind: 'Doctrine · Haqor lexicon',
       hebrew: root,
       lead: _str(data, 'gloss'),
-      body: item == null ? _str(data, 'summary') : _str(item, 'statement'),
+      body: item == null
+          ? markdownPlainText(_str(data, 'summary'))
+          : _str(item, 'statement'),
       facts: [
         if (item != null && _verses(item).isNotEmpty)
           ('Passages', _list(_verses(item), most: 8)),
@@ -823,7 +826,7 @@ Future<ElementSummary?> _lexiconPart(ElementRef element) async {
       kind: 'Cognate · Haqor lexicon',
       hebrew: root,
       lead: _str(data, 'gloss'),
-      body: _str(data, 'summary'),
+      body: markdownPlainText(_str(data, 'summary')),
     );
   }
   final lang = _str(cognate, 'lang');
