@@ -674,8 +674,14 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
               keyPrefix: 'haqor-origin',
               other: 'Other words',
               (words) => [
-                for (final (i, word) in words)
-                  _WordSummaryRow(word: word, onTap: () => _openWord(i)),
+                for (final spelling in _bySpelling(words))
+                  if (spelling.length == 1)
+                    _WordSummaryRow(
+                      word: spelling.single.$2,
+                      onTap: () => _openWord(spelling.single.$1),
+                    )
+                  else
+                    _SpellingSummaryRow(words: spelling, onOpen: _openWord),
               ],
             ),
           ),
@@ -825,20 +831,35 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
           keyPrefix: 'haqor-origin',
           other: 'Other words',
           showNote: true,
-          (words) => [
-            for (final (i, word) in words)
-              _WordCard(
-                key: _wordKeys.putIfAbsent(i, GlobalKey.new),
-                word: word,
-                support: i < widget.entry.support.length
-                    ? widget.entry.support[i]
-                    : null,
-                expanded: _expanded.contains(i),
-                onToggle: () => setState(() {
-                  if (!_expanded.remove(i)) _expanded.add(i);
-                }),
-              ),
-          ],
+          (words) {
+            _WordPart part(int i, Map<String, dynamic> word, bool showLemma) =>
+                _WordPart(
+                  key: _wordKeys.putIfAbsent(i, GlobalKey.new),
+                  word: word,
+                  showLemma: showLemma,
+                  support: i < widget.entry.support.length
+                      ? widget.entry.support[i]
+                      : null,
+                  expanded: _expanded.contains(i),
+                  onToggle: () => setState(() {
+                    if (!_expanded.remove(i)) _expanded.add(i);
+                  }),
+                );
+            return [
+              for (final spelling in _bySpelling(words))
+                if (spelling.length == 1)
+                  _WordCard(
+                    child: part(spelling.single.$1, spelling.single.$2, true),
+                  )
+                else
+                  _SpellingCard(
+                    words: [for (final (_, word) in spelling) word],
+                    children: [
+                      for (final (i, word) in spelling) part(i, word, false),
+                    ],
+                  ),
+            ];
+          },
         ),
       ],
     );
@@ -1261,6 +1282,101 @@ class _OriginHeading extends StatelessWidget {
   }
 }
 
+/// [items] (words with their indexes) with those the entry writes alike
+/// joined: the same lemma in the same language and of the same root, each a
+/// different part of speech (טוֹב the adjective, the noun and the verb). A
+/// spelling stands where its first word does. Words written alike in the same
+/// part of speech are different words, so none of that spelling is joined.
+List<List<(int, Map<String, dynamic>)>> _bySpelling(
+  List<(int, Map<String, dynamic>)> items,
+) {
+  String spelling(Map<String, dynamic> word) =>
+      [_str(word, 'lemma'), _wordLanguage(word), _str(word, 'root')].join('\n');
+  final alike = <String, List<(int, Map<String, dynamic>)>>{};
+  for (final item in items) {
+    (alike[spelling(item.$2)] ??= []).add(item);
+  }
+  final placed = <String>{};
+  final joined = <List<(int, Map<String, dynamic>)>>[];
+  for (final item in items) {
+    final key = spelling(item.$2);
+    final group = alike[key]!;
+    final parts = {for (final (_, word) in group) _str(word, 'pos')};
+    if (group.length == 1 || parts.length < group.length) {
+      joined.add([item]);
+    } else if (placed.add(key)) {
+      joined.add(group);
+    }
+  }
+  return joined;
+}
+
+/// Words written alike in the Overview: the lemma once, then each word's
+/// grammar and gloss; a tap on one opens it.
+class _SpellingSummaryRow extends StatelessWidget {
+  const _SpellingSummaryRow({required this.words, required this.onOpen});
+
+  final List<(int, Map<String, dynamic>)> words;
+  final void Function(int index) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lemma = _str(words.first.$2, 'lemma');
+    final lang = _wordLanguage(words.first.$2);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          lemma,
+          textDirection: TextDirection.rtl,
+          style: foreignStyle(lemma, size: 20),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, word) in words)
+                InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => onOpen(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          _grammar(word),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            [
+                              _str(word, 'gloss'),
+                              if (lang.isNotEmpty) '($lang)',
+                            ].join(' '),
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A word in the Overview: lemma, grammar and gloss; a tap opens it.
 class _WordSummaryRow extends StatelessWidget {
   const _WordSummaryRow({required this.word, required this.onTap});
@@ -1309,18 +1425,86 @@ class _WordSummaryRow extends StatelessWidget {
   }
 }
 
+/// A word the root forms, on a card of its own.
+class _WordCard extends StatelessWidget {
+  const _WordCard({required this.child});
+
+  final _WordPart child;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+}
+
+/// Words written alike (`_bySpelling`) on one card: the lemma once, then
+/// each word under its part of speech, opening on its own.
+class _SpellingCard extends StatelessWidget {
+  const _SpellingCard({required this.words, required this.children});
+
+  final List<Map<String, dynamic>> words;
+  final List<_WordPart> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lemma = _str(words.first, 'lemma');
+    return Card(
+      key: ValueKey('haqor-spelling-$lemma'),
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  lemma,
+                  textDirection: TextDirection.rtl,
+                  style: foreignStyle(lemma, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    words.map((w) => _str(w, 'pos')).join(' · '),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final child in children) ...[const Divider(height: 1), child],
+        ],
+      ),
+    );
+  }
+}
+
 /// A word the root forms: closed, its lemma, grammar, gloss and outline;
 /// open, its summary, stems, senses with their verses, usage and Greek.
-class _WordCard extends StatelessWidget {
-  const _WordCard({
+/// Without [showLemma] it is one of the words of a `_SpellingCard`, which
+/// shows the lemma they share.
+class _WordPart extends StatelessWidget {
+  const _WordPart({
     super.key,
     required this.word,
+    required this.showLemma,
     this.support,
     required this.expanded,
     required this.onToggle,
   });
 
   final Map<String, dynamic> word;
+  final bool showLemma;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -1341,9 +1525,8 @@ class _WordCard extends StatelessWidget {
     final lang = _wordLanguage(word);
     final ownRoot = _str(word, 'root');
     final outline = _wordOutline(word);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      type: MaterialType.transparency,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1361,12 +1544,14 @@ class _WordCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Text(
-                              lemma,
-                              textDirection: TextDirection.rtl,
-                              style: foreignStyle(lemma, size: 24),
-                            ),
-                            const SizedBox(width: 12),
+                            if (showLemma) ...[
+                              Text(
+                                lemma,
+                                textDirection: TextDirection.rtl,
+                                style: foreignStyle(lemma, size: 24),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             Expanded(
                               child: Text(
                                 _grammar(word),

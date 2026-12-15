@@ -545,6 +545,55 @@ void main() {
     expect(find.text('What is said.'), findsNothing);
   });
 
+  testWidgets('joins words written alike under the one lemma', (tester) async {
+    final data = jsonDecode(_entry) as Map<String, dynamic>;
+    Map<String, dynamic> noun(String lemma, String gloss, String definition) =>
+        {
+          'lemma': lemma,
+          'pos': 'noun',
+          'gloss': gloss,
+          'senses': [
+            {'gloss': gloss, 'definition': definition},
+          ],
+        };
+    (data['words'] as List).addAll([
+      // Two nouns written alike are different words and stay apart.
+      noun('אֵמֶר', 'utterance', 'What is said.'),
+      // Written as the verb, another part of speech: joined to it.
+      noun('אָמַר', 'a saying', 'The thing said.'),
+      noun('אֵמֶר', 'promise', 'What is promised.'),
+    ]);
+    final entry = LexiconEntryDraft(id: 'amar', data: data, verses: const {});
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
+
+    // The overview writes the shared lemma once, the others each time.
+    expect(find.text('אָמַר'), findsOneWidget);
+    expect(find.text('אֵמֶר'), findsNWidgets(2));
+    expect(find.text('a saying'), findsOneWidget);
+
+    // A tap on one of the joined words opens that word alone.
+    await tester.tap(find.text('a saying'));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('haqor-spelling-אָמַר'));
+    Finder inCard(String text) =>
+        find.descendant(of: card, matching: find.text(text));
+    expect(inCard('אָמַר'), findsOneWidget);
+    expect(inCard('verb · noun'), findsOneWidget);
+    expect(inCard('The thing said.'), findsOneWidget);
+    expect(inCard('Qal · 1 sense'), findsOneWidget);
+    expect(find.text('Utter words to someone.'), findsNothing);
+    await tester.tap(inCard('Qal · 1 sense'));
+    await tester.pumpAndSettle();
+    expect(inCard('Utter words to someone.'), findsOneWidget);
+    // The two nouns of one spelling keep a card each.
+    expect(find.text('אֵמֶר'), findsNWidgets(2));
+    expect(inCard('utterance'), findsNothing);
+    expect(inCard('promise'), findsNothing);
+  });
+
   testWidgets('groups the words by the older root each is formed from', (
     tester,
   ) async {
