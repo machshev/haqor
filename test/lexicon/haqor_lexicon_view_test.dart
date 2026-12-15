@@ -444,6 +444,14 @@ void main() {
     );
     await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
     await _openTab(tester, 'Words');
+    // The cognates for and against are in a box, shut for a reader.
+    expect(find.text('Cognates: 0 for, 1 against'), findsOneWidget);
+    expect(
+      find.textContaining('Arabic أَثَرٌ (footstep)', findRichText: true),
+      findsNothing,
+    );
+    await tester.tap(find.text('Cognates: 0 for, 1 against'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining(
         '45 uses · 20 verses (8 defining) · cognates: 0 for, 1 against',
@@ -467,6 +475,46 @@ void main() {
       findsOneWidget,
     );
   });
+  testWidgets('in review the cognates for and against start open', (
+    tester,
+  ) async {
+    final entry = LexiconEntryDraft(
+      id: 'amar',
+      data: jsonDecode(_entry) as Map<String, dynamic>,
+      verses: const {},
+      support: const [
+        {
+          'uses': 45,
+          'cited': 20,
+          'defining': 8,
+          'balance': 1,
+          'cognates': {
+            'sharing': ['Arabic أَمَرَ'],
+            'differing': <String>[],
+            'possible': <String>[],
+          },
+          'kin': <Object>[],
+          'senses': <Object>[],
+        },
+      ],
+    );
+    await tester.pumpWidget(
+      _host(HaqorLexiconEntryView(entry: entry, showSignOff: true)),
+    );
+    await _openTab(tester, 'Words');
+    expect(find.text('Cognates: 1 for, 0 against'), findsOneWidget);
+    expect(
+      find.textContaining('Arabic أَمَرَ', findRichText: true),
+      findsWidgets,
+    );
+    await tester.tap(find.text('Cognates: 1 for, 0 against'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Cognates sharing its meaning', findRichText: true),
+      findsNothing,
+    );
+  });
+
   testWidgets('words open on a click, or from the overview', (tester) async {
     final data = jsonDecode(_entry) as Map<String, dynamic>;
     (data['words'] as List).add({

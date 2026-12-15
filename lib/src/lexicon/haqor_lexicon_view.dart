@@ -407,6 +407,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     final scope = _EntryScope(
       entry: widget.entry,
       editing: widget.editing,
+      review: widget.showSignOff,
       onEdit: widget.onEdit,
       onReviewNote: widget.onReviewNote,
       onNavigateToPassage: widget.onNavigateToPassage,
@@ -849,6 +850,7 @@ class _EntryScope {
   const _EntryScope({
     required this.entry,
     required this.editing,
+    required this.review,
     required this.onEdit,
     required this.onReviewNote,
     required this.onNavigateToPassage,
@@ -856,6 +858,10 @@ class _EntryScope {
 
   final LexiconEntryDraft entry;
   final bool editing;
+
+  /// Whether the entry is shown for review, where the evidence for each
+  /// word starts open.
+  final bool review;
   final LexiconEdit? onEdit;
   final LexiconReviewNote? onReviewNote;
   final LexiconNavigate? onNavigateToPassage;
@@ -2305,14 +2311,25 @@ class _SupportLine extends StatelessWidget {
 
 /// A word's evidence in full: the cognates for and against its meaning, and
 /// its kin in sibling words with their own counts.
-class _SupportDetail extends StatelessWidget {
+/// The cognates for and against a word and its kin senses, in a box that
+/// opens on a tap: open from the start in review, shut for a reader.
+class _SupportDetail extends StatefulWidget {
   const _SupportDetail({required this.support});
 
   final Map<String, dynamic> support;
 
   @override
+  State<_SupportDetail> createState() => _SupportDetailState();
+}
+
+class _SupportDetailState extends State<_SupportDetail> {
+  bool? _open;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final support = widget.support;
+    final open = _open ?? _EntryScopeProvider.of(context).review;
     final cognates = _map(support, 'cognates');
     List<String> names(String key) => [
       for (final n in (cognates[key] as List?) ?? const []) '$n',
@@ -2340,26 +2357,64 @@ class _SupportDetail extends StatelessWidget {
         style: foreignStyle(text, size: 13),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+    final box = theme.colorScheme.outlineVariant;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        border: Border.all(color: box),
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          line(
-            'Cognates sharing its meaning',
-            sharing.isEmpty ? 'none' : sharing.join(', '),
-            color: theme.colorScheme.primary,
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => setState(() => _open = !open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cognates: ${sharing.length} for, '
+                      '${differing.length} against',
+                      style: style?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Icon(
+                    open ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: theme.colorScheme.outline,
+                  ),
+                ],
+              ),
+            ),
           ),
-          line(
-            'Cognates against it (count double)',
-            differing.isEmpty ? 'none' : differing.join(', '),
-            color: differing.isEmpty ? null : theme.colorScheme.error,
-          ),
-          if (possible.isNotEmpty) line('Possible', possible.join(', ')),
-          for (final k in kin)
-            line(
-              'Kin',
-              '${k['sense']} — ${[if (k['uses'] is num) _plural((k['uses'] as num).toInt(), 'use'), '${_plural(_int(k, 'cited'), 'verse')} (${_int(k, 'defining')} defining)', _plural(_int(k, 'cognates'), 'cognate')].join(', ')}',
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  line(
+                    'Cognates sharing its meaning',
+                    sharing.isEmpty ? 'none' : sharing.join(', '),
+                    color: theme.colorScheme.primary,
+                  ),
+                  line(
+                    'Cognates against it (count double)',
+                    differing.isEmpty ? 'none' : differing.join(', '),
+                    color: differing.isEmpty ? null : theme.colorScheme.error,
+                  ),
+                  if (possible.isNotEmpty)
+                    line('Possible', possible.join(', ')),
+                  for (final k in kin)
+                    line(
+                      'Kin',
+                      '${k['sense']} — ${[if (k['uses'] is num) _plural((k['uses'] as num).toInt(), 'use'), '${_plural(_int(k, 'cited'), 'verse')} (${_int(k, 'defining')} defining)', _plural(_int(k, 'cognates'), 'cognate')].join(', ')}',
+                    ),
+                ],
+              ),
             ),
         ],
       ),
