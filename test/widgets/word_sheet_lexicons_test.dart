@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/lexicon/haqor_lexicon_review_page.dart';
 import 'package:haqor/src/widgets/lexicon_source.dart';
 import 'package:haqor/src/widgets/word_info_sheet.dart';
 
@@ -82,10 +83,21 @@ const _haqorText = HaqorLexiconEntryText(
   names: [],
 );
 
+class _RouteObserver extends NavigatorObserver {
+  late Route<dynamic> lastRoute;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    lastRoute = route;
+  }
+}
+
 Future<void> _pumpSheet(
   WidgetTester tester, {
   required bool syriac,
   bool detailed = false,
+  bool admin = false,
+  NavigatorObserver? observer,
   List<LexemeSummary>? lexemes,
   List<GreekEquivalentEntry> greekEquivalents = const [],
   HaqorLexiconEntryText? haqorLexicon,
@@ -96,10 +108,12 @@ Future<void> _pumpSheet(
 }) async {
   SharedPreferences.setMockInitialValues({
     'occurrence_verse_english_only': false,
+    'tutor_admin_mode': admin,
   });
   final requests = <GetWordInfo>[];
   await tester.pumpWidget(
     MaterialApp(
+      navigatorObservers: [if (observer != null) observer],
       home: Scaffold(
         body: SizedBox(
           height: 900,
@@ -250,6 +264,30 @@ void main() {
 
   _groupedLexemeTests();
 
+  testWidgets('admin shortcut opens review for the displayed root', (
+    tester,
+  ) async {
+    final observer = _RouteObserver();
+    await _pumpSheet(
+      tester,
+      observer: observer,
+      syriac: false,
+      admin: true,
+      haqorLexicon: _haqorText,
+    );
+    await tester.tap(find.byTooltip('Review lexicon entry'));
+    // Inspect the destination before mounting it and starting a Rust load.
+    final route = observer.lastRoute as MaterialPageRoute<void>;
+    final page = route.builder(tester.element(find.byType(WordInfoSheet)))
+        as HaqorLexiconReviewPage;
+    expect(page.initialEntry?.id, 'shalam');
+  });
+
+  testWidgets('admin shortcut requires a Haqor entry', (tester) async {
+    await _pumpSheet(tester, syriac: false, admin: true);
+    expect(find.byTooltip('Review lexicon entry'), findsNothing);
+  });
+
   testWidgets("Haqor's own entry, where there is one, is shown alone", (
     tester,
   ) async {
@@ -262,6 +300,7 @@ void main() {
       lexemes: const [],
       haqorLexicon: _haqorText,
     );
+    expect(find.byTooltip('Review lexicon entry'), findsNothing);
     // The entry's root, gloss and tabs, as the review page shows them.
     expect(find.text('completeness, peace'), findsWidgets);
     expect(find.text('Overview'), findsOneWidget);

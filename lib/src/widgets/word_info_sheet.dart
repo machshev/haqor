@@ -18,6 +18,7 @@ import '../tutor/progress_sync.dart';
 import '../word_proximity.dart';
 import 'element_actions.dart';
 import 'equivalents.dart';
+import '../lexicon/haqor_lexicon_review_page.dart';
 import '../lexicon/haqor_lexicon_store.dart';
 import '../lexicon/haqor_lexicon_view.dart';
 import 'lexicon_source.dart';
@@ -1200,6 +1201,22 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     children: [
       if (widget.onToggleStudyBookmark != null) _studyBookmarkMenu(info),
       if (_adminMode) ...[
+        if (info.haqorLexicon != null || info.haqorName != null)
+          IconButton(
+            onPressed: () => HaqorLexiconReviewPage.open(
+              context,
+              initialEntry: info.haqorLexicon != null
+                  ? _haqorEntry(info.haqorLexicon!)
+                  : _haqorNameEntry(info.haqorName!),
+              onNavigateToPassage: widget.onNavigateToPassage,
+            ),
+            icon: const Icon(Icons.rate_review_outlined),
+            tooltip: 'Review lexicon entry',
+            iconSize: 20,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(),
+          ),
         if (!widget.syriac && widget.bdbId == null)
           IconButton(
             onPressed: () => _openLexiconEditor(info),
