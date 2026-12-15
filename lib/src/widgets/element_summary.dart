@@ -809,7 +809,7 @@ Future<ElementSummary?> _lexiconPart(ElementRef element) async {
       lead: _str(data, 'gloss'),
       body: item == null
           ? markdownPlainText(_str(data, 'summary'))
-          : _str(item, 'statement'),
+          : markdownPlainText(_str(item, 'statement')),
       facts: [
         if (item != null && _verses(item).isNotEmpty)
           ('Passages', _list(_verses(item), most: 8)),

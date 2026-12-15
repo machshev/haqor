@@ -645,6 +645,18 @@ void main() {
     expect(find.textContaining('- The number'), findsNothing);
   });
 
+  testWidgets('a doctrine statement is Markdown too', (tester) async {
+    final data = jsonDecode(_entry) as Map<String, dynamic>;
+    ((data['doctrine'] as List).first as Map)['statement'] =
+        'What the verses show.\n\n- He spoke.\n- It was.';
+    final entry = LexiconEntryDraft(id: 'amar', data: data, verses: const {});
+    await tester.pumpWidget(_host(HaqorLexiconEntryView(entry: entry)));
+    await _openTab(tester, 'Doctrine');
+    expect(find.text('What the verses show.'), findsOneWidget);
+    expect(find.text('He spoke.'), findsOneWidget);
+    expect(find.textContaining('- He spoke'), findsNothing);
+  });
+
   testWidgets('marks an entry not yet signed off, and only that', (
     tester,
   ) async {

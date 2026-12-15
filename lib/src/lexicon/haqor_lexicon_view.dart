@@ -892,7 +892,8 @@ class _EditableText extends StatelessWidget {
   final TextStyle? style;
   final bool multiline;
 
-  /// Whether the text is Markdown (a summary: paragraphs and lists), shown
+  /// Whether the text is Markdown (a summary or a doctrine statement:
+  /// paragraphs and lists), shown
   /// rendered. It is still edited as its source.
   final bool markdown;
 
@@ -1876,6 +1877,7 @@ class _DoctrineItem extends StatelessWidget {
             node: item,
             field: 'statement',
             label: 'statement',
+            markdown: true,
             multiline: true,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
           ),
