@@ -462,6 +462,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   bool? _mobileLayout;
   bool _studyPageSelected = false;
   bool _wordPageSelected = false;
+  bool? _wordPanelVisible;
   bool _crossReferencesPageSelected = false;
   int? _pageTarget;
   String _activeTabId = 'primary';
@@ -908,21 +909,44 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   Widget _studyWorkspacePanel() =>
       _activeReader?._studyWorkspacePanel() ?? const SizedBox.shrink();
 
-  /// The single side panel of the focus and split layouts: study, word, cross
-  /// references and chapter context, whichever are open, switched between.
-  Widget? _tiledAuxiliaryPanel() => _sidePanel([
-    if (_studyWorkspaceVisible) _SidePanelView.study,
-    if (_selectedWord != null) _SidePanelView.word,
-    if (_crossReferencesVisible) _SidePanelView.crossReferences,
-    if (_chapterContextVisible) _SidePanelView.chapterContext,
-    if (_commentaryVisible) _SidePanelView.commentary,
-  ]);
+  List<_SidePanelView> _panelViews(bool threePanel) {
+    final otherViews = [
+      if (_crossReferencesVisible) _SidePanelView.crossReferences,
+      if (_chapterContextVisible) _SidePanelView.chapterContext,
+      if (_commentaryVisible) _SidePanelView.commentary,
+    ];
+    final showWord =
+        _wordPanelVisible ??
+        (_selectedWord != null || (threePanel && otherViews.isEmpty));
+    return [
+      if (!threePanel && _studyWorkspaceVisible) _SidePanelView.study,
+      if (showWord) _SidePanelView.word,
+      ...otherViews,
+    ];
+  }
+
+  void _setWordPanelVisible(bool visible) {
+    if (_mobileLayout == true) {
+      _showPage(visible ? _wordPageIndex : _activeReaderPage);
+      return;
+    }
+    setState(() {
+      _wordPanelVisible = visible;
+      if (visible) _sidePanelView = _SidePanelView.word;
+    });
+  }
+
+  Widget _hideWordButton() => IconButton(
+    tooltip: 'Hide word info',
+    icon: const Icon(Icons.close, size: 18),
+    visualDensity: VisualDensity.compact,
+    onPressed: () => _setWordPanelVisible(false),
+  );
 
   /// A side panel showing one of [views], with a switcher when there are
   /// several. Null when none is open.
-  Widget? _sidePanel(List<_SidePanelView> views) {
-    if (views.isEmpty) return null;
-    final view = views.contains(_sidePanelView) ? _sidePanelView : views.first;
+  Widget? _sidePanel(List<_SidePanelView> views, _SidePanelView? view) {
+    if (view == null) return null;
     final single = views.length == 1;
     final body = switch (view) {
       _SidePanelView.study => _studyWorkspacePanel(),
@@ -1092,6 +1116,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           ..add(selected);
         pane.index = pane.history.length - 1;
       }
+      _wordPanelVisible = true;
       _sidePanelView = _SidePanelView.word;
     });
   }
@@ -1148,6 +1173,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     if (index < 0 || index >= pane.history.length) return;
     setState(() {
       pane.index = index;
+      _wordPanelVisible = true;
       _sidePanelView = _SidePanelView.word;
     });
   }
@@ -1165,104 +1191,118 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _SidePanelView current = _SidePanelView.word,
   }) => Padding(
     padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-    child: Row(
-      children: [
-        if (views != null)
-          Expanded(
-            // A narrow panel (two passages side by side, say) leaves too
-            // little room beside the word actions for labelled segments, so
-            // they drop to icons, then shrink, rather than wrap a letter per
-            // line.
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final iconsOnly =
-                    views.length > 3 ||
-                    constraints.maxWidth < views.length * 104;
-                return Align(
+    child: LayoutBuilder(
+      builder: (context, constraints) =>
+          _wordToolbarRow(views, current, constraints.maxWidth),
+    ),
+  );
+
+  Widget _wordToolbarRow(
+    List<_SidePanelView>? views,
+    _SidePanelView current,
+    double width,
+  ) => Row(
+    children: [
+      if (current == _SidePanelView.word) _hideWordButton(),
+      if (views != null)
+        Expanded(
+          // A narrow panel (two passages side by side, say) leaves too
+          // little room beside the word actions for labelled segments, so
+          // they drop to icons, then shrink, rather than wrap a letter per
+          // line.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final iconsOnly =
+                  views.length > 3 || constraints.maxWidth < views.length * 104;
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: SegmentedButton<_SidePanelView>(
-                      key: const ValueKey('side-panel-switcher'),
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        padding: WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 8),
-                        ),
+                  child: SegmentedButton<_SidePanelView>(
+                    key: const ValueKey('side-panel-switcher'),
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      segments: [
-                        for (final view in views)
-                          switch (view) {
-                            _SidePanelView.study => ButtonSegment(
-                              value: _SidePanelView.study,
-                              icon: const Icon(Icons.account_tree_outlined),
-                              label: iconsOnly ? null : const Text('Study'),
-                              tooltip: 'Study',
-                            ),
-                            _SidePanelView.word => ButtonSegment(
-                              value: _SidePanelView.word,
-                              icon: const Icon(Icons.menu_book_outlined),
-                              label: iconsOnly ? null : const Text('Word'),
-                              tooltip: 'Word',
-                            ),
-                            _SidePanelView.crossReferences => ButtonSegment(
-                              value: _SidePanelView.crossReferences,
-                              icon: const Icon(Icons.link),
-                              label: iconsOnly ? null : const Text('Links'),
-                              tooltip: 'Cross references',
-                            ),
-                            _SidePanelView.chapterContext => ButtonSegment(
-                              value: _SidePanelView.chapterContext,
-                              icon: const Icon(Icons.explore_outlined),
-                              label: iconsOnly ? null : const Text('Context'),
-                              tooltip: 'Chapter context',
-                            ),
-                            _SidePanelView.commentary => ButtonSegment(
-                              value: _SidePanelView.commentary,
-                              icon: const Icon(Icons.comment_outlined),
-                              label: iconsOnly ? null : const Text('Notes'),
-                              tooltip: 'Commentary',
-                            ),
-                          },
-                      ],
-                      selected: {current},
-                      onSelectionChanged: (selection) {
-                        setState(() => _sidePanelView = selection.single);
-                      },
                     ),
+                    segments: [
+                      for (final view in views)
+                        switch (view) {
+                          _SidePanelView.study => ButtonSegment(
+                            value: _SidePanelView.study,
+                            icon: const Icon(Icons.account_tree_outlined),
+                            label: iconsOnly ? null : const Text('Study'),
+                            tooltip: 'Study',
+                          ),
+                          _SidePanelView.word => ButtonSegment(
+                            value: _SidePanelView.word,
+                            icon: const Icon(Icons.menu_book_outlined),
+                            label: iconsOnly ? null : const Text('Word'),
+                            tooltip: 'Word',
+                          ),
+                          _SidePanelView.crossReferences => ButtonSegment(
+                            value: _SidePanelView.crossReferences,
+                            icon: const Icon(Icons.link),
+                            label: iconsOnly ? null : const Text('Links'),
+                            tooltip: 'Cross references',
+                          ),
+                          _SidePanelView.chapterContext => ButtonSegment(
+                            value: _SidePanelView.chapterContext,
+                            icon: const Icon(Icons.explore_outlined),
+                            label: iconsOnly ? null : const Text('Context'),
+                            tooltip: 'Chapter context',
+                          ),
+                          _SidePanelView.commentary => ButtonSegment(
+                            value: _SidePanelView.commentary,
+                            icon: const Icon(Icons.comment_outlined),
+                            label: iconsOnly ? null : const Text('Notes'),
+                            tooltip: 'Commentary',
+                          ),
+                        },
+                    ],
+                    selected: {current},
+                    onSelectionChanged: (selection) {
+                      setState(() => _sidePanelView = selection.single);
+                    },
                   ),
-                );
-              },
-            ),
-          )
-        else
-          const Spacer(),
-        if (current == _SidePanelView.word) ...[
-          ListenableBuilder(
+                ),
+              );
+            },
+          ),
+        )
+      else
+        const Spacer(),
+      if (current == _SidePanelView.word) ...[
+        // Reserve the close and history buttons plus room for the switcher.
+        // Let the actions take only their natural width up to that limit.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.max(0, width - 3 * 40 - (views == null ? 0 : 64)),
+          ),
+          child: ListenableBuilder(
             listenable: _wordToolbarActions,
             builder: (context, _) =>
                 _wordToolbarActions.builder?.call(context) ??
                 const SizedBox.shrink(),
           ),
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: _canGoBackWord ? () => _moveInspectorHistory(-1) : null,
-            tooltip: 'Back to previous word',
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            icon: const Icon(Icons.arrow_forward),
-            onPressed: _canGoForwardWord
-                ? () => _moveInspectorHistory(1)
-                : null,
-            tooltip: 'Forward to next word',
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
+        ),
+        IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _canGoBackWord ? () => _moveInspectorHistory(-1) : null,
+          tooltip: 'Back to previous word',
+          visualDensity: VisualDensity.compact,
+        ),
+        IconButton(
+          icon: const Icon(Icons.arrow_forward),
+          onPressed: _canGoForwardWord ? () => _moveInspectorHistory(1) : null,
+          tooltip: 'Forward to next word',
+          visualDensity: VisualDensity.compact,
+        ),
       ],
-    ),
+    ],
   );
 
   /// Switches between open word panes, as the study panel switches studies.
@@ -1325,18 +1365,23 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         child: SafeArea(
           top: false,
           child: selected == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Select a Hebrew, Aramaic or Greek word to keep its '
-                      'lexicon and occurrences beside the passage.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+              ? Stack(
+                  children: [
+                    if (showNavigation) _hideWordButton(),
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'Select a Hebrew, Aramaic or Greek word to keep its '
+                          'lexicon and occurrences beside the passage.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 )
               : Column(
                   children: [
@@ -1509,68 +1554,31 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     ),
   );
 
-  Widget _responsiveWorkspaceBody(Widget reader) {
+  Widget _responsiveWorkspaceBody(
+    Widget reader,
+    bool threePanel,
+    Widget? panel,
+  ) {
     if (_mobileLayout == true) return reader;
-    final layout =
-        _activeReader?._resolveReaderLayout(MediaQuery.sizeOf(context).width) ??
-        _ResolvedReaderLayout.focus;
-    switch (layout) {
-      case _ResolvedReaderLayout.focus:
-      case _ResolvedReaderLayout.split:
-        // The reader keeps its place in the tree with or without a panel
-        // beside it, so opening or closing the last panel only narrows or
-        // widens it rather than building the whole reader again.
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final panel = _tiledAuxiliaryPanel();
-            return Row(
-              children: [
-                Expanded(child: reader),
-                if (panel != null) ...[
-                  _sidePanelResizeHandle(constraints.maxWidth),
-                  SizedBox(
-                    width: _resolvedSidePanelWidth(constraints.maxWidth),
-                    child: panel,
-                  ),
-                ],
-              ],
-            );
-          },
-        );
-      case _ResolvedReaderLayout.threePanel:
-        return LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              if (_studyWorkspaceVisible) ...[
-                SizedBox(width: 300, child: _studyWorkspacePanel()),
-                const VerticalDivider(width: 1),
-              ],
-              Expanded(child: reader),
-              _sidePanelResizeHandle(
-                constraints.maxWidth - (_studyWorkspaceVisible ? 301 : 0),
-              ),
-              SizedBox(
-                width: _resolvedSidePanelWidth(
-                  constraints.maxWidth - (_studyWorkspaceVisible ? 301 : 0),
-                ),
-                // The word inspector, with its prompt while no word is chosen,
-                // sharing the side with cross references and the chapter
-                // context when they are open.
-                child: _sidePanel([
-                  if (_selectedWord != null ||
-                      (!_crossReferencesVisible &&
-                          !_chapterContextVisible &&
-                          !_commentaryVisible))
-                    _SidePanelView.word,
-                  if (_crossReferencesVisible) _SidePanelView.crossReferences,
-                  if (_chapterContextVisible) _SidePanelView.chapterContext,
-                  if (_commentaryVisible) _SidePanelView.commentary,
-                ]),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showStudy = threePanel && _studyWorkspaceVisible;
+        final available = constraints.maxWidth - (showStudy ? 301 : 0);
+        return Row(
+          children: [
+            if (showStudy) ...[
+              SizedBox(width: 300, child: _studyWorkspacePanel()),
+              const VerticalDivider(width: 1),
             ],
-          ),
+            Expanded(child: reader),
+            if (panel != null) ...[
+              _sidePanelResizeHandle(available),
+              SizedBox(width: _resolvedSidePanelWidth(available), child: panel),
+            ],
+          ],
         );
-    }
+      },
+    );
   }
 
   _ReaderSessionState? get _activeReader =>
@@ -1663,6 +1671,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
   }
 
+  // Keep the desktop controls compact to leave room for reader tabs.
+  VisualDensity? get _barDensity =>
+      _mobileLayout == true ? null : const VisualDensity(horizontal: -2);
+
   Widget _workspaceActionButton(_ReaderMenuAction action) {
     final (icon, label) = _workspaceActionPresentation(action);
     final studySelected =
@@ -1679,6 +1691,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         _mobileLayout != true &&
         _commentaryVisible;
     return IconButton(
+      visualDensity: _barDensity,
       isSelected:
           studySelected || crossReferencesSelected || commentarySelected,
       selectedIcon: action == _ReaderMenuAction.studyWorkspace
@@ -1829,6 +1842,19 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     final mobile = MediaQuery.sizeOf(context).width < 900;
     final canTile = !mobile;
     final tiled = _tiled && canTile && _tabs.length > 1;
+    final threePanel =
+        !mobile &&
+        !tiled &&
+        _activeReader?._resolveReaderLayout(MediaQuery.sizeOf(context).width) ==
+            _ResolvedReaderLayout.threePanel;
+    final views = _panelViews(threePanel);
+    final current = views.contains(_sidePanelView)
+        ? _sidePanelView
+        : views.firstOrNull;
+    final panel = mobile ? null : _sidePanel(views, current);
+    final wordVisible = mobile
+        ? _wordPageSelected
+        : current == _SidePanelView.word;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -1857,14 +1883,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                             // The walk tab: its icon, title and close.
                             (leftWalk.value == null ? 0 : 240),
                       );
-                      // New tab, tiling, Find a word, Reference, the
+                      // New tab, tiling, Word info, Find a word, Reference, the
                       // pinned actions and the overflow menu.
-                      final fixedWidth =
-                          48.0 * 4 + (canTile ? 48 : 0) + 48 * pinned.length;
+                      const buttonWidth = 40;
+                      final fixedWidth = 48 + buttonWidth * (5 + pinned.length);
                       final directActionCount = mobile
                           ? 1
                           : ((constraints.maxWidth - tabWidth - fixedWidth) ~/
-                                    48)
+                                    buttonWidth)
                                 .clamp(0, actions.length);
                       final directActions = actions.take(directActionCount);
                       final overflowActions = actions.skip(directActionCount);
@@ -1878,12 +1904,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                               children: [
                                 Flexible(child: _workspaceTabStrip()),
                                 IconButton(
+                                  visualDensity: _barDensity,
                                   icon: const Icon(Icons.add),
                                   tooltip: 'New reader tab',
                                   onPressed: _addTab,
                                 ),
                                 if (canTile)
                                   IconButton(
+                                    visualDensity: _barDensity,
                                     isSelected: tiled,
                                     selectedIcon: const Icon(Icons.view_column),
                                     icon: const Icon(
@@ -1904,6 +1932,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                           ),
                           // Search is shared across all reader layouts.
                           IconButton(
+                            visualDensity: _barDensity,
                             key: const ValueKey('reader-word-search'),
                             icon: const Icon(Icons.search),
                             tooltip: 'Find a word or verse',
@@ -1913,17 +1942,15 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                           ),
                           // Always on the bar, however narrow.
                           _workspaceActionButton(_ReaderMenuAction.reference),
-                          if (_hasWordPage)
+                          if (!mobile || _hasWordPage)
                             IconButton(
-                              isSelected: _wordPageSelected,
+                              visualDensity: _barDensity,
+                              isSelected: wordVisible,
                               selectedIcon: const Icon(Icons.menu_book),
                               icon: const Icon(Icons.menu_book_outlined),
                               tooltip: 'Word info',
-                              onPressed: () => _showPage(
-                                _wordPageSelected
-                                    ? _activeReaderPage
-                                    : _wordPageIndex,
-                              ),
+                              onPressed: () =>
+                                  _setWordPanelVisible(!wordVisible),
                             ),
                           if (_hasCrossReferencesPage)
                             IconButton(
@@ -1978,7 +2005,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                             ),
                         ],
                         activeReaderId: 'reader:$_activeTabId',
-                        auxiliaryPanel: _tiledAuxiliaryPanel(),
+                        auxiliaryPanel: panel,
                         auxiliaryPanelWidth: _tiledPanelWidth,
                         onAuxiliaryPanelWidthChanged: (width) {
                           setState(() => _tiledPanelWidth = width);
@@ -2028,9 +2055,23 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                             ],
                           ),
                         ),
+                        threePanel,
+                        panel,
                       ),
               ),
             ),
+            // Move the inspector offstage without losing its loaded sheets.
+            if (!mobile && _wordPanelVisible == false && _selectedWord != null)
+              Offstage(
+                child: TickerMode(
+                  enabled: false,
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height,
+                    width: _sidePanelWidth,
+                    child: _wordInspector(),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

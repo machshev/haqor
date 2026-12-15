@@ -1548,6 +1548,22 @@ void main() {
     );
     assignRustSignal['WordInfo']!(info.bincodeSerialize(), Uint8List(0));
     await tester.pump();
+    await tester.pump();
+    final sheet = tester.getRect(find.byType(WordInfoSheet));
+    expect(
+      tester.getRect(find.byTooltip('Forward to next word')).right,
+      closeTo(sheet.right - 8, 1),
+    );
+    expect(
+      tester
+          .getRect(
+            find.byWidgetPredicate(
+              (w) => w is IconButton && w.tooltip == 'Hide word info',
+            ),
+          )
+          .left,
+      closeTo(sheet.left + 8, 1),
+    );
     expect(find.text('Lexicon'), findsOneWidget);
     // Swipe outside text selection and the inspector's own tab gestures.
     await tester.dragFrom(const Offset(5, 400), const Offset(300, 0));
@@ -1827,6 +1843,21 @@ void main() {
             .onWordTap('מלה', 'original gloss', 3, 'מלל');
         await finishNavigation();
         final originalState = tester.state(find.byType(WordInfoSheet));
+
+        if (width >= 900) {
+          final toggle = find.byTooltip('Word info');
+          for (final hide in [find.byTooltip('Hide word info'), toggle]) {
+            await tester.tap(hide);
+            await finishNavigation();
+            expect(find.byType(WordInfoSheet), findsNothing);
+            await tester.tap(toggle);
+            await finishNavigation();
+            expect(
+              tester.state(find.byType(WordInfoSheet)),
+              same(originalState),
+            );
+          }
+        }
 
         // A different passage/tab must neither replace nor refetch the lookup.
         // On a phone the tab strip is narrow; drag the tab into view.
@@ -3105,6 +3136,14 @@ void main() {
       find.textContaining('Select a Hebrew, Aramaic or Greek word'),
       findsOneWidget,
     );
+    final handle = find.byTooltip('Drag to resize side panel');
+    expect(handle, findsOneWidget);
+    await tester.tap(find.byTooltip('Hide word info'));
+    await tester.pump();
+    expect(handle, findsNothing);
+    await tester.tap(find.byTooltip('Word info'));
+    await tester.pump();
+    expect(handle, findsOneWidget);
     await tester.tap(find.byTooltip('Study workspace'));
     await tester.pump();
     rust.deliverAll();
