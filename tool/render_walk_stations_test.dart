@@ -60,7 +60,11 @@ void main() {
             ]
           : m.stations;
       for (final (i, s) in stations.indexed) {
-        if (eye == null && views == null && only.isNotEmpty && !only.contains(s.title)) continue;
+        if (eye == null &&
+            views == null &&
+            only.isNotEmpty &&
+            !only.contains(s.title))
+          continue;
         final rec = ui.PictureRecorder();
         final clock = Stopwatch()..start();
         final canvas = ui.Canvas(rec);

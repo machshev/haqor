@@ -278,8 +278,9 @@ void main() {
     await tester.tap(find.byTooltip('Review lexicon entry'));
     // Inspect the destination before mounting it and starting a Rust load.
     final route = observer.lastRoute as MaterialPageRoute<void>;
-    final page = route.builder(tester.element(find.byType(WordInfoSheet)))
-        as HaqorLexiconReviewPage;
+    final page =
+        route.builder(tester.element(find.byType(WordInfoSheet)))
+            as HaqorLexiconReviewPage;
     expect(page.initialEntry?.id, 'shalam');
   });
 
