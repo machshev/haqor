@@ -510,9 +510,9 @@ dependencies = [
 
 [[package]]
 name = "haqor-core"
-version = "0.9.39"
+version = "0.9.40"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5eeca23a6dc841f3706ea867ef962b2898221d3e8491a2ea6bdcf3db7ff5ef6b"
+checksum = "060170c3a69a47c6d2322cd634956ad35012d308b9d86b10c357f96851975021"
 dependencies = [
  "anyhow",
  "haqor-morphology",
@@ -526,9 +526,9 @@ dependencies = [
 
 [[package]]
 name = "haqor-morphology"
-version = "0.9.39"
+version = "0.9.40"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdc69c40aa89dcfcce3694f4d2a436cce4951346c1492d14259d7990000996ea"
+checksum = "0521b62bec282e90d12d5f11edd8bd619337808dcb42c50cedae25bc7aa0d7d2"
 dependencies = [
  "rayon",
 ]
