@@ -113,7 +113,7 @@ Future<void> _pumpSheet(
   final requests = <GetWordInfo>[];
   await tester.pumpWidget(
     MaterialApp(
-      navigatorObservers: [if (observer != null) observer],
+      navigatorObservers: [?observer],
       home: Scaffold(
         body: SizedBox(
           height: 900,

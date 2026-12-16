@@ -63,8 +63,9 @@ void main() {
         if (eye == null &&
             views == null &&
             only.isNotEmpty &&
-            !only.contains(s.title))
+            !only.contains(s.title)) {
           continue;
+        }
         final rec = ui.PictureRecorder();
         final clock = Stopwatch()..start();
         final canvas = ui.Canvas(rec);
