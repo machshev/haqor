@@ -7,9 +7,8 @@
 // and rivers clipped to the lands of the Bible, from Spain to Persia (the
 // lesser rivers only over the Levant and the Armenian highlands), and
 // simplified until they weigh a few hundred kilobytes. Natural Earth's 1:10m
-// land is used over the Levant, where the maps zoom in furthest, and its
-// 1:50m land elsewhere. Over Israel and Transjordan, where they zoom in
-// furthest of all, the land keeps more of its detail, and the lakes and
+// land forms a single coastline with finer detail across the Levant and
+// the head of the Gulf of Aqaba traced from ESA WorldCover. The lakes and
 // rivers are OpenStreetMap's as OpenBible.info gathers them: the Sea of
 // Galilee, the Dead Sea's two basins and Lake Huleh as it was before it was
 // drained; the Jordan, the Jabbok, the Arnon and the other rivers; and the
@@ -132,7 +131,7 @@ List<Ring> clipLine(Ring line, Box box) {
   return out.where((r) => r.length >= 2).toList();
 }
 
-Ring simplify(Ring points, double tolerance) {
+Ring simplify(Ring points, double tolerance, {bool coast = false}) {
   if (points.length < 3) return points;
   final keep = List.filled(points.length, false);
   keep[0] = keep[points.length - 1] = true;
@@ -142,13 +141,23 @@ Ring simplify(Ring points, double tolerance) {
     var furthest = -1;
     var distance = 0.0;
     for (var i = first + 1; i < last; i++) {
-      final d = _segmentDistance(points[i], points[first], points[last]);
+      final p = points[i];
+      // Keep one continuous ring. Overlaying clipped land polygons lets
+      // the coarser coast fill in bays on the finer one.
+      final limit = !coast
+          ? tolerance
+          : _inBox(p, israel)
+          ? finest
+          : _inBox(p, levant)
+          ? 0.001
+          : tolerance;
+      final d = _segmentDistance(p, points[first], points[last]) / limit;
       if (d > distance) {
         distance = d;
         furthest = i;
       }
     }
-    if (furthest >= 0 && distance > tolerance) {
+    if (furthest >= 0 && distance > 1) {
       keep[furthest] = true;
       stack
         ..add((first, furthest))
@@ -200,6 +209,77 @@ List<Map<String, dynamic>> features(Directory dir, String name) {
   final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
   return (json['features'] as List<dynamic>).cast<Map<String, dynamic>>();
 }
+
+// Generalised shoreline at Elat, traced from water class 80 in ESA
+// WorldCover 2021 v200, tile N27E033 (https://doi.org/10.5281/zenodo.7254221).
+// Follow the open bay, omitting modern marina basins and harbour works.
+// The two endpoints are vertices of the pinned Natural Earth 10m coast.
+const _elat = [
+  (34.976085, 29.477037),
+  (34.9815, 29.4810),
+  (34.9847, 29.4850),
+  (34.9865, 29.4910),
+  (34.9895, 29.4970),
+  (34.9922, 29.5010),
+  (34.9935, 29.5090),
+  (34.9957, 29.5150),
+  (35.0002, 29.5210),
+  (35.0008, 29.5250),
+  (34.9997, 29.5300),
+  (34.9937, 29.5335),
+  (34.9877, 29.5375),
+  (34.9817, 29.5408),
+  (34.9777, 29.5428),
+  (34.9717, 29.5453),
+  (34.9677, 29.5470),
+  (34.9617, 29.5488),
+  (34.9577, 29.5495),
+  (34.9557, 29.5498),
+  (34.9537, 29.5483),
+  (34.9517, 29.5435),
+  (34.9477, 29.5408),
+  (34.9457, 29.5388),
+  (34.9437, 29.5357),
+  (34.9417, 29.5313),
+  (34.9352, 29.5250),
+  (34.9290, 29.5190),
+  (34.9263, 29.5130),
+  (34.9227, 29.5090),
+  (34.9188, 29.5050),
+  (34.9163, 29.5010),
+  (34.9142, 29.4990),
+  (34.9068, 29.4950),
+  (34.9032, 29.4910),
+  (34.893728, 29.490546),
+];
+
+List<List<num>> coastlines(Directory dir) {
+  final out = <List<num>>[];
+  final bay = [for (final (x, y) in _elat) math.Point(x, y)];
+  var replaced = false;
+  for (final feature in features(dir, 'ne_10m_land')) {
+    for (final ring in rings(feature['geometry'] as Map<String, dynamic>)) {
+      final land = clipPolygon(ring, world);
+      if (land.length < 3) continue;
+      final start = land.indexOf(bay.first);
+      if (start >= 0) {
+        final end = land.indexOf(bay.last, start);
+        if (end < 0 || replaced) throw StateError('Unexpected Elat coastline');
+        land.replaceRange(start, end + 1, bay);
+        replaced = true;
+      }
+      final minArea = _inBox(_middle(land), levant) ? 0.002 : 0.05;
+      if (_area(land) < minArea) continue;
+      final simple = simplify(land, 0.01, coast: true);
+      if (simple.length >= 3) out.add(flat(simple, places: 4));
+    }
+  }
+  if (!replaced) throw StateError('Missing Elat coastline');
+  return out;
+}
+
+const coastCredit =
+    'Elat shoreline adapted from ESA WorldCover 2021 v200 (CC BY 4.0)';
 
 /// Polygons of [layer] within [box], simplified, those smaller than
 /// [minArea] square degrees left out, and those whose middle is in [except]
@@ -320,12 +400,7 @@ void main(List<String> args) {
   }
   final dir = Directory(args[0]);
   final water = openBibleWater(Directory(args[1]));
-  final land = [
-    ...polygons(dir, 'ne_50m_land', world, coarse, minArea: 0.05),
-    ...polygons(dir, 'ne_10m_land', levant, fine),
-    // Drawn over the Levant's, all of Natural Earth's detail.
-    ...polygons(dir, 'ne_10m_land', israel, finest, places: 4),
-  ];
+  final land = coastlines(dir);
   final lakes = [
     ...polygons(
       dir,
@@ -377,7 +452,7 @@ void main(List<String> args) {
         'Natural Earth (public domain), naturalearthdata.com, v5.1.2; over '
         'Israel and Transjordan, OpenBible.info Bible Geocoding Data (CC BY '
         '4.0) and its OpenStreetMap geometry (© OpenStreetMap contributors, '
-        'ODbL 1.0)',
+        'ODbL 1.0); $coastCredit',
     'bounds': world,
     'land': land,
     'lakes': lakes,

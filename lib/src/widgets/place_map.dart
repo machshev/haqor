@@ -1105,7 +1105,7 @@ class _PlaceMapState extends State<PlaceMap> {
                 right: 6,
                 bottom: 4,
                 child: Text(
-                  'Natural Earth · SRTM · OpenBible.info · Itiner-e · '
+                  'Natural Earth · ESA WorldCover · SRTM · OpenBible.info · Itiner-e · '
                   '© OpenStreetMap contributors',
                   textAlign: TextAlign.right,
                   style: theme.textTheme.labelSmall?.copyWith(

@@ -4,27 +4,32 @@ import 'dart:math' as math;
 class SeaGeometry {
   SeaGeometry(List<List<double>> land) {
     for (final ring in land) {
-      var west = double.infinity, east = -double.infinity;
-      var south = double.infinity, north = -double.infinity;
-      for (var i = 0; i + 1 < ring.length; i += 2) {
-        west = math.min(west, ring[i]);
-        east = math.max(east, ring[i]);
-        south = math.min(south, ring[i + 1]);
-        north = math.max(north, ring[i + 1]);
-      }
-      for (var x = west.floor(); x <= east.floor(); x++) {
-        for (var y = south.floor(); y <= north.floor(); y++) {
-          (_cells[(x, y)] ??= []).add(ring);
+      // A ray cast only needs edges crossing the query latitude. Group
+      // edges by tenth of a degree, keeping each island's parity separate.
+      final bands = <int, List<double>>{};
+      for (var i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        final ax = ring[i], ay = ring[i + 1], bx = ring[j], by = ring[j + 1];
+        if (ay == by) continue;
+        final first = (math.min(ay, by) * 10).floor();
+        final last = (math.max(ay, by) * 10).floor();
+        for (var band = first; band <= last; band++) {
+          (bands[band] ??= []).addAll([ax, ay, bx, by]);
         }
+      }
+      for (final entry in bands.entries) {
+        (_bands[entry.key] ??= []).add(entry.value);
       }
     }
   }
-  final _cells = <(int, int), List<List<double>>>{};
+  final _bands = <int, List<List<double>>>{};
   bool onLand(double x, double y) {
-    for (final ring in _cells[(x.floor(), y.floor())] ?? <List<double>>[]) {
+    for (final edges in _bands[(y * 10).floor()] ?? const <List<double>>[]) {
       var inside = false;
-      for (var i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-        final ax = ring[i], ay = ring[i + 1], bx = ring[j], by = ring[j + 1];
+      for (var i = 0; i < edges.length; i += 4) {
+        final ax = edges[i],
+            ay = edges[i + 1],
+            bx = edges[i + 2],
+            by = edges[i + 3];
         if ((ay > y) != (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) {
           inside = !inside;
         }
