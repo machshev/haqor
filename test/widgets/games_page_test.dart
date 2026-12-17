@@ -191,6 +191,53 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
   );
 
 void main() {
+  testWidgets(
+    'team colors survive removal and custom names survive scheme changes',
+    (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(home: GamesPage(store: _store())));
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      List<String> names() => tester
+          .widgetList<TextField>(find.byType(TextField))
+          .map((field) => field.controller!.text)
+          .toList();
+      Finder color(String label) =>
+          find.byTooltip('Change team color ($label)');
+      await tap(find.text('Teams'));
+      await tap(find.text('Add a team'));
+      await tap(find.byTooltip('Remove team').at(1));
+      expect(names(), ['Reds', 'Greens']);
+      expect(color('Green'), findsOneWidget);
+      expect(color('Blue'), findsNothing);
+      await tap(find.text('Add a team'));
+      expect(names(), ['Reds', 'Greens', 'Blues']);
+      await tap(color('Green'));
+      await tap(find.text('Purple'));
+      expect(names(), ['Reds', 'Purples', 'Blues']);
+      await tester.enterText(find.byType(TextField).first, 'Custom');
+      await tap(color('Red'));
+      await tap(find.text('Blue'));
+      expect(names(), ['Custom', 'Purples', 'Reds']);
+      await tap(find.text('Color'));
+      await tap(find.text('Apostle').last);
+      expect(names(), ['Custom', 'Peter', 'Andrew']);
+      await tap(find.text('Apostle'));
+      await tap(find.text('Bible animal').last);
+      expect(names(), ['Custom', 'Lions', 'Doves']);
+      await tap(find.text('Bible animal'));
+      await tap(find.text('Bible place').last);
+      expect(names(), ['Custom', 'Jerusalem', 'Bethlehem']);
+      await tap(find.text('Bible place'));
+      await tap(find.text('Color').last);
+      expect(names(), ['Custom', 'Purples', 'Reds']);
+    },
+  );
+
   moreGames();
   mapFills();
   group('GameDeck', () {
@@ -309,7 +356,7 @@ void main() {
       kind: GameKind.quiz,
       teams: [
         GameTeam(name: 'Reds', grade: 'little'),
-        GameTeam(name: 'Blues', grade: 'little'),
+        GameTeam(name: 'Greens', grade: 'little', color: TeamColor.green),
       ],
       rounds: 1,
     );
@@ -337,7 +384,10 @@ void main() {
     expect(find.text('Reds  5'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pump();
-    expect(find.text("Blues's turn"), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text("Greens's turn")).style?.color,
+      Colors.green,
+    );
     texts.dispose();
   });
 
