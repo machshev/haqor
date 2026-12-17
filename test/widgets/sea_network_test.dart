@@ -10,6 +10,14 @@ void main() {
     File(SeaNetwork.asset).readAsStringSync(),
     File('assets/map/basemap.json').readAsStringSync(),
   );
+  test('the head of the gulf at Elat opens across the bay', () {
+    expect(sea.coast.clear(34.95, 29.54, 34.98, 29.54), isTrue);
+    expect(sea.coast.onLand(34.958, 29.548), isFalse);
+    expect(sea.coast.onLand(34.958, 29.552), isTrue);
+    expect(sea.coast.onLand(34.94, 29.54), isTrue);
+    expect(sea.coast.onLand(34.99, 29.54), isTrue);
+  });
+
   test('real Mediterranean voyages follow water, preserving endpoints', () {
     final cases = <String, List<double>>{
       'Caesarea–Sidon': [34.89, 32.5, 35.37, 33.56],

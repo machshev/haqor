@@ -381,6 +381,11 @@ courses of the rivers and the outlines of the lakes and islands places are
 mapped as, are OpenStreetMap's as OpenBible.info gathers them
 (© OpenStreetMap contributors,
 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/)).
+The shoreline at Elat is generalised from
+[ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
+(2021) processed by ESA WorldCover consortium.
 Haqor changes OpenBible.info's data for the exodus and the cities of the
 plain, in place of its identifications: it places the crossing of the sea from
 the Nuweiba beach into Midian and Mount Sinai at Jabal al-Lawz (after Ron Wyatt

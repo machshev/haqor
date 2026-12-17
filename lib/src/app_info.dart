@@ -210,6 +210,15 @@ const dataSourceCredits = <DataSourceCredit>[
     url: 'https://www.naturalearthdata.com/',
   ),
   DataSourceCredit(
+    title: 'ESA WorldCover 2021 v200',
+    description:
+        'The shoreline at Elat, generalised from the water mask. '
+        '© ESA WorldCover project 2021 / Contains modified Copernicus '
+        'Sentinel data (2021) processed by ESA WorldCover consortium.',
+    licence: 'CC BY 4.0',
+    url: 'https://doi.org/10.5281/zenodo.7254221',
+  ),
+  DataSourceCredit(
     title: 'ORBIS',
     description:
         'Estimated Mediterranean sea courses from the Roman transport '
