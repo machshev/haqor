@@ -102,7 +102,10 @@ GamePromiseEntry _promise(int id, String theme, int book, int chapter) =>
       kind: 'quotation',
     );
 
-GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
+GamesStore _store({
+  List<GameVerseEntry>? verses,
+  List<QuizQuestionEntry> extraChapterQuiz = const [],
+}) => GamesStore()
   ..set(
     Games(
       requestId: 0,
@@ -131,6 +134,7 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
           signedOff: false,
         ),
         _quiz('rom5-0', 'adult', category: '', book: 45, chapter: 5),
+        ...extraChapterQuiz,
       ],
       riddles: [
         for (var i = 0; i < 4; i++) _riddle('l$i', 'little'),
@@ -727,6 +731,60 @@ void main() {
     expect(asked, {'rom3-0', 'rom3-1', 'rom3-2'});
     texts.dispose();
   });
+
+  testWidgets(
+    'Bible quiz widens an empty chapter and plays only the chosen range',
+    (tester) async {
+      _tall(tester);
+      final texts = _texts();
+      final store = _store(
+        extraChapterQuiz: [
+          _quiz('rom7', 'little', book: 45, chapter: 7),
+          _quiz('rom9', 'adult', book: 45, chapter: 9),
+          _quiz('other', 'adult', book: 46, chapter: 4),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GamesPage(
+            store: store,
+            initialChapter: const QuizChapter(45, 4),
+            verseTexts: texts,
+          ),
+        ),
+      );
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byKey(const Key('solo-grade')));
+      await tap(find.text('Adults (16+)').last);
+      expect(find.textContaining('0 questions available'), findsOneWidget);
+      await tap(find.text('Chapters 3–5'));
+      expect(find.text('4 questions available'), findsOneWidget);
+      await tap(find.text('Whole book'));
+      expect(find.text('6 questions available'), findsOneWidget);
+      await tap(find.text('Chapters 1–7'));
+      expect(find.text('5 questions available'), findsOneWidget);
+      expect(find.textContaining('lower-grade'), findsOneWidget);
+      await tap(find.text('Start'));
+      final setup = tester
+          .widget<GamePlayPage>(find.byType(GamePlayPage))
+          .setup;
+      expect(setup.quizScope, ChapterScope.wider);
+      expect(setup.rounds, 5);
+      final session = GameSession(setup, store, random: math.Random(7));
+      final keys = <String>{};
+      while (!session.finished) {
+        keys.add(session.question!.key);
+        session.advance();
+      }
+      expect(keys, {'rom3-0', 'rom3-1', 'rom3-2', 'rom5-0', 'rom7'});
+      texts.dispose();
+    },
+  );
 
   testWidgets('a draft chapter question plays only in admin mode', (
     tester,
@@ -1333,10 +1391,10 @@ void chapterPlaces() {
   });
 
   test('nearby chapters stay inside the book', () {
-    expect(PlaceScope.nearby.range(const QuizChapter(1, 1)), (1, 2));
-    expect(PlaceScope.wider.range(const QuizChapter(1, 50)), (47, 50));
-    expect(PlaceScope.book.range(const QuizChapter(1, 12)), (1, 50));
-    expect(PlaceScope.wider.range(const QuizChapter(31, 2)), (1, 4));
+    expect(ChapterScope.nearby.range(const QuizChapter(1, 1)), (1, 2));
+    expect(ChapterScope.wider.range(const QuizChapter(1, 50)), (47, 50));
+    expect(ChapterScope.book.range(const QuizChapter(1, 12)), (1, 50));
+    expect(ChapterScope.wider.range(const QuizChapter(31, 2)), (1, 4));
   });
 
   testWidgets(
@@ -1412,7 +1470,7 @@ void chapterPlaces() {
       final setup = tester
           .widget<GamePlayPage>(find.byType(GamePlayPage))
           .setup;
-      expect(setup.placeScope, PlaceScope.book);
+      expect(setup.placeScope, ChapterScope.book);
       expect(setup.rounds, 4);
       final places = setup.chapterPlaces!;
       expect(places.map((p) => p.answer), [

@@ -75,11 +75,18 @@ class GamesStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The chapter questions on [chapter].
-  List<QuizQuestionEntry> chapterQuestions(QuizChapter chapter) => [
-    for (final q in chapterQuiz)
-      if (chapter.holds(q)) q,
-  ];
+  /// Questions in the selected range around [chapter], in Bible order.
+  List<QuizQuestionEntry> chapterQuestions(
+    QuizChapter chapter, {
+    ChapterScope scope = ChapterScope.chapter,
+  }) {
+    final (first, last) = scope.range(chapter);
+    return [
+      for (final q in chapterQuiz)
+        if (q.book == chapter.book && q.chapter >= first && q.chapter <= last)
+          q,
+    ];
+  }
 
   /// The chapters with questions, by book (Haqor's numbering), each
   /// book's in order.
@@ -113,7 +120,7 @@ class GamesStore extends ChangeNotifier {
   /// The selected chapters' places, or null while the range is loading.
   List<GamePlaceEntry>? chapterPlaces(
     QuizChapter chapter, {
-    PlaceScope scope = PlaceScope.chapter,
+    ChapterScope scope = ChapterScope.chapter,
   }) {
     final (first, last) = scope.range(chapter);
     final at = (chapter.book, first, last);
@@ -169,9 +176,6 @@ class QuizChapter {
   final int book;
   final int chapter;
 
-  bool holds(QuizQuestionEntry q) =>
-      q.book == book && (chapter == 0 || q.chapter == chapter);
-
   @override
   bool operator ==(Object other) =>
       other is QuizChapter && other.book == book && other.chapter == chapter;
@@ -180,14 +184,14 @@ class QuizChapter {
   int get hashCode => Object.hash(book, chapter);
 }
 
-/// How far to look for places around the chapter selected in the map game.
-enum PlaceScope {
+/// How far to look around the selected chapter for questions or places.
+enum ChapterScope {
   chapter(0),
   nearby(1),
   wider(3),
   book(null);
 
-  const PlaceScope(this.radius);
+  const ChapterScope(this.radius);
   final int? radius;
 
   (int, int) range(QuizChapter anchor) {
@@ -439,8 +443,9 @@ class GameSetup {
     this.verseSource = VerseSource.known,
     this.verseLevel = VerseLevel.book,
     this.chapter,
+    this.quizScope = ChapterScope.chapter,
     this.placeChapter,
-    this.placeScope = PlaceScope.chapter,
+    this.placeScope = ChapterScope.chapter,
     this.chapterPlaces,
   });
 
@@ -466,12 +471,13 @@ class GameSetup {
   /// For the quiz, the chapter its questions are on; null for the topical
   /// quiz, drawn from [categories].
   final QuizChapter? chapter;
+  final ChapterScope quizScope;
 
   /// For "where in the land?", the chapter its places are named in, and
   /// those places (see [chapterPlaceQuestions]), which every grade plays;
   /// null for the grades' own places.
   final QuizChapter? placeChapter;
-  final PlaceScope placeScope;
+  final ChapterScope placeScope;
   final List<GamePlaceEntry>? chapterPlaces;
 
   List<String> get targets => open
@@ -502,7 +508,7 @@ class GameSetup {
             add(q.grade, q.category);
           }
         } else {
-          for (final q in store.chapterQuestions(chapter!)) {
+          for (final q in store.chapterQuestions(chapter!, scope: quizScope)) {
             add(q.grade);
           }
         }
@@ -958,7 +964,7 @@ class GameSession extends ChangeNotifier {
                 (q) => q.category,
                 (q) => q.grade,
               )
-            : store.chapterQuestions(setup.chapter!),
+            : store.chapterQuestions(setup.chapter!, scope: setup.quizScope),
         (q) => q.grade,
         random ?? math.Random(),
       ),

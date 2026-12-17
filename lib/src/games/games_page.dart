@@ -103,11 +103,12 @@ class _GamesPageState extends State<GamesPage> {
 
   /// The chapter the quiz is drawn from; null for the topics.
   QuizChapter? _chapter;
+  ChapterScope _quizScope = ChapterScope.chapter;
 
   /// The chapter "where in the land?" draws its places from; null for the
   /// grades' own.
   QuizChapter? _placeChapter;
-  PlaceScope _placeScope = PlaceScope.chapter;
+  ChapterScope _placeScope = ChapterScope.chapter;
 
   @override
   void initState() {
@@ -126,6 +127,7 @@ class _GamesPageState extends State<GamesPage> {
       _verseSource = last.verseSource;
       _verseLevel = last.verseLevel;
       _chapter = last.chapter;
+      _quizScope = last.quizScope;
       _placeScope = last.placeScope;
       _placeChapter = last.placeChapter == null
           ? null
@@ -139,13 +141,16 @@ class _GamesPageState extends State<GamesPage> {
     final initial = widget.initialChapter;
     if (initial != null) {
       _kind = GameKind.quiz;
-      _chapter = initial;
+      _chapter = initial.chapter == 0 ? QuizChapter(initial.book, 1) : initial;
+      _quizScope = initial.chapter == 0
+          ? ChapterScope.book
+          : ChapterScope.chapter;
     }
     final places = widget.initialPlaceChapter;
     if (places != null) {
       _kind = GameKind.map;
       _placeChapter = places;
-      _placeScope = PlaceScope.chapter;
+      _placeScope = ChapterScope.chapter;
     }
   }
 
@@ -231,6 +236,7 @@ class _GamesPageState extends State<GamesPage> {
       verseSource: _verseSource,
       verseLevel: _verseLevel,
       chapter: chapter,
+      quizScope: _quizScope,
       placeChapter: placeChapter,
       placeScope: _placeScope,
       chapterPlaces: placeChapter == null
@@ -256,22 +262,18 @@ class _GamesPageState extends State<GamesPage> {
     );
   }
 
-  /// The first chapter with questions, to start the chapter choice on.
+  /// Start near the reader when its book has quiz questions.
   QuizChapter? _firstChapter() {
-    final first = _store.quizChapters.entries.firstOrNull;
+    final chapters = _store.quizChapters;
+    final reader = widget.readerChapter;
+    if (reader != null && chapters.containsKey(reader.book)) return reader;
+    final first = chapters.entries.firstOrNull;
     return first == null ? null : QuizChapter(first.key, first.value.first);
   }
 
   /// Choose the graded deck or a range around the selected chapter.
   Widget _placeSource(ThemeData theme, List<GamePlaceEntry>? places) {
     final chosen = _placeChapter;
-    String name(int book) =>
-        bookDisplayName(book - 1, useEnglish: widget.useEnglishBookNames);
-    // Collapse identical ranges near book boundaries and in short books.
-    final scopes = <(int, int), PlaceScope>{
-      if (chosen != null)
-        for (final scope in PlaceScope.values) scope.range(chosen): scope,
-    };
     final range = chosen == null ? null : _placeScope.range(chosen);
     final single = range?.$1 == range?.$2;
     return Padding(
@@ -296,58 +298,15 @@ class _GamesPageState extends State<GamesPage> {
           ),
           if (chosen != null) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                DropdownButton<int>(
-                  key: const Key('place-book'),
-                  value: chosen.book,
-                  onChanged: (b) => b == null
-                      ? null
-                      : setState(() => _placeChapter = QuizChapter(b, 1)),
-                  items: [
-                    for (var b = 1; b <= kVerseCounts.length; b++)
-                      DropdownMenuItem(value: b, child: Text(name(b))),
-                  ],
-                ),
-                DropdownButton<int>(
-                  key: const Key('place-chapter'),
-                  value: chosen.chapter,
-                  onChanged: (c) => c == null
-                      ? null
-                      : setState(
-                          () => _placeChapter = QuizChapter(chosen.book, c),
-                        ),
-                  items: [
-                    for (
-                      var c = 1;
-                      c <= kVerseCounts[chosen.book - 1].length;
-                      c++
-                    )
-                      DropdownMenuItem(value: c, child: Text('Chapter $c')),
-                  ],
-                ),
-              ],
+            _chapterRange(
+              prefix: 'place',
+              chosen: chosen,
+              scope: _placeScope,
+              books: Iterable.generate(kVerseCounts.length, (i) => i + 1),
+              firstChapter: (_) => 1,
+              onChapter: (chapter) => setState(() => _placeChapter = chapter),
+              onScope: (scope) => setState(() => _placeScope = scope),
             ),
-            if (scopes.length > 1)
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final entry in scopes.entries)
-                    ChoiceChip(
-                      key: Key('place-scope-${entry.value.name}'),
-                      label: Text(switch (entry.value) {
-                        PlaceScope.chapter => 'This chapter',
-                        PlaceScope.book => 'Whole book',
-                        _ => 'Chapters ${entry.key.$1}–${entry.key.$2}',
-                      }),
-                      selected: entry.key == range,
-                      onSelected: (_) =>
-                          setState(() => _placeScope = entry.value),
-                    ),
-                ],
-              ),
             const SizedBox(height: 4),
             Text(
               places == null
@@ -372,16 +331,22 @@ class _GamesPageState extends State<GamesPage> {
     );
   }
 
-  /// The book and chapter the quiz is drawn from: only those with
-  /// questions, or a whole book.
-  Widget _chapterPicker(ThemeData theme, List<String> short) {
-    final chapters = _store.quizChapters;
-    final chosen = _chapter!;
-    final books = chapters.keys.toList();
-    if (!books.contains(chosen.book)) books.add(chosen.book);
-    final inBook = chapters[chosen.book] ?? const <int>[];
+  Widget _chapterRange({
+    required String prefix,
+    required QuizChapter chosen,
+    required ChapterScope scope,
+    required Iterable<int> books,
+    required int Function(int) firstChapter,
+    required ValueChanged<QuizChapter> onChapter,
+    required ValueChanged<ChapterScope> onScope,
+  }) {
     String name(int book) =>
         bookDisplayName(book - 1, useEnglish: widget.useEnglishBookNames);
+    // Collapse identical ranges near book boundaries and in short books.
+    final scopes = <(int, int), ChapterScope>{
+      for (final scope in ChapterScope.values) scope.range(chosen): scope,
+    };
+    final range = scope.range(chosen);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -390,42 +355,67 @@ class _GamesPageState extends State<GamesPage> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             DropdownButton<int>(
-              key: const Key('quiz-book'),
+              key: Key('$prefix-book'),
               value: chosen.book,
-              onChanged: (b) => b == null
-                  ? null
-                  : setState(
-                      () => _chapter = QuizChapter(
-                        b,
-                        chapters[b]?.firstOrNull ?? 0,
-                      ),
-                    ),
+              onChanged: (b) =>
+                  b == null ? null : onChapter(QuizChapter(b, firstChapter(b))),
               items: [
                 for (final b in books)
                   DropdownMenuItem(value: b, child: Text(name(b))),
               ],
             ),
             DropdownButton<int>(
-              key: const Key('quiz-chapter'),
+              key: Key('$prefix-chapter'),
               value: chosen.chapter,
-              onChanged: (c) => c == null
-                  ? null
-                  : setState(() => _chapter = QuizChapter(chosen.book, c)),
+              onChanged: (c) =>
+                  c == null ? null : onChapter(QuizChapter(chosen.book, c)),
               items: [
-                const DropdownMenuItem(value: 0, child: Text('Whole book')),
-                for (final c in {
-                  ...inBook,
-                  if (chosen.chapter != 0) chosen.chapter,
-                })
+                for (var c = 1; c <= kVerseCounts[chosen.book - 1].length; c++)
                   DropdownMenuItem(value: c, child: Text('Chapter $c')),
               ],
             ),
           ],
         ),
+        if (scopes.length > 1)
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final entry in scopes.entries)
+                ChoiceChip(
+                  key: Key('$prefix-scope-${entry.value.name}'),
+                  label: Text(switch (entry.value) {
+                    ChapterScope.chapter => 'This chapter',
+                    ChapterScope.book => 'Whole book',
+                    _ => 'Chapters ${entry.key.$1}–${entry.key.$2}',
+                  }),
+                  selected: entry.key == range,
+                  onSelected: (_) => onScope(entry.value),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _chapterPicker(ThemeData theme, List<String> short) {
+    final chapters = _store.quizChapters;
+    final chosen = _chapter!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _chapterRange(
+          prefix: 'quiz',
+          chosen: chosen,
+          scope: _quizScope,
+          books: {...chapters.keys, chosen.book},
+          firstChapter: (book) => chapters[book]?.firstOrNull ?? 1,
+          onChapter: (chapter) => setState(() => _chapter = chapter),
+          onScope: (scope) => setState(() => _quizScope = scope),
+        ),
         const SizedBox(height: 4),
         Text(
           short.isEmpty
-              ? 'Questions on what the chapter says, each asked once.'
+              ? 'Questions from the selected passage, each asked once.'
               : 'No questions here yet for ${short.join(', ')}.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: short.isEmpty ? null : theme.colorScheme.error,
