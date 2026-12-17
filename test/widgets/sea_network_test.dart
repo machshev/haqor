@@ -18,6 +18,18 @@ void main() {
     expect(sea.coast.onLand(34.99, 29.54), isTrue);
   });
 
+  test('Tyre projects into the sea between two bays', () {
+    expect(sea.coast.onLand(35.196111, 33.270833), isTrue);
+    expect(sea.coast.onLand(35.196111, 33.265), isFalse);
+    expect(sea.coast.onLand(35.196111, 33.279), isFalse);
+    expect(sea.coast.onLand(35.189, 33.270833), isFalse);
+  });
+
+  test('the detailed coast keeps Joppa on shore', () {
+    expect(sea.coast.onLand(34.753039, 32.054481), isTrue);
+    expect(sea.coast.onLand(34.745, 32.054481), isFalse);
+  });
+
   test('real Mediterranean voyages follow water, preserving endpoints', () {
     final cases = <String, List<double>>{
       'Caesarea–Sidon': [34.89, 32.5, 35.37, 33.56],
