@@ -12,7 +12,7 @@
 // latitude. Each pixel holds, in red, the light a slope catches from the
 // north-west (128 is level ground's) and, in green, its height on the layer's
 // scale of lowest to highest metres. The app colours it for the theme.
-// relief.json lists the layers.
+// relief.json lists the layers. cwebp stores both channels losslessly.
 //
 //   tool/fetch-basemap.sh    # downloads the tiles and runs this
 //
@@ -238,7 +238,7 @@ void main(List<String> args) {
   final out = Directory(args[1])..createSync(recursive: true);
   final manifest = <Map<String, dynamic>>[];
   for (final layer in layers) {
-    final file = '${layer.name}.png';
+    final file = '${layer.name}.webp';
     final (width, rows) = build(layer, args[0], '${out.path}/$file');
     manifest.add({
       'file': file,
@@ -353,6 +353,20 @@ void main(List<String> args) {
       );
     }
   }
-  File(path).writeAsBytesSync(img.encodePng(image, level: 9));
+  final temp = Directory.systemTemp.createTempSync('haqor-relief-');
+  try {
+    final input = File('${temp.path}/layer.png');
+    input.writeAsBytesSync(img.encodePng(image, level: 1));
+    final result = Process.runSync('cwebp', [
+      '-quiet',
+      '-lossless',
+      input.path,
+      '-o',
+      path,
+    ]);
+    if (result.exitCode != 0) throw StateError(result.stderr.toString());
+  } finally {
+    temp.deleteSync(recursive: true);
+  }
   return (width, rows);
 }

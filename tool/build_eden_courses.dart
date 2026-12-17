@@ -109,8 +109,8 @@ class Heap {
 }
 
 class Grid {
-  Grid(String file, this.box, this.perDegree) {
-    final image = img.decodePng(File(file).readAsBytesSync())!;
+  Grid(String file, this.box) {
+    final image = img.decodeWebP(File(file).readAsBytesSync())!;
     width = image.width;
     height = image.height;
     metres = Float64List(width * height);
@@ -122,7 +122,7 @@ class Grid {
   }
 
   final List<double> box;
-  final double perDegree;
+  double get perDegree => height / (box[3] - box[1]);
   late final int width, height;
   late final Float64List metres;
   double get lonPerDegree =>
@@ -412,12 +412,12 @@ void main(List<String> args) {
     'Pishon@Gen.2.11': course(first('ppiyxwon@Gen.2.11')['shape'] as String),
   };
 
-  final ararat = Grid('assets/map/relief/ararat.png', [
+  final ararat = Grid('assets/map/relief/ararat.webp', [
     43.75,
     39.55,
     44.8,
     40.8,
-  ], 800);
+  ]);
   final to = ararat.downhill();
   final water = [ararat.cell(caldera.$2, caldera.$1)];
   final along = [0.0];
@@ -508,12 +508,12 @@ void main(List<String> args) {
   };
 
   // The other three, by the least climbing, each apart from those before.
-  final armenia = Grid('assets/map/relief/armenia.png', [
+  final armenia = Grid('assets/map/relief/armenia.webp', [
     38.8,
     37.0,
     47.0,
     43.3,
-  ], 220);
+  ]);
   final keys = rivers.keys.toList();
   final rasters = {for (final k in keys) k: armenia.raster(rivers[k]!)};
   // Each head's own cells, and the cells about them.

@@ -2,7 +2,7 @@
   "source": "Terrain Tiles (Terrarium), registry.opendata.aws: SRTM and other public elevation data",
   "layers": [
     {
-      "file": "overview.png",
+      "file": "overview.webp",
       "bounds": [
         -12.0,
         4.0,
@@ -15,7 +15,7 @@
       "minScale": 0.0
     },
     {
-      "file": "levant.png",
+      "file": "levant.webp",
       "bounds": [
         32.4,
         27.2,
@@ -28,7 +28,7 @@
       "minScale": 0.0
     },
     {
-      "file": "israel.png",
+      "file": "israel.webp",
       "bounds": [
         34.55,
         30.85,
@@ -41,7 +41,7 @@
       "minScale": 110.0
     },
     {
-      "file": "midian.png",
+      "file": "midian.webp",
       "bounds": [
         34.4,
         28.3,
@@ -54,7 +54,7 @@
       "minScale": 110.0
     },
     {
-      "file": "judah.png",
+      "file": "judah.webp",
       "bounds": [
         35.05,
         31.5,
@@ -67,7 +67,7 @@
       "minScale": 400.0
     },
     {
-      "file": "shechem.png",
+      "file": "shechem.webp",
       "bounds": [
         35.12,
         32.02,
@@ -80,7 +80,7 @@
       "minScale": 400.0
     },
     {
-      "file": "galilee.png",
+      "file": "galilee.webp",
       "bounds": [
         35.25,
         32.64,
@@ -93,7 +93,7 @@
       "minScale": 400.0
     },
     {
-      "file": "lawz.png",
+      "file": "lawz.webp",
       "bounds": [
         35.1,
         28.5,
@@ -106,7 +106,7 @@
       "minScale": 400.0
     },
     {
-      "file": "armenia.png",
+      "file": "armenia.webp",
       "bounds": [
         38.8,
         37.0,
@@ -119,7 +119,7 @@
       "minScale": 0.0
     },
     {
-      "file": "ararat.png",
+      "file": "ararat.webp",
       "bounds": [
         43.75,
         39.55,
@@ -132,7 +132,7 @@
       "minScale": 110.0
     },
     {
-      "file": "aragats.png",
+      "file": "aragats.webp",
       "bounds": [
         44.05,
         40.36,
