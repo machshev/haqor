@@ -134,6 +134,20 @@ class Relief {
       bounds[1] + fade <= view.top &&
       bounds[3] - fade >= view.bottom;
 
+  /// Load the finest layers first. A layer's opaque interior hides every
+  /// coarser layer, so avoid decoding those images on a close-up map.
+  static Iterable<Relief> needed(
+    List<Relief> layers,
+    Rect view,
+    double scale,
+  ) sync* {
+    for (final layer in layers.reversed) {
+      if (scale < layer.minScale || !layer.overlaps(view)) continue;
+      yield layer;
+      if (layer.covers(view)) break;
+    }
+  }
+
   final _images = <(int, bool), Future<ui.Image>>{};
 
   /// The layer coloured over [land], shadows deeper and lights fainter when
@@ -611,12 +625,8 @@ class _PlaceMapState extends State<PlaceMap> {
     }
     final key = _reliefFor;
     final view = _view(size);
-    for (final layer in relief) {
-      if (_scale < layer.minScale ||
-          !layer.overlaps(view) ||
-          !_reliefAsked.add(layer)) {
-        continue;
-      }
+    for (final layer in Relief.needed(relief, view, _scale)) {
+      if (!_reliefAsked.add(layer)) continue;
       layer.image(land, dark: dark).then((image) {
         if (mounted && _reliefFor == key) {
           setState(() => _reliefImages[layer] = image);

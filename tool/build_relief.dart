@@ -73,32 +73,32 @@ class Layer {
 }
 
 const layers = [
-  // Spain to Persia, Anatolia to Ethiopia, about 5 km a pixel.
+  // Spain to Persia, Anatolia to Ethiopia, about 3 km a pixel.
   Layer(
     'overview',
     box: [-12, 4, 64, 48],
-    perDegree: 24,
+    perDegree: 36,
     zoom: 6,
     exaggeration: 6,
     fade: 2,
     highest: 5200,
   ),
-  // Israel, Lebanon, Transjordan, Sinai and Midian, about 500 m a pixel.
+  // Israel, Lebanon, Transjordan, Sinai and Midian, about 350 m a pixel.
   Layer(
     'levant',
     box: [32.4, 27.2, 38.8, 35.4],
-    perDegree: 220,
+    perDegree: 320,
     zoom: 9,
     exaggeration: 2.5,
     fade: .8,
     seams: arabahSeams,
   ),
   // The hills of Israel from Beersheba to Hermon, the Jordan valley, the
-  // Dead Sea and the edge of the Transjordan plateau, about 140 m a pixel.
+  // Dead Sea and the edge of the Transjordan plateau, about 93 m a pixel.
   Layer(
     'israel',
     box: [34.55, 30.85, 36.05, 33.45],
-    perDegree: 800,
+    perDegree: 1200,
     zoom: 11,
     exaggeration: 1.7,
     fade: .15,
@@ -108,7 +108,7 @@ const layers = [
   Layer(
     'midian',
     box: [34.4, 28.3, 35.6, 29.15],
-    perDegree: 800,
+    perDegree: 1200,
     zoom: 11,
     exaggeration: 1.7,
     fade: .15,
@@ -154,24 +154,24 @@ const layers = [
     fade: .04,
     minScale: 400,
   ),
-  // The Armenian highlands, about 500 m a pixel: the heads of the Euphrates
+  // The Armenian highlands, about 350 m a pixel: the heads of the Euphrates
   // and the Tigris, Lake Van and the Tigris down to Cizre, the Araxes, and the
   // Rioni down from the Caucasus to the Black Sea, about the mountains of
   // Ararat.
   Layer(
     'armenia',
     box: [38.8, 37.0, 47.0, 43.3],
-    perDegree: 220,
+    perDegree: 320,
     zoom: 9,
     exaggeration: 2.5,
     fade: .8,
     highest: 5200,
   ),
-  // The Ararat plain from Ararat to Aragats, about 140 m a pixel.
+  // The Ararat plain from Ararat to Aragats, about 93 m a pixel.
   Layer(
     'ararat',
     box: [43.75, 39.55, 44.8, 40.8],
-    perDegree: 800,
+    perDegree: 1200,
     zoom: 11,
     exaggeration: 1.7,
     fade: .15,
