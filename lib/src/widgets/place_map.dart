@@ -12,11 +12,9 @@ import 'road_network.dart';
 import 'jerusalem_map.dart';
 import 'sea_network.dart';
 
-/// The coastlines, lakes, rivers and wadis the place maps draw: Natural
-/// Earth's (public domain), clipped to the lands of the Bible, and over Israel
-/// and Transjordan OpenStreetMap's as OpenBible.info gathers them (ODbL),
-/// bundled so the maps need no network. `tool/fetch-basemap.sh` builds the
-/// asset.
+/// The offline map uses Natural Earth with ESA WorldCover shorelines at
+/// Elat and from Gaza to Beirut. OpenBible.info supplies lake and river
+/// geometry for Israel and Transjordan. `tool/fetch-basemap.sh` builds it.
 Future<RoadNetwork>? _roadsLoading;
 
 /// The bundled [RoadNetwork] with its trails, read once.

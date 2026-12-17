@@ -8,7 +8,7 @@
 // lesser rivers only over the Levant and the Armenian highlands), and
 // simplified until they weigh a few hundred kilobytes. Natural Earth's 1:10m
 // land forms a single coastline with finer detail across the Levant and
-// the head of the Gulf of Aqaba traced from ESA WorldCover. The lakes and
+// its Mediterranean shore and Elat traced from ESA WorldCover. The lakes and
 // rivers are OpenStreetMap's as OpenBible.info gathers them: the Sea of
 // Galilee, the Dead Sea's two basins and Lake Huleh as it was before it was
 // drained; the Jordan, the Jabbok, the Arnon and the other rivers; and the
@@ -17,7 +17,7 @@
 //   tool/fetch-basemap.sh    # downloads the pinned layers and runs this
 //
 // Usage: dart run tool/build_basemap.dart <natural-earth-geojson-dir>
-//            <openbible-checkout> <out>
+//            <openbible-checkout> <haqor.db> <out>
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -131,8 +131,46 @@ List<Ring> clipLine(Ring line, Box box) {
   return out.where((r) => r.length >= 2).toList();
 }
 
-Ring simplify(Ring points, double tolerance, {bool coast = false}) {
+// Index tenths of a degree around every mapped identification, including
+// alternatives. Only the builder needs the gazetteer, not the map painter.
+class PlaceDetail {
+  PlaceDetail(String db) {
+    final rows = Process.runSync('sqlite3', [
+      '-readonly',
+      '-separator',
+      '|',
+      db,
+      'SELECT longitude, latitude FROM name_location '
+          'UNION SELECT longitude, latitude FROM game_place',
+    ]);
+    if (rows.exitCode != 0) throw StateError('sqlite3: ${rows.stderr}');
+    for (final row in const LineSplitter().convert(rows.stdout as String)) {
+      final [lon, lat] = row.split('|').map(double.parse).toList();
+      for (var x = (lon * 10).floor() - 1; x <= (lon * 10).floor() + 1; x++) {
+        for (var y = (lat * 10).floor() - 1; y <= (lat * 10).floor() + 1; y++) {
+          _cells.add((x, y));
+        }
+      }
+    }
+  }
+
+  final _cells = <(int, int)>{};
+  bool near(math.Point<double> p) =>
+      _cells.contains(((p.x * 10).floor(), (p.y * 10).floor()));
+}
+
+Ring simplify(Ring points, double tolerance, {PlaceDetail? detail}) {
   if (points.length < 3) return points;
+  // Weight each vertex once. Use one continuous ring, since drawing
+  // coarse land beneath a finer outline fills in bays.
+  double limit(math.Point<double> p) {
+    if (detail == null) return tolerance;
+    if (_inBox(p, israel) || detail.near(p)) return 0.0001;
+    if (_inBox(p, levant)) return 0.001;
+    return tolerance;
+  }
+
+  final limits = points.map(limit).toList();
   final keep = List.filled(points.length, false);
   keep[0] = keep[points.length - 1] = true;
   final stack = <(int, int)>[(0, points.length - 1)];
@@ -142,16 +180,7 @@ Ring simplify(Ring points, double tolerance, {bool coast = false}) {
     var distance = 0.0;
     for (var i = first + 1; i < last; i++) {
       final p = points[i];
-      // Keep one continuous ring. Overlaying clipped land polygons lets
-      // the coarser coast fill in bays on the finer one.
-      final limit = !coast
-          ? tolerance
-          : _inBox(p, israel)
-          ? finest
-          : _inBox(p, levant)
-          ? 0.001
-          : tolerance;
-      final d = _segmentDistance(p, points[first], points[last]) / limit;
+      final d = _segmentDistance(p, points[first], points[last]) / limits[i];
       if (d > distance) {
         distance = d;
         furthest = i;
@@ -253,7 +282,18 @@ const _elat = [
   (34.893728, 29.490546),
 ];
 
-List<List<num>> coastlines(Directory dir) {
+List<List<num>> coastlines(Directory dir, PlaceDetail detail) {
+  // ESA WorldCover 2021 v200, tiles N30E033 and N33E033. The trace follows
+  // the open sea (class 80), averaged over 2x2 pixels and smoothed with a
+  // Gaussian (sigma 1.4 averaged pixels). The 50% contour is simplified
+  // to 0.0001 degrees. Keep those vertices when simplifying the rest.
+  final feature =
+      jsonDecode(File('tool/levant-coast.geojson').readAsStringSync())
+          as Map<String, dynamic>;
+  final shore = rings(feature['geometry'] as Map<String, dynamic>).single;
+  const south = math.Point(34.047048, 31.229193);
+  const north = math.Point(35.47047, 33.902086);
+  var traced = false;
   final out = <List<num>>[];
   final bay = [for (final (x, y) in _elat) math.Point(x, y)];
   var replaced = false;
@@ -268,18 +308,39 @@ List<List<num>> coastlines(Directory dir) {
         land.replaceRange(start, end + 1, bay);
         replaced = true;
       }
-      final minArea = _inBox(_middle(land), levant) ? 0.002 : 0.05;
+      final middle = _middle(land);
+      final minArea = detail.near(middle)
+          ? 0.00001
+          : _inBox(middle, levant)
+          ? 0.002
+          : 0.05;
       if (_area(land) < minArea) continue;
-      final simple = simplify(land, 0.01, coast: true);
-      if (simple.length >= 3) out.add(flat(simple, places: 4));
+      final from = land.indexOf(south);
+      final Ring simple;
+      if (from >= 0) {
+        final to = land.indexOf(north, from);
+        if (to < 0 || traced) {
+          throw StateError('Unexpected Mediterranean coastline');
+        }
+        simple = [
+          ...simplify(land.sublist(0, from), 0.01, detail: detail),
+          ...shore,
+          ...simplify(land.sublist(to), 0.01, detail: detail),
+        ];
+        traced = true;
+      } else {
+        simple = simplify(land, 0.01, detail: detail);
+      }
+      if (simple.length >= 3) out.add(flat(simple, places: 5));
     }
   }
+  if (!traced) throw StateError('Missing Mediterranean coastline');
   if (!replaced) throw StateError('Missing Elat coastline');
   return out;
 }
 
 const coastCredit =
-    'Elat shoreline adapted from ESA WorldCover 2021 v200 (CC BY 4.0)';
+    'Elat and Gaza to Beirut shorelines adapted from ESA WorldCover 2021 v200 (CC BY 4.0)';
 
 /// Polygons of [layer] within [box], simplified, those smaller than
 /// [minArea] square degrees left out, and those whose middle is in [except]
@@ -291,6 +352,7 @@ List<List<num>> polygons(
   double tolerance, {
   double minArea = 0.002,
   Box? except,
+  PlaceDetail? detail,
   int places = 3,
 }) {
   final out = <List<num>>[];
@@ -301,7 +363,7 @@ List<List<num>> polygons(
       if (except != null && _inBox(_middle(ring), except)) continue;
       var clipped = clipPolygon(ring, box);
       if (clipped.length < 3) continue;
-      clipped = simplify(clipped, tolerance);
+      clipped = simplify(clipped, tolerance, detail: detail);
       if (clipped.length < 3 || _area(clipped) < minArea) continue;
       out.add(flat(clipped, places: places));
     }
@@ -342,7 +404,7 @@ openBibleWater(Directory checkout) {
   final lakes = [
     for (final id in israelLakes)
       for (final ring in rings(geometry(id)))
-        flat(simplify(ring, finest), places: 4),
+        flat(simplify(ring, 0.00004), places: 5),
   ];
 
   // What each course is, by the kind of the places that resolve to it.
@@ -391,16 +453,17 @@ openBibleWater(Directory checkout) {
 }
 
 void main(List<String> args) {
-  if (args.length != 3) {
+  if (args.length != 4) {
     stderr.writeln(
       'usage: build_basemap.dart <natural-earth-geojson-dir> '
-      '<openbible-checkout> <out>',
+      '<openbible-checkout> <haqor.db> <out>',
     );
     exit(64);
   }
   final dir = Directory(args[0]);
   final water = openBibleWater(Directory(args[1]));
-  final land = coastlines(dir);
+  final detail = PlaceDetail(args[2]);
+  final land = coastlines(dir, detail);
   final lakes = [
     ...polygons(
       dir,
@@ -409,6 +472,8 @@ void main(List<String> args) {
       fine,
       minArea: 0.01,
       except: israel,
+      detail: detail,
+      places: 4,
     ),
     ...water.lakes,
   ];
@@ -459,11 +524,11 @@ void main(List<String> args) {
     'rivers': rivers,
     'wadis': water.wadis,
   };
-  File(args[2])
+  File(args[3])
     ..createSync(recursive: true)
     ..writeAsStringSync(jsonEncode(out));
   stdout.writeln(
     'Wrote ${land.length} land, ${lakes.length} lake, ${rivers.length} river '
-    'and ${water.wadis.length} wadi shapes to ${args[2]}',
+    'and ${water.wadis.length} wadi shapes to ${args[3]}',
   );
 }

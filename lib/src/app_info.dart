@@ -212,7 +212,7 @@ const dataSourceCredits = <DataSourceCredit>[
   DataSourceCredit(
     title: 'ESA WorldCover 2021 v200',
     description:
-        'The shoreline at Elat, generalised from the water mask. '
+        'Shorelines at Elat and from Gaza to Beirut, generalised from the water mask. '
         '© ESA WorldCover project 2021 / Contains modified Copernicus '
         'Sentinel data (2021) processed by ESA WorldCover consortium.',
     licence: 'CC BY 4.0',
