@@ -148,15 +148,27 @@ class Relief {
     }
   }
 
-  final _images = <(int, bool), Future<ui.Image>>{};
+  final _pending = <(int, bool), Future<ui.Image>>{};
+  final _images = <(int, bool), WeakReference<ui.Image>>{};
 
   /// The layer coloured over [land], shadows deeper and lights fainter when
-  /// [dark]; made once for each. The pixels are read for it and let go, so
-  /// only the coloured images stay in memory.
-  Future<ui.Image> image(
-    Color land, {
-    required bool dark,
-  }) => _images[(land.toARGB32(), dark)] ??= () async {
+  /// [dark]. Share work across maps without keeping a finished image alive
+  /// after the last map stops displaying it.
+  Future<ui.Image> image(Color land, {required bool dark}) {
+    final key = (land.toARGB32(), dark);
+    final cached = _images[key]?.target;
+    if (cached != null) return Future.value(cached);
+    return _pending[key] ??= _decode(land, dark)
+        .then((image) {
+          _images[key] = WeakReference(image);
+          return image;
+        })
+        .whenComplete(() {
+          _pending.remove(key);
+        });
+  }
+
+  Future<ui.Image> _decode(Color land, bool dark) async {
     final bytes = await rootBundle.load('$directory/$file');
     final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
     final source = (await codec.getNextFrame()).image;
@@ -184,7 +196,7 @@ class Relief {
       done.complete,
     );
     return done.future;
-  }();
+  }
 }
 
 /// Heights in metres and the tints they take, low green to high brown, and
@@ -613,8 +625,7 @@ class _PlaceMapState extends State<PlaceMap> {
     );
   }
 
-  /// Colour the relief layers the view needs over [land], once for each
-  /// theme: those it overlaps, zoomed in far enough for.
+  /// Keep the previous layers visible until their replacements are ready.
   void _colourRelief(Size size, Color land, bool dark) {
     final relief = _relief;
     if (relief == null || size.isEmpty) return;
@@ -625,10 +636,16 @@ class _PlaceMapState extends State<PlaceMap> {
     }
     final key = _reliefFor;
     final view = _view(size);
-    for (final layer in Relief.needed(relief, view, _scale)) {
+    final needed = Relief.needed(relief, view, _scale).toSet();
+    if (needed.every(_reliefImages.containsKey)) {
+      _reliefImages.removeWhere((layer, _) => !needed.contains(layer));
+    }
+    _reliefAsked.retainAll(needed);
+    for (final layer in needed) {
+      if (_reliefImages.containsKey(layer)) continue;
       if (!_reliefAsked.add(layer)) continue;
       layer.image(land, dark: dark).then((image) {
-        if (mounted && _reliefFor == key) {
+        if (mounted && _reliefFor == key && _reliefAsked.contains(layer)) {
           setState(() => _reliefImages[layer] = image);
         }
       });

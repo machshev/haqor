@@ -74,6 +74,7 @@
           nativeBuildInputs = [pkgs.pkg-config];
           buildInputs = with pkgs; [
             sqlitebrowser
+            libwebp # cwebp for tool/build_relief.dart
             jq # scripts/sync-flutter-preferences-to-android.sh
             git-lfs # haqor-core's push hooks, when it is pushed from this shell
 
