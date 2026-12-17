@@ -1234,6 +1234,7 @@ void mapFills() {
 ChapterPlaceEntry _chapterPlace(
   int id,
   String name, {
+  int chapter = 12,
   int confidence = 800,
   bool estimated = false,
   List<int> verses = const [1],
@@ -1257,7 +1258,9 @@ ChapterPlaceEntry _chapterPlace(
     line: const [],
     estimated: estimated,
   ),
-  verses: [for (final v in verses) ChapterVerseEntry(chapter: 12, verse: v)],
+  verses: [
+    for (final v in verses) ChapterVerseEntry(chapter: chapter, verse: v),
+  ],
 );
 
 ChapterPlaces _gen12() => ChapterPlaces(
@@ -1328,4 +1331,103 @@ void chapterPlaces() {
     );
     texts.dispose();
   });
+
+  test('nearby chapters stay inside the book', () {
+    expect(PlaceScope.nearby.range(const QuizChapter(1, 1)), (1, 2));
+    expect(PlaceScope.wider.range(const QuizChapter(1, 50)), (47, 50));
+    expect(PlaceScope.book.range(const QuizChapter(1, 12)), (1, 50));
+    expect(PlaceScope.wider.range(const QuizChapter(31, 2)), (1, 4));
+  });
+
+  testWidgets(
+    'expand a sparse chapter and play the distinct places in the book',
+    (tester) async {
+      _tall(tester);
+      final texts = _texts();
+      final store = _store();
+      final asked = <GetChapterPlaces>[];
+      store.sendPlacesRequest = asked.add;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GamesPage(
+            store: store,
+            initialPlaceChapter: const QuizChapter(1, 1),
+            verseTexts: texts,
+          ),
+        ),
+      );
+      Future<void> tap(String label) async {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      void reply(int last, List<ChapterPlaceEntry> places) {
+        store.setChapterPlaces(
+          ChapterPlaces(
+            requestId: 0,
+            book: 1,
+            chapter: 1,
+            lastChapter: last,
+            places: places,
+          ),
+        );
+      }
+
+      reply(1, []);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('No places with a known location'),
+        findsOneWidget,
+      );
+      await tap('Chapters 1–2');
+      await tap('Chapters 1–4');
+      await tap('Whole book');
+      expect(asked.map((r) => (r.chapter, r.lastChapter)), [
+        (1, 1),
+        (1, 2),
+        (1, 4),
+        (1, 50),
+      ]);
+
+      // A stale reply to a shorter range with the same start is cached separately.
+      reply(2, [_chapterPlace(8, 'Eden', chapter: 2)]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Finding the places'), findsOneWidget);
+      expect(find.text('Counting places…'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Start'))
+            .onPressed,
+        isNull,
+      );
+      reply(50, [_chapterPlace(8, 'Eden', chapter: 2), ..._gen12().places]);
+      await tester.pumpAndSettle();
+      expect(find.text('4 distinct places for every age.'), findsOneWidget);
+      await tap('Chapters 1–2');
+      expect(find.textContaining('Eden'), findsOneWidget);
+      await tap('Whole book');
+      expect(asked, hasLength(4));
+      await tap('Start');
+      final setup = tester
+          .widget<GamePlayPage>(find.byType(GamePlayPage))
+          .setup;
+      expect(setup.placeScope, PlaceScope.book);
+      expect(setup.rounds, 4);
+      final places = setup.chapterPlaces!;
+      expect(places.map((p) => p.answer), [
+        'Eden',
+        'Haran',
+        'Shechem',
+        'Bethel',
+      ]);
+      expect(places.first.refs.single.chapter, 2);
+      expect(places.last.refs.single.chapter, 12);
+      expect(
+        placeChoices(places.first, places, math.Random(0)),
+        unorderedEquals(places.map((p) => p.answer)),
+      );
+      texts.dispose();
+    },
+  );
 }

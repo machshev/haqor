@@ -69,10 +69,8 @@ class GamesStore extends ChangeNotifier {
     _games = games;
     // The chapters' places borrow wrong names from the grades' places.
     for (final reply in _placeReplies.values) {
-      _chapterPlaces[(reply.book, reply.chapter)] = chapterPlaceQuestions(
-        reply,
-        places,
-      );
+      _chapterPlaces[(reply.book, reply.chapter, reply.lastChapter)] =
+          chapterPlaceQuestions(reply, places);
     }
     notifyListeners();
   }
@@ -105,24 +103,27 @@ class GamesStore extends ChangeNotifier {
   void Function(GetChapterPlaces)? sendPlacesRequest;
 
   StreamSubscription<dynamic>? _placesSub;
-  final Map<(int, int), List<GamePlaceEntry>> _chapterPlaces = {};
-  final Set<(int, int)> _asked = {};
+  final Map<(int, int, int), List<GamePlaceEntry>> _chapterPlaces = {};
+  final Set<(int, int, int)> _asked = {};
 
   /// The replies as they came, to be made questions of again when the
   /// games arrive after them.
-  final Map<(int, int), ChapterPlaces> _placeReplies = {};
+  final Map<(int, int, int), ChapterPlaces> _placeReplies = {};
 
-  /// "Where in the land?" on [chapter] (not a whole book): its places as
-  /// questions, or null while they are asked for.
-  List<GamePlaceEntry>? chapterPlaces(QuizChapter chapter) {
-    final at = (chapter.book, chapter.chapter);
+  /// The selected chapters' places, or null while the range is loading.
+  List<GamePlaceEntry>? chapterPlaces(
+    QuizChapter chapter, {
+    PlaceScope scope = PlaceScope.chapter,
+  }) {
+    final (first, last) = scope.range(chapter);
+    final at = (chapter.book, first, last);
     final have = _chapterPlaces[at];
     if (have != null || !_asked.add(at)) return have;
     final request = GetChapterPlaces(
       requestId: 0,
       book: chapter.book,
-      chapter: chapter.chapter,
-      lastChapter: chapter.chapter,
+      chapter: first,
+      lastChapter: last,
     );
     final send = sendPlacesRequest;
     if (send != null) {
@@ -143,12 +144,11 @@ class GamesStore extends ChangeNotifier {
 
   /// Holds a chapter's [places], as a reply from Rust does.
   void setChapterPlaces(ChapterPlaces places) {
-    if (places.chapter != places.lastChapter) return;
-    _placeReplies[(places.book, places.chapter)] = places;
-    _chapterPlaces[(places.book, places.chapter)] = chapterPlaceQuestions(
-      places,
-      this.places,
-    );
+    final at = (places.book, places.chapter, places.lastChapter);
+    // The reader also requests ranges on the shared signal stream.
+    if (places.chapter != places.lastChapter && !_asked.contains(at)) return;
+    _placeReplies[at] = places;
+    _chapterPlaces[at] = chapterPlaceQuestions(places, this.places);
     notifyListeners();
   }
 
@@ -178,6 +178,24 @@ class QuizChapter {
 
   @override
   int get hashCode => Object.hash(book, chapter);
+}
+
+/// How far to look for places around the chapter selected in the map game.
+enum PlaceScope {
+  chapter(0),
+  nearby(1),
+  wider(3),
+  book(null);
+
+  const PlaceScope(this.radius);
+  final int? radius;
+
+  (int, int) range(QuizChapter anchor) {
+    final end = kVerseCounts[anchor.book - 1].length;
+    final n = radius;
+    if (n == null || anchor.chapter == 0) return (1, end);
+    return (math.max(1, anchor.chapter - n), math.min(end, anchor.chapter + n));
+  }
 }
 
 enum GameKind {
@@ -422,6 +440,7 @@ class GameSetup {
     this.verseLevel = VerseLevel.book,
     this.chapter,
     this.placeChapter,
+    this.placeScope = PlaceScope.chapter,
     this.chapterPlaces,
   });
 
@@ -452,6 +471,7 @@ class GameSetup {
   /// those places (see [chapterPlaceQuestions]), which every grade plays;
   /// null for the grades' own places.
   final QuizChapter? placeChapter;
+  final PlaceScope placeScope;
   final List<GamePlaceEntry>? chapterPlaces;
 
   List<String> get targets => open
@@ -1556,7 +1576,7 @@ const kChapterPlaceGrade = '';
 /// The most verses a chapter place shows with its answer.
 const _maxPlaceRefs = 3;
 
-/// "Where in the land?" on one chapter: a question for each place it names
+/// "Where in the land?" asks once for each place in the selected chapters
 /// whose site is known (not Haqor's own estimate, nor a doubtful
 /// identification), one to a name. The wrong names to choose between are
 /// the chapter's other places, made up to three from [others] (the grades'
@@ -1587,6 +1607,9 @@ List<GamePlaceEntry> chapterPlaceQuestions(
         area: p.location.area,
         line: p.location.line,
         wrong: () {
+          // For a large range let placeChoices draw from the shared deck
+          // instead of caching every other name on every question.
+          if (names.length >= 4) return const <String>[];
           final wrong = [
             for (final n in names)
               if (n != p.place.name) n,
