@@ -77,10 +77,13 @@ void main() {
     const galilee = Rect.fromLTRB(35.4, 32.7, 35.7, 32.9);
     expect(detail.overlaps(galilee), isFalse);
     // A view running into its faded edge is not covered.
-    expect(
-      detail.covers(const Rect.fromLTRB(34.9, 31.7, 35.3, 31.85)),
-      isFalse,
-    );
+    const edge = Rect.fromLTRB(35.01, 31.7, 35.3, 31.85);
+    expect(detail.covers(edge), isFalse);
+    final layers = [overview, detail];
+    expect(Relief.needed(layers, jerusalem, 400), [detail]);
+    expect(Relief.needed(layers, jerusalem, 399), [overview]);
+    expect(Relief.needed(layers, edge, 400), [detail, overview]);
+    expect(Relief.needed(layers, galilee, 400), [overview]);
   });
 
   test('regions are ground, settlements and rivers are pins', () {
