@@ -28,7 +28,7 @@ IconData gameIcon(GameKind k) => switch (k) {
 /// The setup a new game starts from: the last one played this session.
 GameSetup? _lastSetup;
 
-/// The questions each chosen last, which a chapter's quiz may cut short.
+/// The preferred number of rounds before applying the current deck limit.
 int _lastRounds = 10;
 
 /// The games: a Bible quiz and "who am I?", graded by age, played alone or
@@ -210,10 +210,11 @@ class _GamesPageState extends State<GamesPage> {
     assign(team, color);
   }
 
-  int _available(String grade) {
-    bool within(String c) => _categories.isEmpty || _categories.contains(c);
+  int _available(String grade, {bool allTopics = false}) {
+    bool within(String c) =>
+        allTopics || _categories.isEmpty || _categories.contains(c);
     return switch (_kind) {
-      GameKind.verse => 1,
+      GameKind.verse => _store.verses.where((v) => v.grade == grade).length,
       GameKind.quiz when _chapter != null =>
         _store
             .chapterQuestions(_chapter!)
@@ -234,25 +235,60 @@ class _GamesPageState extends State<GamesPage> {
         _store.chapterPlaces(_placeChapter!)?.length ?? 0,
       GameKind.map => _store.places.where((p) => p.grade == grade).length,
       GameKind.family => _store.family.where((f) => f.grade == grade).length,
-      GameKind.promise => _store.promises.length,
-      GameKind.finish => _store.verses.length,
+      GameKind.promise => _store.promises.map((p) => p.prophecy).toSet().length,
+      GameKind.finish => _finishCount(grade),
     };
   }
 
-  void _start() {
+  int _finishCount(String grade) {
+    final own = _store.verses.where((v) => v.grade == grade).length;
+    final count = own == 0 ? _store.verses.length : own;
+    return count < 4 ? 0 : count;
+  }
+
+  // Each deck supplies one question per player using it per round.
+  // Generated event arrangements and random verses have no fixed deck.
+  ({int total, int rounds})? _capacity(
+    Map<String, int> players,
+    Map<String, int> counts,
+  ) {
+    if (_kind == GameKind.order) {
+      return counts.values.any((n) => n < 2) ? (total: 0, rounds: 0) : null;
+    }
+    final playerCount = players.values.reduce((a, b) => a + b);
+    if (_kind == GameKind.promise ||
+        (_kind == GameKind.map && _placeChapter != null)) {
+      final total = counts.values.first;
+      return (total: total, rounds: total ~/ playerCount);
+    }
+    var total = 0;
+    int? limit;
+    for (final grade in players.keys) {
+      var count = counts[grade]!;
+      if (_kind == GameKind.verse &&
+          (_verseSource == VerseSource.anywhere || count == 0)) {
+        continue;
+      }
+      if (count == 0 &&
+          _kind.categorised &&
+          !(_kind == GameKind.quiz && _chapter != null)) {
+        count = _available(grade, allTopics: true);
+      }
+      total += count;
+      final rounds = count ~/ players[grade]!;
+      limit = limit == null ? rounds : math.min(limit, rounds);
+    }
+    if (_kind == GameKind.finish &&
+        players.keys.any((g) => !_store.verses.any((v) => v.grade == g))) {
+      total = _store.verses.length;
+      limit = math.min(limit!, total ~/ playerCount);
+    }
+    return limit == null ? null : (total: total, rounds: limit);
+  }
+
+  void _start(int rounds) {
     final chapter = _kind == GameKind.quiz ? _chapter : null;
     final placeChapter = _kind == GameKind.map ? _placeChapter : null;
-    // A chapter has few questions for a grade: ask each once at most.
-    final grades = _teamsMode ? _teams.map((t) => t.grade) : [_defaultGrade];
-    final rounds = placeChapter != null
-        // Every team draws from the one chapter: share its places out.
-        ? math.max(1, math.min(_rounds, _available('') ~/ grades.length))
-        : chapter == null
-        ? _rounds
-        : math.max(
-            1,
-            math.min(_rounds, grades.map(_available).reduce(math.min)),
-          );
     final open =
         _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
     final setup = GameSetup(
@@ -499,18 +535,34 @@ class _GamesPageState extends State<GamesPage> {
       ),
     );
 
-    final grades = _teamsMode
-        ? (open
-              ? {_openGrade ?? _defaultGrade}
-              : {for (final t in _teams) t.grade})
-        : {_defaultGrade};
+    final players = <String, int>{};
+    if (open || !_teamsMode) {
+      players[open ? _openGrade ?? _defaultGrade : _defaultGrade] = 1;
+    } else {
+      for (final team in _teams) {
+        players[team.grade] = (players[team.grade] ?? 0) + 1;
+      }
+    }
+    final grades = players.keys;
+    final counts = {for (final g in grades) g: _available(g)};
+    final capacity = _capacity(players, counts);
+    final maxRounds = capacity?.rounds;
+    final rounds = maxRounds == null ? _rounds : math.min(_rounds, maxRounds);
+    final options = <int>{
+      if (maxRounds != null && maxRounds <= 5)
+        for (var i = 1; i <= maxRounds; i++) i,
+      for (final n in [5, 10, 15, 20])
+        if (maxRounds == null || n <= maxRounds) n,
+      if (rounds > 0) rounds,
+      if (maxRounds != null && maxRounds > 0) maxRounds,
+    }.toList()..sort();
     final unlisted = [
       for (final g in grades)
         if (!_store.verses.any((v) => v.grade == g)) _store.gradeTitle(g),
     ];
     final short = [
       for (final g in grades)
-        if (_available(g) == 0) _store.gradeTitle(g),
+        if (counts[g] == 0) _store.gradeTitle(g),
     ];
 
     return Scaffold(
@@ -693,13 +745,28 @@ class _GamesPageState extends State<GamesPage> {
             ],
           ]),
           section(open ? 'Riddles' : 'Questions each', [
-            SegmentedButton<int>(
-              segments: [
-                for (final n in const [5, 10, 15, 20])
-                  ButtonSegment(value: n, label: Text('$n')),
+            if (capacity != null)
+              Text(
+                '${capacity.total} ${capacity.total == 1 ? "question" : "questions"} available'
+                '${rounds == 0
+                    ? " · Not enough for a full round"
+                    : _teamsMode && !open
+                    ? " · Up to $maxRounds each"
+                    : ""}',
+                key: const Key('question-count'),
+                style: theme.textTheme.bodySmall,
+              ),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final n in options)
+                  ChoiceChip(
+                    key: Key('rounds-$n'),
+                    label: Text('$n'),
+                    selected: n == rounds,
+                    onSelected: (_) => setState(() => _rounds = n),
+                  ),
               ],
-              selected: {_rounds},
-              onSelectionChanged: (s) => setState(() => _rounds = s.first),
             ),
           ]),
           if (_kind == GameKind.verse)
@@ -822,12 +889,7 @@ class _GamesPageState extends State<GamesPage> {
           FilledButton.icon(
             icon: const Icon(Icons.play_arrow),
             label: const Text('Start'),
-            onPressed:
-                _kind == GameKind.map &&
-                    _placeChapter != null &&
-                    _available('') == 0
-                ? null
-                : _start,
+            onPressed: rounds == 0 ? null : () => _start(rounds),
           ),
         ],
       ),
