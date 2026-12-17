@@ -107,6 +107,7 @@ class _GamesPageState extends State<GamesPage> {
   /// The chapter "where in the land?" draws its places from; null for the
   /// grades' own.
   QuizChapter? _placeChapter;
+  PlaceScope _placeScope = PlaceScope.chapter;
 
   @override
   void initState() {
@@ -125,6 +126,7 @@ class _GamesPageState extends State<GamesPage> {
       _verseSource = last.verseSource;
       _verseLevel = last.verseLevel;
       _chapter = last.chapter;
+      _placeScope = last.placeScope;
       _placeChapter = last.placeChapter == null
           ? null
           : widget.readerChapter ?? last.placeChapter;
@@ -143,6 +145,7 @@ class _GamesPageState extends State<GamesPage> {
     if (places != null) {
       _kind = GameKind.map;
       _placeChapter = places;
+      _placeScope = PlaceScope.chapter;
     }
   }
 
@@ -229,9 +232,10 @@ class _GamesPageState extends State<GamesPage> {
       verseLevel: _verseLevel,
       chapter: chapter,
       placeChapter: placeChapter,
+      placeScope: _placeScope,
       chapterPlaces: placeChapter == null
           ? null
-          : _store.chapterPlaces(placeChapter),
+          : _store.chapterPlaces(placeChapter, scope: _placeScope),
     );
   }
 
@@ -258,13 +262,18 @@ class _GamesPageState extends State<GamesPage> {
     return first == null ? null : QuizChapter(first.key, first.value.first);
   }
 
-  /// "Where in the land?": the grades' own places, or those one chapter
-  /// names, of any book.
-  Widget _placeSource(ThemeData theme) {
+  /// Choose the graded deck or a range around the selected chapter.
+  Widget _placeSource(ThemeData theme, List<GamePlaceEntry>? places) {
     final chosen = _placeChapter;
     String name(int book) =>
         bookDisplayName(book - 1, useEnglish: widget.useEnglishBookNames);
-    final places = chosen == null ? null : _store.chapterPlaces(chosen);
+    // Collapse identical ranges near book boundaries and in short books.
+    final scopes = <(int, int), PlaceScope>{
+      if (chosen != null)
+        for (final scope in PlaceScope.values) scope.range(chosen): scope,
+    };
+    final range = chosen == null ? null : _placeScope.range(chosen);
+    final single = range?.$1 == range?.$2;
     return Padding(
       padding: const EdgeInsets.only(top: 20),
       child: Column(
@@ -321,16 +330,35 @@ class _GamesPageState extends State<GamesPage> {
                 ),
               ],
             ),
+            if (scopes.length > 1)
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final entry in scopes.entries)
+                    ChoiceChip(
+                      key: Key('place-scope-${entry.value.name}'),
+                      label: Text(switch (entry.value) {
+                        PlaceScope.chapter => 'This chapter',
+                        PlaceScope.book => 'Whole book',
+                        _ => 'Chapters ${entry.key.$1}–${entry.key.$2}',
+                      }),
+                      selected: entry.key == range,
+                      onSelected: (_) =>
+                          setState(() => _placeScope = entry.value),
+                    ),
+                ],
+              ),
             const SizedBox(height: 4),
             Text(
               places == null
-                  ? 'Finding the places this chapter names…'
+                  ? 'Finding the places…'
                   : places.isEmpty
-                  ? 'This chapter names no place whose site is known.'
+                  ? 'No places with a known location in this selection.'
                   : places.length == 1
-                  ? 'One place this chapter names: ${places.first.answer}.'
-                  : '${places.length} places this chapter names, for every '
-                        'age.',
+                  ? 'One known place · ${places.first.answer}'
+                  : single
+                  ? '${places.length} places this chapter names, for every age.'
+                  : '${places.length} distinct places for every age.',
               key: const Key('place-count'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: places != null && places.isEmpty
@@ -682,7 +710,14 @@ class _GamesPageState extends State<GamesPage> {
             ],
           ]),
           section(open ? 'Riddles' : 'Questions each', [
-            if (total != null)
+            if (selection.placeChapter != null &&
+                selection.chapterPlaces == null)
+              Text(
+                'Counting places…',
+                key: const Key('question-count'),
+                style: theme.textTheme.bodySmall,
+              )
+            else if (total != null)
               Text(
                 '$total ${total == 1 ? "question" : "questions"} available'
                 '${rounds == 0
@@ -765,7 +800,8 @@ class _GamesPageState extends State<GamesPage> {
                   'Very hard: the book, the chapter, then the verse.',
               }, style: theme.textTheme.bodySmall),
             ]),
-          if (_kind == GameKind.map) _placeSource(theme),
+          if (_kind == GameKind.map)
+            _placeSource(theme, selection.chapterPlaces),
           if (!_kind.categorised &&
               _kind != GameKind.verse &&
               (_kind != GameKind.map || _placeChapter == null) &&
