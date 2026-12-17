@@ -315,6 +315,99 @@ class GameTeam {
       GameTeam(name: name, grade: grade, color: color, customName: customName);
 }
 
+/// Counts by increasing difficulty, with one target per independent player.
+/// An open riddle has just one player, regardless of the number of teams.
+class GradePool {
+  GradePool(this.counts, this.targets, {this.allTopics = const {}});
+
+  final Set<String> allTopics;
+
+  final Map<String, int> counts;
+  final List<String> targets;
+  late final _grades = counts.keys.toList();
+  late final _ranks = targets.map(_grades.indexOf).toList();
+
+  bool hasEligible(String grade) =>
+      _grades.take(_grades.indexOf(grade) + 1).any((g) => counts[g]! > 0);
+
+  int get total => counts.values.fold(0, (a, b) => a + b);
+
+  // Every prefix of younger players must fit in the same prefix of decks.
+  late final int maxRounds = _limit();
+  int _limit() {
+    var available = 0;
+    var limit = total;
+    for (var g = 0; g < _grades.length; g++) {
+      available += counts[_grades[g]]!;
+      final players = _ranks.where((r) => r <= g).length;
+      if (players > 0) limit = math.min(limit, available ~/ players);
+    }
+    return limit;
+  }
+
+  late final int exactRounds = targets
+      .map((grade) => counts[grade]! ~/ targets.where((g) => g == grade).length)
+      .reduce(math.min);
+
+  bool borrows(int rounds) => rounds > exactRounds;
+
+  /// Take the highest usable grades first, keeping the total distance minimal.
+  /// Then exchange questions to reduce the sum of squared team shortfalls.
+  List<List<String>> allocate(int rounds, math.Random random) {
+    if (rounds > maxRounds) throw ArgumentError.value(rounds, 'rounds');
+    final left = counts.values.toList();
+    final shares = [for (final _ in targets) List.filled(left.length, 0)];
+    final gaps = List.filled(targets.length, 0);
+    final order = List.generate(targets.length, (i) => i)..shuffle(random);
+    order.sort((a, b) => _ranks[b].compareTo(_ranks[a]));
+    for (final i in order) {
+      var need = rounds;
+      for (var g = _ranks[i]; g >= 0 && need > 0; g--) {
+        final take = math.min(need, left[g]);
+        shares[i][g] = take;
+        left[g] -= take;
+        need -= take;
+        gaps[i] += take * (_ranks[i] - g);
+      }
+    }
+
+    // A swap by d levels helps exactly when the gap difference exceeds d.
+    // Batch identical swaps up to the midpoint for large decks.
+    bool improved;
+    do {
+      improved = false;
+      for (final i in order) {
+        for (final j in order) {
+          if (gaps[i] <= gaps[j] + 1) continue;
+          for (var hi = math.min(_ranks[i], _ranks[j]); hi > 0; hi--) {
+            for (var lo = 0; lo < hi && shares[j][hi] > 0; lo++) {
+              final d = hi - lo;
+              final diff = gaps[i] - gaps[j];
+              if (diff <= d || shares[i][lo] == 0) continue;
+              final take = math.min(
+                math.min(shares[i][lo], shares[j][hi]),
+                (diff + d) ~/ (2 * d),
+              );
+              shares[i][lo] -= take;
+              shares[i][hi] += take;
+              shares[j][hi] -= take;
+              shares[j][lo] += take;
+              gaps[i] -= take * d;
+              gaps[j] += take * d;
+              improved = true;
+            }
+          }
+        }
+      }
+    } while (improved);
+    return [
+      for (final share in shares)
+        [for (final (g, n) in share.indexed) ...List.filled(n, _grades[g])]
+          ..shuffle(random),
+    ];
+  }
+}
+
 /// What a game is set up to be.
 class GameSetup {
   GameSetup({
@@ -360,6 +453,95 @@ class GameSetup {
   /// null for the grades' own places.
   final QuizChapter? placeChapter;
   final List<GamePlaceEntry>? chapterPlaces;
+
+  List<String> get targets => open
+      ? [openGrade ?? teams.first.grade]
+      : [for (final t in teams) t.grade];
+
+  /// The same filtered decks drive the setup limit and the scheduled draws.
+  GradePool? gradePool(GamesStore store) {
+    final players = targets;
+    final highest = players.map(store.gradeRank).reduce(math.max);
+    final counts = {for (final g in store.grades.take(highest + 1)) g.key: 0};
+    if (!players.every(counts.containsKey)) return null;
+    final unfiltered = <String, int>{};
+    void add(String grade, [String? category]) {
+      if (!counts.containsKey(grade)) return;
+      unfiltered[grade] = (unfiltered[grade] ?? 0) + 1;
+      if (category == null ||
+          categories.isEmpty ||
+          categories.contains(category)) {
+        counts[grade] = counts[grade]! + 1;
+      }
+    }
+
+    switch (kind) {
+      case GameKind.quiz:
+        if (chapter == null) {
+          for (final q in store.quiz) {
+            add(q.grade, q.category);
+          }
+        } else {
+          for (final q in store.chapterQuestions(chapter!)) {
+            add(q.grade);
+          }
+        }
+      case GameKind.riddle:
+        for (final r in store.riddles) {
+          add(r.grade, r.category);
+        }
+      case GameKind.saying:
+        for (final s in store.sayings) {
+          add(s.grade, s.category);
+        }
+      case GameKind.family:
+        for (final f in store.family) {
+          add(f.grade);
+        }
+      case GameKind.map:
+        if (placeChapter != null || chapterPlaces != null) return null;
+        for (final p in store.places) {
+          add(p.grade);
+        }
+      case GameKind.verse:
+      case GameKind.finish:
+        if (kind == GameKind.verse && verseSource == VerseSource.anywhere) {
+          return null;
+        }
+        for (final v in store.verses) {
+          add(v.grade);
+        }
+        if (kind == GameKind.finish) {
+          counts.updateAll((_, n) => n < 4 ? 0 : n);
+        }
+      case GameKind.order:
+      case GameKind.promise:
+        return null;
+    }
+    final selected = GradePool(counts, players);
+    if (kind == GameKind.verse) {
+      // Players without any eligible known verse draw randomly as before.
+      final listed = players.where(selected.hasEligible).toList();
+      return listed.isEmpty ? null : GradePool(counts, listed);
+    }
+    // Prefer lower grades in the chosen topics. Only use the all-topic
+    // fallback if the selection cannot supply even one complete round.
+    if (!kind.categorised || categories.isEmpty || selected.maxRounds > 0) {
+      return selected;
+    }
+    final fallback = {
+      for (final g in players)
+        if (counts[g] == 0 && (unfiltered[g] ?? 0) > 0) g,
+    };
+    return GradePool(
+      {
+        for (final g in counts.keys)
+          g: fallback.contains(g) ? unfiltered[g]! : counts[g]!,
+      },
+      players,
+      allTopics: fallback,
+    );
+  }
 
   bool get solo => teams.length == 1;
 
@@ -770,8 +952,23 @@ class GameSession extends ChangeNotifier {
         (r) => r.grade,
         random ?? math.Random(),
       ) {
+    final pool = setup.gradePool(store);
+    if (pool != null &&
+        setup.rounds <= pool.maxRounds &&
+        pool.borrows(setup.rounds)) {
+      final plan = pool.allocate(setup.rounds, _random).iterator;
+      _schedule = [
+        for (final target in setup.targets)
+          if (pool.hasEligible(target) && plan.moveNext())
+            plan.current
+          else
+            List.filled(setup.rounds, target),
+      ];
+    }
     _next();
   }
+
+  List<List<String>>? _schedule;
 
   /// Fall back to every topic only for grades with no matching items.
   static List<T> _within<T>(
@@ -883,7 +1080,13 @@ class GameSession extends ChangeNotifier {
   GameTeam get team => setup.teams[turn];
 
   /// The grade the item is drawn from.
-  String get grade => setup.open ? (setup.openGrade ?? team.grade) : team.grade;
+  String get grade {
+    final schedule = _schedule;
+    if (schedule == null || played > total) {
+      return setup.open ? (setup.openGrade ?? team.grade) : team.grade;
+    }
+    return schedule[turn][(played - 1) ~/ schedule.length];
+  }
 
   /// What the item can now earn, out of [kRoundPointsMost]: a riddle, its
   /// share for the clues still hidden and the last; a verse, a point less

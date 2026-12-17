@@ -210,88 +210,12 @@ class _GamesPageState extends State<GamesPage> {
     assign(team, color);
   }
 
-  int _available(String grade, {bool allTopics = false}) {
-    bool within(String c) =>
-        allTopics || _categories.isEmpty || _categories.contains(c);
-    return switch (_kind) {
-      GameKind.verse => _store.verses.where((v) => v.grade == grade).length,
-      GameKind.quiz when _chapter != null =>
-        _store
-            .chapterQuestions(_chapter!)
-            .where((q) => q.grade == grade)
-            .length,
-      GameKind.quiz =>
-        _store.quiz.where((q) => q.grade == grade && within(q.category)).length,
-      GameKind.riddle =>
-        _store.riddles
-            .where((r) => r.grade == grade && within(r.category))
-            .length,
-      GameKind.saying =>
-        _store.sayings
-            .where((s) => s.grade == grade && within(s.category))
-            .length,
-      GameKind.order => _store.events.where((e) => e.grade == grade).length,
-      GameKind.map when _placeChapter != null =>
-        _store.chapterPlaces(_placeChapter!)?.length ?? 0,
-      GameKind.map => _store.places.where((p) => p.grade == grade).length,
-      GameKind.family => _store.family.where((f) => f.grade == grade).length,
-      GameKind.promise => _store.promises.map((p) => p.prophecy).toSet().length,
-      GameKind.finish => _finishCount(grade),
-    };
-  }
-
-  int _finishCount(String grade) {
-    final own = _store.verses.where((v) => v.grade == grade).length;
-    final count = own == 0 ? _store.verses.length : own;
-    return count < 4 ? 0 : count;
-  }
-
-  // Each deck supplies one question per player using it per round.
-  // Generated event arrangements and random verses have no fixed deck.
-  ({int total, int rounds})? _capacity(
-    Map<String, int> players,
-    Map<String, int> counts,
-  ) {
-    if (_kind == GameKind.order) {
-      return counts.values.any((n) => n < 2) ? (total: 0, rounds: 0) : null;
-    }
-    final playerCount = players.values.reduce((a, b) => a + b);
-    if (_kind == GameKind.promise ||
-        (_kind == GameKind.map && _placeChapter != null)) {
-      final total = counts.values.first;
-      return (total: total, rounds: total ~/ playerCount);
-    }
-    var total = 0;
-    int? limit;
-    for (final grade in players.keys) {
-      var count = counts[grade]!;
-      if (_kind == GameKind.verse &&
-          (_verseSource == VerseSource.anywhere || count == 0)) {
-        continue;
-      }
-      if (count == 0 &&
-          _kind.categorised &&
-          !(_kind == GameKind.quiz && _chapter != null)) {
-        count = _available(grade, allTopics: true);
-      }
-      total += count;
-      final rounds = count ~/ players[grade]!;
-      limit = limit == null ? rounds : math.min(limit, rounds);
-    }
-    if (_kind == GameKind.finish &&
-        players.keys.any((g) => !_store.verses.any((v) => v.grade == g))) {
-      total = _store.verses.length;
-      limit = math.min(limit!, total ~/ playerCount);
-    }
-    return limit == null ? null : (total: total, rounds: limit);
-  }
-
-  void _start(int rounds) {
+  GameSetup _setup(int rounds) {
     final chapter = _kind == GameKind.quiz ? _chapter : null;
     final placeChapter = _kind == GameKind.map ? _placeChapter : null;
     final open =
         _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
-    final setup = GameSetup(
+    return GameSetup(
       kind: _kind,
       teamNames: _names,
       teams: _teamsMode
@@ -309,6 +233,10 @@ class _GamesPageState extends State<GamesPage> {
           ? null
           : _store.chapterPlaces(placeChapter),
     );
+  }
+
+  void _start(int rounds) {
+    final setup = _setup(rounds);
     _lastSetup = setup;
     _lastRounds = _rounds;
     Navigator.of(context).push(
@@ -535,36 +463,46 @@ class _GamesPageState extends State<GamesPage> {
       ),
     );
 
-    final players = <String, int>{};
-    if (open || !_teamsMode) {
-      players[open ? _openGrade ?? _defaultGrade : _defaultGrade] = 1;
-    } else {
-      for (final team in _teams) {
-        players[team.grade] = (players[team.grade] ?? 0) + 1;
-      }
-    }
-    final grades = players.keys;
-    final counts = {for (final g in grades) g: _available(g)};
-    final capacity = _capacity(players, counts);
-    final maxRounds = capacity?.rounds;
+    final selection = _setup(_rounds);
+    final grades = selection.targets.toSet();
+    final pool = selection.gradePool(_store);
+    final shared = switch (_kind) {
+      GameKind.promise => _store.promises.map((p) => p.prophecy).toSet().length,
+      GameKind.map when _placeChapter != null =>
+        selection.chapterPlaces?.length ?? 0,
+      _ => null,
+    };
+    final total = pool?.total ?? shared;
+    final short = [
+      for (final g in grades)
+        if ((_kind == GameKind.verse &&
+                _verseSource == VerseSource.known &&
+                pool == null) ||
+            (pool != null && !pool.hasEligible(g)) ||
+            (_kind == GameKind.order &&
+                _store.events.where((e) => e.grade == g).length < 2))
+          _store.gradeTitle(g),
+    ];
+    final maxRounds =
+        pool?.maxRounds ??
+        (shared != null
+            ? shared ~/ selection.targets.length
+            : short.isEmpty || _kind == GameKind.verse
+            ? null
+            : 0);
     final rounds = maxRounds == null ? _rounds : math.min(_rounds, maxRounds);
     final options = <int>{
       if (maxRounds != null && maxRounds <= 5)
         for (var i = 1; i <= maxRounds; i++) i,
       for (final n in [5, 10, 15, 20])
         if (maxRounds == null || n <= maxRounds) n,
+      if (pool != null &&
+          pool.exactRounds > 0 &&
+          pool.exactRounds < pool.maxRounds)
+        pool.exactRounds,
       if (rounds > 0) rounds,
       if (maxRounds != null && maxRounds > 0) maxRounds,
     }.toList()..sort();
-    final unlisted = [
-      for (final g in grades)
-        if (!_store.verses.any((v) => v.grade == g)) _store.gradeTitle(g),
-    ];
-    final short = [
-      for (final g in grades)
-        if (counts[g] == 0) _store.gradeTitle(g),
-    ];
-
     return Scaffold(
       appBar: AppBar(title: const Text('Games')),
       body: ListView(
@@ -675,8 +613,7 @@ class _GamesPageState extends State<GamesPage> {
                 const SizedBox(height: 6),
                 Text(
                   _style == RiddleStyle.turns
-                      ? 'Each team has its own riddles at its own grade, '
-                            'and chooses its answer from four.'
+                      ? 'Teams take turns choosing an answer from four.'
                       : 'One riddle for everyone. Teams call out their '
                             'guesses; then reveal the answer and tap the '
                             'teams that had it.',
@@ -745,15 +682,25 @@ class _GamesPageState extends State<GamesPage> {
             ],
           ]),
           section(open ? 'Riddles' : 'Questions each', [
-            if (capacity != null)
+            if (total != null)
               Text(
-                '${capacity.total} ${capacity.total == 1 ? "question" : "questions"} available'
+                '$total ${total == 1 ? "question" : "questions"} available'
                 '${rounds == 0
                     ? " · Not enough for a full round"
                     : _teamsMode && !open
                     ? " · Up to $maxRounds each"
                     : ""}',
                 key: const Key('question-count'),
+                style: theme.textTheme.bodySmall,
+              ),
+            if (pool != null && pool.allTopics.isNotEmpty)
+              Text(
+                'Using all topics for ${pool.allTopics.map(_store.gradeTitle).join(', ')}.',
+                style: theme.textTheme.bodySmall,
+              ),
+            if (pool != null && pool.borrows(rounds))
+              Text(
+                'Includes lower-grade questions, starting with the closest grade.',
                 style: theme.textTheme.bodySmall,
               ),
             Wrap(
@@ -786,11 +733,11 @@ class _GamesPageState extends State<GamesPage> {
                 onSelectionChanged: (s) =>
                     setState(() => _verseSource = s.first),
               ),
-              if (_verseSource == VerseSource.known && unlisted.isNotEmpty)
+              if (_verseSource == VerseSource.known && short.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '${unlisted.join(', ')} play verses from anywhere.',
+                    '${short.join(', ')} play verses from anywhere.',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -878,8 +825,7 @@ class _GamesPageState extends State<GamesPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Nothing here yet for ${short.join(', ')}: they will be '
-                      'asked from every category.',
+                      'No questions available for ${short.join(', ')}.',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

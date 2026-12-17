@@ -191,6 +191,162 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
   );
 
 void main() {
+  group('grade allocation', () {
+    test(
+      'mixed teams can fill every offered round without overdrawing a grade',
+      () {
+        final random = math.Random(71);
+        const grades = ['a', 'b', 'c', 'd', 'e'];
+        for (var sample = 0; sample < 500; sample++) {
+          final counts = {for (final g in grades) g: random.nextInt(12)};
+          final targets = List.generate(
+            1 + random.nextInt(6),
+            (_) => grades[random.nextInt(grades.length)],
+          );
+          final pool = GradePool(counts, targets);
+          final plan = pool.allocate(pool.maxRounds, random);
+          final left = Map.of(counts);
+          for (final (i, questions) in plan.indexed) {
+            expect(questions, hasLength(pool.maxRounds));
+            for (final grade in questions) {
+              expect(
+                grades.indexOf(grade),
+                lessThanOrEqualTo(grades.indexOf(targets[i])),
+              );
+              left[grade] = left[grade]! - 1;
+            }
+          }
+          expect(left.values, everyElement(greaterThanOrEqualTo(0)));
+          // No unused question could replace a lower one on an eligible team.
+          for (final (i, questions) in plan.indexed) {
+            for (final g in grades.take(grades.indexOf(targets[i]) + 1)) {
+              if (left[g]! > 0) {
+                expect(
+                  questions.any((q) => grades.indexOf(q) < grades.indexOf(g)),
+                  isFalse,
+                );
+              }
+            }
+          }
+        }
+      },
+    );
+
+    test('reserves limited younger decks and prefers the nearest grade', () {
+      final pool = GradePool(
+        {'little': 3, 'middle': 4, 'adult': 2},
+        ['adult', 'little'],
+      );
+      expect(pool.maxRounds, 3);
+      final plan = pool.allocate(3, math.Random(0));
+      expect(plan.first, unorderedEquals(['adult', 'adult', 'middle']));
+      expect(plan.last, everyElement('little'));
+      expect(
+        GradePool(
+          {'little': 1, 'adult': 20},
+          ['little', 'little', 'adult'],
+        ).maxRounds,
+        0,
+      );
+    });
+
+    test(
+      'balances distance across different targets, even when a team has enough of its own',
+      () {
+        final pool = GradePool(
+          {'little': 4, 'middle': 4, 'adult': 0},
+          ['middle', 'adult'],
+        );
+        final plan = pool.allocate(4, math.Random(1));
+        // Both teams finish four grade steps below their target in total.
+        expect(plan.first, everyElement('little'));
+        expect(plan.last, everyElement('middle'));
+      },
+    );
+
+    test('shares shortfalls between teams with the same target', () {
+      final pool = GradePool(
+        {'little': 4, 'middle': 2, 'adult': 3},
+        ['adult', 'adult', 'adult'],
+      );
+      for (var seed = 0; seed < 10; seed++) {
+        final plan = pool.allocate(3, math.Random(seed));
+        for (final team in plan) {
+          final gap = team.fold<int>(
+            0,
+            (sum, g) => sum + ['adult', 'middle', 'little'].indexOf(g),
+          );
+          expect(gap, inInclusiveRange(3, 4));
+        }
+      }
+    });
+
+    test(
+      'a full game shares real questions once, without changing target grades',
+      () {
+        final setup = GameSetup(
+          kind: GameKind.quiz,
+          teams: [
+            for (final name in ['A', 'B']) GameTeam(name: name, grade: 'adult'),
+          ],
+          rounds: 4,
+        );
+        final s = GameSession(setup, _store(), random: math.Random(1));
+        final asked = <String>{};
+        final adults = [0, 0];
+        for (var i = 0; i < 8; i++) {
+          expect(s.team.grade, 'adult');
+          expect(s.grade, s.question!.grade);
+          expect(asked.add(s.question!.key), isTrue);
+          if (s.grade == 'adult') adults[s.turn]++;
+          s.advance();
+        }
+        expect(adults, [2, 2]);
+        expect(s.finished, isTrue);
+      },
+    );
+
+    test('open riddles borrow once per round for the whole group', () {
+      final setup = GameSetup(
+        kind: GameKind.riddle,
+        style: RiddleStyle.open,
+        openGrade: 'adult',
+        teams: [
+          for (final name in ['A', 'B']) GameTeam(name: name, grade: 'little'),
+        ],
+        rounds: 5,
+      );
+      final s = GameSession(setup, _store(), random: math.Random(2));
+      final asked = <String>{};
+      while (!s.finished) {
+        asked.add(s.riddle!.key);
+        s.advance();
+      }
+      expect(asked, hasLength(5));
+    });
+  });
+
+  testWidgets('higher grades can choose the full eligible pool', (
+    tester,
+  ) async {
+    _tall(tester);
+    await tester.pumpWidget(MaterialApp(home: GamesPage(store: _store())));
+    await tester.tap(find.byKey(const Key('solo-grade')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adults (16+)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('9 questions available'), findsOneWidget);
+    expect(find.byKey(const Key('rounds-9')), findsOneWidget);
+    expect(find.textContaining('lower-grade'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rounds-4')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('lower-grade'), findsNothing);
+    await tester.tap(find.text('The hope'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 question available'), findsOneWidget);
+    expect(find.textContaining('lower-grade'), findsOneWidget);
+  });
+
   testWidgets('round choices track topics and teams sharing a grade', (
     tester,
   ) async {
