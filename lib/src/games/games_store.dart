@@ -729,7 +729,12 @@ class GameSession extends ChangeNotifier {
         random ?? math.Random(),
       ),
       _sayingDeck = GameDeck(
-        _within(store.sayings, setup.categories, (s) => s.category),
+        _within(
+          store.sayings,
+          setup.categories,
+          (s) => s.category,
+          (s) => s.grade,
+        ),
         (s) => s.grade,
         random ?? math.Random(),
       ),
@@ -745,30 +750,47 @@ class GameSession extends ChangeNotifier {
       ),
       _quizDeck = GameDeck(
         setup.chapter == null
-            ? _within(store.quiz, setup.categories, (q) => q.category)
+            ? _within(
+                store.quiz,
+                setup.categories,
+                (q) => q.category,
+                (q) => q.grade,
+              )
             : store.chapterQuestions(setup.chapter!),
         (q) => q.grade,
         random ?? math.Random(),
       ),
       _riddleDeck = GameDeck(
-        _within(store.riddles, setup.categories, (r) => r.category),
+        _within(
+          store.riddles,
+          setup.categories,
+          (r) => r.category,
+          (r) => r.grade,
+        ),
         (r) => r.grade,
         random ?? math.Random(),
       ) {
     _next();
   }
 
-  /// The items in [categories], or every item when none of them is there.
+  /// Fall back to every topic only for grades with no matching items.
   static List<T> _within<T>(
     List<T> items,
     Set<String> categories,
     String Function(T) categoryOf,
+    String Function(T) gradeOf,
   ) {
     if (categories.isEmpty) return items;
-    final within = items
-        .where((i) => categories.contains(categoryOf(i)))
-        .toList();
-    return within.isEmpty ? items : within;
+    final covered = {
+      for (final item in items)
+        if (categories.contains(categoryOf(item))) gradeOf(item),
+    };
+    return [
+      for (final item in items)
+        if (!covered.contains(gradeOf(item)) ||
+            categories.contains(categoryOf(item)))
+          item,
+    ];
   }
 
   final GameSetup setup;

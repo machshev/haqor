@@ -191,6 +191,50 @@ GamesStore _store({List<GameVerseEntry>? verses}) => GamesStore()
   );
 
 void main() {
+  testWidgets('round choices track topics and teams sharing a grade', (
+    tester,
+  ) async {
+    _tall(tester);
+    await tester.pumpWidget(MaterialApp(home: GamesPage(store: _store())));
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Finder option(int n) => find.byKey(Key('rounds-$n'));
+    expect(find.text('5 questions available'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(option(5)).selected, isTrue);
+    expect(option(10), findsNothing);
+    await tap('Teams');
+    expect(find.text('5 questions available · Up to 2 each'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(option(2)).selected, isTrue);
+    expect(option(5), findsNothing);
+    await tap('The hope');
+    expect(
+      find.text('1 question available · Not enough for a full round'),
+      findsOneWidget,
+    );
+    expect(option(1), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Start'))
+          .onPressed,
+      isNull,
+    );
+    await tap('Everything');
+    await tap('Add a team');
+    expect(tester.widget<ChoiceChip>(option(1)).selected, isTrue);
+    await tap('Solo');
+    expect(tester.widget<ChoiceChip>(option(5)).selected, isTrue);
+    await tester.tap(find.byKey(const Key('game-riddle')));
+    await tester.pumpAndSettle();
+    await tap('Teams');
+    expect(find.text('4 questions available · Up to 1 each'), findsOneWidget);
+    await tap('Everyone guesses');
+    expect(find.text('4 questions available'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(option(4)).selected, isTrue);
+  });
+
   testWidgets(
     'team colors survive removal and custom names survive scheme changes',
     (tester) async {
@@ -336,15 +380,22 @@ void main() {
       expect(s.turn, 0);
     });
 
-    test('categories narrow the questions', () {
+    test('topics fall back independently for each grade', () {
       final setup = GameSetup(
         kind: GameKind.quiz,
-        teams: [GameTeam(name: 'You', grade: 'little')],
+        teams: [
+          GameTeam(name: 'Reds', grade: 'little'),
+          GameTeam(name: 'Blues', grade: 'adult'),
+        ],
         rounds: 1,
         categories: {'b'},
       );
       final s = GameSession(setup, _store(), random: math.Random(7));
       expect(s.question!.key, 'lb');
+      s.choose(s.question!.answer);
+      s.advance();
+      expect(s.question!.grade, 'adult');
+      expect(s.question!.category, 'a');
     });
   });
 
@@ -490,10 +541,16 @@ void main() {
     await tester.tap(find.text('Adults (16+)').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('each asked once'), findsOneWidget);
+    expect(find.text('3 questions available'), findsOneWidget);
+    expect(find.byKey(const Key('rounds-5')), findsNothing);
     await tester.scrollUntilVisible(find.text('Start'), 200);
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Question rom3-'), findsOneWidget);
+    expect(
+      tester.widget<GamePlayPage>(find.byType(GamePlayPage)).setup.rounds,
+      3,
+    );
     expect(find.textContaining('Question rom5-'), findsNothing);
     final session = GameSession(
       GameSetup(
