@@ -13,24 +13,6 @@ import '../widgets/place_map.dart';
 
 part 'more_game_cards.dart';
 
-/// The most teams a game keeps score for.
-const _maxTeams = 6;
-
-/// The team names a new game starts with.
-const _teamNames = ['Reds', 'Blues', 'Greens', 'Yellows', 'Purples', 'Oranges'];
-
-/// Each team's colour, in the order of [_teamNames].
-const _teamColors = [
-  Colors.red,
-  Colors.blue,
-  Colors.green,
-  Colors.amber,
-  Colors.purple,
-  Colors.orange,
-];
-
-Color teamColor(int i) => _teamColors[i % _teamColors.length];
-
 IconData gameIcon(GameKind k) => switch (k) {
   GameKind.quiz => Icons.quiz_outlined,
   GameKind.riddle => Icons.psychology_alt_outlined,
@@ -112,6 +94,7 @@ class _GamesPageState extends State<GamesPage> {
   RiddleStyle _style = RiddleStyle.turns;
   String? _soloGrade;
   String? _openGrade;
+  TeamNames _names = TeamNames.color;
   final List<GameTeam> _teams = [];
   Set<String> _categories = {};
   int _rounds = 10;
@@ -133,6 +116,7 @@ class _GamesPageState extends State<GamesPage> {
     final last = _lastSetup;
     if (last != null) {
       _kind = last.kind;
+      _names = last.teamNames;
       _teamsMode = !last.solo;
       _style = last.style;
       _rounds = _lastRounds;
@@ -147,9 +131,7 @@ class _GamesPageState extends State<GamesPage> {
       if (last.solo) {
         _soloGrade = last.teams.first.grade;
       } else {
-        _teams.addAll([
-          for (final t in last.teams) GameTeam(name: t.name, grade: t.grade),
-        ]);
+        _teams.addAll([for (final t in last.teams) t.fresh()]);
       }
     }
     final initial = widget.initialChapter;
@@ -178,10 +160,54 @@ class _GamesPageState extends State<GamesPage> {
 
   void _ensureTeams() {
     while (_teams.length < 2) {
-      _teams.add(
-        GameTeam(name: _teamNames[_teams.length], grade: _defaultGrade),
-      );
+      _addTeam();
     }
+  }
+
+  void _addTeam() {
+    final color = TeamColor.values.firstWhere(
+      (c) => !_teams.any((t) => t.color == c),
+    );
+    _teams.add(
+      GameTeam(
+        name: _names == TeamNames.color
+            ? '${color.label}s'
+            : _names.names.firstWhere(
+                (name) => !_teams.any((t) => t.name == name),
+              ),
+        grade: _teams.lastOrNull?.grade ?? _defaultGrade,
+        color: color,
+        customName: false,
+      ),
+    );
+  }
+
+  void _changeNames(TeamNames names) {
+    _names = names;
+    final available = names.names
+        .where((name) => !_teams.any((t) => t.customName && t.name == name))
+        .iterator;
+    for (final team in _teams) {
+      if (team.customName) continue;
+      if (names == TeamNames.color) {
+        team.name = '${team.color.label}s';
+      } else if (available.moveNext()) {
+        team.name = available.current;
+      }
+    }
+  }
+
+  void _changeColor(GameTeam team, TeamColor color) {
+    void assign(GameTeam target, TeamColor next) {
+      target.color = next;
+      if (_names == TeamNames.color && !target.customName) {
+        target.name = '${next.label}s';
+      }
+    }
+
+    final other = _teams.where((t) => t.color == color).firstOrNull;
+    if (other != null) assign(other, team.color);
+    assign(team, color);
   }
 
   int _available(String grade) {
@@ -231,8 +257,9 @@ class _GamesPageState extends State<GamesPage> {
         _kind == GameKind.riddle && _teamsMode && _style == RiddleStyle.open;
     final setup = GameSetup(
       kind: _kind,
+      teamNames: _names,
       teams: _teamsMode
-          ? [for (final t in _teams) GameTeam(name: t.name, grade: t.grade)]
+          ? [for (final t in _teams) t.fresh()]
           : [GameTeam(name: 'You', grade: _defaultGrade)],
       rounds: rounds,
       style: _style,
@@ -615,11 +642,35 @@ class _GamesPageState extends State<GamesPage> {
                   ),
                 const SizedBox(height: 8),
               ],
+              Row(
+                children: [
+                  const Text('Default names  '),
+                  Expanded(
+                    child: DropdownButton<TeamNames>(
+                      isExpanded: true,
+                      value: _names,
+                      items: [
+                        for (final names in TeamNames.values)
+                          DropdownMenuItem(
+                            value: names,
+                            child: Text(names.label),
+                          ),
+                      ],
+                      onChanged: (names) {
+                        if (names != null && names != _names) {
+                          setState(() => _changeNames(names));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
               for (final (i, team) in _teams.indexed)
                 _TeamRow(
                   key: ObjectKey(team),
+                  teams: _teams,
                   team: team,
-                  color: teamColor(i),
+                  onColor: (color) => setState(() => _changeColor(team, color)),
                   gradePicker: open
                       ? null
                       : gradePicker(
@@ -630,20 +681,13 @@ class _GamesPageState extends State<GamesPage> {
                       ? () => setState(() => _teams.removeAt(i))
                       : null,
                 ),
-              if (_teams.length < _maxTeams)
+              if (_teams.length < TeamColor.values.length)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     icon: const Icon(Icons.add),
                     label: const Text('Add a team'),
-                    onPressed: () => setState(
-                      () => _teams.add(
-                        GameTeam(
-                          name: _teamNames[_teams.length],
-                          grade: _teams.last.grade,
-                        ),
-                      ),
-                    ),
+                    onPressed: () => setState(_addTeam),
                   ),
                 ),
             ],
@@ -795,13 +839,15 @@ class _TeamRow extends StatelessWidget {
   const _TeamRow({
     super.key,
     required this.team,
-    required this.color,
+    required this.onColor,
+    required this.teams,
     required this.gradePicker,
     required this.onRemove,
   });
 
   final GameTeam team;
-  final Color color;
+  final ValueChanged<TeamColor> onColor;
+  final List<GameTeam> teams;
   final Widget? gradePicker;
   final VoidCallback? onRemove;
 
@@ -810,13 +856,39 @@ class _TeamRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       children: [
-        CircleAvatar(radius: 8, backgroundColor: color),
-        const SizedBox(width: 10),
+        PopupMenuButton<TeamColor>(
+          tooltip: 'Change team color (${team.color.label})',
+          initialValue: team.color,
+          icon: CircleAvatar(radius: 10, backgroundColor: team.color.paint),
+          onSelected: onColor,
+          itemBuilder: (_) => [
+            for (final color in TeamColor.values)
+              PopupMenuItem(
+                value: color,
+                child: Row(
+                  children: [
+                    CircleAvatar(radius: 8, backgroundColor: color.paint),
+                    const SizedBox(width: 12),
+                    Text(color.label),
+                    if (color != team.color &&
+                        teams.any((t) => t.color == color)) ...[
+                      const SizedBox(width: 12),
+                      const Text("(swap)"),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
         Expanded(
           child: TextFormField(
+            key: ValueKey(team.customName ? null : team.name),
             initialValue: team.name,
             decoration: const InputDecoration(isDense: true),
-            onChanged: (v) => team.name = v.trim().isEmpty ? 'Team' : v.trim(),
+            onChanged: (v) {
+              team.customName = true;
+              team.name = v.trim().isEmpty ? 'Team' : v.trim();
+            },
           ),
         ),
         if (gradePicker != null) ...[const SizedBox(width: 8), gradePicker!],
@@ -1020,11 +1092,11 @@ class _Scoreboard extends StatelessWidget {
               padding: const EdgeInsets.only(right: 8),
               child: Chip(
                 avatar: teams.length > 1
-                    ? CircleAvatar(backgroundColor: teamColor(i))
+                    ? CircleAvatar(backgroundColor: t.color.paint)
                     : null,
                 side:
                     !session.setup.open && session.turn == i && teams.length > 1
-                    ? BorderSide(color: teamColor(i), width: 2)
+                    ? BorderSide(color: t.color.paint, width: 2)
                     : null,
                 label: Text(
                   '${t.name}  ${t.score}',
@@ -1055,7 +1127,7 @@ class _TurnHeader extends StatelessWidget {
         : Text(
             "${s.team.name}'s turn",
             style: theme.textTheme.titleLarge?.copyWith(
-              color: teamColor(s.turn),
+              color: s.team.color.paint,
             ),
           );
     return Column(
@@ -1327,7 +1399,7 @@ class _RiddleCardState extends State<_RiddleCard> {
                     children: [
                       for (final (i, t) in s.setup.teams.indexed)
                         FilterChip(
-                          avatar: CircleAvatar(backgroundColor: teamColor(i)),
+                          avatar: CircleAvatar(backgroundColor: t.color.paint),
                           label: Text(t.name),
                           selected: _winners.contains(i),
                           onSelected: (on) => setState(
@@ -1473,9 +1545,7 @@ class _Results extends StatelessWidget {
         if (!session.setup.solo)
           for (final t in standings)
             ListTile(
-              leading: CircleAvatar(
-                backgroundColor: teamColor(teams.indexOf(t)),
-              ),
+              leading: CircleAvatar(backgroundColor: t.color.paint),
               title: Text(t.name),
               trailing: Text('${t.score}', style: theme.textTheme.titleLarge),
             ),

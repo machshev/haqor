@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Color, Colors;
 
 import '../app_settings.dart';
 import '../bindings/bindings.dart';
@@ -257,14 +258,61 @@ enum VerseStep { book, chapter, verse }
 /// How near a chapter or verse guess came.
 enum Nearness { exact, near, wide }
 
-/// A team, or the one player of a solo game, with the grade its questions
-/// are drawn from.
+enum TeamColor {
+  red('Red', Colors.red),
+  blue('Blue', Colors.blue),
+  green('Green', Colors.green),
+  yellow('Yellow', Colors.amber),
+  purple('Purple', Colors.purple),
+  orange('Orange', Colors.orange);
+
+  const TeamColor(this.label, this.paint);
+  final String label;
+  final Color paint;
+}
+
+enum TeamNames {
+  color('Color', []),
+  apostle('Apostle', ['Peter', 'Andrew', 'James', 'John', 'Philip', 'Thomas']),
+  animal('Bible animal', [
+    'Lions',
+    'Doves',
+    'Eagles',
+    'Lambs',
+    'Camels',
+    'Ravens',
+  ]),
+  place('Bible place', [
+    'Jerusalem',
+    'Bethlehem',
+    'Nazareth',
+    'Jericho',
+    'Cana',
+    'Hebron',
+  ]);
+
+  const TeamNames(this.label, this.names);
+  final String label;
+  final List<String> names;
+}
+
+/// A team, or the one player of a solo game.
 class GameTeam {
-  GameTeam({required this.name, required this.grade});
+  GameTeam({
+    required this.name,
+    required this.grade,
+    this.color = TeamColor.red,
+    this.customName = true,
+  });
 
   String name;
   String grade;
+  TeamColor color;
+  bool customName;
   int score = 0;
+
+  GameTeam fresh() =>
+      GameTeam(name: name, grade: grade, color: color, customName: customName);
 }
 
 /// What a game is set up to be.
@@ -272,6 +320,7 @@ class GameSetup {
   GameSetup({
     required this.kind,
     required this.teams,
+    this.teamNames = TeamNames.color,
     required this.rounds,
     this.style = RiddleStyle.turns,
     this.openGrade,
@@ -287,6 +336,7 @@ class GameSetup {
 
   /// One for a solo game.
   final List<GameTeam> teams;
+  final TeamNames teamNames;
 
   /// Questions per team, or riddles in all for an [RiddleStyle.open] game.
   final int rounds;
