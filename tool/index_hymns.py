@@ -17,7 +17,7 @@ my our she thee their them they thou thy us who will ye you your o
 """.split())
 
 
-MUSIC = set("mf mp pp ff dim cresc rit rall poco accel unison organ voices".split())
+MUSIC = set("mf mp pp ff dim cresc rit rall poco accel unison organ voices descant verse verses".split())
 
 
 def terms(text):
@@ -27,6 +27,7 @@ def terms(text):
     text = text.replace("heav'n", "heaven").replace("ev'ry", "every")
     text = text.replace("pow'r", "power").replace("o'er", "over")
     text = text.replace("pray'r", "prayer")
+    text = re.sub(r"\bth'(?=[a-z])", "", text)
     return set(re.findall("[a-z]{2,}", text.replace("'", ""))) - STOP - MUSIC
 
 
@@ -37,7 +38,10 @@ def lyrics(body):
         body = body[start.start():]
     for line in body.splitlines():
         if not re.search("[a-z]{2}", line) or re.search(
-            r"permission|published|reserved|Contents|Psalm \d|=|©|\b(?:Unison|Organ|Voices|Tune|Chorus|Refrain)\b", line, re.I
+            r"permission|published|reserved|Contents|Psalm \d|=|©|\b(?:18|19|20)\d{2}\b|"
+            r"groups?\b|organist|each verse|last verses|following anthem|"
+            r"\b(?:music|words):|cop(ycare|yright)|administered|"
+            r"\b(?:Unison|Organ|Voices|Tune|Chorus|Refrain)\b", line, re.I
         ):
             continue
         line = re.sub(r"(?:\s+-)+\s+", "", line)
