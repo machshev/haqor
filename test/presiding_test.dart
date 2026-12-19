@@ -32,6 +32,8 @@ void main() {
       }
 
       await open();
+      await tap(find.text("Use template"));
+      await tap(find.text("Save"));
       await tester.drag(
         find.byIcon(Icons.drag_indicator).first,
         const Offset(0, 110),
@@ -45,6 +47,12 @@ void main() {
       await tap(find.text('Opening prayer'));
       await tester.enterText(find.byType(TextFormField).at(1), 'John');
       await tap(find.text('Save'));
+      await tap(find.text("First reading"));
+      await tap(find.text("Skip this meeting"));
+      await tap(find.text("Save"));
+      expect(find.text("First reading"), findsNothing);
+      await tap(find.text("Skipped (1) · Restore"));
+      await tap(find.text("First reading"));
       await tap(find.text('First reading'));
       await tester.enterText(find.byType(TextFormField).at(1), 'James');
       await tester.enterText(find.byType(TextFormField).at(2), 'Psalm 1');
@@ -60,9 +68,19 @@ void main() {
       expect(find.text('Opening hymn · 1'), findsOneWidget);
       await tap(find.byTooltip('Manage services'));
       await tap(find.text('Reuse order'));
-      await tester.enterText(find.byType(TextFormField), 'Sunday');
-      await tester.pumpAndSettle();
+      expect(find.text('Already saved for this date'), findsOneWidget);
+      await tap(find.byIcon(Icons.calendar_month_outlined));
+      final now = DateTime.now();
+      final day = now.day == 15 ? 16 : 15;
+      await tap(find.text(day.toString()));
+      await tap(find.text('OK'));
+      expect(find.text('Already saved for this date'), findsNothing);
       await tap(find.text('Save'));
+      final date = DateTime(now.year, now.month, day);
+      final formatted = MaterialLocalizations.of(
+        tester.element(find.byType(PresidingPage)),
+      ).formatShortDate(date);
+      expect(find.text('$formatted · Sunday memorial meeting'), findsOneWidget);
       expect(find.text('John'), findsNothing);
       expect(find.text('Psalm 1 · James'), findsNothing);
       expect(find.text('Opening hymn'), findsOneWidget);

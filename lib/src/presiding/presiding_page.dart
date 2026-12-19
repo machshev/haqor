@@ -17,7 +17,7 @@ class _PresidingPageState extends State<PresidingPage> {
   late final SharedPreferences prefs;
   late final HymnBook book;
   late final Future<void> ready = _load();
-  List<Service> services = [Service.example()];
+  List<Service> services = Service.templates();
   int selected = 0;
   Service get service => services[selected];
 
@@ -30,6 +30,8 @@ class _PresidingPageState extends State<PresidingPage> {
     final data = jsonDecode(saved);
     services = [for (final row in data['services']) Service.fromJson(row)];
     selected = data['selected'];
+    // Older saves contained only meetings. Seed the examples once.
+    if (data['templatesAdded'] != true) services.addAll(Service.templates());
   }
 
   Future<void> _change(VoidCallback update) async {
@@ -37,7 +39,11 @@ class _PresidingPageState extends State<PresidingPage> {
     try {
       if (await prefs.setString(
         keyName,
-        jsonEncode({'selected': selected, 'services': services}),
+        jsonEncode({
+          'templatesAdded': true,
+          'selected': selected,
+          'services': services,
+        }),
       )) {
         return;
       }
@@ -57,12 +63,20 @@ class _PresidingPageState extends State<PresidingPage> {
     }
   }
 
+  String _title(Service s) {
+    if (s.template) return 'Template · ${s.name}';
+    final when = s.date == null
+        ? 'Set date'
+        : MaterialLocalizations.of(context).formatShortDate(s.date!);
+    return '$when · ${s.name}';
+  }
+
   Future<void> _manage(String action) async {
     if (action == 'Delete') {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Delete “${service.name}”?'),
+          title: Text('Delete “${_title(service)}”?'),
           content: const Text(
             'This will remove the order and all assignments.',
           ),
@@ -81,20 +95,35 @@ class _PresidingPageState extends State<PresidingPage> {
       if (mounted && confirmed == true) {
         _change(() {
           services.removeAt(selected);
-          if (services.isEmpty) services.add(Service.example());
+          if (services.isEmpty) {
+            services.add(Service('New order', [], template: true));
+          }
           selected = 0;
         });
       }
       return;
     }
-    final rename = action == 'Rename';
-    var name = rename ? service.name : '';
+    final rename = action == 'Rename' || action == 'Edit name and date';
+    final template = rename
+        ? service.template
+        : action == 'New template' || action == 'Save as template';
+    final copy = [
+      'Reuse order',
+      'Use template',
+      'Save as template',
+    ].contains(action);
+    var name = rename || copy ? service.name : '';
+    var date = template
+        ? null
+        : (rename ? service.date : null) ?? DateUtils.dateOnly(DateTime.now());
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) {
           final duplicate = services.any(
             (s) =>
+                s.template == template &&
+                DateUtils.isSameDay(s.date, date) &&
                 (!rename || s != service) &&
                 s.name.toLowerCase() == name.toLowerCase(),
           );
@@ -104,20 +133,44 @@ class _PresidingPageState extends State<PresidingPage> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (action == 'Reuse order')
+                if (copy && !service.template)
                   const Text(
-                    'Keep the order and labels. Start with blank hymns, names and details.',
+                    'Keep the full order, including skipped items. Clear names, passages, hymns, notes and collection causes.',
                   ),
                 TextFormField(
-                  autofocus: true,
+                  autofocus: name.isEmpty,
                   initialValue: name,
                   decoration: InputDecoration(
-                    labelText: 'Service name',
-                    hintText: 'Ecclesia and date',
-                    errorText: duplicate ? 'Name already in use' : null,
+                    labelText: template ? 'Template name' : 'Service name',
+                    hintText: template
+                        ? 'Ecclesia and meeting type'
+                        : 'Ecclesia or event',
+                    errorText: duplicate
+                        ? (template
+                              ? 'Name already in use'
+                              : 'Already saved for this date')
+                        : null,
                   ),
                   onChanged: (v) => refresh(() => name = v.trim()),
                 ),
+                if (!template)
+                  TextButton.icon(
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(
+                      MaterialLocalizations.of(ctx).formatFullDate(date!),
+                    ),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: date,
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime(2200, 12, 31),
+                      );
+                      if (picked != null && ctx.mounted) {
+                        refresh(() => date = picked);
+                      }
+                    },
+                  ),
               ],
             ),
             actions: [
@@ -140,19 +193,46 @@ class _PresidingPageState extends State<PresidingPage> {
     _change(() {
       if (rename) {
         service.name = result;
+        service.date = date;
         return;
       }
       services.add(
-        action == 'Reuse order' ? service.fresh(result) : Service(result, []),
+        copy
+            ? service.fresh(result, template: template, date: date)
+            : Service(result, [], template: template, date: date),
       );
       selected = services.length - 1;
     });
   }
 
+  Future<void> _restore() async {
+    final item = await showDialog<ServiceItem>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Restore skipped item'),
+        children: [
+          for (final item in service.items.where((i) => i.skipped))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, item),
+              child: Text(
+                [
+                  item.label,
+                  if (item.hymn != null) 'Hymn ${item.hymn}',
+                  item.details,
+                  item.person,
+                ].where((s) => s.isNotEmpty).join(' · '),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (mounted && item != null) _change(() => item.skipped = false);
+  }
+
   Future<void> _edit([ServiceItem? item]) async {
     final next = await showDialog<ServiceItem>(
       context: context,
-      builder: (_) => _ItemDialog(item),
+      builder: (_) => _ItemDialog(item, service.template),
     );
     if (!mounted || next == null) return;
     _change(() {
@@ -191,6 +271,8 @@ class _PresidingPageState extends State<PresidingPage> {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
+          final visible = service.active;
+          final skipped = service.items.length - visible.length;
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -210,7 +292,7 @@ class _PresidingPageState extends State<PresidingPage> {
                                 DropdownMenuItem(
                                   value: i,
                                   child: Text(
-                                    services[i].name,
+                                    _title(services[i]),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -226,8 +308,12 @@ class _PresidingPageState extends State<PresidingPage> {
                           itemBuilder: (_) => [
                             for (final action in [
                               'New service',
-                              'Reuse order',
-                              'Rename',
+                              'New template',
+                              if (!service.template) 'Reuse order',
+                              if (!service.template) 'Save as template',
+                              service.template
+                                  ? 'Rename'
+                                  : 'Edit name and date',
                               'Delete',
                             ])
                               PopupMenuItem(value: action, child: Text(action)),
@@ -242,7 +328,9 @@ class _PresidingPageState extends State<PresidingPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Order of service',
+                            service.template
+                                ? 'Order of service'
+                                : 'Meeting order',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
@@ -254,21 +342,37 @@ class _PresidingPageState extends State<PresidingPage> {
                       ],
                     ),
                   ),
+                  if (service.template)
+                    FilledButton.icon(
+                      onPressed: () => _manage('Use template'),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Use template'),
+                    ),
+                  if (!service.template && service.date == null)
+                    TextButton(
+                      onPressed: () => _manage('Edit name and date'),
+                      child: const Text('Set date'),
+                    ),
+                  if (skipped > 0)
+                    TextButton.icon(
+                      onPressed: _restore,
+                      icon: const Icon(Icons.undo),
+                      label: Text('Skipped ($skipped) · Restore'),
+                    ),
                   const Divider(height: 1),
                   Expanded(
-                    child: service.items.isEmpty
+                    child: visible.isEmpty
                         ? const Center(
-                            child: Text('Add the first item to your service.'),
+                            child: Text('Add items to build your order.'),
                           )
                         : ReorderableListView.builder(
                             key: ObjectKey(service),
                             buildDefaultDragHandles: false,
-                            itemCount: service.items.length,
+                            itemCount: visible.length,
                             onReorderItem: (from, to) => _change(() {
-                              final moved = service.items.removeAt(from);
-                              service.items.insert(to, moved);
+                              service.reorder(from, to);
                             }),
-                            itemBuilder: (context, i) => _row(i),
+                            itemBuilder: (context, i) => _row(i, visible[i]),
                           ),
                   ),
                 ],
@@ -280,21 +384,31 @@ class _PresidingPageState extends State<PresidingPage> {
     ),
   );
 
-  Widget _row(int i) {
-    final item = service.items[i];
+  Widget _row(int i, ServiceItem item) {
     final number = item.hymn;
     final music = item.kind == Kind.hymn;
-    final hint = switch (item.kind) {
-      Kind.hymn => 'Choose hymn',
-      Kind.reading => 'Assign reader',
-      Kind.prayer => 'Assign prayer',
-      Kind.other => '',
-    };
+    final collection = item.kind == Kind.collection;
+    final title = collection
+        ? '${service.collectionNumber(item)} ${item.label}'
+        : number == null
+        ? item.label
+        : '${item.label} · $number';
     final details = [
       if (number != null) book.hymns[number - 1].opening,
-      if (item.details.isNotEmpty) item.details,
+      if (item.details.isNotEmpty)
+        switch (item.kind) {
+          Kind.prayer => 'Prayer for ${item.details}',
+          Kind.collection => 'For ${item.details}',
+          _ => item.details,
+        },
       if (item.person.isNotEmpty) item.person,
-      if (number == null && item.person.isEmpty && hint.isNotEmpty) hint,
+      if (!service.template) ...[
+        if (music && number == null) 'Choose hymn',
+        if (collection && item.details.isEmpty) 'Enter cause',
+        if (item.kind == Kind.reading && item.details.isEmpty) 'Enter passage',
+        if (item.kind == Kind.reading && item.person.isEmpty) 'Assign reader',
+        if (item.kind == Kind.prayer && item.person.isEmpty) 'Assign prayer',
+      ],
     ].join(' · ');
     return ListTile(
       key: ObjectKey(item),
@@ -306,9 +420,9 @@ class _PresidingPageState extends State<PresidingPage> {
           child: Icon(Icons.drag_indicator),
         ),
       ),
-      title: Text(number == null ? item.label : '${item.label} · $number'),
+      title: Text(title),
       subtitle: details.isEmpty ? null : Text(details),
-      onTap: () => music ? _pick(item) : _edit(item),
+      onTap: () => music && !service.template ? _pick(item) : _edit(item),
       trailing: IconButton(
         tooltip: 'Edit ${item.label}',
         icon: const Icon(Icons.edit_outlined),
@@ -320,7 +434,8 @@ class _PresidingPageState extends State<PresidingPage> {
 
 class _ItemDialog extends StatefulWidget {
   final ServiceItem? item;
-  const _ItemDialog(this.item);
+  final bool template;
+  const _ItemDialog(this.item, this.template);
   @override
   State<_ItemDialog> createState() => _ItemDialogState();
 }
@@ -330,6 +445,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   late String label = widget.item?.label ?? '';
   late String person = widget.item?.person ?? '';
   late String details = widget.item?.details ?? '';
+  bool skipped = false;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -338,39 +454,68 @@ class _ItemDialogState extends State<_ItemDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.item == null)
-          DropdownButtonFormField<Kind>(
-            initialValue: kind,
-            decoration: const InputDecoration(labelText: 'Type'),
-            items: [
-              for (final k in Kind.values)
-                DropdownMenuItem(value: k, child: Text(k.label)),
-            ],
-            onChanged: (k) => setState(() => kind = k!),
-          ),
+        DropdownButtonFormField<Kind>(
+          initialValue: kind,
+          decoration: const InputDecoration(labelText: 'Type'),
+          items: [
+            for (final k in Kind.values)
+              DropdownMenuItem(value: k, child: Text(k.label)),
+          ],
+          onChanged: (k) => setState(() {
+            if (k == null || k == kind) return;
+            if (label == kind.label) label = '';
+            kind = k;
+            details = widget.item?.kind == kind ? widget.item!.details : '';
+          }),
+        ),
         TextFormField(
+          key: ValueKey('label-${kind.name}'),
           initialValue: label,
-          decoration: InputDecoration(labelText: 'Label', hintText: kind.label),
+          maxLines: kind == Kind.other ? null : 1,
+          decoration: InputDecoration(
+            labelText: kind == Kind.other ? 'Text' : 'Label',
+            hintText: kind == Kind.other
+                ? 'Welcome or announcements'
+                : kind.label,
+          ),
           onChanged: (v) => label = v.trim(),
         ),
-        if (kind != Kind.hymn) ...[
+        if (!widget.template && kind != Kind.hymn && kind != Kind.collection)
           TextFormField(
             initialValue: person,
             autofocus: widget.item != null,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              labelText: kind == Kind.reading ? 'Reader' : 'Assigned to',
+              labelText: switch (kind) {
+                Kind.reading => 'Reader',
+                Kind.prayer => 'Prayer by',
+                _ => 'Assigned to',
+              },
+              hintText: kind == Kind.prayer ? 'Bro. …' : null,
             ),
             onChanged: (v) => person = v.trim(),
           ),
+        if (kind == Kind.prayer || (!widget.template && kind != Kind.hymn))
           TextFormField(
+            key: ValueKey('details-${kind.name}'),
             initialValue: details,
             decoration: InputDecoration(
-              labelText: kind == Kind.reading ? 'Bible passage' : 'Notes',
+              labelText: switch (kind) {
+                Kind.reading => 'Bible passage',
+                Kind.prayer => 'Prayer for',
+                Kind.collection => 'Collection for',
+                _ => 'Notes',
+              },
             ),
             onChanged: (v) => details = v.trim(),
           ),
-        ],
+        if (!widget.template && widget.item != null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Skip this meeting'),
+            value: skipped,
+            onChanged: (v) => setState(() => skipped = v),
+          ),
       ],
     ),
     actions: [
@@ -410,9 +555,10 @@ class _ItemDialogState extends State<_ItemDialog> {
           ServiceItem(
             kind,
             label.isEmpty ? kind.label : label,
-            person: kind == Kind.hymn ? '' : person,
+            person: kind == Kind.hymn || kind == Kind.collection ? '' : person,
             details: kind == Kind.hymn ? '' : details,
-            hymn: widget.item?.hymn,
+            hymn: kind == Kind.hymn ? widget.item?.hymn : null,
+            skipped: skipped,
           ),
         ),
         child: const Text('Save'),
