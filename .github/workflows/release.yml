@@ -19,17 +19,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  # Exercise every release-critical path on PRs, so a real tag is not the
-  # first time a platform packaging or database change is tested.
-  pull_request:
-    paths:
-      - ".github/workflows/release.yml"
-      - ".github/workflows/databases.yml"
-      - ".github/actions/**"
-      - "android/app/build.gradle.kts"
-      - "native/hub/**"
-      - "Cargo.lock"
-      - "pubspec.yaml"
+  # PRs run ci.yml (tests, analysis and Android). Keep a manual full
+  # build for platform-specific changes without publishing a release.
   workflow_dispatch:
 
 permissions:
