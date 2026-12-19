@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/presiding/presiding_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets(
+    'choose a hymn, assign jobs, reopen and reuse an order on a phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      const asset = 'assets/green_hymns.json';
+      final source = await tester.runAsync(() => rootBundle.loadString(asset));
+      Future<void> tap(Finder f) async {
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> open() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DefaultAssetBundle(
+              bundle: _Assets(source!),
+              child: const PresidingPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await tester.drag(
+        find.byIcon(Icons.drag_indicator).first,
+        const Offset(0, 110),
+      );
+      await tester.pumpAndSettle();
+      await tap(find.text('Opening hymn'));
+      await tester.enterText(find.byType(TextField), 'ripneed fruit');
+      await tester.pumpAndSettle();
+      await tap(find.text('1'));
+      expect(find.text('Opening hymn · 1'), findsOneWidget);
+      await tap(find.text('Opening prayer'));
+      await tester.enterText(find.byType(TextFormField).at(1), 'John');
+      await tap(find.text('Save'));
+      await tap(find.text('First reading'));
+      await tester.enterText(find.byType(TextFormField).at(1), 'James');
+      await tester.enterText(find.byType(TextFormField).at(2), 'Psalm 1');
+      await tap(find.text('Save'));
+      await tester.pumpWidget(const SizedBox());
+      await open();
+      expect(find.text('Psalm 1 · James'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text("Opening hymn · 1")).dy,
+        lessThan(tester.getTopLeft(find.text("Welcome")).dy),
+      );
+      expect(find.text('John'), findsOneWidget);
+      expect(find.text('Opening hymn · 1'), findsOneWidget);
+      await tap(find.byTooltip('Manage services'));
+      await tap(find.text('Reuse order'));
+      await tester.enterText(find.byType(TextFormField), 'Sunday');
+      await tester.pumpAndSettle();
+      await tap(find.text('Save'));
+      expect(find.text('John'), findsNothing);
+      expect(find.text('Psalm 1 · James'), findsNothing);
+      expect(find.text('Opening hymn'), findsOneWidget);
+      await tap(find.text('Add item'));
+      await tester.enterText(find.byType(TextFormField), 'Extra hymn');
+      await tap(find.text('Save'));
+      await tester.scrollUntilVisible(
+        find.text('Extra hymn'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tap(find.byTooltip('Edit Extra hymn'));
+      await tap(find.byTooltip('Remove item'));
+      await tap(find.text('Remove'));
+      expect(find.text('Extra hymn'), findsNothing);
+    },
+  );
+}
+
+// Decode the large asset outside the fake clock used for widget pumps.
+class _Assets extends CachingAssetBundle {
+  final String source;
+  _Assets(this.source);
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async =>
+      key == 'assets/green_hymns.json'
+      ? source
+      : super.loadString(key, cache: cache);
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+}

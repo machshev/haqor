@@ -24,6 +24,7 @@ import 'gospel_parallels.dart';
 import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
 import 'prefs_read.dart';
+import 'presiding/presiding_page.dart';
 import 'games/games_page.dart';
 import 'games/games_store.dart';
 import 'games/question_review_page.dart';
@@ -301,6 +302,7 @@ enum _ReaderMenuAction {
   walkthroughs,
   apologetics,
   games,
+  presiding,
   lexiconReview,
   questionReview,
   reference,
@@ -1604,6 +1606,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor,
     _ReaderMenuAction.memorise,
     _ReaderMenuAction.games,
+    _ReaderMenuAction.presiding,
     if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
     _ReaderMenuAction.about,
     ..._pinnedWorkspaceActions,
@@ -1655,6 +1658,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
     _ReaderMenuAction.games => (Icons.extension_outlined, 'Games'),
+    _ReaderMenuAction.presiding => (Icons.format_list_numbered, 'Presiding'),
     _ReaderMenuAction.reportIssue => (Icons.flag_outlined, 'Report an issue'),
     _ReaderMenuAction.settings => (Icons.settings_outlined, 'Settings'),
     _ReaderMenuAction.about => (Icons.info_outline, 'About'),
@@ -1721,6 +1725,12 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   void _handleWorkspaceMenuAction(_ReaderMenuAction action) {
     if (action == _ReaderMenuAction.studyWorkspace && _mobileLayout == true) {
       _showPage(_studyPageSelected ? _activeReaderPage : 0);
+      return;
+    }
+    if (action == _ReaderMenuAction.presiding) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PresidingPage()),
+      );
       return;
     }
     if (action == _ReaderMenuAction.settings) {
@@ -7809,6 +7819,8 @@ class _ReaderSessionState extends State<_ReaderSession>
           onNavigateToPassage: (book, chapter, verse) =>
               _navigateTo(book, chapter, verse: verse),
         );
+      case _ReaderMenuAction.presiding:
+        return; // Handled directly by the main workspace toolbar.
       case _ReaderMenuAction.games:
         GamesPage.open(
           context,
