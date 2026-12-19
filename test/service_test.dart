@@ -24,9 +24,11 @@ void main() {
     collections.last.details = 'Welfare';
     expect(first.collectionNumber(collections.last), '2nd');
     expect(first.active, isNot(contains(reading)));
+    reading.completed = true;
     first.reorder(0, first.active.length - 1);
     expect(first.active.last.label, 'Welcome');
     final saved = Service.fromJson(jsonDecode(jsonEncode(first)));
+    expect(saved.items.where((i) => i.completed), hasLength(1));
     expect(saved.date, DateTime(2027, 1, 3));
     expect(saved.active.last.label, 'Welcome');
     expect(saved.items.where((i) => i.skipped), hasLength(2));
@@ -38,6 +40,7 @@ void main() {
     );
     final fresh = saved.fresh(order.name, date: second.date);
     for (final s in [order, second, fresh]) {
+      expect(s.items.any((i) => i.completed), isFalse);
       expect(s.active, hasLength(order.items.length));
       expect(
         s.active

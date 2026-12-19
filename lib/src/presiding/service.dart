@@ -16,6 +16,7 @@ class ServiceItem {
   String details;
   int? hymn;
   bool skipped;
+  bool completed;
   ServiceItem(
     this.kind,
     this.label, {
@@ -23,6 +24,7 @@ class ServiceItem {
     this.details = '',
     this.hymn,
     this.skipped = false,
+    this.completed = false,
   });
 
   factory ServiceItem.fromJson(Map<String, dynamic> data) => ServiceItem(
@@ -32,6 +34,7 @@ class ServiceItem {
     details: data['details'],
     hymn: data['hymn'],
     skipped: data['skipped'] ?? false,
+    completed: data['completed'] ?? false,
   );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +44,7 @@ class ServiceItem {
     'details': details,
     'hymn': hymn,
     'skipped': skipped,
+    'completed': completed,
   };
 }
 
