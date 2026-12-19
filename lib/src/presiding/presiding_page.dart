@@ -46,7 +46,15 @@ class _PresidingPageState extends State<PresidingPage> {
     services = [for (final row in data['services']) Service.fromJson(row)];
     selected = data['selected'];
     // Older saves contained only meetings. Seed the examples once.
-    if (data['templatesAdded'] != true) services.addAll(Service.templates());
+    if (data['templatesAdded'] != true) {
+      services.addAll(Service.templates());
+    } else if (data['sundayOrderVersion'] == null) {
+      final original = jsonEncode(Service.originalSunday());
+      final index = services.indexWhere(
+        (s) => s.template && jsonEncode(s) == original,
+      );
+      if (index >= 0) services[index] = Service.sunday();
+    }
   }
 
   Future<void> _change(VoidCallback update) async {
@@ -56,6 +64,7 @@ class _PresidingPageState extends State<PresidingPage> {
         keyName,
         jsonEncode({
           'templatesAdded': true,
+          'sundayOrderVersion': 2,
           'selected': selected,
           'services': services,
         }),

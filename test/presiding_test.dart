@@ -1,10 +1,74 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
+import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('only an unchanged Sunday template is upgraded', (tester) async {
+    const key = 'presiding.services.v1';
+    final custom = Service.originalSunday();
+    custom.items.first.label = 'Local welcome';
+    final meeting = Service.originalSunday().fresh(
+      'Sunday memorial meeting',
+      date: DateTime(2026, 12, 20),
+    );
+    meeting.items.first.completed = true;
+    SharedPreferences.setMockInitialValues({
+      key: jsonEncode({
+        'templatesAdded': true,
+        'selected': 0,
+        'services': [Service.originalSunday(), custom, meeting],
+      }),
+    });
+    final source = await tester.runAsync(
+      () => rootBundle.loadString('assets/green_hymns.json'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DefaultAssetBundle(
+          bundle: _Assets(source!),
+          child: const PresidingPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Welfare and welcome to visitors'), findsOneWidget);
+    await tester.tap(find.text('Use template'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Sunday service');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = jsonDecode(
+      (await SharedPreferences.getInstance()).getString(key)!,
+    );
+    final rows = saved['services'] as List;
+    expect(jsonEncode(rows[1]), jsonEncode(custom));
+    expect(jsonEncode(rows[2]), jsonEncode(meeting));
+    expect(Service.fromJson(rows.last).items.map((i) => i.label), [
+      'Opening hymn',
+      'Welfare and welcome to visitors',
+      'Opening prayer',
+      'First reading',
+      'Second reading',
+      'Announcements',
+      'Collection',
+      'Hymn',
+      '[Remove cloth]',
+      'Exhortation',
+      'Prayer for the bread',
+      '[Bread]',
+      'Prayer for the wine',
+      '[Wine]',
+      'Closing hymn',
+      'Closing prayer',
+    ]);
+  });
+
   testWidgets('prepare and assign, then follow progress across restarts', (
     tester,
   ) async {
@@ -21,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(find.text('438').last);
     expect(find.text('438'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(3), 'Hall repairs');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Hall repairs');
     await tester.pumpAndSettle();
     await tap(find.text('Roles'));
     expect(find.text('Opening hymn'), findsNothing);
@@ -32,19 +96,19 @@ void main() {
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
     expect(find.text('Bro. John'), findsOneWidget);
-    expect(find.text('Next · Welcome'), findsOneWidget);
-    await tap(find.text('Welcome'));
     expect(find.text('Next · Opening hymn'), findsOneWidget);
     await tap(find.text('Opening hymn · 438'));
-    expect(find.text('2 of 14 done'), findsOneWidget);
+    expect(find.text('Next · Welfare and welcome to visitors'), findsOneWidget);
+    await tap(find.text('Welfare and welcome to visitors'));
+    expect(find.text('2 of 16 done'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open();
     await tap(find.text('View'));
     expect(find.text('Next · Opening prayer'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(2));
-    await tap(find.text('Welcome'));
-    expect(find.text('Next · Welcome'), findsOneWidget);
-    expect(find.text('1 of 14 done'), findsOneWidget);
+    await tap(find.text('Welfare and welcome to visitors'));
+    expect(find.text('Next · Welfare and welcome to visitors'), findsOneWidget);
+    expect(find.text('1 of 16 done'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('For Hall repairs'),
       300,
@@ -59,7 +123,7 @@ void main() {
       final (open, tap) = await _startMeeting(tester);
       await tester.drag(
         find.byIcon(Icons.drag_indicator).first,
-        const Offset(0, 110),
+        const Offset(0, 165),
       );
       await tester.pumpAndSettle();
       await tap(find.text('Opening hymn'));
@@ -85,7 +149,9 @@ void main() {
       expect(find.text('Psalm 1 · James'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text("Opening hymn · 1")).dy,
-        lessThan(tester.getTopLeft(find.text("Welcome")).dy),
+        greaterThan(
+          tester.getTopLeft(find.text("Welfare and welcome to visitors")).dy,
+        ),
       );
       expect(find.text('John'), findsOneWidget);
       expect(find.text('Opening hymn · 1'), findsOneWidget);
