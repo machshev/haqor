@@ -1728,9 +1728,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       return;
     }
     if (action == _ReaderMenuAction.presiding) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PresidingPage()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PresidingPage()));
       return;
     }
     if (action == _ReaderMenuAction.settings) {
