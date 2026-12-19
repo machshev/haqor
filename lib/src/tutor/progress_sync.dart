@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bindings/bindings.dart';
 import '../prefs_read.dart';
+import '../presiding/presiding_store.dart';
 import 'sync_join.dart';
 
 // Every address, one per line. The single-address key is still written with
@@ -142,23 +143,46 @@ StreamSubscription<RustSignalPack<ProgressSyncStatus>>? _inFlightSub;
 /// How many syncs Rust has yet to answer.
 int get syncsInFlight => _syncsInFlight;
 
-void _sendSync(ProgressSyncConfig config) {
-  _inFlightSub ??= ProgressSyncStatus.rustSignalStream.listen((pack) {
+final _results = StreamController<ProgressSyncStatus>.broadcast();
+
+Future<void> _sendSync(
+  ProgressSyncConfig config, {
+  VoidCallback? onRequest,
+}) async {
+  _inFlightSub ??= ProgressSyncStatus.rustSignalStream.listen((pack) async {
     if (_syncsInFlight > 0) _syncsInFlight--;
-    final answered = pack.message.serverUrl;
-    if (pack.message.success && answered.isNotEmpty) {
-      unawaited(
-        SharedPreferences.getInstance().then(
-          (prefs) => prefs.setString(_lastServerKey, answered),
-        ),
-      );
+    var result = pack.message;
+    if (result.success) {
+      try {
+        final store = await PresidingStore.load();
+        await store.receive(result.presidingJson);
+        if (result.serverUrl.isNotEmpty) {
+          await store.prefs.setString(_lastServerKey, result.serverUrl);
+        }
+      } catch (_) {
+        result = result.copyWith(
+          success: false,
+          message:
+              'Progress synced, but Presiding could not be saved on this device.',
+        );
+      }
     }
+    _results.add(result);
   });
+  var presiding = '{}';
+  try {
+    presiding = (await PresidingStore.load()).upload;
+  } catch (_) {
+    // A corrupt preference must not block unrelated tutor progress.
+    debugPrint('Could not load Presiding for sync.');
+  }
+  onRequest?.call();
   _syncsInFlight++;
   SyncProgress(
     serverUrls: config.tryOrder,
     certPin: config.pin,
     token: config.token,
+    presidingJson: presiding,
   ).sendSignalToRust();
 }
 
@@ -180,8 +204,7 @@ Future<bool> syncProgressNow({VoidCallback? onRequest}) async {
   if (!progressSyncSupported) return false;
   final config = await loadProgressSyncConfig();
   if (!config.isConfigured) return false;
-  onRequest?.call();
-  _sendSync(config);
+  await _sendSync(config, onRequest: onRequest);
   return true;
 }
 
@@ -204,7 +227,7 @@ class _ProgressSyncSheetState extends State<_ProgressSyncSheet> {
   final _servers = TextEditingController();
   final _pin = TextEditingController();
   final _token = TextEditingController();
-  StreamSubscription<RustSignalPack<ProgressSyncStatus>>? _statusSub;
+  StreamSubscription<ProgressSyncStatus>? _statusSub;
   String? _status;
   bool? _syncSucceeded;
   bool _saving = false;
@@ -217,11 +240,11 @@ class _ProgressSyncSheetState extends State<_ProgressSyncSheet> {
   void initState() {
     super.initState();
     _load();
-    _statusSub = ProgressSyncStatus.rustSignalStream.listen((pack) {
+    _statusSub = _results.stream.listen((result) {
       if (!mounted) return;
       setState(() {
-        _status = pack.message.message;
-        _syncSucceeded = pack.message.success;
+        _status = result.message;
+        _syncSucceeded = result.success;
         _saving = false;
       });
     });
@@ -317,7 +340,7 @@ class _ProgressSyncSheetState extends State<_ProgressSyncSheet> {
         _status = 'Syncing progress…';
         _syncSucceeded = null;
       });
-      _sendSync(saved);
+      await _sendSync(saved);
     } else {
       setState(() {
         _status = 'Automatic study and progress sync is on.';
@@ -437,11 +460,7 @@ class _ProgressSyncSheetState extends State<_ProgressSyncSheet> {
             ),
             const SizedBox(height: 12),
             Text(
-              _saved.user.isEmpty
-                  ? 'Your app syncs on launch and after answers whenever your '
-                        'sync server can be reached.'
-                  : 'Syncing as ${_saved.user}. Your app syncs on launch and '
-                        'after answers whenever the server can be reached.',
+              '${_saved.user.isEmpty ? "" : "Syncing as ${_saved.user}. "}Haqor syncs on launch and after changes. This includes Presiding meetings, templates, names and progress.',
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(

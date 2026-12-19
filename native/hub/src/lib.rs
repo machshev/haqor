@@ -10,6 +10,7 @@ mod haqor_lexicon;
 mod idioms;
 mod memorise;
 mod outlines;
+mod presiding;
 mod prophecy;
 mod question_review;
 mod reading_plans;

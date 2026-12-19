@@ -43,6 +43,7 @@ pub struct FlushProgress {}
 /// it in the platform preference store and sends it only for this request.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct SyncProgress {
+    pub presiding_json: String,
     /// Addresses tried in order until one answers, for example the overlay
     /// network's address and then the home network's.
     pub server_urls: Vec<String>,
@@ -121,6 +122,7 @@ pub struct TutorGlossOverrideStats {
 /// after automatic runs, but settings can surface the message on demand.
 #[derive(Debug, Serialize, RustSignal)]
 pub struct ProgressSyncStatus {
+    pub presiding_json: String,
     pub success: bool,
     pub message: String,
     /// The address that answered, so Dart can try it first next time; empty

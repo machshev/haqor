@@ -256,7 +256,7 @@ fn sync_progress_blocking(
     bible: &SharedBible,
     data_dir: &Path,
     request: &SyncProgress,
-) -> Result<String, String> {
+) -> Result<(String, String), String> {
     if request.token.trim().is_empty() {
         return Err("Enter the sync token, or join with a link from the server.".to_string());
     }
@@ -269,6 +269,8 @@ fn sync_progress_blocking(
         lock(bible)
             .export_progress_snapshot(&upload)
             .map_err(|e| format!("Could not prepare progress for sync: {e}"))?;
+        crate::presiding::prepare(&upload, &request.presiding_json)
+            .map_err(|e| format!("Could not prepare Presiding for sync: {e}"))?;
         let body =
             fs::read(&upload).map_err(|e| format!("Could not read progress snapshot: {e}"))?;
         debug_print!("progress sync: uploading {} bytes", body.len());
@@ -282,6 +284,7 @@ fn sync_progress_blocking(
             return Err("Sync server returned an invalid progress snapshot.".to_string());
         }
         fs::write(&download, merged).map_err(|e| format!("Could not save synced progress: {e}"))?;
+        let presiding = crate::presiding::received(&download, &request.presiding_json);
         let unmerged_issue_reports =
             haqor_core::progress_sync::unmerged_issue_report_count(&upload, &download)
                 .map_err(|e| format!("Could not verify synced issue reports: {e}"))?;
@@ -295,7 +298,7 @@ fn sync_progress_blocking(
                  this device."
             ));
         }
-        Ok(server_url)
+        Ok((server_url, presiding.map_err(|e| e.to_string())?))
     })();
     let _ = fs::remove_file(&upload);
     let _ = fs::remove_file(&download);
@@ -359,13 +362,14 @@ pub async fn sync_progress(bible: SharedBible, data_dir: PathBuf) {
         .await
         .unwrap_or_else(|e| Err(format!("Sync task stopped unexpectedly: {e}")));
         match result {
-            Ok(server_url) => {
+            Ok((server_url, presiding_json)) => {
                 debug_print!("progress sync: completed successfully");
                 let bible = lock(&bible);
                 send_study_state(&bible);
                 crate::commentary::send_commentary_notes(&bible);
                 crate::reading_plans::send_reading_plans(&bible);
                 ProgressSyncStatus {
+                    presiding_json,
                     success: true,
                     message: format!("Study and progress synced via {server_url}."),
                     server_url,
@@ -375,6 +379,7 @@ pub async fn sync_progress(bible: SharedBible, data_dir: PathBuf) {
             Err(message) => {
                 debug_print!("progress sync: failed: {message}");
                 ProgressSyncStatus {
+                    presiding_json: String::new(),
                     success: false,
                     message,
                     server_url: String::new(),

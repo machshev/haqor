@@ -1,11 +1,12 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../christadelphian_readings.dart';
+import '../tutor/progress_sync.dart';
 import 'hymns.dart';
+import 'presiding_store.dart';
 import 'service.dart';
 
 enum _Mode {
@@ -26,12 +27,13 @@ class PresidingPage extends StatefulWidget {
 }
 
 class _PresidingPageState extends State<PresidingPage> {
-  static const keyName = 'presiding.services.v1';
-  late final SharedPreferences prefs;
+  PresidingStore? _store;
+  PresidingStore get store => _store!;
   late final HymnBook book;
   late final Future<void> ready = _load();
-  List<Service> services = Service.templates();
-  int selected = 0;
+  List<Service> get services => store.services;
+  int get selected => store.selected;
+  set selected(int value) => store.selected = value;
   _Mode mode = _Mode.edit;
   ServiceItem? pickedItem;
   int pickerRevision = 0;
@@ -39,39 +41,32 @@ class _PresidingPageState extends State<PresidingPage> {
 
   Future<void> _load() async {
     final assets = DefaultAssetBundle.of(context);
-    prefs = await SharedPreferences.getInstance();
     book = HymnBook.decode(await assets.loadString('assets/green_hymns.json'));
-    final saved = prefs.getString(keyName);
-    if (saved == null) return;
-    final data = jsonDecode(saved);
-    services = [for (final row in data['services']) Service.fromJson(row)];
-    selected = data['selected'];
-    // Older saves contained only meetings. Seed the examples once.
-    if (data['templatesAdded'] != true) {
-      services.addAll(Service.templates());
-    } else if (data['sundayOrderVersion'] == null) {
-      final original = jsonEncode(Service.originalSunday());
-      final index = services.indexWhere(
-        (s) => s.template && jsonEncode(s) == original,
-      );
-      if (index >= 0) services[index] = Service.sunday();
-    }
+    final local = await PresidingStore.load();
+    if (!mounted) return;
+    _store = local;
+    store.addListener(_synced);
+    if (progressSyncReady) unawaited(syncProgressNow());
+  }
+
+  void _synced() {
+    if (!mounted) return;
+    setState(() {
+      if (service.template) mode = _Mode.edit;
+    });
+  }
+
+  @override
+  void dispose() {
+    _store?.removeListener(_synced);
+    super.dispose();
   }
 
   Future<void> _change(VoidCallback update) async {
     setState(update);
     try {
-      if (await prefs.setString(
-        keyName,
-        jsonEncode({
-          'templatesAdded': true,
-          'sundayOrderVersion': 2,
-          'selected': selected,
-          'services': services,
-        }),
-      )) {
-        return;
-      }
+      if (store.capture() && progressSyncReady) scheduleProgressSync();
+      if (await store.save()) return;
     } catch (_) {
       // Offer to retry with the latest state.
     }
@@ -96,7 +91,21 @@ class _PresidingPageState extends State<PresidingPage> {
     return '$when · ${s.name}';
   }
 
+  // A sync can replace the open meeting while a dialog is up. Never apply
+  // a stale edit (especially a deletion) to the replacement.
+  bool _stillEditing(Service original) {
+    if (!mounted) return false;
+    if (identical(service, original)) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Service changed during sync. Please reopen the item.'),
+      ),
+    );
+    return false;
+  }
+
   Future<void> _manage(String action) async {
+    final original = service;
     if (action == 'Delete') {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -117,7 +126,7 @@ class _PresidingPageState extends State<PresidingPage> {
           ],
         ),
       );
-      if (mounted && confirmed == true) {
+      if (confirmed == true && _stillEditing(original)) {
         _change(() {
           services.removeAt(selected);
           if (services.isEmpty) {
@@ -214,7 +223,7 @@ class _PresidingPageState extends State<PresidingPage> {
         },
       ),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !_stillEditing(original)) return;
     _change(() {
       if (rename) {
         service.name = result;
@@ -231,6 +240,7 @@ class _PresidingPageState extends State<PresidingPage> {
   }
 
   Future<void> _restore() async {
+    final original = service;
     final item = await showDialog<ServiceItem>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -251,15 +261,18 @@ class _PresidingPageState extends State<PresidingPage> {
         ],
       ),
     );
-    if (mounted && item != null) _change(() => item.skipped = false);
+    if (item != null && _stillEditing(original)) {
+      _change(() => item.skipped = false);
+    }
   }
 
   Future<void> _edit([ServiceItem? item]) async {
+    final original = service;
     final next = await showDialog<ServiceItem>(
       context: context,
       builder: (_) => _ItemDialog(item, service.template),
     );
-    if (!mounted || next == null) return;
+    if (next == null || !_stillEditing(original)) return;
     _change(() {
       if (item == null) {
         service.items.add(next);
@@ -272,11 +285,12 @@ class _PresidingPageState extends State<PresidingPage> {
   }
 
   Future<void> _pick(ServiceItem item) async {
+    final original = service;
     final number = await Navigator.push<int>(
       context,
       MaterialPageRoute(builder: (_) => _Picker(book, item.hymn)),
     );
-    if (number != null && mounted) {
+    if (number != null && _stillEditing(original)) {
       _change(() {
         item.hymn = number == 0 ? null : number;
         pickedItem = item;
@@ -537,6 +551,7 @@ class _PresidingPageState extends State<PresidingPage> {
   }
 
   Future<void> _choosePassage(ServiceItem item) async {
+    final original = service;
     final date = service.date;
     var custom = item.details;
     final result = await showDialog<String>(
@@ -594,7 +609,7 @@ class _PresidingPageState extends State<PresidingPage> {
         ],
       ),
     );
-    if (mounted && result != null) {
+    if (result != null && _stillEditing(original)) {
       _change(() => item.details = result);
     }
   }
