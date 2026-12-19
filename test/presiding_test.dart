@@ -57,7 +57,7 @@ void main() {
       'First reading',
       'Second reading',
       'Announcements',
-      'Collection',
+      'Collections',
       'Hymn',
       '[Remove cloth]',
       'Exhortation',
@@ -86,7 +86,15 @@ void main() {
     await tester.pumpAndSettle();
     await tap(find.text('438').last);
     expect(find.text('438'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(1), 'Hall repairs');
+    await tester.ensureVisible(find.text('Collections'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNWidgets(3));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Cause 1'),
+      'Hall repairs',
+    );
+    await tap(find.byType(Switch).at(1));
+    await tap(find.byType(Switch).at(2));
     await tester.pumpAndSettle();
     await tap(find.text('Roles'));
     expect(find.text('Opening hymn'), findsNothing);
@@ -111,11 +119,19 @@ void main() {
     expect(find.text('Next · Welfare and welcome to visitors'), findsOneWidget);
     expect(find.text('1 of 16 done'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('For Hall repairs'),
+      find.text('1st for Hall repairs'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('For Hall repairs'), findsOneWidget);
+    expect(find.text('1st for Hall repairs'), findsOneWidget);
+    await tap(find.text('Collections'));
+    expect(find.text('2 of 16 done'), findsOneWidget);
+    await tap(find.text('Prepare'));
+    await tester.ensureVisible(find.text('Collections'));
+    await tester.pumpAndSettle();
+    await tap(find.byType(Switch).first);
+    await tap(find.text('View'));
+    expect(find.text('1 of 15 done'), findsOneWidget);
   });
 
   testWidgets(
