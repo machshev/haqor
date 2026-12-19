@@ -460,6 +460,9 @@ class _PresidingPageState extends State<PresidingPage> {
                   item.kind == Kind.reading,
             _Mode.roles =>
               item.kind == Kind.reading || item.kind == Kind.prayer,
+            _Mode.view =>
+              item.kind != Kind.collection ||
+                  item.enabledCollections.isNotEmpty,
             _ => true,
           },
         )
@@ -610,20 +613,66 @@ class _PresidingPageState extends State<PresidingPage> {
       );
     }
     final hymn = item.kind == Kind.hymn;
-    final collection = item.kind == Kind.collection;
+    if (item.kind == Kind.collection) {
+      return Padding(
+        key: ObjectKey(item),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.label, style: Theme.of(context).textTheme.titleMedium),
+            for (final (index, slot) in item.collections.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        key: ObjectKey(slot),
+                        enabled: slot.enabled,
+                        initialValue: slot.cause,
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          labelText: 'Cause ${index + 1}',
+                          isDense: true,
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (value) =>
+                            _change(() => slot.cause = value.trim()),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      label: 'Enable cause ${index + 1}',
+                      child: Switch(
+                        value: slot.enabled,
+                        onChanged: (value) =>
+                            _change(() => slot.enabled = value),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            TextButton.icon(
+              onPressed: () =>
+                  _change(() => item.collections.add(CollectionCause())),
+              icon: const Icon(Icons.add),
+              label: const Text('Add cause'),
+            ),
+          ],
+        ),
+      );
+    }
     final number = item.hymn;
-    final label = collection
-        ? '${service.collectionNumber(item)} collection for'
-        : item.label;
     final hint = switch (item.kind) {
       Kind.hymn => 'Hymn number',
       Kind.reading => 'Reader',
       Kind.prayer => 'Prayer by',
-      _ => 'Cause',
+      _ => '',
     };
     final helper = hymn
         ? (number == null ? null : book.hymns[number - 1].opening)
-        : collection || item.details.isEmpty
+        : item.details.isEmpty
         ? null
         : item.details;
     return Padding(
@@ -637,19 +686,13 @@ class _PresidingPageState extends State<PresidingPage> {
                   ? 'Enter 1–${book.hymns.length}'
                   : null
             : null,
-        initialValue: hymn
-            ? number?.toString() ?? ''
-            : collection
-            ? item.details
-            : item.person,
+        initialValue: hymn ? number?.toString() ?? '' : item.person,
         keyboardType: hymn ? TextInputType.number : TextInputType.text,
-        textCapitalization: collection
-            ? TextCapitalization.sentences
-            : TextCapitalization.words,
+        textCapitalization: TextCapitalization.words,
         textInputAction: last ? TextInputAction.done : TextInputAction.next,
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
-          labelText: label,
+          labelText: item.label,
           floatingLabelBehavior: FloatingLabelBehavior.always,
           hintText: hint,
           helperText: helper,
@@ -665,8 +708,6 @@ class _PresidingPageState extends State<PresidingPage> {
         onChanged: (value) => _change(() {
           if (hymn) {
             item.hymn = _number(value);
-          } else if (collection) {
-            item.details = value.trim();
           } else {
             item.person = value.trim();
           }
@@ -679,28 +720,28 @@ class _PresidingPageState extends State<PresidingPage> {
     final number = item.hymn;
     final music = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
-    final title = collection
-        ? '${service.collectionNumber(item)} ${item.label}'
-        : number == null
-        ? item.label
-        : '${item.label} · $number';
-    final details = [
-      if (number != null) book.hymns[number - 1].opening,
-      if (item.details.isNotEmpty)
-        switch (item.kind) {
-          Kind.prayer => 'Prayer for ${item.details}',
-          Kind.collection => 'For ${item.details}',
-          _ => item.details,
-        },
-      if (item.person.isNotEmpty) item.person,
-      if (mode == _Mode.edit && !service.template) ...[
-        if (music && number == null) 'Choose hymn',
-        if (collection && item.details.isEmpty) 'Enter cause',
-        if (item.kind == Kind.reading && item.details.isEmpty) 'Enter passage',
-        if (item.kind == Kind.reading && item.person.isEmpty) 'Assign reader',
-        if (item.kind == Kind.prayer && item.person.isEmpty) 'Assign prayer',
-      ],
-    ].join(' · ');
+    final title = number == null ? item.label : '${item.label} · $number';
+    final details = collection
+        ? (service.template ? '' : item.collectionSummary)
+        : [
+            if (number != null) book.hymns[number - 1].opening,
+            if (item.details.isNotEmpty)
+              switch (item.kind) {
+                Kind.prayer => 'Prayer for ${item.details}',
+
+                _ => item.details,
+              },
+            if (item.person.isNotEmpty) item.person,
+            if (mode == _Mode.edit && !service.template) ...[
+              if (music && number == null) 'Choose hymn',
+              if (item.kind == Kind.reading && item.details.isEmpty)
+                'Enter passage',
+              if (item.kind == Kind.reading && item.person.isEmpty)
+                'Assign reader',
+              if (item.kind == Kind.prayer && item.person.isEmpty)
+                'Assign prayer',
+            ],
+          ].join(' · ');
     if (mode == _Mode.view) {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
@@ -825,7 +866,10 @@ class _ItemDialogState extends State<_ItemDialog> {
             ),
             onChanged: (v) => person = v.trim(),
           ),
-        if (kind == Kind.prayer || (!widget.template && kind != Kind.hymn))
+        if (kind == Kind.collection && !widget.template)
+          const Text('Enter causes or switch them off in Prepare.'),
+        if (kind == Kind.prayer ||
+            (!widget.template && kind != Kind.hymn && kind != Kind.collection))
           TextFormField(
             key: ValueKey('details-${kind.name}'),
             initialValue: details,
@@ -833,7 +877,7 @@ class _ItemDialogState extends State<_ItemDialog> {
               labelText: switch (kind) {
                 Kind.reading => 'Bible passage',
                 Kind.prayer => 'Prayer for',
-                Kind.collection => 'Collection for',
+
                 _ => 'Notes',
               },
             ),
@@ -888,6 +932,9 @@ class _ItemDialogState extends State<_ItemDialog> {
             person: kind == Kind.hymn || kind == Kind.collection ? '' : person,
             details: kind == Kind.hymn ? '' : details,
             hymn: kind == Kind.hymn ? widget.item?.hymn : null,
+            collections: widget.item?.kind == Kind.collection
+                ? widget.item!.collections
+                : null,
             skipped: skipped,
             completed: widget.item?.completed ?? false,
           ),

@@ -2,11 +2,19 @@ enum Kind {
   hymn('Hymn'),
   reading('Reading'),
   prayer('Prayer'),
-  collection('Collection'),
+  collection('Collections'),
   other('Free text');
 
   const Kind(this.label);
   final String label;
+}
+
+class CollectionCause {
+  String cause;
+  bool enabled;
+  CollectionCause({this.cause = '', this.enabled = true});
+
+  Map<String, dynamic> toJson() => {'cause': cause, 'enabled': enabled};
 }
 
 class ServiceItem {
@@ -17,6 +25,7 @@ class ServiceItem {
   int? hymn;
   bool skipped;
   bool completed;
+  final List<CollectionCause> collections;
   ServiceItem(
     this.kind,
     this.label, {
@@ -25,7 +34,34 @@ class ServiceItem {
     this.hymn,
     this.skipped = false,
     this.completed = false,
-  });
+    List<CollectionCause>? collections,
+  }) : collections = kind == Kind.collection
+           ? collections ?? List.generate(3, (_) => CollectionCause())
+           : const [];
+
+  List<CollectionCause> get enabledCollections =>
+      collections.where((c) => c.enabled).toList();
+  String get collectionSummary {
+    final active = enabledCollections;
+    if (active.isEmpty) return 'No collections this meeting';
+    return [
+      for (var i = 0; i < active.length; i++)
+        '${_ordinal(i + 1)} for ${active[i].cause.isEmpty ? '…' : active[i].cause}',
+    ].join('\n');
+  }
+
+  static String _ordinal(int n) {
+    final suffix = switch (n % 100) {
+      11 || 12 || 13 => 'th',
+      _ => switch (n % 10) {
+        1 => 'st',
+        2 => 'nd',
+        3 => 'rd',
+        _ => 'th',
+      },
+    };
+    return '$n$suffix';
+  }
 
   factory ServiceItem.fromJson(Map<String, dynamic> data) => ServiceItem(
     Kind.values.byName(data['kind']),
@@ -35,6 +71,12 @@ class ServiceItem {
     hymn: data['hymn'],
     skipped: data['skipped'] ?? false,
     completed: data['completed'] ?? false,
+    collections: data['collections'] == null
+        ? null
+        : [
+            for (final c in data['collections'])
+              CollectionCause(cause: c['cause'], enabled: c['enabled']),
+          ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -45,6 +87,7 @@ class ServiceItem {
     'hymn': hymn,
     'skipped': skipped,
     'completed': completed,
+    if (kind == Kind.collection) 'collections': collections,
   };
 }
 
@@ -69,22 +112,6 @@ class Service {
     items.insert(target, visible[from]);
   }
 
-  String collectionNumber(ServiceItem item) {
-    final n =
-        active.where((i) => i.kind == Kind.collection).toList().indexOf(item) +
-        1;
-    final suffix = switch (n % 100) {
-      11 || 12 || 13 => 'th',
-      _ => switch (n % 10) {
-        1 => 'st',
-        2 => 'nd',
-        3 => 'rd',
-        _ => 'th',
-      },
-    };
-    return '$n$suffix';
-  }
-
   static List<Service> templates() => [
     Service.sunday(),
     for (final title in ['Lecture', 'Bible class'])
@@ -106,7 +133,7 @@ class Service {
     ServiceItem(Kind.reading, 'First reading'),
     ServiceItem(Kind.reading, 'Second reading'),
     ServiceItem(Kind.other, 'Announcements'),
-    ServiceItem(Kind.collection, 'Collection'),
+    ServiceItem(Kind.collection, 'Collections'),
     ServiceItem(Kind.hymn, 'Hymn'),
     ServiceItem(Kind.other, '[Remove cloth]'),
     ServiceItem(Kind.other, 'Exhortation'),
@@ -131,7 +158,7 @@ class Service {
     ServiceItem(Kind.prayer, 'Thanks for the bread'),
     ServiceItem(Kind.prayer, 'Thanks for the wine'),
     ServiceItem(Kind.other, 'Announcements'),
-    ServiceItem(Kind.collection, 'Collection'),
+    ServiceItem(Kind.collection, 'Collections'),
     ServiceItem(Kind.hymn, 'Closing hymn'),
     ServiceItem(Kind.prayer, 'Closing prayer'),
   ], template: true);
@@ -151,9 +178,52 @@ class Service {
         date: date,
       );
 
+  // Earlier versions saved a separate item per cause. Only combine
+  // consecutive entries so we never move one past another service item.
+  static List<ServiceItem> _readItems(List<dynamic> rows, bool template) {
+    final items = <ServiceItem>[];
+    for (var i = 0; i < rows.length;) {
+      final row = rows[i];
+      if (row['kind'] != 'collection' || row['collections'] != null) {
+        items.add(ServiceItem.fromJson(row));
+        i++;
+        continue;
+      }
+      final group = <ServiceItem>[];
+      while (i < rows.length &&
+          rows[i]['kind'] == 'collection' &&
+          rows[i]['collections'] == null) {
+        group.add(ServiceItem.fromJson(rows[i++]));
+      }
+      final skipped = group.every((item) => item.skipped);
+      final causes = [
+        for (final item in group)
+          CollectionCause(
+            cause: item.details,
+            enabled: skipped || !item.skipped,
+          ),
+      ];
+      while (causes.length < 3) {
+        causes.add(CollectionCause(enabled: template));
+      }
+      items.add(
+        ServiceItem(
+          Kind.collection,
+          group.first.label == 'Collection' ? 'Collections' : group.first.label,
+          collections: causes,
+          skipped: skipped,
+          completed: group
+              .where((item) => skipped || !item.skipped)
+              .every((item) => item.completed),
+        ),
+      );
+    }
+    return items;
+  }
+
   factory Service.fromJson(Map<String, dynamic> data) => Service(
     data['name'],
-    [for (final row in data['items']) ServiceItem.fromJson(row)],
+    _readItems(data['items'], data['template'] ?? false),
     template: data['template'] ?? false,
     date: data['date'] == null ? null : DateTime.parse(data['date']),
   );
