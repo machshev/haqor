@@ -88,6 +88,7 @@ flutter:
   # Populate with tool/sync-dbs.sh — the files are not committed.
   assets:
     - assets/db/
+    - assets/green_hymns.json
     - assets/map/
     - assets/map/relief/
     - assets/audio/ipa/
