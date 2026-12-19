@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/christadelphian_readings.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
 import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -173,6 +174,34 @@ void main() {
       expect(find.text('John'), findsNothing);
       expect(find.text('Psalm 1 · James'), findsNothing);
       expect(find.text('Opening hymn'), findsOneWidget);
+      await tap(find.text('Prepare'));
+      await tap(find.text('First reading'));
+      final readings = christadelphianReadingsFor(date);
+      for (final reading in readings) {
+        expect(find.text(reading.reference), findsOneWidget);
+      }
+      final chosen = readings.last.reference;
+      await tap(find.text(chosen));
+      await tap(find.text('Second reading'));
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        ),
+        'Daniel 3:1–18',
+      );
+      await tap(find.text('Save'));
+      await tap(find.text('Roles'));
+      expect(find.text(chosen), findsOneWidget);
+      expect(find.text('Daniel 3:1–18'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(1), 'Dave');
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await open();
+      await tap(find.text('View'));
+      expect(find.text('$chosen · Dave'), findsOneWidget);
+      expect(find.text('Daniel 3:1–18'), findsOneWidget);
+      await tap(find.text('Edit'));
       await tap(find.text('Add item'));
       await tester.enterText(find.byType(TextFormField), 'Extra hymn');
       await tap(find.text('Save'));

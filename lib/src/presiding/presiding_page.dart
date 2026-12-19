@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../christadelphian_readings.dart';
 import 'hymns.dart';
 import 'service.dart';
 
 enum _Mode {
   edit('Edit', 'Edit order and items'),
-  prepare('Prepare', 'Hymns and collections'),
+  prepare('Prepare', 'Hymns, readings and collections'),
   roles('Roles', 'Assign readers and prayers'),
   view('View', 'View order of service');
 
@@ -454,7 +455,9 @@ class _PresidingPageState extends State<PresidingPage> {
         .where(
           (item) => switch (mode) {
             _Mode.prepare =>
-              item.kind == Kind.hymn || item.kind == Kind.collection,
+              item.kind == Kind.hymn ||
+                  item.kind == Kind.collection ||
+                  item.kind == Kind.reading,
             _Mode.roles =>
               item.kind == Kind.reading || item.kind == Kind.prayer,
             _ => true,
@@ -464,7 +467,7 @@ class _PresidingPageState extends State<PresidingPage> {
     if (items.isEmpty) {
       return Center(
         child: Text(switch (mode) {
-          _Mode.prepare => 'No hymns or collections in this meeting.',
+          _Mode.prepare => 'No hymns, readings or collections in this meeting.',
           _Mode.roles => 'No readings or prayers in this meeting.',
           _ => 'No items in this meeting.',
         }),
@@ -502,7 +505,7 @@ class _PresidingPageState extends State<PresidingPage> {
               alignment: Alignment.centerLeft,
               child: Text(
                 mode == _Mode.prepare
-                    ? 'Hymns and collections'
+                    ? 'Hymns, readings and collections'
                     : remaining == 0
                     ? 'All roles assigned'
                     : 'Roles to assign · $remaining',
@@ -530,7 +533,82 @@ class _PresidingPageState extends State<PresidingPage> {
     return n != null && n > 0 && n <= book.hymns.length ? n : null;
   }
 
+  Future<void> _choosePassage(ServiceItem item) async {
+    final date = service.date;
+    var custom = item.details;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(item.label),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (date != null) ...[
+              Text(
+                'Daily readings · ${MaterialLocalizations.of(ctx).formatShortDate(date)}',
+                style: Theme.of(ctx).textTheme.titleSmall,
+              ),
+              for (final reading in christadelphianReadingsFor(date))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  selected: reading.reference == item.details,
+                  title: Text(reading.reference),
+                  onTap: () => Navigator.pop(ctx, reading.reference),
+                ),
+            ] else
+              const Text(
+                'Set the meeting date in Edit to see the daily readings.',
+              ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: custom,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: 'Custom passage',
+                hintText: 'e.g. Daniel 3:1–18',
+              ),
+              onChanged: (value) => custom = value.trim(),
+              onFieldSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+            ),
+          ],
+        ),
+        actions: [
+          if (item.details.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: const Text('Clear'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, custom),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && result != null) {
+      _change(() => item.details = result);
+    }
+  }
+
   Widget _field(ServiceItem item, bool last) {
+    if (mode == _Mode.prepare && item.kind == Kind.reading) {
+      return ListTile(
+        title: Text(item.label),
+        subtitle: Text(
+          item.details.isEmpty
+              ? 'Choose daily reading or custom passage'
+              : item.details,
+        ),
+        trailing: const Icon(Icons.menu_book_outlined),
+        onTap: () => _choosePassage(item),
+      );
+    }
     final hymn = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
     final number = item.hymn;
