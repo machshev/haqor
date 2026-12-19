@@ -38,9 +38,10 @@ attaches all of them to a GitHub Release. Both repos are public, so all runners
 
 The workflow can also be run without a tag via *Actions → Release → Run
 workflow* to check that all platforms still build (no release is published in
-that case). It also runs automatically on PRs that modify a release-critical
-workflow, setup action, native hub, Android signing configuration, lockfile,
-or package manifest.
+that case). Pull requests to main run the checks in `ci.yml`, including
+formatting, analysis, tests and the Android APK build. The full six-platform
+build runs automatically only for release tags. Use the manual run above
+when a change needs broader platform testing before tagging.
 
 ## One-time setup: Android release keystore
 
