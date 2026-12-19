@@ -86,7 +86,7 @@ class Service {
   }
 
   static List<Service> templates() => [
-    Service.example().fresh('Sunday memorial meeting', template: true),
+    Service.sunday(),
     for (final title in ['Lecture', 'Bible class'])
       Service(title, [
         ServiceItem(Kind.other, 'Welcome'),
@@ -99,7 +99,27 @@ class Service {
       ], template: true),
   ];
 
-  factory Service.example() => Service('Memorial meeting', [
+  factory Service.sunday() => Service('Sunday memorial meeting', [
+    ServiceItem(Kind.hymn, 'Opening hymn'),
+    ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
+    ServiceItem(Kind.prayer, 'Opening prayer'),
+    ServiceItem(Kind.reading, 'First reading'),
+    ServiceItem(Kind.reading, 'Second reading'),
+    ServiceItem(Kind.other, 'Announcements'),
+    ServiceItem(Kind.collection, 'Collection'),
+    ServiceItem(Kind.hymn, 'Hymn'),
+    ServiceItem(Kind.other, '[Remove cloth]'),
+    ServiceItem(Kind.other, 'Exhortation'),
+    ServiceItem(Kind.prayer, 'Prayer for the bread'),
+    ServiceItem(Kind.other, '[Bread]'),
+    ServiceItem(Kind.prayer, 'Prayer for the wine'),
+    ServiceItem(Kind.other, '[Wine]'),
+    ServiceItem(Kind.hymn, 'Closing hymn'),
+    ServiceItem(Kind.prayer, 'Closing prayer'),
+  ], template: true);
+
+  // Match the entire original default before upgrading saved templates.
+  factory Service.originalSunday() => Service('Sunday memorial meeting', [
     ServiceItem(Kind.other, 'Welcome'),
     ServiceItem(Kind.hymn, 'Opening hymn'),
     ServiceItem(Kind.prayer, 'Opening prayer'),
@@ -114,7 +134,7 @@ class Service {
     ServiceItem(Kind.collection, 'Collection'),
     ServiceItem(Kind.hymn, 'Closing hymn'),
     ServiceItem(Kind.prayer, 'Closing prayer'),
-  ]);
+  ], template: true);
 
   Service fresh(String name, {bool template = false, DateTime? date}) =>
       Service(
