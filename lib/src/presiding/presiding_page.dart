@@ -1,10 +1,22 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hymns.dart';
 import 'service.dart';
+
+enum _Mode {
+  edit('Edit', 'Edit order and items'),
+  prepare('Prepare', 'Hymns and collections'),
+  roles('Roles', 'Assign readers and prayers'),
+  view('View', 'View order of service');
+
+  const _Mode(this.label, this.description);
+  final String label;
+  final String description;
+}
 
 class PresidingPage extends StatefulWidget {
   const PresidingPage({super.key});
@@ -19,6 +31,9 @@ class _PresidingPageState extends State<PresidingPage> {
   late final Future<void> ready = _load();
   List<Service> services = Service.templates();
   int selected = 0;
+  _Mode mode = _Mode.edit;
+  ServiceItem? pickedItem;
+  int pickerRevision = 0;
   Service get service => services[selected];
 
   Future<void> _load() async {
@@ -252,7 +267,11 @@ class _PresidingPageState extends State<PresidingPage> {
       MaterialPageRoute(builder: (_) => _Picker(book, item.hymn)),
     );
     if (number != null && mounted) {
-      _change(() => item.hymn = number == 0 ? null : number);
+      _change(() {
+        item.hymn = number == 0 ? null : number;
+        pickedItem = item;
+        pickerRevision++;
+      });
     }
   }
 
@@ -298,62 +317,97 @@ class _PresidingPageState extends State<PresidingPage> {
                                 ),
                             ],
                             onChanged: (i) {
-                              if (i != null) _change(() => selected = i);
+                              if (i == null) return;
+                              _change(() {
+                                selected = i;
+                                if (service.template) mode = _Mode.edit;
+                              });
                             },
                           ),
                         ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Manage services',
-                          onSelected: _manage,
-                          itemBuilder: (_) => [
-                            for (final action in [
-                              'New service',
-                              'New template',
-                              if (!service.template) 'Reuse order',
-                              if (!service.template) 'Save as template',
-                              service.template
-                                  ? 'Rename'
-                                  : 'Edit name and date',
-                              'Delete',
-                            ])
-                              PopupMenuItem(value: action, child: Text(action)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            service.template
-                                ? 'Order of service'
-                                : 'Meeting order',
-                            style: Theme.of(context).textTheme.titleMedium,
+                        if (mode == _Mode.edit)
+                          PopupMenuButton<String>(
+                            tooltip: 'Manage services',
+                            onSelected: _manage,
+                            itemBuilder: (_) => [
+                              for (final action in [
+                                'New service',
+                                'New template',
+                                if (!service.template) 'Reuse order',
+                                if (!service.template) 'Save as template',
+                                service.template
+                                    ? 'Rename'
+                                    : 'Edit name and date',
+                                'Delete',
+                              ])
+                                PopupMenuItem(
+                                  value: action,
+                                  child: Text(action),
+                                ),
+                            ],
                           ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => _edit(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add item'),
-                        ),
                       ],
                     ),
                   ),
+                  if (!service.template)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: SegmentedButton<_Mode>(
+                        expandedInsets: EdgeInsets.zero,
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                        ),
+                        segments: [
+                          for (final m in _Mode.values)
+                            ButtonSegment(
+                              value: m,
+                              label: Text(m.label),
+                              tooltip: m.description,
+                            ),
+                        ],
+                        selected: {mode},
+                        onSelectionChanged: (m) {
+                          FocusScope.of(context).unfocus();
+                          setState(() => mode = m.single);
+                        },
+                      ),
+                    ),
+                  if (mode == _Mode.edit)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              service.template
+                                  ? 'Order of service'
+                                  : 'Meeting order',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => _edit(),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add item'),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (service.template)
                     FilledButton.icon(
                       onPressed: () => _manage('Use template'),
                       icon: const Icon(Icons.add),
                       label: const Text('Use template'),
                     ),
-                  if (!service.template && service.date == null)
+                  if (mode == _Mode.edit &&
+                      !service.template &&
+                      service.date == null)
                     TextButton(
                       onPressed: () => _manage('Edit name and date'),
                       child: const Text('Set date'),
                     ),
-                  if (skipped > 0)
+                  if (mode == _Mode.edit && skipped > 0)
                     TextButton.icon(
                       onPressed: _restore,
                       icon: const Icon(Icons.undo),
@@ -361,7 +415,9 @@ class _PresidingPageState extends State<PresidingPage> {
                     ),
                   const Divider(height: 1),
                   Expanded(
-                    child: visible.isEmpty
+                    child: mode != _Mode.edit
+                        ? _meeting(visible)
+                        : visible.isEmpty
                         ? const Center(
                             child: Text('Add items to build your order.'),
                           )
@@ -384,7 +440,155 @@ class _PresidingPageState extends State<PresidingPage> {
     ),
   );
 
-  Widget _row(int i, ServiceItem item) {
+  Widget _meeting(List<ServiceItem> visible) {
+    final items = visible
+        .where(
+          (item) => switch (mode) {
+            _Mode.prepare =>
+              item.kind == Kind.hymn || item.kind == Kind.collection,
+            _Mode.roles =>
+              item.kind == Kind.reading || item.kind == Kind.prayer,
+            _ => true,
+          },
+        )
+        .toList();
+    if (items.isEmpty) {
+      return Center(
+        child: Text(switch (mode) {
+          _Mode.prepare => 'No hymns or collections in this meeting.',
+          _Mode.roles => 'No readings or prayers in this meeting.',
+          _ => 'No items in this meeting.',
+        }),
+      );
+    }
+    final next = items.indexWhere((item) => !item.completed);
+    final done = items.where((item) => item.completed).length;
+    final remaining = items.where((i) => i.person.trim().isEmpty).length;
+    return Column(
+      children: [
+        if (mode == _Mode.view) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    next < 0
+                        ? 'Meeting complete'
+                        : 'Next · ${items[next].label}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text('$done of ${items.length} done'),
+              ],
+            ),
+          ),
+          LinearProgressIndicator(value: done / items.length),
+        ] else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                mode == _Mode.prepare
+                    ? 'Hymns and collections'
+                    : remaining == 0
+                    ? 'All roles assigned'
+                    : 'Roles to assign · $remaining',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+        Expanded(
+          child: ListView.separated(
+            key: ValueKey((service, mode)),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (_, i) => mode == _Mode.view
+                ? _row(i, items[i], isNext: i == next)
+                : _field(items[i], i == items.length - 1),
+          ),
+        ),
+      ],
+    );
+  }
+
+  int? _number(String text) {
+    final n = int.tryParse(text);
+    return n != null && n > 0 && n <= book.hymns.length ? n : null;
+  }
+
+  Widget _field(ServiceItem item, bool last) {
+    final hymn = item.kind == Kind.hymn;
+    final collection = item.kind == Kind.collection;
+    final number = item.hymn;
+    final label = collection
+        ? '${service.collectionNumber(item)} collection for'
+        : item.label;
+    final hint = switch (item.kind) {
+      Kind.hymn => 'Hymn number',
+      Kind.reading => 'Reader',
+      Kind.prayer => 'Prayer by',
+      _ => 'Cause',
+    };
+    final helper = hymn
+        ? (number == null ? null : book.hymns[number - 1].opening)
+        : collection || item.details.isEmpty
+        ? null
+        : item.details;
+    return Padding(
+      key: ValueKey((item, item == pickedItem ? pickerRevision : 0)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: TextFormField(
+        inputFormatters: hymn ? [FilteringTextInputFormatter.digitsOnly] : null,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        validator: hymn
+            ? (text) => text != null && text.isNotEmpty && _number(text) == null
+                  ? 'Enter 1–${book.hymns.length}'
+                  : null
+            : null,
+        initialValue: hymn
+            ? number?.toString() ?? ''
+            : collection
+            ? item.details
+            : item.person,
+        keyboardType: hymn ? TextInputType.number : TextInputType.text,
+        textCapitalization: collection
+            ? TextCapitalization.sentences
+            : TextCapitalization.words,
+        textInputAction: last ? TextInputAction.done : TextInputAction.next,
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          labelText: label,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          hintText: hint,
+          helperText: helper,
+          helperMaxLines: 3,
+          suffixIcon: hymn
+              ? IconButton(
+                  tooltip: 'Search green hymnbook',
+                  icon: const Icon(Icons.search),
+                  onPressed: () => _pick(item),
+                )
+              : null,
+        ),
+        onChanged: (value) => _change(() {
+          if (hymn) {
+            item.hymn = _number(value);
+          } else if (collection) {
+            item.details = value.trim();
+          } else {
+            item.person = value.trim();
+          }
+        }),
+      ),
+    );
+  }
+
+  Widget _row(int i, ServiceItem item, {bool isNext = false}) {
     final number = item.hymn;
     final music = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
@@ -402,7 +606,7 @@ class _PresidingPageState extends State<PresidingPage> {
           _ => item.details,
         },
       if (item.person.isNotEmpty) item.person,
-      if (!service.template) ...[
+      if (mode == _Mode.edit && !service.template) ...[
         if (music && number == null) 'Choose hymn',
         if (collection && item.details.isEmpty) 'Enter cause',
         if (item.kind == Kind.reading && item.details.isEmpty) 'Enter passage',
@@ -410,6 +614,45 @@ class _PresidingPageState extends State<PresidingPage> {
         if (item.kind == Kind.prayer && item.person.isEmpty) 'Assign prayer',
       ],
     ].join(' · ');
+    if (mode == _Mode.view) {
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      final textColor = item.completed
+          ? colors.onSurface.withValues(alpha: 0.5)
+          : isNext
+          ? colors.onPrimaryContainer
+          : colors.onSurface;
+      return Semantics(
+        checked: item.completed,
+        onTapHint: item.completed ? 'Mark unfinished' : 'Mark complete',
+        child: Material(
+          color: isNext ? colors.primaryContainer : Colors.transparent,
+          child: ListTile(
+            onTap: () => _change(() => item.completed = !item.completed),
+            leading: item.completed
+                ? Icon(Icons.check_circle_outline, color: textColor)
+                : Text(
+                    '${i + 1}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: textColor,
+                    ),
+                  ),
+            title: Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(color: textColor),
+            ),
+            subtitle: details.isEmpty
+                ? null
+                : Text(
+                    details,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: textColor,
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
     return ListTile(
       key: ObjectKey(item),
       contentPadding: const EdgeInsets.only(left: 12, right: 4),
@@ -559,6 +802,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             details: kind == Kind.hymn ? '' : details,
             hymn: kind == Kind.hymn ? widget.item?.hymn : null,
             skipped: skipped,
+            completed: widget.item?.completed ?? false,
           ),
         ),
         child: const Text('Save'),

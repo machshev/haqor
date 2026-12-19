@@ -5,35 +5,58 @@ import 'package:haqor/src/presiding/presiding_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('prepare and assign, then follow progress across restarts', (
+    tester,
+  ) async {
+    final (open, tap) = await _startMeeting(tester);
+    await tap(find.text('Prepare'));
+    expect(find.text('Add item'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).first, '439');
+    await tester.pumpAndSettle();
+    expect(find.text('Enter 1–438'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '123');
+    await tester.pumpAndSettle();
+    await tap(find.byTooltip('Search green hymnbook').first);
+    await tester.enterText(find.byType(TextField), '438');
+    await tester.pumpAndSettle();
+    await tap(find.text('438').last);
+    expect(find.text('438'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(3), 'Hall repairs');
+    await tester.pumpAndSettle();
+    await tap(find.text('Roles'));
+    expect(find.text('Opening hymn'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).first, 'Bro. John');
+    await tester.pumpAndSettle();
+    expect(find.text('Roles to assign · 5'), findsOneWidget);
+    await tap(find.text('View'));
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byIcon(Icons.drag_indicator), findsNothing);
+    expect(find.text('Bro. John'), findsOneWidget);
+    expect(find.text('Next · Welcome'), findsOneWidget);
+    await tap(find.text('Welcome'));
+    expect(find.text('Next · Opening hymn'), findsOneWidget);
+    await tap(find.text('Opening hymn · 438'));
+    expect(find.text('2 of 14 done'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open();
+    await tap(find.text('View'));
+    expect(find.text('Next · Opening prayer'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(2));
+    await tap(find.text('Welcome'));
+    expect(find.text('Next · Welcome'), findsOneWidget);
+    expect(find.text('1 of 14 done'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('For Hall repairs'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('For Hall repairs'), findsOneWidget);
+  });
+
   testWidgets(
     'choose a hymn, assign jobs, reopen and reuse an order on a phone',
     (tester) async {
-      tester.view.physicalSize = const Size(360, 760);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      SharedPreferences.setMockInitialValues({});
-      const asset = 'assets/green_hymns.json';
-      final source = await tester.runAsync(() => rootBundle.loadString(asset));
-      Future<void> tap(Finder f) async {
-        await tester.tap(f);
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> open() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: DefaultAssetBundle(
-              bundle: _Assets(source!),
-              child: const PresidingPage(),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      await open();
-      await tap(find.text("Use template"));
-      await tap(find.text("Save"));
+      final (open, tap) = await _startMeeting(tester);
       await tester.drag(
         find.byIcon(Icons.drag_indicator).first,
         const Offset(0, 110),
@@ -112,4 +135,37 @@ class _Assets extends CachingAssetBundle {
       : super.loadString(key, cache: cache);
   @override
   Future<ByteData> load(String key) => rootBundle.load(key);
+}
+
+Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
+  WidgetTester tester,
+) async {
+  tester.view.physicalSize = const Size(360, 760);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  const asset = 'assets/green_hymns.json';
+  final source = await tester.runAsync(() => rootBundle.loadString(asset));
+  Future<void> tap(Finder f) async {
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open() async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DefaultAssetBundle(
+          bundle: _Assets(source!),
+          child: const PresidingPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  await open();
+  await tap(find.text("Use template"));
+  await tap(find.text("Save"));
+
+  return (open, tap);
 }
