@@ -29,7 +29,7 @@ class ServiceItem {
   bool completed;
   bool hymnPosted;
   bool bookmarked;
-  bool roleFilled;
+  bool get roleFilled => person.trim().isNotEmpty;
   final List<ReadingPortion> portions;
   Iterable<ReadingPortion> get enabledPortions =>
       portions.where((p) => !p.skipped);
@@ -58,10 +58,8 @@ class ServiceItem {
     this.completed = false,
     this.hymnPosted = false,
     this.bookmarked = false,
-    bool? roleFilled,
     List<CollectionCause>? collections,
-  }) : roleFilled = roleFilled ?? person.trim().isNotEmpty,
-       collections = kind == Kind.collection
+  }) : collections = kind == Kind.collection
            ? collections ?? List.generate(3, (_) => CollectionCause())
            : const [];
 
@@ -100,7 +98,6 @@ class ServiceItem {
           skipped: row['skipped'],
           details: row['details'],
           person: row['person'],
-          roleFilled: row['roleFilled'],
           bookmarked: row['bookmarked'] ?? false,
           completed: row['completed'] ?? false,
         ),
@@ -110,7 +107,6 @@ class ServiceItem {
     skipped: data['skipped'] ?? false,
     hymnPosted: data['hymnPosted'] ?? false,
     bookmarked: data['bookmarked'] ?? false,
-    roleFilled: data['roleFilled'],
     completed: data['completed'] ?? false,
     collections: data['collections'] == null
         ? null
@@ -131,7 +127,6 @@ class ServiceItem {
     'completed': completed,
     if (hymnPosted) 'hymnPosted': true,
     if (bookmarked) 'bookmarked': true,
-    if (roleFilled != person.trim().isNotEmpty) 'roleFilled': roleFilled,
     if (kind == Kind.collection) 'collections': collections,
   };
 }
@@ -145,7 +140,6 @@ class ReadingPortion extends ServiceItem {
     super.skipped,
     super.details,
     super.person,
-    super.roleFilled,
     super.bookmarked,
     super.completed,
   }) : super(Kind.reading, '${ServiceItem._ordinal(index + 1)} portion');
@@ -247,7 +241,6 @@ class Service {
               ? ''
               : old.details,
           person: old.person,
-          roleFilled: old.roleFilled,
           skipped: old.skipped,
           bookmarked: old.bookmarked,
           completed: old.completed,

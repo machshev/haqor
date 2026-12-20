@@ -21,16 +21,17 @@ void main() {
       old.items[3]
         ..details = 'Job 25,26,27'
         ..person = 'James'
-        ..roleFilled = true
         ..bookmarked = true
         ..completed = true;
       old.items[4]
         ..details = 'Jude '
-        ..roleFilled = true
         ..completed = true;
+      final legacy = jsonDecode(jsonEncode(old));
+      legacy['items'][3]['roleFilled'] = false;
+      legacy['items'][4]['roleFilled'] = true;
       final store = await device({
         PresidingStore.key: jsonEncode({
-          'services': [old],
+          'services': [legacy],
           'templatesAdded': true,
           'ids': ['saved'],
           'revisions': {'saved': '123-abc'},
@@ -39,7 +40,7 @@ void main() {
       final remote = await device();
       await remote.receive(
         jsonEncode({
-          'saved': ['123-abc', jsonEncode(old)],
+          'saved': ['123-abc', jsonEncode(legacy)],
         }),
       );
       for (final copy in [
@@ -58,7 +59,8 @@ void main() {
         ]);
         expect(group.portions.first.person, 'James');
         expect(group.portions.first.bookmarked, isTrue);
-        expect(group.portions.last.roleFilled, isTrue);
+        expect(group.portions.first.roleFilled, isTrue);
+        expect(group.portions.last.roleFilled, isFalse);
         expect(copy.capture(), isFalse);
         expect(jsonDecode(copy.upload)['saved'][0], '123-abc');
       }

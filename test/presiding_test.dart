@@ -45,9 +45,10 @@ void main() {
       await tester.enterText(reader, '');
       await tester.pumpAndSettle();
       expect(style(passage), openStyle);
-      await tap(find.byType(Checkbox).at(1));
-      expect(find.text('Filled'), findsOneWidget);
-      await tap(find.byType(Checkbox).at(1));
+      expect(find.byType(Checkbox), findsNothing);
+      await tester.enterText(reader, '   ');
+      await tester.pumpAndSettle();
+      expect(find.text('Filled'), findsNothing);
       expect(find.text('Roles to assign · 6'), findsOneWidget);
     },
   );
@@ -98,9 +99,19 @@ void main() {
     await tap(find.text('Save'));
     await tap(find.text('Checks'));
     await tap(find.text('123'));
-    await tap(find.text('Opening prayer'));
+    await tester.enterText(find.byType(TextFormField).first, 'James');
+    await tester.pumpAndSettle();
     expect(find.text('Ask for volunteers · 5 left'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -550));
+    await tester.scrollUntilVisible(
+      find.text('Bookmark · 2nd portion'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tap(find.text('Put out the lectern Bible'));
     await tap(find.text('Bookmark · 2nd portion'));
@@ -119,7 +130,7 @@ void main() {
     final saved = Service.fromJson(data['services'][data['selected']]);
     expect(saved.bibleOut && saved.numbersAway, isTrue);
     expect(saved.items.first.hymnPosted, isTrue);
-    expect(saved.items[2].roleFilled, isTrue);
+    expect(saved.items[2].person, 'James');
     expect(saved.items[3].portions[1].bookmarked, isTrue);
     final fresh = saved.fresh('Next week');
     expect(fresh.bibleOut || fresh.numbersAway, isFalse);
@@ -369,7 +380,16 @@ void main() {
         findsOneWidget,
       );
       await tap(find.text('Checks'));
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.scrollUntilVisible(
+        find.text('Bookmark · 2nd portion'),
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Bookmark · 1st portion'), findsOneWidget);
       expect(find.text('Bookmark · 2nd portion'), findsOneWidget);

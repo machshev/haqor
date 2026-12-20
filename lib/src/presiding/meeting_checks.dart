@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'role_field.dart';
 import 'service.dart';
 
 class MeetingChecks extends StatelessWidget {
@@ -36,6 +37,8 @@ class MeetingChecks extends StatelessWidget {
             child: TabBarView(
               children: [
                 ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
                     if (hymns.isNotEmpty) ...[
                       heading('Put up hymn numbers'),
@@ -56,28 +59,16 @@ class MeetingChecks extends StatelessWidget {
                             : 'Ask for volunteers · $needed left',
                       ),
                       for (final role in roles)
-                        CheckboxListTile(
-                          value: role.roleFilled,
-                          title: Text(
-                            role.label,
-                            style: TextStyle(
-                              fontWeight: role.roleFilled
-                                  ? FontWeight.normal
-                                  : FontWeight.bold,
-                            ),
+                        Padding(
+                          key: ObjectKey(role),
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: RoleField(
+                            service: service,
+                            item: role,
+                            last: role == roles.last,
+                            onChanged: (name) =>
+                                change(() => role.person = name),
                           ),
-                          subtitle:
-                              role.person.isEmpty &&
-                                  service.passage(role).isEmpty
-                              ? null
-                              : Text(
-                                  [
-                                    if (role.person.isNotEmpty) role.person,
-                                    if (service.passage(role).isNotEmpty)
-                                      service.passage(role),
-                                  ].join(' · '),
-                                ),
-                          onChanged: (v) => change(() => role.roleFilled = v!),
                         ),
                     ],
                     heading('Lectern Bible'),
