@@ -7,7 +7,7 @@ import 'service.dart';
 class MemorialReading extends StatefulWidget {
   const MemorialReading({super.key, required this.passage, this.send});
 
-  final MemorialPassage passage;
+  final MemorialRange passage;
   final ValueChanged<GetVerseTexts>? send;
 
   @override

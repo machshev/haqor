@@ -11,6 +11,72 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 }
 
 void main() {
+  test(
+    'split introductions cover the passage once and retain independent progress',
+    () {
+      final service = Service.sunday().fresh('Sunday');
+      final intro = service.items.singleWhere(
+        (i) => i.kind == Kind.introduction,
+      );
+      for (final passage in MemorialPassage.values) {
+        intro.configureIntroduction(passage, true);
+        final steps = service.runningOrder
+            .where((i) => i.kind == Kind.introduction)
+            .toList();
+        if (passage == MemorialPassage.fellowship) {
+          expect(steps.single.readingRange, passage.whole);
+          continue;
+        }
+        expect(steps.map((i) => i.viewLabel), [
+          'Bread introduction',
+          'Wine introduction',
+        ]);
+        expect(steps.first.readingRange.first, passage.first);
+        expect(
+          steps.first.readingRange.last + 1,
+          steps.last.readingRange.first,
+        );
+        expect(steps.last.readingRange.last, passage.last);
+      }
+      intro.configureIntroduction(MemorialPassage.paul, true);
+      expect(
+        service.runningOrder
+            .where((i) => i.kind == Kind.introduction)
+            .map((i) => i.readingRange.reference),
+        ['1 Corinthians 11:23–24', '1 Corinthians 11:25–26'],
+      );
+      intro.completed = true;
+      final restored = Service.fromJson(jsonDecode(jsonEncode(service)));
+      final pair = restored.runningOrder.where(
+        (i) => i.kind == Kind.introduction,
+      );
+      expect(pair.map((i) => i.completed), [true, false]);
+      pair.last.completed = true;
+      expect(
+        restored
+            .fresh('Next')
+            .runningOrder
+            .where((i) => i.kind == Kind.introduction)
+            .map((i) => i.completed),
+        [false, false],
+      );
+      pair.first.skipped = true;
+      expect(
+        restored.runningOrder.where((i) => i.kind == Kind.introduction),
+        isEmpty,
+      );
+      intro.configureIntroduction(MemorialPassage.paul, false);
+      expect(intro.completed, isFalse);
+      expect(
+        service.runningOrder
+            .where((i) => i.kind == Kind.introduction)
+            .single
+            .readingRange,
+        MemorialPassage.paul.whole,
+      );
+    },
+  );
+
   test('older memorials gain the introduction once and stay completed', () {
     final old = Service.sunday().fresh('Sunday');
     old.items.removeWhere((i) => i.kind == Kind.introduction);

@@ -1,22 +1,45 @@
 import '../bible_data.dart';
 import '../christadelphian_readings.dart';
 
-enum MemorialPassage {
-  paul(46, 11, 23, 26),
-  paulExtended(46, 11, 23, 29),
-  matthew(40, 26, 26, 29),
-  mark(41, 14, 22, 25),
-  luke(42, 22, 14, 20),
-  lukeShort(42, 22, 19, 20),
-  fellowship(46, 10, 16, 17);
+typedef MemorialRange = ({int book, int chapter, int first, int last});
 
-  const MemorialPassage(this.book, this.chapter, this.first, this.last);
+extension MemorialReference on MemorialRange {
+  String get reference {
+    final verses = first == last ? '$first' : '$first–$last';
+    return '${kEnglishBookNames[book - 1]} $chapter:$verses';
+  }
+}
+
+enum MemorialPassage {
+  paul(46, 11, 23, 26, 25),
+  paulExtended(46, 11, 23, 29, 25),
+  matthew(40, 26, 26, 29, 27),
+  mark(41, 14, 22, 25, 23),
+  luke(42, 22, 14, 20, 20),
+  lukeShort(42, 22, 19, 20, 20),
+  fellowship(46, 10, 16, 17, null);
+
+  const MemorialPassage(
+    this.book,
+    this.chapter,
+    this.first,
+    this.last,
+    this.wineVerse,
+  );
   final int book;
   final int chapter;
   final int first;
   final int last;
-  String get reference =>
-      '${kEnglishBookNames[book - 1]} $chapter:$first–$last';
+  // The cup after supper in Luke is in verse 20. In 1 Cor 10:16
+  // the cup and bread occur together, so there is no verse boundary.
+  final int? wineVerse;
+  MemorialRange get whole =>
+      (book: book, chapter: chapter, first: first, last: last);
+  MemorialRange get bread =>
+      (book: book, chapter: chapter, first: first, last: wineVerse! - 1);
+  MemorialRange get wine =>
+      (book: book, chapter: chapter, first: wineVerse!, last: last);
+  String get reference => whole.reference;
 }
 
 enum Kind {
@@ -58,7 +81,26 @@ class ServiceItem {
       .join('\n');
 
   final Kind kind;
-  MemorialPassage introduction;
+  MemorialPassage _introduction;
+  MemorialPassage get introduction => _introduction;
+
+  // One setting in Prepare, two independently tickable steps in View.
+  ServiceItem? _wineStep;
+  ServiceItem? get wineStep => _wineStep;
+  bool get splitIntroduction => _wineStep != null;
+  String get viewLabel => splitIntroduction ? 'Bread introduction' : label;
+  MemorialRange get readingRange =>
+      splitIntroduction ? introduction.bread : introduction.whole;
+
+  void configureIntroduction(MemorialPassage passage, bool split) {
+    final wineDone = _wineStep?.completed ?? completed;
+    if (splitIntroduction && !split) completed = completed && wineDone;
+    _introduction = passage;
+    _wineStep = split && passage.wineVerse != null
+        ? _WineStep(passage, wineDone)
+        : null;
+  }
+
   String label;
   String person;
   String details;
@@ -91,7 +133,9 @@ class ServiceItem {
     this.kind,
     this.label, {
     this.person = '',
-    this.introduction = MemorialPassage.paul,
+    MemorialPassage introduction = MemorialPassage.paul,
+    bool splitIntroduction = false,
+    bool wineCompleted = false,
     this.portions = const [],
     this.details = '',
     this.hymn,
@@ -101,7 +145,14 @@ class ServiceItem {
     this.bookmarked = false,
     List<WelfareNotice>? notices,
     List<CollectionCause>? collections,
-  }) : notices = notices ?? [],
+  }) : _introduction = introduction,
+       _wineStep =
+           kind == Kind.introduction &&
+               splitIntroduction &&
+               introduction.wineVerse != null
+           ? _WineStep(introduction, wineCompleted)
+           : null,
+       notices = notices ?? [],
        collections = kind == Kind.collection
            ? collections ?? List.generate(3, (_) => CollectionCause())
            : const [];
@@ -140,6 +191,8 @@ class ServiceItem {
         : Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
+    splitIntroduction: data['splitIntroduction'] ?? false,
+    wineCompleted: data['wineCompleted'] ?? false,
     introduction:
         MemorialPassage.values.asNameMap()[data['introduction']] ??
         MemorialPassage.paul,
@@ -172,6 +225,8 @@ class ServiceItem {
   Map<String, dynamic> toJson() => {
     // Older clients can still display this as a free-text item.
     if (kind == Kind.introduction) 'introduction': introduction.name,
+    if (splitIntroduction) 'splitIntroduction': true,
+    if (_wineStep?.completed == true) 'wineCompleted': true,
     'kind':
         kind == Kind.introduction ||
             kind == Kind.weeklyAnnouncements ||
@@ -205,6 +260,18 @@ class ReadingPortion extends ServiceItem {
     super.bookmarked,
     super.completed,
   }) : super(Kind.reading, '${ServiceItem._ordinal(index + 1)} portion');
+}
+
+class _WineStep extends ServiceItem {
+  _WineStep(MemorialPassage passage, bool done)
+    : super(
+        Kind.introduction,
+        'Wine introduction',
+        introduction: passage,
+        completed: done,
+      );
+  @override
+  MemorialRange get readingRange => introduction.wine;
 }
 
 class Service {
@@ -249,14 +316,38 @@ class Service {
 
   List<ServiceItem> get roles => active.expand((item) => item.roles).toList();
 
-  List<ServiceItem> get runningOrder => active
-      .where(
-        (item) =>
-            (item.kind != Kind.collection ||
-                item.enabledCollections.isNotEmpty) &&
-            (item.portions.isEmpty || item.enabledPortions.isNotEmpty),
-      )
-      .toList();
+  List<ServiceItem> get runningOrder {
+    final order = active
+        .where(
+          (item) =>
+              (item.kind != Kind.collection ||
+                  item.enabledCollections.isNotEmpty) &&
+              (item.portions.isEmpty || item.enabledPortions.isNotEmpty),
+        )
+        .toList();
+
+    for (final intro in active.where((i) => i.splitIntroduction)) {
+      final start = order.indexOf(intro) + 1;
+      final prayer = order.indexWhere(
+        (i) =>
+            i.kind == Kind.prayer &&
+            (i.label == 'Prayer for the wine' ||
+                i.label == 'Thanks for the wine'),
+        start,
+      );
+      final bread = order.indexWhere((i) => i.label == '[Bread]', start);
+      final wine = order.indexWhere((i) => i.label == '[Wine]', start);
+      final position = prayer >= 0
+          ? prayer
+          : bread >= 0
+          ? bread + 1
+          : wine >= 0
+          ? wine
+          : start;
+      order.insert(position, intro.wineStep!);
+    }
+    return order;
+  }
 
   bool get meetingComplete {
     final order = runningOrder.where((item) => !item.emptyWelfare);
@@ -266,7 +357,8 @@ class Service {
   bool get clearUpNeeded =>
       !numbersAway && active.any((item) => item.kind == Kind.hymn);
 
-  bool get meetingStarted => items.any((item) => item.completed);
+  bool get meetingStarted =>
+      items.any((item) => item.completed || item.wineStep?.completed == true);
 
   final bool memorial;
   bool breadOut;
@@ -515,6 +607,7 @@ class Service {
               item.kind,
               item.label,
               introduction: item.introduction,
+              splitIntroduction: item.splitIntroduction,
               portions: [
                 for (final p in item.portions)
                   ReadingPortion(p.index, skipped: p.skipped),

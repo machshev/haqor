@@ -37,6 +37,9 @@ void main() {
       ),
     );
     await tap(find.text('Matthew 26:26–29').last);
+    await tester.ensureVisible(find.text('Read bread and wine separately'));
+    await tester.pumpAndSettle();
+    await tap(find.text('Read bread and wine separately'));
     await tap(find.text('Save'));
     final store = await PresidingStore.load();
     final template = store.services[store.selected].fresh(
@@ -44,6 +47,12 @@ void main() {
       template: true,
     );
     final next = template.fresh('Sunday');
+    expect(
+      next.runningOrder
+          .where((i) => i.kind == Kind.introduction)
+          .map((i) => i.readingRange.reference),
+      ['Matthew 26:26', 'Matthew 26:27–29'],
+    );
     expect(
       next.items.singleWhere((i) => i.kind == Kind.introduction).introduction,
       MemorialPassage.matthew,
@@ -134,6 +143,56 @@ void main() {
       await tap(find.text('Close'));
       expect(find.text('NOT READY TO START'), findsOneWidget);
       expect(store.services[store.selected].items[index].completed, isFalse);
+
+      await tap(find.text('Prepare'));
+      final split = find.text('Read bread and wine separately');
+      await tester.scrollUntilVisible(
+        split,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tap(split);
+      final meeting = store.services[store.selected];
+      for (final item in meeting.items.take(index)) {
+        item.completed = true;
+      }
+      await tap(find.text('View'));
+      expect(find.text('Next · Bread introduction'), findsOneWidget);
+      for (final (label, reference, verses) in [
+        ('Bread introduction', 'Luke 22:14–19', [14, 15, 16, 17, 18, 19]),
+        ('Wine introduction', 'Luke 22:20', [20]),
+      ]) {
+        final button = find.text(reference);
+        await tester.scrollUntilVisible(
+          button,
+          180,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tap(button);
+        expect(sent.last.refs.map((r) => r.verse), verses);
+        await tap(find.text('Close'));
+        expect(find.text('Next · $label'), findsOneWidget);
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tap(find.text(label));
+        if (label == 'Bread introduction') {
+          for (final step in ['Prayer for the bread', '[Bread]']) {
+            await tester.ensureVisible(find.text(step));
+            await tester.pumpAndSettle();
+            await tap(find.text(step));
+          }
+        }
+      }
+      expect(find.text('Next · Prayer for the wine'), findsOneWidget);
+      final restored = PresidingStore(store.prefs).services[store.selected];
+      expect(
+        restored.runningOrder
+            .where((i) => i.kind == Kind.introduction)
+            .map((i) => i.completed),
+        [true, true],
+      );
     },
   );
 
@@ -560,7 +619,9 @@ void main() {
     expect(find.text('438'), findsOneWidget);
     await tester.ensureVisible(find.text('Collections'));
     await tester.pumpAndSettle();
-    expect(find.byType(Switch), findsNWidgets(6));
+    for (var i = 1; i <= 3; i++) {
+      expect(find.bySemanticsLabel('Enable cause $i'), findsOneWidget);
+    }
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Cause 1'),
       'Hall repairs',

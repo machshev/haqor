@@ -551,7 +551,7 @@ class _PresidingPageState extends State<PresidingPage> {
                         ? 'No items to complete'
                         : next == null
                         ? 'Meeting complete'
-                        : 'Next · ${next.label}',
+                        : 'Next · ${next.viewLabel}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
@@ -716,7 +716,8 @@ class _PresidingPageState extends State<PresidingPage> {
         padding: const EdgeInsets.all(16),
         child: _passageSelector(
           item.introduction,
-          (p) => _change(() => item.introduction = p),
+          item.splitIntroduction,
+          (p, split) => _change(() => item.configureIntroduction(p, split)),
         ),
       );
     }
@@ -952,7 +953,7 @@ class _PresidingPageState extends State<PresidingPage> {
                   ),
             title: Text.rich(
               TextSpan(
-                text: item.label,
+                text: item.viewLabel,
                 children: [
                   if (number != null) ...[
                     const TextSpan(text: ' · '),
@@ -969,12 +970,12 @@ class _PresidingPageState extends State<PresidingPage> {
                       onPressed: () => showDialog<void>(
                         context: context,
                         builder: (_) => MemorialReading(
-                          passage: item.introduction,
+                          passage: item.readingRange,
                           send: widget.sendVerseRequest,
                         ),
                       ),
                       icon: const Icon(Icons.menu_book_outlined),
-                      label: Text(item.introduction.reference),
+                      label: Text(item.readingRange.reference),
                     ),
                   )
                 : details.isEmpty
@@ -996,7 +997,10 @@ class _PresidingPageState extends State<PresidingPage> {
         ? (service.template ? '' : item.collectionSummary)
         : [
             if (number != null) book.hymns[number - 1].opening,
-            if (item.kind == Kind.introduction) item.introduction.reference,
+            if (item.kind == Kind.introduction)
+              item.splitIntroduction
+                  ? _splitReferences(item.introduction)
+                  : item.introduction.reference,
             if (item.details.isNotEmpty)
               switch (item.kind) {
                 Kind.prayer => 'Prayer for ${item.details}',
@@ -1081,23 +1085,45 @@ class _NotReadyWatermark extends StatelessWidget {
   }
 }
 
+String _splitReferences(MemorialPassage passage) =>
+    'Bread · ${passage.bread.reference}\nWine · ${passage.wine.reference}';
+
 Widget _passageSelector(
   MemorialPassage selected,
-  ValueChanged<MemorialPassage> select,
-) => DropdownButtonFormField<MemorialPassage>(
-  isExpanded: true,
-  initialValue: selected,
-  decoration: const InputDecoration(
-    labelText: 'Bread and wine introduction',
-    border: OutlineInputBorder(),
-  ),
-  items: [
-    for (final passage in MemorialPassage.values)
-      DropdownMenuItem(value: passage, child: Text(passage.reference)),
+  bool split,
+  void Function(MemorialPassage, bool) select,
+) => Column(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    DropdownButtonFormField<MemorialPassage>(
+      isExpanded: true,
+      initialValue: selected,
+      decoration: const InputDecoration(
+        labelText: 'Bread and wine introduction',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        for (final passage in MemorialPassage.values)
+          DropdownMenuItem(value: passage, child: Text(passage.reference)),
+      ],
+      onChanged: (value) {
+        if (value != null) select(value, split && value.wineVerse != null);
+      },
+    ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Read bread and wine separately'),
+      subtitle: Text(
+        selected.wineVerse == null
+            ? 'Read together because verse 16 mentions both the cup and the bread.'
+            : split
+            ? _splitReferences(selected)
+            : 'Read the whole passage before the bread.',
+      ),
+      value: split,
+      onChanged: selected.wineVerse == null ? null : (v) => select(selected, v),
+    ),
   ],
-  onChanged: (value) {
-    if (value != null) select(value);
-  },
 );
 
 class _ItemDialog extends StatefulWidget {
@@ -1116,6 +1142,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   late String details = widget.item?.details ?? '';
   late MemorialPassage introduction =
       widget.item?.introduction ?? MemorialPassage.paul;
+  late bool splitIntroduction = widget.item?.splitIntroduction ?? false;
   bool skipped = false;
   late final portions = widget.item?.portions ?? <ReadingPortion>[];
   late final included = [for (final p in portions) !p.skipped];
@@ -1172,7 +1199,14 @@ class _ItemDialogState extends State<_ItemDialog> {
         if (kind == Kind.introduction)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: _passageSelector(introduction, (p) => introduction = p),
+            child: _passageSelector(
+              introduction,
+              splitIntroduction,
+              (p, split) => setState(() {
+                introduction = p;
+                splitIntroduction = split;
+              }),
+            ),
           ),
         if (kind != Kind.introduction &&
             !grouped &&
@@ -1264,6 +1298,11 @@ class _ItemDialogState extends State<_ItemDialog> {
             kind,
             label.isEmpty ? kind.label : label,
             introduction: introduction,
+            splitIntroduction: splitIntroduction,
+            wineCompleted:
+                widget.item?.wineStep?.completed ??
+                widget.item?.completed ??
+                false,
             person:
                 kind == Kind.hymn ||
                     kind == Kind.collection ||
@@ -1289,7 +1328,10 @@ class _ItemDialogState extends State<_ItemDialog> {
                 ? widget.item!.collections
                 : null,
             skipped: skipped,
-            completed: widget.item?.completed ?? false,
+            completed:
+                (widget.item?.completed ?? false) &&
+                (splitIntroduction ||
+                    (widget.item?.wineStep?.completed ?? true)),
             hymnPosted: kind == Kind.hymn && (widget.item?.hymnPosted ?? false),
             bookmarked:
                 kind == Kind.reading &&
