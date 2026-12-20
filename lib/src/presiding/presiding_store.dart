@@ -64,29 +64,19 @@ class PresidingStore extends ChangeNotifier {
       }
     }
 
-    if (data['templatesAdded'] == true && data['lectureOrderVersion'] == null) {
+    // A store-wide version flag can outlive the order it upgraded. Repair
+    // only a pristine built-in, since deliberate removals have an edit revision.
+    if (data['templatesAdded'] == true) {
       final lecture = defaults.singleWhere((s) => s.name == 'Lecture');
       final previous = lecture.fresh(lecture.name, template: true)
         ..items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
       for (final (index, s) in services.indexed) {
-        if (!s.template ||
-            s.name != lecture.name ||
-            s.items.any((i) => i.kind == Kind.lectureAnnouncements)) {
-          continue;
-        }
-        // Preserve the position of an announcement added by hand.
-        final slot = s.items.indexWhere(
-          (i) =>
-              i.kind == Kind.other &&
-              i.label.trim().toLowerCase() == 'announcements',
-        );
-        if (slot >= 0) {
-          s.items[slot] = ServiceItem.fromJson({
-            ...s.items[slot].toJson(),
-            'lectureAnnouncements': true,
-          });
-          _upgraded = true;
-        } else if (jsonEncode(s) == jsonEncode(previous)) {
+        if (!s.template || s.name != lecture.name) continue;
+        final id = data['ids']?[index];
+        final untouched =
+            id == 'default-Lecture' && data['revisions']?[id] == '';
+        if ((untouched || data['lectureOrderVersion'] == null) &&
+            jsonEncode(s) == jsonEncode(previous)) {
           services[index] = lecture.fresh(lecture.name, template: true);
           _upgraded = true;
         }
@@ -131,10 +121,12 @@ class PresidingStore extends ChangeNotifier {
       // outranks a newer edit from another device.
       final grouped = s.groupSundayReadings();
       final split = s.splitWelfare();
-      if (grouped || split) _upgraded = true;
+      final announcements = _upgradeAnnouncements(s);
+      final upgraded = grouped || split || announcements;
+      if (upgraded) _upgraded = true;
       _records[id] = (
         revision: revision,
-        document: grouped || split ? jsonEncode(s) : doc,
+        document: upgraded ? jsonEncode(s) : doc,
       );
     }
     for (final entry in Map<String, String>.from(
@@ -142,6 +134,25 @@ class PresidingStore extends ChangeNotifier {
     ).entries) {
       _records[entry.key] = (revision: entry.value, document: '');
     }
+  }
+
+  // An older device may sync a plain announcements row after the local upgrade.
+  static bool _upgradeAnnouncements(Service s) {
+    if (s.name != 'Lecture' ||
+        s.items.any((i) => i.kind == Kind.lectureAnnouncements)) {
+      return false;
+    }
+    final slot = s.items.indexWhere(
+      (i) =>
+          i.kind == Kind.other &&
+          i.label.trim().toLowerCase() == 'announcements',
+    );
+    if (slot < 0) return false;
+    s.items[slot] = ServiceItem.fromJson({
+      ...s.items[slot].toJson(),
+      'lectureAnnouncements': true,
+    });
+    return true;
   }
 
   String _revision(String id) {
@@ -182,7 +193,7 @@ class PresidingStore extends ChangeNotifier {
     jsonEncode({
       'templatesAdded': true,
       'sundayOrderVersion': 3,
-      'lectureOrderVersion': 1,
+      'lectureOrderVersion': 2,
       'selected': selected,
       'services': services,
       'ids': [for (final s in services) _ids[s]],
@@ -215,6 +226,7 @@ class PresidingStore extends ChangeNotifier {
       }
       s?.groupSundayReadings();
       s?.splitWelfare();
+      if (s != null) _upgradeAnnouncements(s);
       changes[e.key] = (
         (revision: revision, document: s == null ? '' : jsonEncode(s)),
         s,

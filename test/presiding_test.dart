@@ -785,6 +785,75 @@ void main() {
     ]);
   });
 
+  testWidgets(
+    'version 1 saved Lecture keeps its order and opens announcements in Prepare',
+    (tester) async {
+      final old = Service.templates()[1]
+        ..items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
+      final meeting = old.fresh('Lecture');
+      meeting.items[3].skipped = true;
+      meeting.items[4].details = 'Today’s subject';
+      meeting.items.insert(5, ServiceItem(Kind.other, 'announcements'));
+      final (_, tap) = await _startMeeting(
+        tester,
+        saved: {
+          'templatesAdded': true,
+          'lectureOrderVersion': 1,
+          'ids': ['default-Lecture', 'meeting'],
+          'revisions': {'default-Lecture': '', 'meeting': '123'},
+          'services': [old, meeting],
+          'selected': 1,
+        },
+      );
+      await tap(find.text('Prepare'));
+      expect(find.text('Next week’s subject'), findsOneWidget);
+      expect(find.text('Next week’s speaker'), findsOneWidget);
+      final store = PresidingStore(await SharedPreferences.getInstance());
+      expect(store.selected, 1);
+      for (final s in store.services) {
+        expect(s.items, hasLength(8));
+        expect(s.items[5].kind, Kind.lectureAnnouncements);
+      }
+      expect(store.services.last.items[3].skipped, isTrue);
+      expect(store.services.last.items[4].details, 'Today’s subject');
+      expect(jsonDecode(store.upload).keys, ['meeting']);
+    },
+  );
+
+  testWidgets(
+    'Lecture template shows Announcements even with a stale upgrade flag',
+    (tester) async {
+      final old = Service.templates()[1]
+        ..items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
+      final (_, tap) = await _startMeeting(
+        tester,
+        saved: {
+          'templatesAdded': true,
+          'lectureOrderVersion': 2,
+          'ids': ['default-Lecture'],
+          'revisions': {'default-Lecture': ''},
+          'services': [old],
+        },
+      );
+      final announcements = find.text('Announcements');
+      await tester.ensureVisible(announcements);
+      expect(announcements.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(announcements).dy,
+        greaterThan(tester.getTopLeft(find.text('Lecture')).dy),
+      );
+      expect(
+        tester.getTopLeft(announcements).dy,
+        lessThan(tester.getTopLeft(find.text('Closing hymn')).dy),
+      );
+      await tap(find.text('Use template'));
+      await tap(find.text('Save'));
+      await tap(find.text('Prepare'));
+      expect(find.text('Next week’s subject'), findsOneWidget);
+      expect(find.text('Next week’s speaker'), findsOneWidget);
+    },
+  );
+
   testWidgets('prepare next week’s lecture for announcements', (tester) async {
     final (_, tap) = await _startMeeting(tester, template: 'Lecture');
     await tap(find.text('Prepare'));
@@ -1105,12 +1174,15 @@ Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   WidgetTester tester, {
   ThemeData? theme,
   String? template,
+  Map<String, dynamic>? saved,
   ValueChanged<GetVerseTexts>? sendVerseRequest,
 }) async {
   tester.view.physicalSize = const Size(360, 760);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    if (saved != null) PresidingStore.key: jsonEncode(saved),
+  });
   const asset = 'assets/green_hymns.json';
   final source = await tester.runAsync(() => rootBundle.loadString(asset));
   Future<void> tap(Finder f) async {
@@ -1132,6 +1204,7 @@ Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   }
 
   await open();
+  if (saved != null) return (open, tap);
   if (template != null) {
     await tap(find.byType(DropdownButton<int>));
     await tap(find.text('Template · $template').last);

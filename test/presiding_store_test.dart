@@ -37,6 +37,31 @@ void main() {
   );
 
   test(
+    'a synced lecture upgrades its manual announcement without a new edit',
+    () async {
+      final store = await device();
+      final meeting = Service.templates()[1].fresh('Lecture');
+      meeting.items[5] = ServiceItem(
+        Kind.other,
+        'announcements',
+        details: 'The kingdom',
+        person: 'James',
+      );
+      await store.receive(
+        jsonEncode({
+          'lecture': ['123', jsonEncode(meeting)],
+        }),
+      );
+      final row = store.services.last.items[5];
+      expect(row.kind, Kind.lectureAnnouncements);
+      expect(row.details, 'The kingdom');
+      expect(row.person, 'James');
+      expect(store.capture(), isFalse);
+      expect(jsonDecode(store.upload)['lecture'][0], '123');
+    },
+  );
+
+  test(
     'full introduction and short readings follow prayer order and save separately',
     () {
       final meeting = Service.sunday().fresh('Memorial');
