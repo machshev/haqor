@@ -17,7 +17,82 @@ import 'package:haqor/src/presiding/presiding_store.dart';
 import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+ValueChanged<GetVerseTexts> _replyWithTranslation(List<GetVerseTexts> sent) =>
+    (request) {
+      sent.add(request);
+      assignRustSignal['VerseTexts']!(
+        VerseTexts(
+          requestId: request.requestId,
+          englishOnly: request.englishOnly,
+          verses: [
+            for (final ref in request.refs)
+              VerseTextEntry(
+                book: ref.book,
+                chapter: ref.chapter,
+                verse: ref.verse,
+                text: 'gloss',
+                glossWords: const [],
+                sourceWords: const [],
+                translation: [
+                  TranslationSpanEntry(
+                    text: 'Translation ${ref.verse}',
+                    supplied: false,
+                    words: const [],
+                  ),
+                ],
+              ),
+          ],
+        ).bincodeSerialize(),
+        Uint8List(0),
+      );
+    };
+
 void main() {
+  testWidgets(
+    'select a full introduction and open the two short readings after prayers',
+    (tester) async {
+      final sent = <GetVerseTexts>[];
+      final (open, tap) = await _startMeeting(
+        tester,
+        sendVerseRequest: _replyWithTranslation(sent),
+      );
+      await tap(find.text('Prepare'));
+      await tester.scrollUntilVisible(
+        find.text('Whole before bread'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tap(find.text('1 Corinthians 11:23–26'));
+      await tap(find.text('1 Corinthians 11:23–29').last);
+      await tap(find.text('Whole before bread'));
+      await tap(find.text('Whole + after prayers').last);
+      await tester.ensureVisible(find.text('Luke 22:19–20'));
+      await tester.pumpAndSettle();
+      await tap(find.text('Luke 22:19–20'));
+      await tap(find.text('Mark 14:22–25').last);
+      await tester.pumpWidget(const SizedBox());
+      await open();
+      await tap(find.text('View'));
+      for (final (ref, book, verses) in [
+        ('1 Corinthians 11:23–29', 46, [23, 24, 25, 26, 27, 28, 29]),
+        ('Mark 14:22', 41, [22]),
+        ('Mark 14:23–25', 41, [23, 24, 25]),
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(ref),
+          180,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tap(find.text(ref));
+        expect(sent.last.refs.first.book, book);
+        expect(sent.last.refs.map((r) => r.verse), verses);
+        await tap(find.text('Close'));
+      }
+    },
+  );
+
   testWidgets('editing the memorial introduction saves a favourite', (
     tester,
   ) async {
@@ -37,9 +112,10 @@ void main() {
       ),
     );
     await tap(find.text('Matthew 26:26–29').last);
-    await tester.ensureVisible(find.text('Read bread and wine separately'));
+    await tester.ensureVisible(find.text('Whole before bread'));
     await tester.pumpAndSettle();
-    await tap(find.text('Read bread and wine separately'));
+    await tap(find.text('Whole before bread'));
+    await tap(find.text('Split before prayers').last);
     await tap(find.text('Save'));
     final store = await PresidingStore.load();
     final template = store.services[store.selected].fresh(
@@ -65,34 +141,7 @@ void main() {
       final sent = <GetVerseTexts>[];
       final (open, tap) = await _startMeeting(
         tester,
-        sendVerseRequest: (request) {
-          sent.add(request);
-          assignRustSignal['VerseTexts']!(
-            VerseTexts(
-              requestId: request.requestId,
-              englishOnly: request.englishOnly,
-              verses: [
-                for (final ref in request.refs)
-                  VerseTextEntry(
-                    book: ref.book,
-                    chapter: ref.chapter,
-                    verse: ref.verse,
-                    text: 'gloss',
-                    glossWords: const [],
-                    sourceWords: const [],
-                    translation: [
-                      TranslationSpanEntry(
-                        text: 'Translation ${ref.verse}',
-                        supplied: false,
-                        words: const [],
-                      ),
-                    ],
-                  ),
-              ],
-            ).bincodeSerialize(),
-            Uint8List(0),
-          );
-        },
+        sendVerseRequest: _replyWithTranslation(sent),
       );
       await tap(find.text('Prepare'));
       await tester.scrollUntilVisible(
@@ -145,7 +194,7 @@ void main() {
       expect(store.services[store.selected].items[index].completed, isFalse);
 
       await tap(find.text('Prepare'));
-      final split = find.text('Read bread and wine separately');
+      final split = find.text('Whole before bread');
       await tester.scrollUntilVisible(
         split,
         240,
@@ -153,6 +202,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tap(split);
+      await tap(find.text('Split before prayers').last);
       final meeting = store.services[store.selected];
       for (final item in meeting.items.take(index)) {
         item.completed = true;

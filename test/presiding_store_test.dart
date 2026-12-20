@@ -12,6 +12,67 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 
 void main() {
   test(
+    'full introduction and short readings follow prayer order and save separately',
+    () {
+      final meeting = Service.sunday().fresh('Memorial');
+      final intro = meeting.items.singleWhere(
+        (i) => i.kind == Kind.introduction,
+      );
+      intro.configureIntroduction(
+        MemorialPassage.paulExtended,
+        false,
+        afterPrayers: MemorialPassage.lukeShort,
+      );
+      final order = meeting.runningOrder;
+      final start = order.indexOf(intro);
+      expect(order.skip(start).take(7).map((item) => item.viewLabel), [
+        'Bread and wine introduction',
+        'Prayer for the bread',
+        'Bread reading',
+        '[Bread]',
+        'Prayer for the wine',
+        'Wine reading',
+        '[Wine]',
+      ]);
+      expect(
+        order
+            .where((i) => i.kind == Kind.introduction)
+            .map((i) => i.readingRange.reference),
+        ['1 Corinthians 11:23–29', 'Luke 22:19', 'Luke 22:20'],
+      );
+      expect(meeting.roles, hasLength(7));
+      intro.completed = true;
+      order[start + 2].completed = true;
+      final saved = Service.fromJson(jsonDecode(jsonEncode(meeting)));
+      final readings = saved.runningOrder.where(
+        (i) => i.kind == Kind.introduction,
+      );
+      expect(readings.map((i) => i.completed), [true, true, false]);
+      readings.last.completed = true;
+      final fresh = saved
+          .fresh('Template', template: true)
+          .fresh('Next meeting');
+      final next = fresh.runningOrder.where((i) => i.kind == Kind.introduction);
+      expect(
+        next.map((i) => i.readingRange),
+        readings.map((i) => i.readingRange),
+      );
+      expect(next.map((i) => i.completed), [false, false, false]);
+      intro.skipped = true;
+      expect(
+        meeting.runningOrder.where((i) => i.kind == Kind.introduction),
+        isEmpty,
+      );
+      intro.skipped = false;
+      intro.configureIntroduction(MemorialPassage.paulExtended, false);
+      expect(
+        meeting.runningOrder.where((i) => i.kind == Kind.introduction).single,
+        intro,
+      );
+    },
+  );
+
+  test(
     'split introductions cover the passage once and retain independent progress',
     () {
       final service = Service.sunday().fresh('Sunday');

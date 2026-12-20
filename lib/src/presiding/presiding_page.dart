@@ -717,7 +717,10 @@ class _PresidingPageState extends State<PresidingPage> {
         child: _passageSelector(
           item.introduction,
           item.splitIntroduction,
-          (p, split) => _change(() => item.configureIntroduction(p, split)),
+          item.afterPrayers,
+          (p, split, after) => _change(
+            () => item.configureIntroduction(p, split, afterPrayers: after),
+          ),
         ),
       );
     }
@@ -1000,7 +1003,9 @@ class _PresidingPageState extends State<PresidingPage> {
             if (item.kind == Kind.introduction)
               item.splitIntroduction
                   ? _splitReferences(item.introduction)
-                  : item.introduction.reference,
+                  : item.afterPrayers == null
+                  ? item.introduction.reference
+                  : '${item.introduction.reference}\nAfter prayers\n${_splitReferences(item.afterPrayers!)}',
             if (item.details.isNotEmpty)
               switch (item.kind) {
                 Kind.prayer => 'Prayer for ${item.details}',
@@ -1088,43 +1093,111 @@ class _NotReadyWatermark extends StatelessWidget {
 String _splitReferences(MemorialPassage passage) =>
     'Bread · ${passage.bread.reference}\nWine · ${passage.wine.reference}';
 
+enum _ReadingOrder {
+  whole('Whole before bread'),
+  split('Split before prayers'),
+  both('Whole + after prayers');
+
+  const _ReadingOrder(this.label);
+  final String label;
+}
+
 Widget _passageSelector(
   MemorialPassage selected,
   bool split,
-  void Function(MemorialPassage, bool) select,
-) => Column(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    DropdownButtonFormField<MemorialPassage>(
-      isExpanded: true,
-      initialValue: selected,
-      decoration: const InputDecoration(
-        labelText: 'Bread and wine introduction',
-        border: OutlineInputBorder(),
+  MemorialPassage? after,
+  void Function(MemorialPassage, bool, MemorialPassage?) select,
+) {
+  final order = after != null
+      ? _ReadingOrder.both
+      : split
+      ? _ReadingOrder.split
+      : _ReadingOrder.whole;
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DropdownButtonFormField<MemorialPassage>(
+        isExpanded: true,
+        initialValue: selected,
+        decoration: const InputDecoration(
+          labelText: 'Bread and wine introduction',
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          for (final passage in MemorialPassage.values)
+            DropdownMenuItem(value: passage, child: Text(passage.reference)),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            select(value, split && value.wineVerse != null, after);
+          }
+        },
       ),
-      items: [
-        for (final passage in MemorialPassage.values)
-          DropdownMenuItem(value: passage, child: Text(passage.reference)),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<_ReadingOrder>(
+        key: ValueKey(order),
+        isExpanded: true,
+        initialValue: order,
+        decoration: const InputDecoration(
+          labelText: 'Reading order',
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          for (final option in _ReadingOrder.values)
+            if (option != _ReadingOrder.split || selected.wineVerse != null)
+              DropdownMenuItem(value: option, child: Text(option.label)),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          select(
+            selected,
+            value == _ReadingOrder.split,
+            value == _ReadingOrder.both
+                ? after ??
+                      (selected == MemorialPassage.lukeShort
+                          ? MemorialPassage.matthew
+                          : MemorialPassage.lukeShort)
+                : null,
+          );
+        },
+      ),
+      if (after != null) ...[
+        const SizedBox(height: 12),
+        DropdownButtonFormField<MemorialPassage>(
+          isExpanded: true,
+          initialValue: after,
+          decoration: const InputDecoration(
+            labelText: 'Short readings after prayers',
+            border: OutlineInputBorder(),
+          ),
+          items: [
+            for (final passage in const [
+              MemorialPassage.lukeShort,
+              MemorialPassage.matthew,
+              MemorialPassage.mark,
+              MemorialPassage.paul,
+            ])
+              DropdownMenuItem(value: passage, child: Text(passage.reference)),
+          ],
+          onChanged: (value) {
+            if (value != null) select(selected, false, value);
+          },
+        ),
       ],
-      onChanged: (value) {
-        if (value != null) select(value, split && value.wineVerse != null);
-      },
-    ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Read bread and wine separately'),
-      subtitle: Text(
-        selected.wineVerse == null
-            ? 'Read together because verse 16 mentions both the cup and the bread.'
-            : split
-            ? _splitReferences(selected)
-            : 'Read the whole passage before the bread.',
-      ),
-      value: split,
-      onChanged: selected.wineVerse == null ? null : (v) => select(selected, v),
-    ),
-  ],
-);
+      const SizedBox(height: 8),
+      Text(switch (order) {
+        _ReadingOrder.whole =>
+          selected.wineVerse == null
+              ? 'Read together because verse 16 mentions both the cup and the bread.'
+              : 'Read the whole passage before the bread.',
+        _ReadingOrder.split => _splitReferences(selected),
+        _ReadingOrder.both =>
+          'Read the full introduction first, then read after each prayer.\n${_splitReferences(after!)}',
+      }),
+    ],
+  );
+}
 
 class _ItemDialog extends StatefulWidget {
   final ServiceItem? item;
@@ -1142,6 +1215,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   late String details = widget.item?.details ?? '';
   late MemorialPassage introduction =
       widget.item?.introduction ?? MemorialPassage.paul;
+  late MemorialPassage? afterPrayers = widget.item?.afterPrayers;
   late bool splitIntroduction = widget.item?.splitIntroduction ?? false;
   bool skipped = false;
   late final portions = widget.item?.portions ?? <ReadingPortion>[];
@@ -1202,7 +1276,9 @@ class _ItemDialogState extends State<_ItemDialog> {
             child: _passageSelector(
               introduction,
               splitIntroduction,
-              (p, split) => setState(() {
+              afterPrayers,
+              (p, split, after) => setState(() {
+                afterPrayers = after;
                 introduction = p;
                 splitIntroduction = split;
               }),
@@ -1299,10 +1375,15 @@ class _ItemDialogState extends State<_ItemDialog> {
             label.isEmpty ? kind.label : label,
             introduction: introduction,
             splitIntroduction: splitIntroduction,
+            afterPrayers: afterPrayers,
+            breadCompleted:
+                afterPrayers == widget.item?.afterPrayers &&
+                (widget.item?.breadStep?.completed ?? false),
             wineCompleted:
-                widget.item?.wineStep?.completed ??
-                widget.item?.completed ??
-                false,
+                afterPrayers == widget.item?.afterPrayers &&
+                (widget.item?.wineStep?.completed ??
+                    widget.item?.completed ??
+                    false),
             person:
                 kind == Kind.hymn ||
                     kind == Kind.collection ||
@@ -1331,6 +1412,7 @@ class _ItemDialogState extends State<_ItemDialog> {
             completed:
                 (widget.item?.completed ?? false) &&
                 (splitIntroduction ||
+                    widget.item?.splitIntroduction != true ||
                     (widget.item?.wineStep?.completed ?? true)),
             hymnPosted: kind == Kind.hymn && (widget.item?.hymnPosted ?? false),
             bookmarked:

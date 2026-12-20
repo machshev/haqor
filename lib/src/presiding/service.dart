@@ -84,21 +84,50 @@ class ServiceItem {
   MemorialPassage _introduction;
   MemorialPassage get introduction => _introduction;
 
-  // One setting in Prepare, two independently tickable steps in View.
+  // The extra steps belong to this introduction, so skipping or removing
+  // it also removes them from the running order.
+  ServiceItem? _breadStep;
   ServiceItem? _wineStep;
+  ServiceItem? get breadStep => _breadStep;
   ServiceItem? get wineStep => _wineStep;
-  bool get splitIntroduction => _wineStep != null;
+  MemorialPassage? get afterPrayers => _breadStep?.introduction;
+  bool get splitIntroduction => _wineStep != null && _breadStep == null;
   String get viewLabel => splitIntroduction ? 'Bread introduction' : label;
   MemorialRange get readingRange =>
       splitIntroduction ? introduction.bread : introduction.whole;
 
-  void configureIntroduction(MemorialPassage passage, bool split) {
-    final wineDone = _wineStep?.completed ?? completed;
-    if (splitIntroduction && !split) completed = completed && wineDone;
+  void configureIntroduction(
+    MemorialPassage passage,
+    bool split, {
+    MemorialPassage? afterPrayers,
+  }) {
+    final wasSplit = splitIntroduction;
+    final samePair = this.afterPrayers == afterPrayers;
+    final wineDone = samePair ? (_wineStep?.completed ?? completed) : false;
+    final breadDone = samePair && (_breadStep?.completed ?? false);
+    if (wasSplit && !split) completed = completed && _wineStep!.completed;
     _introduction = passage;
-    _wineStep = split && passage.wineVerse != null
-        ? _WineStep(passage, wineDone)
-        : null;
+    _setSteps(split, afterPrayers, breadDone, wineDone);
+  }
+
+  void _setSteps(
+    bool split,
+    MemorialPassage? after,
+    bool breadDone,
+    bool wineDone,
+  ) {
+    final pair = after ?? (split ? introduction : null);
+    _breadStep = after?.wineVerse == null
+        ? null
+        : _EmblemStep(after!, 'Bread reading', after.bread, breadDone);
+    _wineStep = pair?.wineVerse == null
+        ? null
+        : _EmblemStep(
+            pair!,
+            after == null ? 'Wine introduction' : 'Wine reading',
+            pair.wine,
+            wineDone,
+          );
   }
 
   String label;
@@ -135,6 +164,8 @@ class ServiceItem {
     this.person = '',
     MemorialPassage introduction = MemorialPassage.paul,
     bool splitIntroduction = false,
+    MemorialPassage? afterPrayers,
+    bool breadCompleted = false,
     bool wineCompleted = false,
     this.portions = const [],
     this.details = '',
@@ -146,16 +177,15 @@ class ServiceItem {
     List<WelfareNotice>? notices,
     List<CollectionCause>? collections,
   }) : _introduction = introduction,
-       _wineStep =
-           kind == Kind.introduction &&
-               splitIntroduction &&
-               introduction.wineVerse != null
-           ? _WineStep(introduction, wineCompleted)
-           : null,
        notices = notices ?? [],
        collections = kind == Kind.collection
            ? collections ?? List.generate(3, (_) => CollectionCause())
-           : const [];
+           : const [] {
+    if (kind == Kind.introduction &&
+        (splitIntroduction || afterPrayers != null)) {
+      _setSteps(splitIntroduction, afterPrayers, breadCompleted, wineCompleted);
+    }
+  }
 
   List<CollectionCause> get enabledCollections =>
       collections.where((c) => c.enabled).toList();
@@ -192,6 +222,8 @@ class ServiceItem {
     data['label'],
     person: data['person'],
     splitIntroduction: data['splitIntroduction'] ?? false,
+    afterPrayers: MemorialPassage.values.asNameMap()[data['afterPrayers']],
+    breadCompleted: data['breadCompleted'] ?? false,
     wineCompleted: data['wineCompleted'] ?? false,
     introduction:
         MemorialPassage.values.asNameMap()[data['introduction']] ??
@@ -226,6 +258,8 @@ class ServiceItem {
     // Older clients can still display this as a free-text item.
     if (kind == Kind.introduction) 'introduction': introduction.name,
     if (splitIntroduction) 'splitIntroduction': true,
+    if (afterPrayers != null) 'afterPrayers': afterPrayers!.name,
+    if (_breadStep?.completed == true) 'breadCompleted': true,
     if (_wineStep?.completed == true) 'wineCompleted': true,
     'kind':
         kind == Kind.introduction ||
@@ -262,16 +296,15 @@ class ReadingPortion extends ServiceItem {
   }) : super(Kind.reading, '${ServiceItem._ordinal(index + 1)} portion');
 }
 
-class _WineStep extends ServiceItem {
-  _WineStep(MemorialPassage passage, bool done)
-    : super(
-        Kind.introduction,
-        'Wine introduction',
-        introduction: passage,
-        completed: done,
-      );
+class _EmblemStep extends ServiceItem {
+  _EmblemStep(
+    MemorialPassage passage,
+    String label,
+    this.readingRange,
+    bool done,
+  ) : super(Kind.introduction, label, introduction: passage, completed: done);
   @override
-  MemorialRange get readingRange => introduction.wine;
+  final MemorialRange readingRange;
 }
 
 class Service {
@@ -326,25 +359,46 @@ class Service {
         )
         .toList();
 
-    for (final intro in active.where((i) => i.splitIntroduction)) {
+    for (final intro in active.where((i) => i.wineStep != null)) {
       final start = order.indexOf(intro) + 1;
-      final prayer = order.indexWhere(
+      int prayerFor(String emblem) => order.indexWhere(
         (i) =>
             i.kind == Kind.prayer &&
-            (i.label == 'Prayer for the wine' ||
-                i.label == 'Thanks for the wine'),
+            (i.label == 'Prayer for the $emblem' ||
+                i.label == 'Thanks for the $emblem'),
         start,
       );
+      final winePrayer = prayerFor('wine');
       final bread = order.indexWhere((i) => i.label == '[Bread]', start);
       final wine = order.indexWhere((i) => i.label == '[Wine]', start);
-      final position = prayer >= 0
-          ? prayer
-          : bread >= 0
-          ? bread + 1
-          : wine >= 0
-          ? wine
-          : start;
-      order.insert(position, intro.wineStep!);
+      if (intro.breadStep case final breadStep?) {
+        final breadPrayer = prayerFor('bread');
+        // A customised order may have renamed a prayer or skipped it.
+        // In that case put the reading immediately before the emblem.
+        final beforeBread = breadPrayer >= 0
+            ? breadPrayer + 1
+            : bread >= 0
+            ? bread
+            : start;
+        final beforeWine = winePrayer >= 0
+            ? winePrayer + 1
+            : wine >= 0
+            ? wine
+            : bread >= 0
+            ? bread + 1
+            : beforeBread;
+        order.insert(beforeWine, intro.wineStep!);
+        order.insert(beforeBread, breadStep);
+      } else {
+        final position = winePrayer >= 0
+            ? winePrayer
+            : bread >= 0
+            ? bread + 1
+            : wine >= 0
+            ? wine
+            : start;
+        order.insert(position, intro.wineStep!);
+      }
     }
     return order;
   }
@@ -357,8 +411,12 @@ class Service {
   bool get clearUpNeeded =>
       !numbersAway && active.any((item) => item.kind == Kind.hymn);
 
-  bool get meetingStarted =>
-      items.any((item) => item.completed || item.wineStep?.completed == true);
+  bool get meetingStarted => items.any(
+    (item) =>
+        item.completed ||
+        item.breadStep?.completed == true ||
+        item.wineStep?.completed == true,
+  );
 
   final bool memorial;
   bool breadOut;
@@ -608,6 +666,7 @@ class Service {
               item.label,
               introduction: item.introduction,
               splitIntroduction: item.splitIntroduction,
+              afterPrayers: item.afterPrayers,
               portions: [
                 for (final p in item.portions)
                   ReadingPortion(p.index, skipped: p.skipped),
