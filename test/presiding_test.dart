@@ -10,6 +10,48 @@ import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'Roles highlights open passages and keeps filled roles editable',
+    (tester) async {
+      final (_, tap) = await _startMeeting(tester);
+      await tap(find.text('Roles'));
+      final passage = find.text(
+        christadelphianReadingsFor(DateTime.now())[1].reference.trim(),
+      );
+      TextStyle style(Finder text) => tester.widget<Text>(text).style!;
+      final openStyle = style(passage);
+      expect(
+        openStyle.fontSize,
+        greaterThan(style(find.text('2nd portion')).fontSize!),
+      );
+      expect(openStyle.fontWeight, FontWeight.bold);
+      expect(find.text('Open'), findsNWidgets(6));
+      final reader = find.byType(TextFormField).at(1);
+      await tester.enterText(reader, 'Dave');
+      await tester.pumpAndSettle();
+      expect(find.text('Filled'), findsOneWidget);
+      expect(find.text('Roles to assign · 5'), findsOneWidget);
+      expect(
+        style(passage).color,
+        Theme.of(tester.element(passage)).colorScheme.onSurfaceVariant,
+      );
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText).at(1))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(reader, '');
+      await tester.pumpAndSettle();
+      expect(style(passage), openStyle);
+      await tap(find.byType(Checkbox).at(1));
+      expect(find.text('Filled'), findsOneWidget);
+      await tap(find.byType(Checkbox).at(1));
+      expect(find.text('Roles to assign · 6'), findsOneWidget);
+    },
+  );
+
   testWidgets('hymnboard keeps repeats in order and omits skipped jobs', (
     tester,
   ) async {

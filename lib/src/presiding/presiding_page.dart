@@ -546,7 +546,9 @@ class _PresidingPageState extends State<PresidingPage> {
             key: ValueKey((service, mode)),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, _) => mode == _Mode.roles
+                ? const SizedBox(height: 4)
+                : const Divider(height: 1),
             itemBuilder: (_, i) => mode == _Mode.view
                 ? _row(i, items[i], isNext: i == next)
                 : _field(items[i], i == items.length - 1),
@@ -635,7 +637,116 @@ class _PresidingPageState extends State<PresidingPage> {
     }
   }
 
+  Widget _roleField(ServiceItem item, bool last) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final filled = item.roleFilled;
+    final reading = item.kind == Kind.reading;
+    final detail = service.passage(item).trim();
+    final passage = reading && detail.isNotEmpty;
+    final foreground = filled
+        ? colors.onSurfaceVariant
+        : colors.onPrimaryContainer;
+    final label = passage ? detail : item.label;
+    final contextLabel = passage ? item.label : detail;
+    final hint = reading ? 'Reader' : 'Prayer by';
+
+    return Container(
+      key: ObjectKey(item),
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 4),
+      decoration: BoxDecoration(
+        color: filled ? colors.surfaceContainer : colors.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style:
+                          (passage
+                                  ? theme.textTheme.titleLarge
+                                  : theme.textTheme.titleMedium)
+                              ?.copyWith(
+                                color: foreground,
+                                fontWeight: filled
+                                    ? FontWeight.w500
+                                    : FontWeight.bold,
+                              ),
+                    ),
+                    if (contextLabel.isNotEmpty)
+                      Text(
+                        contextLabel,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                  ],
+                ),
+                Semantics(
+                  label: '$hint · $label',
+                  child: TextFormField(
+                    initialValue: item.person,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: foreground,
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: last
+                        ? TextInputAction.done
+                        : TextInputAction.next,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 7),
+                      hintText: hint,
+                      hintStyle: TextStyle(color: foreground),
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: const UnderlineInputBorder(),
+                    ),
+                    onChanged: (value) => _change(() {
+                      item.person = value.trim();
+                      item.roleFilled = item.person.isNotEmpty;
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          MergeSemantics(
+            child: Column(
+              children: [
+                Checkbox(
+                  semanticLabel: 'Volunteer for ${item.label}',
+                  value: filled,
+                  activeColor: colors.onSurfaceVariant,
+                  checkColor: colors.surface,
+                  side: BorderSide(color: foreground, width: 2),
+                  onChanged: (v) => _change(() => item.roleFilled = v!),
+                ),
+                Text(
+                  filled ? 'Filled' : 'Open',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _field(ServiceItem item, bool last) {
+    if (mode == _Mode.roles) return _roleField(item, last);
     if (item.portions.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,7 +790,6 @@ class _PresidingPageState extends State<PresidingPage> {
         onTap: () => _choosePassage(item),
       );
     }
-    final hymn = item.kind == Kind.hymn;
     if (item.kind == Kind.collection) {
       return Padding(
         key: ObjectKey(item),
@@ -731,59 +841,33 @@ class _PresidingPageState extends State<PresidingPage> {
       );
     }
     final number = item.hymn;
-    final hint = switch (item.kind) {
-      Kind.hymn => 'Hymn number',
-      Kind.reading => 'Reader',
-      Kind.prayer => 'Prayer by',
-      _ => '',
-    };
-    final helper = hymn
-        ? (number == null ? null : book.hymns[number - 1].opening)
-        : service.passage(item).isEmpty
-        ? null
-        : service.passage(item);
     return Padding(
       key: ValueKey((item, item == pickedItem ? pickerRevision : 0)),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: TextFormField(
-        inputFormatters: hymn ? [FilteringTextInputFormatter.digitsOnly] : null,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        validator: hymn
-            ? (text) => text != null && text.isNotEmpty && _number(text) == null
-                  ? 'Enter 1–${book.hymns.length}'
-                  : null
+        validator: (text) =>
+            text != null && text.isNotEmpty && _number(text) == null
+            ? 'Enter 1–${book.hymns.length}'
             : null,
-        initialValue: hymn ? number?.toString() ?? '' : item.person,
-        keyboardType: hymn ? TextInputType.number : TextInputType.text,
-        textCapitalization: TextCapitalization.words,
+        initialValue: number?.toString() ?? '',
+        keyboardType: TextInputType.number,
         textInputAction: last ? TextInputAction.done : TextInputAction.next,
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
           labelText: item.label,
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          hintText: hint,
-          helperText: helper,
+          hintText: 'Hymn number',
+          helperText: number == null ? null : book.hymns[number - 1].opening,
           helperMaxLines: 3,
-          suffixIcon: hymn
-              ? IconButton(
-                  tooltip: 'Search green hymnbook',
-                  icon: const Icon(Icons.search),
-                  onPressed: () => _pick(item),
-                )
-              : Checkbox(
-                  semanticLabel: 'Volunteer for ${item.label}',
-                  value: item.roleFilled,
-                  onChanged: (v) => _change(() => item.roleFilled = v!),
-                ),
+          suffixIcon: IconButton(
+            tooltip: 'Search green hymnbook',
+            icon: const Icon(Icons.search),
+            onPressed: () => _pick(item),
+          ),
         ),
-        onChanged: (value) => _change(() {
-          if (hymn) {
-            item.setHymn(_number(value));
-          } else {
-            item.person = value.trim();
-            item.roleFilled = item.person.isNotEmpty;
-          }
-        }),
+        onChanged: (value) => _change(() => item.setHymn(_number(value))),
       ),
     );
   }
