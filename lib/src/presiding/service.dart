@@ -456,18 +456,45 @@ class Service {
   set organistConfirmed(bool value) =>
       _confirmedHymns = value ? _hymnOrder : null;
 
+  Iterable<String> get missingPreparation sync* {
+    for (final item in active) {
+      switch (item.kind) {
+        case Kind.hymn:
+          if (item.hymn == null) yield item.label;
+        case Kind.reading:
+          for (final reading in item.roles) {
+            if (passage(reading).trim().isEmpty) {
+              yield '${reading.label} passage';
+            }
+          }
+        case Kind.lectureAnnouncements:
+          if (item.details.trim().isEmpty) yield 'Next week’s subject';
+          if (!item.roleFilled) yield 'Next week’s speaker';
+        case Kind.collection:
+          for (final (index, slot) in item.collections.indexed) {
+            if (slot.enabled && slot.cause.trim().isEmpty) {
+              yield '${item.label} · Cause ${index + 1}';
+            }
+          }
+        case Kind.introduction:
+        case Kind.prayer:
+        case Kind.weeklyAnnouncements:
+        case Kind.welfare:
+        case Kind.other:
+          break;
+      }
+    }
+  }
+
   bool get checksComplete =>
+      missingPreparation.isEmpty &&
       (!memorial || (breadOut && wineOut)) &&
       (_hymnOrder.isEmpty || organistConfirmed) &&
       bibleOut &&
-      active
-          .where((i) => i.kind == Kind.hymn)
-          .every((i) => i.hymn != null && i.hymnPosted) &&
+      active.where((i) => i.kind == Kind.hymn).every((i) => i.hymnPosted) &&
       roles.every(
         (role) =>
-            role.roleFilled &&
-            (role.kind != Kind.reading ||
-                (passage(role).trim().isNotEmpty && role.bookmarked)),
+            role.roleFilled && (role.kind != Kind.reading || role.bookmarked),
       );
 
   bool bibleOut;

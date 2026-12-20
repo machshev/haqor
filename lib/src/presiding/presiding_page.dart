@@ -495,6 +495,7 @@ class _PresidingPageState extends State<PresidingPage> {
         key: ObjectKey(service),
         service: service,
         change: _change,
+        openPrepare: () => setState(() => mode = _Mode.prepare),
         openRoles: () => setState(() => mode = _Mode.roles),
         openMeeting: () => setState(() => mode = _Mode.view),
       );

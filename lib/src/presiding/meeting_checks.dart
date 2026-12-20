@@ -7,11 +7,13 @@ class MeetingChecks extends StatelessWidget {
     super.key,
     required this.service,
     required this.change,
+    required this.openPrepare,
     required this.openRoles,
     required this.openMeeting,
   });
 
   final Service service;
+  final VoidCallback openPrepare;
   final VoidCallback openRoles;
   final VoidCallback openMeeting;
   final ValueChanged<VoidCallback> change;
@@ -19,6 +21,7 @@ class MeetingChecks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = service.active;
+    final missing = service.missingPreparation.toList();
     final hymns = items.where((i) => i.kind == Kind.hymn).toList();
     final roles = service.roles;
     final readings = roles.where((i) => i.kind == Kind.reading);
@@ -49,6 +52,30 @@ class MeetingChecks extends StatelessWidget {
                     Expanded(
                       child: ListView(
                         children: [
+                          if (missing.isNotEmpty)
+                            ListTile(
+                              leading: Icon(
+                                Icons.error_outline,
+                                color: theme.colorScheme.error,
+                              ),
+                              title: const Text('Missing in Prepare'),
+                              subtitle: Text(missing.join('\n')),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: openPrepare,
+                            ),
+                          if (roles.isNotEmpty)
+                            CheckboxListTile(
+                              value: needed == 0,
+                              title: Text(
+                                'Volunteers · ${roles.length - needed}/${roles.length}',
+                              ),
+                              secondary: needed == 0
+                                  ? null
+                                  : const Icon(Icons.chevron_right),
+                              onChanged: needed == 0
+                                  ? null
+                                  : (_) => openRoles(),
+                            ),
                           if (hymns.isNotEmpty) ...[
                             heading('Put up hymn numbers'),
                             _hymnBoard(hymns),
@@ -63,28 +90,7 @@ class MeetingChecks extends StatelessWidget {
                                       () => service.organistConfirmed = v!,
                                     ),
                             ),
-                            if (hymns.any((i) => i.hymn == null))
-                              const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Text(
-                                  'Choose missing hymns in Prepare.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
                           ],
-                          if (roles.isNotEmpty)
-                            CheckboxListTile(
-                              value: needed == 0,
-                              title: Text(
-                                'Volunteers · ${roles.length - needed}/${roles.length}',
-                              ),
-                              secondary: needed == 0
-                                  ? null
-                                  : const Icon(Icons.chevron_right),
-                              onChanged: needed == 0
-                                  ? null
-                                  : (_) => openRoles(),
-                            ),
                           if (service.memorial) ...[
                             heading('Memorial meeting'),
                             CheckboxListTile(

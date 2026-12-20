@@ -552,6 +552,90 @@ void main() {
     },
   );
 
+  testWidgets('Checks and View require both lecture announcement fields', (
+    tester,
+  ) async {
+    final meeting = Service('Lecture', [
+      ServiceItem(Kind.lectureAnnouncements, 'Announcements'),
+    ], bibleOut: true);
+    final (_, tap) = await _startMeeting(
+      tester,
+      saved: {
+        'templatesAdded': true,
+        'services': [meeting],
+      },
+    );
+    await tap(find.text('View'));
+    expect(find.text('NOT READY TO START'), findsOneWidget);
+    await tap(find.text('Complete checks to start'));
+    expect(find.text('Start meeting'), findsNothing);
+    expect(
+      find.text('Next week’s subject\nNext week’s speaker'),
+      findsOneWidget,
+    );
+    await tap(find.text('Missing in Prepare'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s subject'),
+      'The resurrection',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s speaker'),
+      '   ',
+    );
+    await tap(find.text('Checks'));
+    expect(find.text('Next week’s speaker'), findsOneWidget);
+    expect(find.text('Start meeting'), findsNothing);
+    await tap(find.text('Missing in Prepare'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s speaker'),
+      'James',
+    );
+    await tap(find.text('Checks'));
+    expect(find.text('Missing in Prepare'), findsNothing);
+    expect(find.text('Start meeting'), findsOneWidget);
+    await tap(find.text('Prepare'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s subject'),
+      '',
+    );
+    await tap(find.text('Checks'));
+    expect(find.text('Next week’s subject'), findsOneWidget);
+    expect(find.text('Start meeting'), findsNothing);
+  });
+
+  test('only active Prepare fields block starting', () {
+    final collection = ServiceItem(Kind.collection, 'Collections');
+    final meeting = Service('Evening', [
+      ServiceItem(Kind.lectureAnnouncements, 'Announcements', skipped: true),
+      collection,
+      ServiceItem(Kind.hymn, 'Opening hymn', hymnPosted: true),
+      ServiceItem(
+        Kind.reading,
+        'Reading',
+        person: 'James',
+        bookmarked: true,
+        details: ' ',
+      ),
+    ], bibleOut: true);
+    collection.collections[0].enabled = false;
+    collection.collections[1].cause = ' ';
+    collection.collections[2].cause = 'Hall';
+    expect(meeting.missingPreparation, [
+      'Collections · Cause 2',
+      'Opening hymn',
+      'Reading passage',
+    ]);
+    meeting.items[2].skipped = true;
+    meeting.items[3].details = 'Psalm 1';
+    expect(meeting.checksComplete, isFalse);
+    collection.collections[1].cause = 'Welfare';
+    expect(meeting.checksComplete, isTrue);
+    collection.collections[1].cause = '';
+    expect(meeting.checksComplete, isFalse);
+    collection.collections[1].enabled = false;
+    expect(meeting.checksComplete, isTrue);
+  });
+
   test('only active pre-meeting tasks gate the start', () {
     final prayer = ServiceItem(Kind.prayer, 'Prayer');
     final meeting = Service('Evening', [
@@ -626,6 +710,7 @@ void main() {
           body: MeetingChecks(
             service: meeting,
             change: (update) => update(),
+            openPrepare: () {},
             openRoles: () {},
             openMeeting: () {},
           ),
