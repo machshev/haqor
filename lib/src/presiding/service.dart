@@ -6,6 +6,7 @@ enum Kind {
   prayer('Prayer'),
   weeklyAnnouncements('Weekly announcements'),
   collection('Collections'),
+  welfare('Welfare'),
   other('Free text');
 
   const Kind(this.label);
@@ -20,7 +21,18 @@ class CollectionCause {
   Map<String, dynamic> toJson() => {'cause': cause, 'enabled': enabled};
 }
 
+class WelfareNotice {
+  String text;
+  WelfareNotice([this.text = '']);
+}
+
 class ServiceItem {
+  final List<WelfareNotice> notices;
+  String get welfareSummary => notices
+      .where((n) => n.text.trim().isNotEmpty)
+      .map((n) => '• ${n.text.trim()}')
+      .join('\n');
+
   final Kind kind;
   String label;
   String person;
@@ -61,8 +73,10 @@ class ServiceItem {
     this.completed = false,
     this.hymnPosted = false,
     this.bookmarked = false,
+    List<WelfareNotice>? notices,
     List<CollectionCause>? collections,
-  }) : collections = kind == Kind.collection
+  }) : notices = notices ?? [],
+       collections = kind == Kind.collection
            ? collections ?? List.generate(3, (_) => CollectionCause())
            : const [];
 
@@ -91,11 +105,14 @@ class ServiceItem {
   }
 
   factory ServiceItem.fromJson(Map<String, dynamic> data) => ServiceItem(
-    data['weeklyAnnouncements'] == true
+    data['welfare'] != null
+        ? Kind.welfare
+        : data['weeklyAnnouncements'] == true
         ? Kind.weeklyAnnouncements
         : Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
+    notices: [for (final text in data['welfare'] ?? []) WelfareNotice(text)],
     portions: [
       for (final (i, row) in ((data['portions'] as List?) ?? []).indexed)
         ReadingPortion(
@@ -123,7 +140,10 @@ class ServiceItem {
 
   Map<String, dynamic> toJson() => {
     // Older clients can still display this as a free-text item.
-    'kind': kind == Kind.weeklyAnnouncements ? Kind.other.name : kind.name,
+    'kind': kind == Kind.weeklyAnnouncements || kind == Kind.welfare
+        ? Kind.other.name
+        : kind.name,
+    if (kind == Kind.welfare) 'welfare': [for (final n in notices) n.text],
     if (kind == Kind.weeklyAnnouncements) 'weeklyAnnouncements': true,
     if (portions.isNotEmpty) 'portions': portions,
     'label': label,
@@ -326,6 +346,33 @@ class Service {
     return false;
   }
 
+  bool splitWelfare() {
+    if (!memorial || items.any((i) => i.kind == Kind.welfare)) return false;
+    final index = items.indexWhere(
+      (i) =>
+          i.kind == Kind.other && i.label == 'Welfare and welcome to visitors',
+    );
+    if (index < 0) return false;
+    final old = items[index];
+    items.replaceRange(index, index + 1, [
+      ServiceItem(
+        Kind.welfare,
+        'Welfare announcements',
+        notices: [if (old.details.isNotEmpty) WelfareNotice(old.details)],
+        person: old.person,
+        skipped: old.skipped,
+        completed: old.completed,
+      ),
+      ServiceItem(
+        Kind.other,
+        'Welcome to visitors',
+        skipped: old.skipped,
+        completed: old.completed,
+      ),
+    ]);
+    return true;
+  }
+
   // Flutter reports indices in the visible list. Leave skipped items in the
   // underlying order so restoring one puts it back among its neighbours.
   void reorder(int from, int to) {
@@ -366,13 +413,21 @@ class Service {
   factory Service.splitSunday() => Service._sunday([
     ServiceItem(Kind.reading, 'First reading'),
     ServiceItem(Kind.reading, 'Second reading'),
-  ]);
+  ], combinedWelfare: true);
 
-  factory Service._sunday(List<ServiceItem> readings) => Service(
+  factory Service._sunday(
+    List<ServiceItem> readings, {
+    bool combinedWelfare = false,
+  }) => Service(
     'Sunday memorial meeting',
     [
       ServiceItem(Kind.hymn, 'Opening hymn'),
-      ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
+      if (combinedWelfare)
+        ServiceItem(Kind.other, 'Welfare and welcome to visitors')
+      else ...[
+        ServiceItem(Kind.welfare, 'Welfare announcements'),
+        ServiceItem(Kind.other, 'Welcome to visitors'),
+      ],
       ServiceItem(Kind.prayer, 'Opening prayer'),
       ...readings,
       ServiceItem(Kind.weeklyAnnouncements, 'Weekly announcements'),

@@ -17,7 +17,7 @@ void main() {
       final old = Service.sunday().fresh('Renamed meeting');
       final legacy = jsonDecode(jsonEncode(old)) as Map<String, dynamic>;
       legacy.remove('memorial');
-      final announcements = legacy['items'][4];
+      final announcements = legacy['items'][5];
       announcements.remove('weeklyAnnouncements');
       announcements['label'] = 'Announcements';
       announcements['person'] = 'James';
@@ -66,8 +66,8 @@ void main() {
     () async {
       final old = jsonDecode(jsonEncode(Service.sunday().fresh('Sunday')));
       old.remove('memorial');
-      old['items'][4].remove('weeklyAnnouncements');
-      old['items'][4]['label'] = 'Announcements';
+      old['items'][5].remove('weeklyAnnouncements');
+      old['items'][5]['label'] = 'Announcements';
       old['items'].add(ServiceItem(Kind.other, 'Local announcements'));
       final store = await device();
       await store.receive(
@@ -120,6 +120,9 @@ void main() {
         'Sunday',
         date: DateTime(2026, 12, 20),
       );
+      old.items[1]
+        ..details = 'Visit on Tuesday'
+        ..completed = true;
       old.items[3]
         ..details = 'Job 25,26,27'
         ..person = 'James'
@@ -152,7 +155,10 @@ void main() {
         PresidingStore(remote.prefs),
       ]) {
         final saved = copy.services.singleWhere((s) => !s.template);
-        final group = saved.items[3];
+        expect(saved.items[1].welfareSummary, '• Visit on Tuesday');
+        expect(saved.items[2].label, 'Welcome to visitors');
+        expect(saved.items[1].completed && saved.items[2].completed, isTrue);
+        final group = saved.items[4];
         expect(group.completed, isTrue);
         expect(group.enabledPortions.map((p) => p.index), [0, 2]);
         expect(group.enabledPortions.map(saved.passage), [
@@ -179,9 +185,13 @@ void main() {
         'services': [edited, Service.splitSunday(), existing],
       }),
     });
-    expect(jsonEncode(store.services.first), jsonEncode(edited));
-    expect(store.services.last.items, hasLength(15));
-    expect(store.services.last.items[3].label, 'Readings');
+    expect(store.services.first.items.first.label, 'Welcome hymn');
+    expect(
+      store.services.first.items.where((i) => i.kind == Kind.reading),
+      hasLength(2),
+    );
+    expect(store.services.last.items, hasLength(16));
+    expect(store.services.last.items[4].label, 'Readings');
     expect(jsonEncode(store.services[1]), jsonEncode(Service.sunday()));
     final meeting = store.services[1].fresh(
       'Sunday',
@@ -265,7 +275,7 @@ void main() {
       a.services.add(Service('Wedding', [], date: DateTime(2027, 2, 4)));
       a.capture();
       await b.receive(a.upload);
-      expect(b.services.first.items, hasLength(14));
+      expect(b.services.first.items, hasLength(15));
       final stale = b.upload;
       b.services.last.name = 'Updated wedding';
       b.capture();

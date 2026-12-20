@@ -101,10 +101,11 @@ class PresidingStore extends ChangeNotifier {
       // Keep the legacy identity and revision so a format upgrade never
       // outranks a newer edit from another device.
       final grouped = s.groupSundayReadings();
-      if (grouped) _upgraded = true;
+      final split = s.splitWelfare();
+      if (grouped || split) _upgraded = true;
       _records[id] = (
         revision: revision,
-        document: grouped ? jsonEncode(s) : doc,
+        document: grouped || split ? jsonEncode(s) : doc,
       );
     }
     for (final entry in Map<String, String>.from(
@@ -183,6 +184,7 @@ class PresidingStore extends ChangeNotifier {
         throw const FormatException('Invalid green hymnbook number');
       }
       s?.groupSundayReadings();
+      s?.splitWelfare();
       changes[e.key] = (
         (revision: revision, document: s == null ? '' : jsonEncode(s)),
         s,

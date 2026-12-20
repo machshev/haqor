@@ -10,10 +10,12 @@ import 'meeting_checks.dart';
 import 'presiding_store.dart';
 import 'role_field.dart';
 import 'service.dart';
+import 'welfare_tab.dart';
 
 enum _Mode {
   edit('Edit', 'Edit order and items'),
   prepare('Prepare', 'Hymns, readings and collections'),
+  welfare('Welfare', 'Welfare announcements'),
   roles('Roles', 'Assign volunteers'),
   checks('Checks', 'Before and after the meeting'),
   view('View', 'View order of service');
@@ -41,6 +43,14 @@ class _PresidingPageState extends State<PresidingPage> {
   ServiceItem? pickedItem;
   int pickerRevision = 0;
   Service get service => services[selected];
+  bool get hasWelfare =>
+      service.active.any((item) => item.kind == Kind.welfare);
+
+  void _checkMode() {
+    if (service.template || (mode == _Mode.welfare && !hasWelfare)) {
+      mode = _Mode.edit;
+    }
+  }
 
   Future<void> _load() async {
     final assets = DefaultAssetBundle.of(context);
@@ -54,9 +64,7 @@ class _PresidingPageState extends State<PresidingPage> {
 
   void _synced() {
     if (!mounted) return;
-    setState(() {
-      if (service.template) mode = _Mode.edit;
-    });
+    setState(_checkMode);
   }
 
   @override
@@ -347,7 +355,7 @@ class _PresidingPageState extends State<PresidingPage> {
                               if (i == null) return;
                               _change(() {
                                 selected = i;
-                                if (service.template) mode = _Mode.edit;
+                                _checkMode();
                               });
                             },
                           ),
@@ -387,11 +395,15 @@ class _PresidingPageState extends State<PresidingPage> {
                         ),
                         segments: [
                           for (final m in _Mode.values)
-                            ButtonSegment(
-                              value: m,
-                              label: Text(m.label),
-                              tooltip: m.description,
-                            ),
+                            if (m != _Mode.welfare || hasWelfare)
+                              ButtonSegment(
+                                value: m,
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(m.label),
+                                ),
+                                tooltip: m.description,
+                              ),
                         ],
                         selected: {mode},
                         onSelectionChanged: (m) {
@@ -468,6 +480,13 @@ class _PresidingPageState extends State<PresidingPage> {
   );
 
   Widget _meeting(List<ServiceItem> visible) {
+    if (mode == _Mode.welfare) {
+      return WelfareTab(
+        key: ObjectKey(service),
+        items: visible.where((i) => i.kind == Kind.welfare).toList(),
+        change: _change,
+      );
+    }
     if (mode == _Mode.checks) {
       return MeetingChecks(
         key: ObjectKey(service),
@@ -876,6 +895,7 @@ class _PresidingPageState extends State<PresidingPage> {
           );
         }
         add(item.person, style: nameStyle);
+        if (item.kind == Kind.welfare) add(item.welfareSummary, newLine: true);
       }
 
       return Semantics(
@@ -937,6 +957,8 @@ class _PresidingPageState extends State<PresidingPage> {
                 _ => item.details,
               },
             if (item.person.isNotEmpty) item.person,
+            if (item.kind == Kind.welfare && item.welfareSummary.isNotEmpty)
+              item.welfareSummary,
             if (!service.template) ...[
               if (music && number == null) 'Choose hymn',
               if (item.kind == Kind.reading && item.details.isEmpty)
@@ -1098,6 +1120,8 @@ class _ItemDialogState extends State<_ItemDialog> {
             ),
             onChanged: (v) => person = v.trim(),
           ),
+        if (kind == Kind.welfare && !widget.template)
+          const Text('Add individual notices in Welfare.'),
         if (kind == Kind.collection && !widget.template)
           const Text('Enter causes or switch them off in Prepare.'),
         if (kind == Kind.prayer ||
@@ -1179,6 +1203,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                     completed: p.completed,
                   ),
             ],
+            notices: kind == Kind.welfare ? widget.item?.notices : null,
             collections: widget.item?.kind == Kind.collection
                 ? widget.item!.collections
                 : null,
