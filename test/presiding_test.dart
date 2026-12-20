@@ -45,7 +45,7 @@ void main() {
     final (_, tap) = await _startMeeting(tester);
     await tap(find.text('Prepare'));
     await tester.enterText(find.byType(TextFormField).first, '123');
-    await tap(find.text('First reading'));
+    await tap(find.text('2nd portion'));
     await tester.enterText(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -61,13 +61,13 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -550));
     await tester.pumpAndSettle();
     await tap(find.text('Put out the lectern Bible'));
-    await tap(find.text('Bookmark · First reading'));
+    await tap(find.text('Bookmark · 2nd portion'));
     await tap(find.text('After meeting'));
     await tap(find.text('Put away the hymn numbers'));
     await tap(find.text('Roles'));
     expect(find.text('Roles to assign · 5'), findsOneWidget);
     await tap(find.text('View'));
-    expect(find.text('0 of 16 done'), findsOneWidget);
+    expect(find.text('0 of 15 done'), findsOneWidget);
 
     final data = jsonDecode(
       (await SharedPreferences.getInstance()).getString(
@@ -78,7 +78,7 @@ void main() {
     expect(saved.bibleOut && saved.numbersAway, isTrue);
     expect(saved.items.first.hymnPosted, isTrue);
     expect(saved.items[2].roleFilled, isTrue);
-    expect(saved.items[3].bookmarked, isTrue);
+    expect(saved.items[3].portions[1].bookmarked, isTrue);
     final fresh = saved.fresh('Next week');
     expect(fresh.bibleOut || fresh.numbersAway, isFalse);
     expect(
@@ -138,13 +138,15 @@ void main() {
     );
     final rows = saved['services'] as List;
     expect(jsonEncode(rows[1]), jsonEncode(custom));
-    expect(jsonEncode(rows[2]), jsonEncode(meeting));
+    final upgraded = Service.fromJson(rows[2]);
+    expect(upgraded.items.first.completed, isTrue);
+    expect(upgraded.items[3].label, 'Readings');
+    expect(upgraded.date, meeting.date);
     expect(Service.fromJson(rows.last).items.map((i) => i.label), [
       'Opening hymn',
       'Welfare and welcome to visitors',
       'Opening prayer',
-      'First reading',
-      'Second reading',
+      'Readings',
       'Announcements',
       'Collections',
       'Hymn',
@@ -177,13 +179,13 @@ void main() {
     expect(find.text('438'), findsOneWidget);
     await tester.ensureVisible(find.text('Collections'));
     await tester.pumpAndSettle();
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(6));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Cause 1'),
       'Hall repairs',
     );
-    await tap(find.byType(Switch).at(1));
-    await tap(find.byType(Switch).at(2));
+    await tap(find.byType(Switch).at(4));
+    await tap(find.byType(Switch).at(5));
     await tester.pumpAndSettle();
     await tap(find.text('Roles'));
     expect(find.text('Opening hymn'), findsNothing);
@@ -198,7 +200,7 @@ void main() {
     await tap(find.text('Opening hymn · 438'));
     expect(find.text('Next · Welfare and welcome to visitors'), findsOneWidget);
     await tap(find.text('Welfare and welcome to visitors'));
-    expect(find.text('2 of 16 done'), findsOneWidget);
+    expect(find.text('2 of 15 done'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open();
     await tap(find.text('View'));
@@ -206,7 +208,7 @@ void main() {
     expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(2));
     await tap(find.text('Welfare and welcome to visitors'));
     expect(find.text('Next · Welfare and welcome to visitors'), findsOneWidget);
-    expect(find.text('1 of 16 done'), findsOneWidget);
+    expect(find.text('1 of 15 done'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('1st for Hall repairs'),
       300,
@@ -214,13 +216,13 @@ void main() {
     );
     expect(find.text('1st for Hall repairs'), findsOneWidget);
     await tap(find.text('Collections'));
-    expect(find.text('2 of 16 done'), findsOneWidget);
+    expect(find.text('2 of 15 done'), findsOneWidget);
     await tap(find.text('Prepare'));
     await tester.ensureVisible(find.text('Collections'));
     await tester.pumpAndSettle();
-    await tap(find.byType(Switch).first);
+    await tap(find.byType(Switch).at(3));
     await tap(find.text('View'));
-    expect(find.text('1 of 15 done'), findsOneWidget);
+    expect(find.text('1 of 14 done'), findsOneWidget);
   });
 
   testWidgets(
@@ -240,19 +242,30 @@ void main() {
       await tap(find.text('Opening prayer'));
       await tester.enterText(find.byType(TextFormField).at(1), 'John');
       await tap(find.text('Save'));
-      await tap(find.text("First reading"));
+      await tap(find.text("Readings"));
       await tap(find.text("Skip this meeting"));
       await tap(find.text("Save"));
-      expect(find.text("First reading"), findsNothing);
+      expect(find.text("Readings"), findsNothing);
       await tap(find.text("Skipped (1) · Restore"));
-      await tap(find.text("First reading"));
-      await tap(find.text('First reading'));
-      await tester.enterText(find.byType(TextFormField).at(1), 'James');
-      await tester.enterText(find.byType(TextFormField).at(2), 'Psalm 1');
+      await tap(find.text("Readings"));
+      await tap(find.text('Prepare'));
+      await tap(find.text('2nd portion'));
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        ),
+        'Psalm 1',
+      );
       await tap(find.text('Save'));
+      await tap(find.text('Roles'));
+      await tester.enterText(find.byType(TextFormField).at(1), 'James');
       await tester.pumpWidget(const SizedBox());
       await open();
-      expect(find.text('Psalm 1 · James'), findsOneWidget);
+      expect(
+        find.textContaining('2nd portion · Psalm 1 · James'),
+        findsOneWidget,
+      );
       expect(
         tester.getTopLeft(find.text("Opening hymn · 1")).dy,
         greaterThan(
@@ -277,17 +290,20 @@ void main() {
       ).formatShortDate(date);
       expect(find.text('$formatted · Sunday memorial meeting'), findsOneWidget);
       expect(find.text('John'), findsNothing);
-      expect(find.text('Psalm 1 · James'), findsNothing);
+      expect(
+        find.textContaining('2nd portion · Psalm 1 · James'),
+        findsNothing,
+      );
       expect(find.text('Opening hymn'), findsOneWidget);
       await tap(find.text('Prepare'));
-      await tap(find.text('First reading'));
       final readings = christadelphianReadingsFor(date);
       for (final reading in readings) {
         expect(find.text(reading.reference), findsOneWidget);
       }
-      final chosen = readings.last.reference;
-      await tap(find.text(chosen));
-      await tap(find.text('Second reading'));
+      final chosen = readings.first.reference;
+      await tap(find.byType(Switch).at(0));
+      await tap(find.byType(Switch).at(2));
+      await tap(find.text('2nd portion'));
       await tester.enterText(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -298,14 +314,24 @@ void main() {
       await tap(find.text('Save'));
       await tap(find.text('Roles'));
       expect(find.text(chosen), findsOneWidget);
+      expect(find.text('3rd portion'), findsNothing);
       expect(find.text('Daniel 3:1–18'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).at(1), 'Dave');
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
       await open();
       await tap(find.text('View'));
-      expect(find.text('$chosen · Dave'), findsOneWidget);
-      expect(find.text('Daniel 3:1–18'), findsOneWidget);
+      expect(find.text('Readings'), findsOneWidget);
+      expect(
+        find.text('1st portion · $chosen · Dave\n2nd portion · Daniel 3:1–18'),
+        findsOneWidget,
+      );
+      await tap(find.text('Checks'));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(find.text('Bookmark · 1st portion'), findsOneWidget);
+      expect(find.text('Bookmark · 2nd portion'), findsOneWidget);
+      expect(find.text('Bookmark · 3rd portion'), findsNothing);
       await tap(find.text('Edit'));
       await tap(find.text('Add item'));
       await tester.enterText(find.byType(TextFormField), 'Extra hymn');

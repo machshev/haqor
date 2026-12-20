@@ -474,21 +474,24 @@ class _PresidingPageState extends State<PresidingPage> {
         change: _change,
       );
     }
-    final items = visible
-        .where(
-          (item) => switch (mode) {
-            _Mode.prepare =>
-              item.kind == Kind.hymn ||
-                  item.kind == Kind.collection ||
-                  item.kind == Kind.reading,
-            _Mode.roles => item.hasRole,
-            _Mode.view =>
-              item.kind != Kind.collection ||
-                  item.enabledCollections.isNotEmpty,
-            _ => true,
-          },
-        )
-        .toList();
+    final items = mode == _Mode.roles
+        ? service.roles
+        : visible
+              .where(
+                (item) => switch (mode) {
+                  _Mode.prepare =>
+                    item.kind == Kind.hymn ||
+                        item.kind == Kind.collection ||
+                        item.kind == Kind.reading,
+                  _Mode.view =>
+                    (item.kind != Kind.collection ||
+                            item.enabledCollections.isNotEmpty) &&
+                        (item.portions.isEmpty ||
+                            item.enabledPortions.isNotEmpty),
+                  _ => true,
+                },
+              )
+              .toList();
     if (items.isEmpty) {
       return Center(
         child: Text(switch (mode) {
@@ -561,6 +564,7 @@ class _PresidingPageState extends State<PresidingPage> {
   Future<void> _choosePassage(ServiceItem item) async {
     final original = service;
     final date = service.date;
+    final portion = item is ReadingPortion ? item : null;
     var custom = item.details;
     final result = await showDialog<String>(
       context: context,
@@ -576,13 +580,19 @@ class _PresidingPageState extends State<PresidingPage> {
                 'Daily readings · ${MaterialLocalizations.of(ctx).formatShortDate(date)}',
                 style: Theme.of(ctx).textTheme.titleSmall,
               ),
-              for (final reading in christadelphianReadingsFor(date))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  selected: reading.reference == item.details,
-                  title: Text(reading.reference),
-                  onTap: () => Navigator.pop(ctx, reading.reference),
-                ),
+              for (final (index, reading) in christadelphianReadingsFor(
+                date,
+              ).indexed)
+                if (portion == null || portion.index == index)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    selected: reading.reference == service.passage(item),
+                    title: Text(reading.reference),
+                    onTap: () => Navigator.pop(
+                      ctx,
+                      portion == null ? reading.reference : '',
+                    ),
+                  ),
             ] else
               const Text(
                 'Set the meeting date in Edit to see the daily readings.',
@@ -626,6 +636,37 @@ class _PresidingPageState extends State<PresidingPage> {
   }
 
   Widget _field(ServiceItem item, bool last) {
+    if (item.portions.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              item.label,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final portion in item.portions)
+            ListTile(
+              title: Text(portion.label),
+              subtitle: Text(
+                service.passage(portion).isEmpty
+                    ? 'Choose a passage'
+                    : service.passage(portion),
+              ),
+              onTap: () => _choosePassage(portion),
+              trailing: Semantics(
+                label: 'Include ${portion.label}',
+                child: Switch(
+                  value: !portion.skipped,
+                  onChanged: (v) => _change(() => portion.skipped = !v),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     if (mode == _Mode.prepare && item.kind == Kind.reading) {
       return ListTile(
         title: Text(item.label),
@@ -698,9 +739,9 @@ class _PresidingPageState extends State<PresidingPage> {
     };
     final helper = hymn
         ? (number == null ? null : book.hymns[number - 1].opening)
-        : item.details.isEmpty
+        : service.passage(item).isEmpty
         ? null
-        : item.details;
+        : service.passage(item);
     return Padding(
       key: ValueKey((item, item == pickedItem ? pickerRevision : 0)),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -752,7 +793,9 @@ class _PresidingPageState extends State<PresidingPage> {
     final music = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
     final title = number == null ? item.label : '${item.label} · $number';
-    final details = collection
+    final details = item.portions.isNotEmpty
+        ? service.portionSummary(item)
+        : collection
         ? (service.template ? '' : item.collectionSummary)
         : [
             if (number != null) book.hymns[number - 1].opening,
@@ -847,6 +890,9 @@ class _ItemDialogState extends State<_ItemDialog> {
   late String person = widget.item?.person ?? '';
   late String details = widget.item?.details ?? '';
   bool skipped = false;
+  late final portions = widget.item?.portions ?? <ReadingPortion>[];
+  late final included = [for (final p in portions) !p.skipped];
+  bool get grouped => kind == Kind.reading && portions.isNotEmpty;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -881,7 +927,18 @@ class _ItemDialogState extends State<_ItemDialog> {
           ),
           onChanged: (v) => label = v.trim(),
         ),
-        if (!widget.template && kind != Kind.hymn && kind != Kind.collection)
+        if (grouped)
+          for (final (i, portion) in portions.indexed)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(portion.label),
+              value: included[i],
+              onChanged: (v) => setState(() => included[i] = v),
+            ),
+        if (!grouped &&
+            !widget.template &&
+            kind != Kind.hymn &&
+            kind != Kind.collection)
           TextFormField(
             initialValue: person,
             autofocus: widget.item != null,
@@ -899,7 +956,10 @@ class _ItemDialogState extends State<_ItemDialog> {
         if (kind == Kind.collection && !widget.template)
           const Text('Enter causes or switch them off in Prepare.'),
         if (kind == Kind.prayer ||
-            (!widget.template && kind != Kind.hymn && kind != Kind.collection))
+            (!grouped &&
+                !widget.template &&
+                kind != Kind.hymn &&
+                kind != Kind.collection))
           TextFormField(
             key: ValueKey('details-${kind.name}'),
             initialValue: details,
@@ -962,6 +1022,19 @@ class _ItemDialogState extends State<_ItemDialog> {
             person: kind == Kind.hymn || kind == Kind.collection ? '' : person,
             details: kind == Kind.hymn ? '' : details,
             hymn: kind == Kind.hymn ? widget.item?.hymn : null,
+            portions: [
+              if (grouped)
+                for (final (i, p) in portions.indexed)
+                  ReadingPortion(
+                    i,
+                    skipped: !included[i],
+                    details: p.details,
+                    person: p.person,
+                    roleFilled: p.roleFilled,
+                    bookmarked: p.bookmarked,
+                    completed: p.completed,
+                  ),
+            ],
             collections: widget.item?.kind == Kind.collection
                 ? widget.item!.collections
                 : null,

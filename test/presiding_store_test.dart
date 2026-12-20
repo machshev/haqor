@@ -11,6 +11,95 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 }
 
 void main() {
+  test(
+    'local and synced meetings keep daily matches, readers and checks',
+    () async {
+      final old = Service.splitSunday().fresh(
+        'Sunday',
+        date: DateTime(2026, 12, 20),
+      );
+      old.items[3]
+        ..details = 'Job 25,26,27'
+        ..person = 'James'
+        ..roleFilled = true
+        ..bookmarked = true
+        ..completed = true;
+      old.items[4]
+        ..details = 'Jude '
+        ..roleFilled = true
+        ..completed = true;
+      final store = await device({
+        PresidingStore.key: jsonEncode({
+          'services': [old],
+          'templatesAdded': true,
+          'ids': ['saved'],
+          'revisions': {'saved': '123-abc'},
+        }),
+      });
+      final remote = await device();
+      await remote.receive(
+        jsonEncode({
+          'saved': ['123-abc', jsonEncode(old)],
+        }),
+      );
+      for (final copy in [
+        store,
+        remote,
+        PresidingStore(store.prefs),
+        PresidingStore(remote.prefs),
+      ]) {
+        final saved = copy.services.singleWhere((s) => !s.template);
+        final group = saved.items[3];
+        expect(group.completed, isTrue);
+        expect(group.enabledPortions.map((p) => p.index), [0, 2]);
+        expect(group.enabledPortions.map(saved.passage), [
+          'Job 25,26,27',
+          'Jude ',
+        ]);
+        expect(group.portions.first.person, 'James');
+        expect(group.portions.first.bookmarked, isTrue);
+        expect(group.portions.last.roleFilled, isTrue);
+        expect(copy.capture(), isFalse);
+        expect(jsonDecode(copy.upload)['saved'][0], '123-abc');
+      }
+    },
+  );
+
+  test('upgrade only the unedited two-reading Sunday template', () async {
+    final edited = Service.splitSunday()..items.first.label = 'Welcome hymn';
+    final existing = Service.splitSunday().fresh('Earlier meeting');
+    final store = await device({
+      PresidingStore.key: jsonEncode({
+        'templatesAdded': true,
+        'sundayOrderVersion': 2,
+        'services': [edited, Service.splitSunday(), existing],
+      }),
+    });
+    expect(jsonEncode(store.services.first), jsonEncode(edited));
+    expect(store.services.last.items, hasLength(15));
+    expect(store.services.last.items[3].label, 'Readings');
+    expect(jsonEncode(store.services[1]), jsonEncode(Service.sunday()));
+    final meeting = store.services[1].fresh(
+      'Sunday',
+      date: DateTime(2026, 12, 20),
+    );
+    final readings = meeting.items.singleWhere((i) => i.kind == Kind.reading);
+    expect(readings.enabledPortions.map((p) => p.label), [
+      '2nd portion',
+      '3rd portion',
+    ]);
+    final second = readings.portions[1]..bookmarked = true;
+    final third = readings.portions[2]
+      ..details = 'Psalm 1'
+      ..bookmarked = true;
+    final passage = meeting.passage(second);
+    meeting.date = DateTime(2026, 12, 27);
+    expect(meeting.passage(second), isNot(passage));
+    expect(second.bookmarked, isFalse);
+    expect(meeting.passage(third), 'Psalm 1');
+    expect(third.bookmarked, isTrue);
+  });
+
   test('an existing installation syncs before opening Presiding', () async {
     final meeting = Service.sunday().fresh(
       'Sunday',
@@ -29,7 +118,7 @@ void main() {
     final local = phone.services.last;
     local.items.first.hymn = 231;
     local.items.first.completed = true;
-    local.items.firstWhere((i) => i.kind == Kind.reading)
+    local.roles.firstWhere((i) => i.kind == Kind.reading)
       ..details = 'Acts 1'
       ..person = 'Dave';
     final causes = local.items
@@ -45,7 +134,7 @@ void main() {
     expect(saved.items.first.hymn, 231);
     expect(saved.items.first.completed, isTrue);
     expect(
-      saved.items.firstWhere((i) => i.kind == Kind.reading).person,
+      saved.roles.firstWhere((i) => i.kind == Kind.reading).person,
       'Dave',
     );
     expect(
@@ -72,7 +161,7 @@ void main() {
       a.services.add(Service('Wedding', [], date: DateTime(2027, 2, 4)));
       a.capture();
       await b.receive(a.upload);
-      expect(b.services.first.items, hasLength(15));
+      expect(b.services.first.items, hasLength(14));
       final stale = b.upload;
       b.services.last.name = 'Updated wedding';
       b.capture();

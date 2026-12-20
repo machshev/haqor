@@ -17,9 +17,14 @@ class PresidingStore extends ChangeNotifier {
 
   static Future<PresidingStore> load() async {
     final prefs = await SharedPreferences.getInstance();
-    return _stores[prefs] ??= PresidingStore(prefs);
+    final cached = _stores[prefs];
+    if (cached != null) return cached;
+    final store = _stores[prefs] = PresidingStore(prefs);
+    if (store._upgraded) await store.save();
+    return store;
   }
 
+  bool _upgraded = false;
   final SharedPreferences prefs;
   final services = <Service>[];
   int selected = 0;
@@ -43,12 +48,19 @@ class PresidingStore extends ChangeNotifier {
     selected = data['selected'] ?? 0;
     if (data['templatesAdded'] != true) {
       services.addAll(defaults);
-    } else if (data['sundayOrderVersion'] == null) {
-      final original = jsonEncode(Service.originalSunday());
+    } else if ((data['sundayOrderVersion'] ?? 0) < 3) {
+      final previous = {
+        if (data['sundayOrderVersion'] == null)
+          jsonEncode(Service.originalSunday()),
+        jsonEncode(Service.splitSunday()),
+      };
       final i = services.indexWhere(
-        (s) => s.template && jsonEncode(s) == original,
+        (s) => s.template && previous.contains(jsonEncode(s)),
       );
-      if (i >= 0) services[i] = Service.sunday();
+      if (i >= 0) {
+        services[i] = Service.sunday();
+        _upgraded = true;
+      }
     }
 
     // The built-ins have the same ids everywhere. Never upload an untouched
@@ -74,7 +86,14 @@ class PresidingStore extends ChangeNotifier {
               ? ''
               : '00000000000000000000-$fingerprint');
       _ids[s] = id;
-      _records[id] = (revision: revision, document: doc);
+      // Keep the legacy identity and revision so a format upgrade never
+      // outranks a newer edit from another device.
+      final grouped = s.groupSundayReadings();
+      if (grouped) _upgraded = true;
+      _records[id] = (
+        revision: revision,
+        document: grouped ? jsonEncode(s) : doc,
+      );
     }
     for (final entry in Map<String, String>.from(
       data['deleted'] ?? {},
@@ -120,7 +139,7 @@ class PresidingStore extends ChangeNotifier {
     key,
     jsonEncode({
       'templatesAdded': true,
-      'sundayOrderVersion': 2,
+      'sundayOrderVersion': 3,
       'selected': selected,
       'services': services,
       'ids': [for (final s in services) _ids[s]],
@@ -151,7 +170,11 @@ class PresidingStore extends ChangeNotifier {
           )) {
         throw const FormatException('Invalid green hymnbook number');
       }
-      changes[e.key] = ((revision: revision, document: doc), s);
+      final grouped = s?.groupSundayReadings() ?? false;
+      changes[e.key] = (
+        (revision: revision, document: grouped ? jsonEncode(s) : doc),
+        s,
+      );
     }
     if (changes.isEmpty) return;
     for (final e in changes.entries) {

@@ -1,3 +1,5 @@
+import '../christadelphian_readings.dart';
+
 enum Kind {
   hymn('Hymn'),
   reading('Reading'),
@@ -28,7 +30,16 @@ class ServiceItem {
   bool hymnPosted;
   bool bookmarked;
   bool roleFilled;
-  bool get hasRole => kind == Kind.reading || kind == Kind.prayer;
+  final List<ReadingPortion> portions;
+  Iterable<ReadingPortion> get enabledPortions =>
+      portions.where((p) => !p.skipped);
+  Iterable<ServiceItem> get roles sync* {
+    if (portions.isNotEmpty) {
+      yield* enabledPortions;
+    } else if (kind == Kind.reading || kind == Kind.prayer) {
+      yield this;
+    }
+  }
 
   void setHymn(int? number) {
     if (hymn != number) hymnPosted = false;
@@ -40,6 +51,7 @@ class ServiceItem {
     this.kind,
     this.label, {
     this.person = '',
+    this.portions = const [],
     this.details = '',
     this.hymn,
     this.skipped = false,
@@ -81,6 +93,18 @@ class ServiceItem {
     Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
+    portions: [
+      for (final (i, row) in ((data['portions'] as List?) ?? []).indexed)
+        ReadingPortion(
+          i,
+          skipped: row['skipped'],
+          details: row['details'],
+          person: row['person'],
+          roleFilled: row['roleFilled'],
+          bookmarked: row['bookmarked'] ?? false,
+          completed: row['completed'] ?? false,
+        ),
+    ],
     details: data['details'],
     hymn: data['hymn'],
     skipped: data['skipped'] ?? false,
@@ -98,6 +122,7 @@ class ServiceItem {
 
   Map<String, dynamic> toJson() => {
     'kind': kind.name,
+    if (portions.isNotEmpty) 'portions': portions,
     'label': label,
     'person': person,
     'details': details,
@@ -111,24 +136,146 @@ class ServiceItem {
   };
 }
 
+// The position in the three daily readings is stable even when a portion
+// is switched off. Only a custom passage is stored in details.
+class ReadingPortion extends ServiceItem {
+  final int index;
+  ReadingPortion(
+    this.index, {
+    super.skipped,
+    super.details,
+    super.person,
+    super.roleFilled,
+    super.bookmarked,
+    super.completed,
+  }) : super(Kind.reading, '${ServiceItem._ordinal(index + 1)} portion');
+}
+
 class Service {
   String name;
   final List<ServiceItem> items;
   final bool template;
   // Local calendar day. Only templates and pre-date saves have no date.
-  DateTime? date;
+  DateTime? _date;
+  DateTime? get date => _date;
+  set date(DateTime? value) {
+    if (value?.year == _date?.year &&
+        value?.month == _date?.month &&
+        value?.day == _date?.day) {
+      return;
+    }
+    for (final item in items) {
+      for (final portion in item.portions) {
+        if (portion.details.isEmpty) portion.bookmarked = false;
+      }
+    }
+    _date = value;
+  }
+
+  String passage(ServiceItem item) {
+    if (item is ReadingPortion && item.details.isEmpty && date != null) {
+      return christadelphianReadingsFor(date!)[item.index].reference;
+    }
+    return item.details;
+  }
+
+  String portionSummary(ServiceItem item) {
+    if (item.enabledPortions.isEmpty) return 'No portions selected';
+    return [
+      for (final portion in item.enabledPortions)
+        [
+          portion.label,
+          passage(portion),
+          portion.person,
+        ].where((s) => s.isNotEmpty).join(' · '),
+    ].join('\n');
+  }
+
+  List<ServiceItem> get roles => active.expand((item) => item.roles).toList();
+
   bool bibleOut;
   bool numbersAway;
   Service(
     this.name,
     this.items, {
     this.template = false,
-    this.date,
+    DateTime? date,
     this.bibleOut = false,
     this.numbersAway = false,
-  }) : assert(!template || date == null);
+  }) : _date = date,
+       assert(!template || date == null);
 
   List<ServiceItem> get active => items.where((item) => !item.skipped).toList();
+
+  // Upgrade the adjacent pair from either Sunday order, even if the
+  // meeting was renamed. Never move a reading past another service item.
+  bool groupSundayReadings() {
+    if (template) return false;
+    bool matches(ServiceItem item, String label) =>
+        item.kind == Kind.reading &&
+        item.portions.isEmpty &&
+        item.label == label;
+    for (var i = 0; i + 1 < items.length; i++) {
+      final first = items[i];
+      final second = items[i + 1];
+      if (!matches(first, 'First reading') ||
+          !matches(second, 'Second reading')) {
+        continue;
+      }
+      final daily = date == null
+          ? <String>[]
+          : [
+              for (final reading in christadelphianReadingsFor(date!))
+                reading.reference.trim(),
+            ];
+      final a = daily.indexOf(first.details.trim());
+      final b = daily.indexOf(second.details.trim());
+      // Reserve exact calendar matches first, then use the usual 2nd/3rd
+      // slots for custom passages, keeping them in order when possible.
+      final firstIndex = a >= 0 ? a : (b == 1 ? 0 : 1);
+      final secondIndex = b >= 0 && b != firstIndex
+          ? b
+          : (firstIndex == 2 ? 1 : 2);
+      final portions = List.generate(
+        3,
+        (j) => ReadingPortion(j, skipped: true),
+      );
+      void copy(int index, ServiceItem old) {
+        portions[index] = ReadingPortion(
+          index,
+          details: daily.indexOf(old.details.trim()) == index
+              ? ''
+              : old.details,
+          person: old.person,
+          roleFilled: old.roleFilled,
+          skipped: old.skipped,
+          bookmarked: old.bookmarked,
+          completed: old.completed,
+        );
+      }
+
+      copy(firstIndex, first);
+      copy(secondIndex, second);
+      final skipped = first.skipped && second.skipped;
+      if (skipped) {
+        portions[firstIndex].skipped = false;
+        portions[secondIndex].skipped = false;
+      }
+      items.replaceRange(i, i + 2, [
+        ServiceItem(
+          Kind.reading,
+          'Readings',
+          portions: portions,
+          skipped: skipped,
+          completed: portions
+              .where((p) => !p.skipped)
+              .every((p) => p.completed),
+        ),
+      ]);
+      return true;
+    }
+    return false;
+  }
 
   // Flutter reports indices in the visible list. Leave skipped items in the
   // underlying order so restoring one puts it back among its neighbours.
@@ -154,24 +301,42 @@ class Service {
       ], template: true),
   ];
 
-  factory Service.sunday() => Service('Sunday memorial meeting', [
-    ServiceItem(Kind.hymn, 'Opening hymn'),
-    ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
-    ServiceItem(Kind.prayer, 'Opening prayer'),
+  factory Service.sunday() => Service._sunday([
+    ServiceItem(
+      Kind.reading,
+      'Readings',
+      portions: [
+        ReadingPortion(0, skipped: true),
+        ReadingPortion(1),
+        ReadingPortion(2),
+      ],
+    ),
+  ]);
+
+  // Only used to recognise the previous built-in template.
+  factory Service.splitSunday() => Service._sunday([
     ServiceItem(Kind.reading, 'First reading'),
     ServiceItem(Kind.reading, 'Second reading'),
-    ServiceItem(Kind.other, 'Announcements'),
-    ServiceItem(Kind.collection, 'Collections'),
-    ServiceItem(Kind.hymn, 'Hymn'),
-    ServiceItem(Kind.other, '[Remove cloth]'),
-    ServiceItem(Kind.other, 'Exhortation'),
-    ServiceItem(Kind.prayer, 'Prayer for the bread'),
-    ServiceItem(Kind.other, '[Bread]'),
-    ServiceItem(Kind.prayer, 'Prayer for the wine'),
-    ServiceItem(Kind.other, '[Wine]'),
-    ServiceItem(Kind.hymn, 'Closing hymn'),
-    ServiceItem(Kind.prayer, 'Closing prayer'),
-  ], template: true);
+  ]);
+
+  factory Service._sunday(List<ServiceItem> readings) =>
+      Service('Sunday memorial meeting', [
+        ServiceItem(Kind.hymn, 'Opening hymn'),
+        ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
+        ServiceItem(Kind.prayer, 'Opening prayer'),
+        ...readings,
+        ServiceItem(Kind.other, 'Announcements'),
+        ServiceItem(Kind.collection, 'Collections'),
+        ServiceItem(Kind.hymn, 'Hymn'),
+        ServiceItem(Kind.other, '[Remove cloth]'),
+        ServiceItem(Kind.other, 'Exhortation'),
+        ServiceItem(Kind.prayer, 'Prayer for the bread'),
+        ServiceItem(Kind.other, '[Bread]'),
+        ServiceItem(Kind.prayer, 'Prayer for the wine'),
+        ServiceItem(Kind.other, '[Wine]'),
+        ServiceItem(Kind.hymn, 'Closing hymn'),
+        ServiceItem(Kind.prayer, 'Closing prayer'),
+      ], template: true);
 
   // Match the entire original default before upgrading saved templates.
   factory Service.originalSunday() => Service('Sunday memorial meeting', [
@@ -199,6 +364,10 @@ class Service {
             ServiceItem(
               item.kind,
               item.label,
+              portions: [
+                for (final p in item.portions)
+                  ReadingPortion(p.index, skipped: p.skipped),
+              ],
               details: item.kind == Kind.prayer ? item.details : '',
             ),
         ],

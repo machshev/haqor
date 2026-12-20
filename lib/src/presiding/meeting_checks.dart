@@ -12,7 +12,7 @@ class MeetingChecks extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = service.active;
     final hymns = items.where((i) => i.kind == Kind.hymn).toList();
-    final roles = items.where((i) => i.hasRole).toList();
+    final roles = service.roles;
     final readings = roles.where((i) => i.kind == Kind.reading);
     final needed = roles.where((i) => !i.roleFilled).length;
     final theme = Theme.of(context);
@@ -66,12 +66,15 @@ class MeetingChecks extends StatelessWidget {
                                   : FontWeight.bold,
                             ),
                           ),
-                          subtitle: role.person.isEmpty && role.details.isEmpty
+                          subtitle:
+                              role.person.isEmpty &&
+                                  service.passage(role).isEmpty
                               ? null
                               : Text(
                                   [
                                     if (role.person.isNotEmpty) role.person,
-                                    if (role.details.isNotEmpty) role.details,
+                                    if (service.passage(role).isNotEmpty)
+                                      service.passage(role),
                                   ].join(' · '),
                                 ),
                           onChanged: (v) => change(() => role.roleFilled = v!),
@@ -87,12 +90,12 @@ class MeetingChecks extends StatelessWidget {
                       CheckboxListTile(
                         title: Text('Bookmark · ${reading.label}'),
                         subtitle: Text(
-                          reading.details.isEmpty
+                          service.passage(reading).isEmpty
                               ? 'Choose a passage in Prepare'
-                              : reading.details,
+                              : service.passage(reading),
                         ),
                         value: reading.bookmarked,
-                        onChanged: reading.details.isEmpty
+                        onChanged: service.passage(reading).isEmpty
                             ? null
                             : (v) => change(() => reading.bookmarked = v!),
                       ),
