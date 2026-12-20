@@ -68,6 +68,7 @@ enum Kind {
   prayer('Prayer'),
   introduction('Bread and wine introduction'),
   weeklyAnnouncements('Weekly announcements'),
+  lectureAnnouncements('Lecture announcements'),
   collection('Collections'),
   welfare('Welfare'),
   other('Free text');
@@ -238,6 +239,8 @@ class ServiceItem {
         ? Kind.welfare
         : data['weeklyAnnouncements'] == true
         ? Kind.weeklyAnnouncements
+        : data['lectureAnnouncements'] == true
+        ? Kind.lectureAnnouncements
         : Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
@@ -284,11 +287,13 @@ class ServiceItem {
     'kind':
         kind == Kind.introduction ||
             kind == Kind.weeklyAnnouncements ||
+            kind == Kind.lectureAnnouncements ||
             kind == Kind.welfare
         ? Kind.other.name
         : kind.name,
     if (kind == Kind.welfare) 'welfare': [for (final n in notices) n.text],
     if (kind == Kind.weeklyAnnouncements) 'weeklyAnnouncements': true,
+    if (kind == Kind.lectureAnnouncements) 'lectureAnnouncements': true,
     if (portions.isNotEmpty) 'portions': portions,
     'label': label,
     'person': person,
@@ -597,6 +602,8 @@ class Service {
         ServiceItem(Kind.prayer, 'Opening prayer'),
         ServiceItem(Kind.reading, 'Reading'),
         ServiceItem(Kind.other, title == 'Lecture' ? 'Lecture' : 'Bible study'),
+        if (title == 'Lecture')
+          ServiceItem(Kind.lectureAnnouncements, 'Announcements'),
         ServiceItem(Kind.hymn, 'Closing hymn'),
         ServiceItem(Kind.prayer, 'Closing prayer'),
       ], template: true),

@@ -64,6 +64,35 @@ class PresidingStore extends ChangeNotifier {
       }
     }
 
+    if (data['templatesAdded'] == true && data['lectureOrderVersion'] == null) {
+      final lecture = defaults.singleWhere((s) => s.name == 'Lecture');
+      final previous = lecture.fresh(lecture.name, template: true)
+        ..items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
+      for (final (index, s) in services.indexed) {
+        if (!s.template ||
+            s.name != lecture.name ||
+            s.items.any((i) => i.kind == Kind.lectureAnnouncements)) {
+          continue;
+        }
+        // Preserve the position of an announcement added by hand.
+        final slot = s.items.indexWhere(
+          (i) =>
+              i.kind == Kind.other &&
+              i.label.trim().toLowerCase() == 'announcements',
+        );
+        if (slot >= 0) {
+          s.items[slot] = ServiceItem.fromJson({
+            ...s.items[slot].toJson(),
+            'lectureAnnouncements': true,
+          });
+          _upgraded = true;
+        } else if (jsonEncode(s) == jsonEncode(previous)) {
+          services[index] = lecture.fresh(lecture.name, template: true);
+          _upgraded = true;
+        }
+      }
+    }
+
     // The built-ins have the same ids everywhere. Never upload an untouched
     // example over an edited copy, or resurrect one deleted on another device.
     for (final (index, s) in services.indexed) {
@@ -153,6 +182,7 @@ class PresidingStore extends ChangeNotifier {
     jsonEncode({
       'templatesAdded': true,
       'sundayOrderVersion': 3,
+      'lectureOrderVersion': 1,
       'selected': selected,
       'services': services,
       'ids': [for (final s in services) _ids[s]],

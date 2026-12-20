@@ -16,7 +16,7 @@ import 'welfare_tab.dart';
 
 enum _Mode {
   edit('Edit', 'Edit order and items'),
-  prepare('Prepare', 'Hymns, readings and collections'),
+  prepare('Prepare', 'Prepare meeting details'),
   welfare('Welfare', 'Welfare announcements'),
   roles('Roles', 'Assign volunteers'),
   checks('Checks', 'Before and after the meeting'),
@@ -508,6 +508,7 @@ class _PresidingPageState extends State<PresidingPage> {
               (item) =>
                   item.kind == Kind.hymn ||
                   item.kind == Kind.introduction ||
+                  item.kind == Kind.lectureAnnouncements ||
                   item.kind == Kind.collection ||
                   item.kind == Kind.reading,
             )
@@ -517,7 +518,7 @@ class _PresidingPageState extends State<PresidingPage> {
     if (items.isEmpty) {
       return Center(
         child: Text(switch (mode) {
-          _Mode.prepare => 'No hymns, readings or collections in this meeting.',
+          _Mode.prepare => 'No items to prepare in this meeting.',
           _Mode.roles => 'No volunteer roles in this meeting.',
           _ => 'No items in this meeting.',
         }),
@@ -584,7 +585,7 @@ class _PresidingPageState extends State<PresidingPage> {
               alignment: Alignment.centerLeft,
               child: Text(
                 mode == _Mode.prepare
-                    ? 'Hymns, readings and collections'
+                    ? 'Prepare meeting details'
                     : remaining == 0
                     ? 'All roles assigned'
                     : 'Roles to assign · $remaining',
@@ -755,6 +756,39 @@ class _PresidingPageState extends State<PresidingPage> {
         ],
       );
     }
+    if (item.kind == Kind.lectureAnnouncements) {
+      return Padding(
+        key: ObjectKey(item),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.label, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: item.details,
+              decoration: const InputDecoration(
+                labelText: 'Next week’s subject',
+                border: OutlineInputBorder(),
+              ),
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.next,
+              onChanged: (v) => _change(() => item.details = v.trim()),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: item.person,
+              decoration: const InputDecoration(
+                labelText: 'Next week’s speaker',
+                border: OutlineInputBorder(),
+              ),
+              textCapitalization: TextCapitalization.words,
+              onChanged: (v) => _change(() => item.person = v.trim()),
+            ),
+          ],
+        ),
+      );
+    }
     if (mode == _Mode.prepare && item.kind == Kind.reading) {
       return ListTile(
         title: Text(item.label),
@@ -917,6 +951,15 @@ class _PresidingPageState extends State<PresidingPage> {
           add(service.passage(portion).trim(), style: passageStyle);
           add(portion.person, style: nameStyle);
         }
+      } else if (item.kind == Kind.lectureAnnouncements) {
+        add(
+          'Next week’s subject: ${item.details.isEmpty ? '…' : item.details}',
+        );
+        add(
+          'Speaker: ${item.person.isEmpty ? '…' : item.person}',
+          style: nameStyle,
+          newLine: true,
+        );
       } else if (collection) {
         add(item.collectionSummary);
       } else {
@@ -1302,6 +1345,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                 Kind.reading => 'Reader',
                 Kind.prayer => 'Prayer by',
                 Kind.weeklyAnnouncements => 'Announcements by',
+                Kind.lectureAnnouncements => 'Next week’s speaker',
                 _ => 'Assigned to',
               },
               hintText: kind == Kind.prayer ? 'Bro. …' : null,
@@ -1325,6 +1369,7 @@ class _ItemDialogState extends State<_ItemDialog> {
               labelText: switch (kind) {
                 Kind.reading => 'Bible passage',
                 Kind.prayer => 'Prayer for',
+                Kind.lectureAnnouncements => 'Next week’s subject',
 
                 _ => 'Notes',
               },

@@ -785,6 +785,45 @@ void main() {
     ]);
   });
 
+  testWidgets('prepare next week’s lecture for announcements', (tester) async {
+    final (_, tap) = await _startMeeting(tester, template: 'Lecture');
+    await tap(find.text('Prepare'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s subject'),
+      'The resurrection',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Next week’s speaker'),
+      'Bro. James',
+    );
+    await tap(find.text('View'));
+    await tester.scrollUntilVisible(
+      find.text('Announcements'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.textContaining(
+        'Next week’s subject: The resurrection\nSpeaker: Bro. James',
+      ),
+      findsOneWidget,
+    );
+    final store = PresidingStore(await SharedPreferences.getInstance());
+    final meeting = store.services[store.selected];
+    final item = meeting.items.singleWhere(
+      (i) => i.kind == Kind.lectureAnnouncements,
+    );
+    expect(item.details, 'The resurrection');
+    expect(item.person, 'Bro. James');
+    expect(meeting.roles, isNot(contains(item)));
+    final next = meeting
+        .fresh('Next')
+        .items
+        .singleWhere((i) => i.kind == Kind.lectureAnnouncements);
+    expect(next.person, isEmpty);
+    expect(next.details, isEmpty);
+  });
+
   testWidgets('prepare and assign, then follow progress across restarts', (
     tester,
   ) async {
@@ -1065,6 +1104,7 @@ class _Assets extends CachingAssetBundle {
 Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   WidgetTester tester, {
   ThemeData? theme,
+  String? template,
   ValueChanged<GetVerseTexts>? sendVerseRequest,
 }) async {
   tester.view.physicalSize = const Size(360, 760);
@@ -1092,6 +1132,10 @@ Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   }
 
   await open();
+  if (template != null) {
+    await tap(find.byType(DropdownButton<int>));
+    await tap(find.text('Template · $template').last);
+  }
   await tap(find.text("Use template"));
   await tap(find.text("Save"));
 

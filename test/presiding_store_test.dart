@@ -12,6 +12,31 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 
 void main() {
   test(
+    'upgrade original and manually added lecture announcements once',
+    () async {
+      final old = Service.templates()[1]
+        ..items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
+      final custom = old.fresh('Lecture', template: true)
+        ..items.insert(1, ServiceItem(Kind.other, 'Announcements'));
+      final store = await device({
+        PresidingStore.key: jsonEncode({
+          'templatesAdded': true,
+          'services': [old, custom, old.fresh('Lecture')],
+        }),
+      });
+      final items = store.services.first.items;
+      expect(items[items.length - 3].kind, Kind.lectureAnnouncements);
+      expect(store.services[1].items[1].kind, Kind.lectureAnnouncements);
+      expect(store.services[1].items, hasLength(8));
+      expect(store.services.last.items, hasLength(7));
+      items.removeWhere((i) => i.kind == Kind.lectureAnnouncements);
+      store.capture();
+      await store.save();
+      expect(PresidingStore(store.prefs).services.first.items, hasLength(7));
+    },
+  );
+
+  test(
     'full introduction and short readings follow prayer order and save separately',
     () {
       final meeting = Service.sunday().fresh('Memorial');
