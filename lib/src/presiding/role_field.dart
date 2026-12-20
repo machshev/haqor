@@ -29,7 +29,11 @@ class RoleField extends StatelessWidget {
         : colors.onPrimaryContainer;
     final label = passage ? detail : item.label;
     final contextLabel = passage ? item.label : detail;
-    final hint = reading ? 'Reader' : 'Prayer by';
+    final hint = switch (item.kind) {
+      Kind.reading => 'Reader',
+      Kind.weeklyAnnouncements => 'Announcements by',
+      _ => 'Prayer by',
+    };
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12),

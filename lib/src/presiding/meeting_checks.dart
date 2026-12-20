@@ -52,6 +52,17 @@ class MeetingChecks extends StatelessWidget {
                           if (hymns.isNotEmpty) ...[
                             heading('Put up hymn numbers'),
                             _hymnBoard(hymns),
+                            CheckboxListTile(
+                              title: const Text(
+                                'Check the organist is happy with the hymns',
+                              ),
+                              value: service.organistConfirmed,
+                              onChanged: hymns.any((i) => i.hymn == null)
+                                  ? null
+                                  : (v) => change(
+                                      () => service.organistConfirmed = v!,
+                                    ),
+                            ),
                             if (hymns.any((i) => i.hymn == null))
                               const Padding(
                                 padding: EdgeInsets.all(8),
@@ -74,6 +85,21 @@ class MeetingChecks extends StatelessWidget {
                                   ? null
                                   : (_) => openRoles(),
                             ),
+                          if (service.memorial) ...[
+                            heading('Memorial meeting'),
+                            CheckboxListTile(
+                              title: const Text('Check the bread is out'),
+                              value: service.breadOut,
+                              onChanged: (v) =>
+                                  change(() => service.breadOut = v!),
+                            ),
+                            CheckboxListTile(
+                              title: const Text('Check the wine is out'),
+                              value: service.wineOut,
+                              onChanged: (v) =>
+                                  change(() => service.wineOut = v!),
+                            ),
+                          ],
                           heading('Lectern Bible'),
                           CheckboxListTile(
                             title: const Text('Put out the lectern Bible'),

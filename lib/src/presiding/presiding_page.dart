@@ -14,7 +14,7 @@ import 'service.dart';
 enum _Mode {
   edit('Edit', 'Edit order and items'),
   prepare('Prepare', 'Hymns, readings and collections'),
-  roles('Roles', 'Assign readers and prayers'),
+  roles('Roles', 'Assign volunteers'),
   checks('Checks', 'Before and after the meeting'),
   view('View', 'View order of service');
 
@@ -273,7 +273,7 @@ class _PresidingPageState extends State<PresidingPage> {
     final original = service;
     final next = await showDialog<ServiceItem>(
       context: context,
-      builder: (_) => _ItemDialog(item, service.template),
+      builder: (_) => _ItemDialog(item, service.template, service.memorial),
     );
     if (next == null || !_stillEditing(original)) return;
     _change(() {
@@ -495,7 +495,7 @@ class _PresidingPageState extends State<PresidingPage> {
       return Center(
         child: Text(switch (mode) {
           _Mode.prepare => 'No hymns, readings or collections in this meeting.',
-          _Mode.roles => 'No readings or prayers in this meeting.',
+          _Mode.roles => 'No volunteer roles in this meeting.',
           _ => 'No items in this meeting.',
         }),
       );
@@ -944,6 +944,8 @@ class _PresidingPageState extends State<PresidingPage> {
               if (item.kind == Kind.reading && !item.roleFilled)
                 'Assign reader',
               if (item.kind == Kind.prayer && !item.roleFilled) 'Assign prayer',
+              if (item.kind == Kind.weeklyAnnouncements && !item.roleFilled)
+                'Assign volunteer',
             ],
           ].join(' · ');
     return ListTile(
@@ -1013,7 +1015,8 @@ class _NotReadyWatermark extends StatelessWidget {
 class _ItemDialog extends StatefulWidget {
   final ServiceItem? item;
   final bool template;
-  const _ItemDialog(this.item, this.template);
+  final bool memorial;
+  const _ItemDialog(this.item, this.template, this.memorial);
   @override
   State<_ItemDialog> createState() => _ItemDialogState();
 }
@@ -1036,11 +1039,18 @@ class _ItemDialogState extends State<_ItemDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         DropdownButtonFormField<Kind>(
+          isExpanded: true,
           initialValue: kind,
           decoration: const InputDecoration(labelText: 'Type'),
           items: [
             for (final k in Kind.values)
-              DropdownMenuItem(value: k, child: Text(k.label)),
+              if (k != Kind.weeklyAnnouncements ||
+                  widget.memorial ||
+                  widget.item?.kind == k)
+                DropdownMenuItem(
+                  value: k,
+                  child: Text(k.label, overflow: TextOverflow.ellipsis),
+                ),
           ],
           onChanged: (k) => setState(() {
             if (k == null || k == kind) return;
@@ -1081,6 +1091,7 @@ class _ItemDialogState extends State<_ItemDialog> {
               labelText: switch (kind) {
                 Kind.reading => 'Reader',
                 Kind.prayer => 'Prayer by',
+                Kind.weeklyAnnouncements => 'Announcements by',
                 _ => 'Assigned to',
               },
               hintText: kind == Kind.prayer ? 'Bro. …' : null,

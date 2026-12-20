@@ -42,7 +42,8 @@ class PresidingStore extends ChangeNotifier {
         ? <String, dynamic>{}
         : jsonDecode(saved) as Map<String, dynamic>;
     final defaults = Service.templates();
-    for (final row in data['services'] ?? []) {
+    final savedRows = data['services'] as List? ?? const [];
+    for (final row in savedRows) {
       services.add(Service.fromJson(row));
     }
     selected = data['selected'] ?? 0;
@@ -73,8 +74,19 @@ class PresidingStore extends ChangeNotifier {
       // Only legacy records lack ids. Their content gives identical copies
       // on two installations the same identity without exposing names in ids.
       final existingId = data['ids']?[index] as String?;
+      final legacyMemorial =
+          s.memorial &&
+          index < savedRows.length &&
+          savedRows[index]['memorial'] == null;
+      if (legacyMemorial) _upgraded = true;
       final fingerprint = existingId == null
-          ? sha256.convert(utf8.encode(doc)).toString()
+          ? sha256
+                .convert(
+                  utf8.encode(
+                    legacyMemorial ? jsonEncode(savedRows[index]) : doc,
+                  ),
+                )
+                .toString()
           : '';
       var id =
           existingId ??
@@ -170,9 +182,9 @@ class PresidingStore extends ChangeNotifier {
           )) {
         throw const FormatException('Invalid green hymnbook number');
       }
-      final grouped = s?.groupSundayReadings() ?? false;
+      s?.groupSundayReadings();
       changes[e.key] = (
-        (revision: revision, document: grouped ? jsonEncode(s) : doc),
+        (revision: revision, document: s == null ? '' : jsonEncode(s)),
         s,
       );
     }

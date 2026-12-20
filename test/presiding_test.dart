@@ -145,12 +145,13 @@ void main() {
         greaterThan(style(find.text('2nd portion')).fontSize!),
       );
       expect(openStyle.fontWeight, FontWeight.bold);
-      expect(find.text('Open'), findsNWidgets(6));
+      expect(find.text('Roles to assign · 7'), findsOneWidget);
+      expect(find.text('Open'), findsWidgets);
       final reader = find.byType(TextFormField).at(1);
       await tester.enterText(reader, 'Dave');
       await tester.pumpAndSettle();
       expect(find.text('Filled'), findsOneWidget);
-      expect(find.text('Roles to assign · 5'), findsOneWidget);
+      expect(find.text('Roles to assign · 6'), findsOneWidget);
       expect(
         style(passage).color,
         Theme.of(tester.element(passage)).colorScheme.onSurfaceVariant,
@@ -169,7 +170,7 @@ void main() {
       await tester.enterText(reader, '   ');
       await tester.pumpAndSettle();
       expect(find.text('Filled'), findsNothing);
-      expect(find.text('Roles to assign · 6'), findsOneWidget);
+      expect(find.text('Roles to assign · 7'), findsOneWidget);
     },
   );
 
@@ -225,12 +226,12 @@ void main() {
     await tap(find.text('Checks'));
     await tap(find.text('123'));
     expect(find.byType(TextFormField), findsNothing);
-    await tap(find.text('Volunteers · 0/6'));
-    expect(find.text('Roles to assign · 6'), findsOneWidget);
+    await tap(find.text('Volunteers · 0/7'));
+    expect(find.text('Roles to assign · 7'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'James');
     await tester.pumpAndSettle();
     await tap(find.text('Checks'));
-    expect(find.text('Volunteers · 1/6'), findsOneWidget);
+    expect(find.text('Volunteers · 1/7'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Bookmark · 2nd portion'),
       250,
@@ -247,7 +248,7 @@ void main() {
     await tap(find.text('After meeting'));
     await tap(find.text('Put away the hymn numbers'));
     await tap(find.text('Roles'));
-    expect(find.text('Roles to assign · 5'), findsOneWidget);
+    expect(find.text('Roles to assign · 6'), findsOneWidget);
     await tap(find.text('View'));
     expect(find.text('Complete checks to start'), findsOneWidget);
     await tap(find.text('Opening hymn · 123'));
@@ -332,7 +333,7 @@ void main() {
       'Welfare and welcome to visitors',
       'Opening prayer',
       'Readings',
-      'Announcements',
+      'Weekly announcements',
       'Collections',
       'Hymn',
       '[Remove cloth]',
@@ -376,7 +377,7 @@ void main() {
     expect(find.text('Opening hymn'), findsNothing);
     await tester.enterText(find.byType(TextFormField).first, 'Bro. John');
     await tester.pumpAndSettle();
-    expect(find.text('Roles to assign · 5'), findsOneWidget);
+    expect(find.text('Roles to assign · 6'), findsOneWidget);
     await tap(find.text('View'));
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
@@ -388,8 +389,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(watermark), position);
     await tap(find.text('Complete checks to start'));
-    await tap(find.text('Volunteers · 1/6'));
-    for (var i = 1; i < 6; i++) {
+    await tap(find.text('Volunteers · 1/7'));
+    expect(find.text('Weekly announcements'), findsOneWidget);
+    expect(find.text('Announcements by'), findsOneWidget);
+    for (var i = 1; i < 7; i++) {
       await tester.enterText(find.byType(TextFormField).at(i), 'Volunteer $i');
       await tester.pumpAndSettle();
     }
@@ -406,7 +409,7 @@ void main() {
     expect(
       tester
           .widget<CheckboxListTile>(
-            find.widgetWithText(CheckboxListTile, 'Volunteers · 6/6'),
+            find.widgetWithText(CheckboxListTile, 'Volunteers · 7/7'),
           )
           .value,
       isTrue,
@@ -415,6 +418,9 @@ void main() {
       '438',
       '123',
       '321',
+      'Check the organist is happy with the hymns',
+      'Check the bread is out',
+      'Check the wine is out',
       'Put out the lectern Bible',
       'Bookmark · 2nd portion',
       'Bookmark · 3rd portion',

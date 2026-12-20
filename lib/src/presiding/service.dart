@@ -4,6 +4,7 @@ enum Kind {
   hymn('Hymn'),
   reading('Reading'),
   prayer('Prayer'),
+  weeklyAnnouncements('Weekly announcements'),
   collection('Collections'),
   other('Free text');
 
@@ -36,7 +37,9 @@ class ServiceItem {
   Iterable<ServiceItem> get roles sync* {
     if (portions.isNotEmpty) {
       yield* enabledPortions;
-    } else if (kind == Kind.reading || kind == Kind.prayer) {
+    } else if (kind == Kind.reading ||
+        kind == Kind.prayer ||
+        kind == Kind.weeklyAnnouncements) {
       yield this;
     }
   }
@@ -88,7 +91,9 @@ class ServiceItem {
   }
 
   factory ServiceItem.fromJson(Map<String, dynamic> data) => ServiceItem(
-    Kind.values.byName(data['kind']),
+    data['weeklyAnnouncements'] == true
+        ? Kind.weeklyAnnouncements
+        : Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
     portions: [
@@ -117,7 +122,9 @@ class ServiceItem {
   );
 
   Map<String, dynamic> toJson() => {
-    'kind': kind.name,
+    // Older clients can still display this as a free-text item.
+    'kind': kind == Kind.weeklyAnnouncements ? Kind.other.name : kind.name,
+    if (kind == Kind.weeklyAnnouncements) 'weeklyAnnouncements': true,
     if (portions.isNotEmpty) 'portions': portions,
     'label': label,
     'person': person,
@@ -206,7 +213,22 @@ class Service {
 
   bool get meetingStarted => items.any((item) => item.completed);
 
+  final bool memorial;
+  bool breadOut;
+  bool wineOut;
+
+  // Confirmation applies only to the hymn numbers in their agreed order.
+  String? _confirmedHymns;
+  String get _hymnOrder =>
+      active.where((i) => i.kind == Kind.hymn).map((i) => i.hymn).join(',');
+  bool get organistConfirmed =>
+      _confirmedHymns != null && _confirmedHymns == _hymnOrder;
+  set organistConfirmed(bool value) =>
+      _confirmedHymns = value ? _hymnOrder : null;
+
   bool get checksComplete =>
+      (!memorial || (breadOut && wineOut)) &&
+      (_hymnOrder.isEmpty || organistConfirmed) &&
       bibleOut &&
       active
           .where((i) => i.kind == Kind.hymn)
@@ -225,6 +247,9 @@ class Service {
     this.items, {
     this.template = false,
     DateTime? date,
+    this.memorial = false,
+    this.breadOut = false,
+    this.wineOut = false,
     this.bibleOut = false,
     this.numbersAway = false,
   }) : _date = date,
@@ -343,42 +368,51 @@ class Service {
     ServiceItem(Kind.reading, 'Second reading'),
   ]);
 
-  factory Service._sunday(List<ServiceItem> readings) =>
-      Service('Sunday memorial meeting', [
-        ServiceItem(Kind.hymn, 'Opening hymn'),
-        ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
-        ServiceItem(Kind.prayer, 'Opening prayer'),
-        ...readings,
-        ServiceItem(Kind.other, 'Announcements'),
-        ServiceItem(Kind.collection, 'Collections'),
-        ServiceItem(Kind.hymn, 'Hymn'),
-        ServiceItem(Kind.other, '[Remove cloth]'),
-        ServiceItem(Kind.other, 'Exhortation'),
-        ServiceItem(Kind.prayer, 'Prayer for the bread'),
-        ServiceItem(Kind.other, '[Bread]'),
-        ServiceItem(Kind.prayer, 'Prayer for the wine'),
-        ServiceItem(Kind.other, '[Wine]'),
-        ServiceItem(Kind.hymn, 'Closing hymn'),
-        ServiceItem(Kind.prayer, 'Closing prayer'),
-      ], template: true);
+  factory Service._sunday(List<ServiceItem> readings) => Service(
+    'Sunday memorial meeting',
+    [
+      ServiceItem(Kind.hymn, 'Opening hymn'),
+      ServiceItem(Kind.other, 'Welfare and welcome to visitors'),
+      ServiceItem(Kind.prayer, 'Opening prayer'),
+      ...readings,
+      ServiceItem(Kind.weeklyAnnouncements, 'Weekly announcements'),
+      ServiceItem(Kind.collection, 'Collections'),
+      ServiceItem(Kind.hymn, 'Hymn'),
+      ServiceItem(Kind.other, '[Remove cloth]'),
+      ServiceItem(Kind.other, 'Exhortation'),
+      ServiceItem(Kind.prayer, 'Prayer for the bread'),
+      ServiceItem(Kind.other, '[Bread]'),
+      ServiceItem(Kind.prayer, 'Prayer for the wine'),
+      ServiceItem(Kind.other, '[Wine]'),
+      ServiceItem(Kind.hymn, 'Closing hymn'),
+      ServiceItem(Kind.prayer, 'Closing prayer'),
+    ],
+    template: true,
+    memorial: true,
+  );
 
   // Match the entire original default before upgrading saved templates.
-  factory Service.originalSunday() => Service('Sunday memorial meeting', [
-    ServiceItem(Kind.other, 'Welcome'),
-    ServiceItem(Kind.hymn, 'Opening hymn'),
-    ServiceItem(Kind.prayer, 'Opening prayer'),
-    ServiceItem(Kind.reading, 'First reading'),
-    ServiceItem(Kind.reading, 'Second reading'),
-    ServiceItem(Kind.hymn, 'Hymn'),
-    ServiceItem(Kind.other, 'Exhortation'),
-    ServiceItem(Kind.hymn, 'Hymn before the emblems'),
-    ServiceItem(Kind.prayer, 'Thanks for the bread'),
-    ServiceItem(Kind.prayer, 'Thanks for the wine'),
-    ServiceItem(Kind.other, 'Announcements'),
-    ServiceItem(Kind.collection, 'Collections'),
-    ServiceItem(Kind.hymn, 'Closing hymn'),
-    ServiceItem(Kind.prayer, 'Closing prayer'),
-  ], template: true);
+  factory Service.originalSunday() => Service(
+    'Sunday memorial meeting',
+    [
+      ServiceItem(Kind.other, 'Welcome'),
+      ServiceItem(Kind.hymn, 'Opening hymn'),
+      ServiceItem(Kind.prayer, 'Opening prayer'),
+      ServiceItem(Kind.reading, 'First reading'),
+      ServiceItem(Kind.reading, 'Second reading'),
+      ServiceItem(Kind.hymn, 'Hymn'),
+      ServiceItem(Kind.other, 'Exhortation'),
+      ServiceItem(Kind.hymn, 'Hymn before the emblems'),
+      ServiceItem(Kind.prayer, 'Thanks for the bread'),
+      ServiceItem(Kind.prayer, 'Thanks for the wine'),
+      ServiceItem(Kind.weeklyAnnouncements, 'Weekly announcements'),
+      ServiceItem(Kind.collection, 'Collections'),
+      ServiceItem(Kind.hymn, 'Closing hymn'),
+      ServiceItem(Kind.prayer, 'Closing prayer'),
+    ],
+    template: true,
+    memorial: true,
+  );
 
   Service fresh(String name, {bool template = false, DateTime? date}) =>
       Service(
@@ -396,6 +430,7 @@ class Service {
             ),
         ],
         template: template,
+        memorial: memorial,
         date: date,
       );
 
@@ -442,18 +477,61 @@ class Service {
     return items;
   }
 
-  factory Service.fromJson(Map<String, dynamic> data) => Service(
-    data['name'],
-    _readItems(data['items'], data['template'] ?? false),
-    template: data['template'] ?? false,
-    bibleOut: data['bibleOut'] ?? false,
-    numbersAway: data['numbersAway'] ?? false,
-    date: data['date'] == null ? null : DateTime.parse(data['date']),
-  );
+  factory Service.fromJson(Map<String, dynamic> data) {
+    final template = data['template'] ?? false;
+    final items = _readItems(data['items'], template);
+    // Older Sunday orders may have been renamed. Recognise both versions
+    // of the prayers, and only promote the original announcements slot.
+    final labels = items.map((i) => i.label).toSet();
+    final memorial =
+        data['memorial'] ??
+        (data['name'] == 'Sunday memorial meeting' ||
+            labels.containsAll([
+              'Prayer for the bread',
+              'Prayer for the wine',
+            ]) ||
+            labels.containsAll([
+              'Thanks for the bread',
+              'Thanks for the wine',
+            ]));
+    if (data['memorial'] == null &&
+        memorial &&
+        !items.any((i) => i.kind == Kind.weeklyAnnouncements)) {
+      final index = items.indexWhere(
+        (i) => i.kind == Kind.other && i.label == 'Announcements',
+      );
+      if (index >= 0) {
+        final old = items[index];
+        items[index] = ServiceItem(
+          Kind.weeklyAnnouncements,
+          'Weekly announcements',
+          person: old.person,
+          details: old.details,
+          skipped: old.skipped,
+          completed: old.completed,
+        );
+      }
+    }
+    return Service(
+      data['name'],
+      items,
+      template: template,
+      memorial: memorial,
+      breadOut: data['breadOut'] ?? false,
+      wineOut: data['wineOut'] ?? false,
+      bibleOut: data['bibleOut'] ?? false,
+      numbersAway: data['numbersAway'] ?? false,
+      date: data['date'] == null ? null : DateTime.parse(data['date']),
+    ).._confirmedHymns = data['confirmedHymns'];
+  }
   Map<String, dynamic> toJson() => {
     'name': name,
     'items': items,
     'template': template,
+    if (memorial) 'memorial': true,
+    if (breadOut) 'breadOut': true,
+    if (wineOut) 'wineOut': true,
+    if (organistConfirmed) 'confirmedHymns': _confirmedHymns,
     if (bibleOut) 'bibleOut': true,
     if (numbersAway) 'numbersAway': true,
     if (date != null) 'date': date!.toIso8601String().split('T').first,

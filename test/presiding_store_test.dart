@@ -12,6 +12,108 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 
 void main() {
   test(
+    'saved memorial meetings retain the weekly volunteer and reset checks on reuse',
+    () {
+      final old = Service.sunday().fresh('Renamed meeting');
+      final legacy = jsonDecode(jsonEncode(old)) as Map<String, dynamic>;
+      legacy.remove('memorial');
+      final announcements = legacy['items'][4];
+      announcements.remove('weeklyAnnouncements');
+      announcements['label'] = 'Announcements';
+      announcements['person'] = 'James';
+      announcements['details'] = 'Weekly notices';
+      final meeting = Service.fromJson(legacy);
+      meeting.items.add(ServiceItem(Kind.other, 'Announcements'));
+      expect(meeting.memorial, isTrue);
+      expect(meeting.roles, hasLength(7));
+      final weekly = meeting.roles.singleWhere(
+        (i) => i.kind == Kind.weeklyAnnouncements,
+      );
+      expect(weekly.person, 'James');
+      expect(weekly.details, 'Weekly notices');
+      weekly.skipped = true;
+      expect(meeting.roles, hasLength(6));
+      weekly.skipped = false;
+      meeting.breadOut = true;
+      meeting.wineOut = true;
+      for (final hymn in meeting.items.where((i) => i.kind == Kind.hymn)) {
+        hymn.setHymn(123);
+      }
+      meeting.organistConfirmed = true;
+      final saved = Service.fromJson(jsonDecode(jsonEncode(meeting)));
+      expect(
+        saved.breadOut && saved.wineOut && saved.organistConfirmed,
+        isTrue,
+      );
+      expect(saved.roles, hasLength(7));
+      final fresh = saved.fresh('Next Sunday');
+      expect(fresh.memorial, isTrue);
+      expect(
+        fresh.breadOut || fresh.wineOut || fresh.organistConfirmed,
+        isFalse,
+      );
+      expect(
+        fresh.roles
+            .singleWhere((i) => i.kind == Kind.weeklyAnnouncements)
+            .roleFilled,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'synced memorial upgrades preserve the revision and ordinary notices',
+    () async {
+      final old = jsonDecode(jsonEncode(Service.sunday().fresh('Sunday')));
+      old.remove('memorial');
+      old['items'][4].remove('weeklyAnnouncements');
+      old['items'][4]['label'] = 'Announcements';
+      old['items'].add(ServiceItem(Kind.other, 'Local announcements'));
+      final store = await device();
+      await store.receive(
+        jsonEncode({
+          'sunday': ['123', jsonEncode(old)],
+        }),
+      );
+      expect(store.services.last.roles, hasLength(7));
+      expect(
+        store.services.last.roles.where((r) => r.kind == Kind.other),
+        isEmpty,
+      );
+      expect(store.capture(), isFalse);
+      expect(jsonDecode(store.upload)['sunday'][0], '123');
+    },
+  );
+
+  test('organist confirmation follows the active hymns in any meeting', () {
+    final hymn = ServiceItem(Kind.hymn, 'Hymn', hymn: 123, hymnPosted: true);
+    final meeting = Service('Lecture', [
+      hymn,
+      ServiceItem(Kind.other, 'Announcements'),
+    ], bibleOut: true);
+    expect(meeting.roles, isEmpty);
+    expect(meeting.checksComplete, isFalse);
+    meeting.organistConfirmed = true;
+    expect(meeting.checksComplete, isTrue);
+    hymn.setHymn(321);
+    hymn.hymnPosted = true;
+    expect(meeting.organistConfirmed, isFalse);
+    expect(meeting.checksComplete, isFalse);
+    hymn.skipped = true;
+    expect(meeting.checksComplete, isTrue);
+  });
+
+  test('memorial meetings need both bread and wine', () {
+    final meeting = Service('Sunday', [], memorial: true, bibleOut: true);
+    meeting.breadOut = true;
+    expect(meeting.checksComplete, isFalse);
+    meeting.wineOut = true;
+    expect(meeting.checksComplete, isTrue);
+    meeting.breadOut = false;
+    expect(meeting.checksComplete, isFalse);
+  });
+
+  test(
     'local and synced meetings keep daily matches, readers and checks',
     () async {
       final old = Service.splitSunday().fresh(
