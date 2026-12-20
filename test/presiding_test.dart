@@ -12,6 +12,7 @@ import 'package:haqor/src/bindings/bindings.dart'
         assignRustSignal;
 import 'package:haqor/src/christadelphian_readings.dart';
 import 'package:haqor/src/presiding/meeting_checks.dart';
+import 'package:haqor/src/presiding/memorial_kjv.dart';
 import 'package:haqor/src/presiding/memorial_reading.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
 import 'package:haqor/src/presiding/presiding_store.dart';
@@ -56,6 +57,74 @@ ValueChanged<GetVerseTexts> _replyWithTranslation(
 };
 
 void main() {
+  test('KJV covers every memorial passage and preserves split boundaries', () {
+    for (final passage in MemorialPassage.values) {
+      final whole = kjvLines(passage.whole);
+      expect(whole, hasLength(passage.last - passage.first + 1));
+      expect(whole, everyElement(isNotEmpty));
+      if (passage.wineVerse == null) continue;
+      expect([...kjvLines(passage.bread), ...kjvLines(passage.wine)], whole);
+      expect(
+        kjvLines(passage.spokenBread).single,
+        startsWith(passage.book == 42 ? 'This is my body' : 'Take, eat'),
+      );
+      expect(
+        kjvLines(passage.spokenWine).first,
+        startsWith(switch (passage.book) {
+          40 => 'Drink ye all of it',
+          41 => 'This is my blood',
+          _ => 'This cup is the new testament',
+        }),
+      );
+    }
+  });
+
+  testWidgets('memorial wording follows the reader from bread to wine', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final sent = <GetVerseTexts>[];
+    Future<void> showReading(MemorialRange passage) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MemorialReading(
+            key: ValueKey(passage),
+            passage: passage,
+            prefs: prefs,
+            send: _replyWithTranslation(sent),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await showReading(MemorialPassage.paul.bread);
+    expect(find.textContaining('Translation 23'), findsOneWidget);
+    await tester.tap(find.text('KJV'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Translation 23'), findsNothing);
+    expect(
+      find.textContaining(
+        'And when he had given thanks, he brake it, and said, Take, eat:',
+      ),
+      findsOneWidget,
+    );
+    await showReading(MemorialPassage.mark.spokenWine);
+    expect(sent, hasLength(1));
+    expect(find.textContaining('And he said unto them'), findsNothing);
+    expect(
+      find.textContaining('shed for many. Verily I say unto you'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Haqor'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('This is my blood of the covenant'),
+      findsOneWidget,
+    );
+  });
+
   test('after-prayer readings show direct speech across verse boundaries', () {
     expect(
       spokenWords(['And he said, “Take, eat. This is my body.”']),

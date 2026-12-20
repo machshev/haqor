@@ -974,6 +974,7 @@ class _PresidingPageState extends State<PresidingPage> {
                         context: context,
                         builder: (_) => MemorialReading(
                           passage: item.readingRange,
+                          prefs: store.prefs,
                           send: widget.sendVerseRequest,
                         ),
                       ),
