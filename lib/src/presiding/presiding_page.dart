@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../christadelphian_readings.dart';
 import '../tutor/progress_sync.dart';
 import 'hymns.dart';
+import 'meeting_checks.dart';
 import 'presiding_store.dart';
 import 'service.dart';
 
@@ -13,6 +14,7 @@ enum _Mode {
   edit('Edit', 'Edit order and items'),
   prepare('Prepare', 'Hymns, readings and collections'),
   roles('Roles', 'Assign readers and prayers'),
+  checks('Checks', 'Before and after the meeting'),
   view('View', 'View order of service');
 
   const _Mode(this.label, this.description);
@@ -292,7 +294,7 @@ class _PresidingPageState extends State<PresidingPage> {
     );
     if (number != null && _stillEditing(original)) {
       _change(() {
-        item.hymn = number == 0 ? null : number;
+        item.setHymn(number == 0 ? null : number);
         pickedItem = item;
         pickerRevision++;
       });
@@ -465,6 +467,13 @@ class _PresidingPageState extends State<PresidingPage> {
   );
 
   Widget _meeting(List<ServiceItem> visible) {
+    if (mode == _Mode.checks) {
+      return MeetingChecks(
+        key: ObjectKey(service),
+        service: service,
+        change: _change,
+      );
+    }
     final items = visible
         .where(
           (item) => switch (mode) {
@@ -472,8 +481,7 @@ class _PresidingPageState extends State<PresidingPage> {
               item.kind == Kind.hymn ||
                   item.kind == Kind.collection ||
                   item.kind == Kind.reading,
-            _Mode.roles =>
-              item.kind == Kind.reading || item.kind == Kind.prayer,
+            _Mode.roles => item.hasRole,
             _Mode.view =>
               item.kind != Kind.collection ||
                   item.enabledCollections.isNotEmpty,
@@ -492,7 +500,7 @@ class _PresidingPageState extends State<PresidingPage> {
     }
     final next = items.indexWhere((item) => !item.completed);
     final done = items.where((item) => item.completed).length;
-    final remaining = items.where((i) => i.person.trim().isEmpty).length;
+    final remaining = items.where((i) => !i.roleFilled).length;
     return Column(
       children: [
         if (mode == _Mode.view) ...[
@@ -610,7 +618,10 @@ class _PresidingPageState extends State<PresidingPage> {
       ),
     );
     if (result != null && _stillEditing(original)) {
-      _change(() => item.details = result);
+      _change(() {
+        if (item.details != result) item.bookmarked = false;
+        item.details = result;
+      });
     }
   }
 
@@ -718,13 +729,18 @@ class _PresidingPageState extends State<PresidingPage> {
                   icon: const Icon(Icons.search),
                   onPressed: () => _pick(item),
                 )
-              : null,
+              : Checkbox(
+                  semanticLabel: 'Volunteer for ${item.label}',
+                  value: item.roleFilled,
+                  onChanged: (v) => _change(() => item.roleFilled = v!),
+                ),
         ),
         onChanged: (value) => _change(() {
           if (hymn) {
-            item.hymn = _number(value);
+            item.setHymn(_number(value));
           } else {
             item.person = value.trim();
+            item.roleFilled = item.person.isNotEmpty;
           }
         }),
       ),
@@ -751,10 +767,9 @@ class _PresidingPageState extends State<PresidingPage> {
               if (music && number == null) 'Choose hymn',
               if (item.kind == Kind.reading && item.details.isEmpty)
                 'Enter passage',
-              if (item.kind == Kind.reading && item.person.isEmpty)
+              if (item.kind == Kind.reading && !item.roleFilled)
                 'Assign reader',
-              if (item.kind == Kind.prayer && item.person.isEmpty)
-                'Assign prayer',
+              if (item.kind == Kind.prayer && !item.roleFilled) 'Assign prayer',
             ],
           ].join(' · ');
     if (mode == _Mode.view) {
@@ -952,6 +967,15 @@ class _ItemDialogState extends State<_ItemDialog> {
                 : null,
             skipped: skipped,
             completed: widget.item?.completed ?? false,
+            hymnPosted: kind == Kind.hymn && (widget.item?.hymnPosted ?? false),
+            bookmarked:
+                kind == Kind.reading &&
+                widget.item?.details == details &&
+                (widget.item?.bookmarked ?? false),
+            roleFilled:
+                widget.item?.kind == kind && widget.item?.person == person
+                ? widget.item?.roleFilled
+                : null,
           ),
         ),
         child: const Text('Save'),

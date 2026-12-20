@@ -25,6 +25,16 @@ class ServiceItem {
   int? hymn;
   bool skipped;
   bool completed;
+  bool hymnPosted;
+  bool bookmarked;
+  bool roleFilled;
+  bool get hasRole => kind == Kind.reading || kind == Kind.prayer;
+
+  void setHymn(int? number) {
+    if (hymn != number) hymnPosted = false;
+    hymn = number;
+  }
+
   final List<CollectionCause> collections;
   ServiceItem(
     this.kind,
@@ -34,8 +44,12 @@ class ServiceItem {
     this.hymn,
     this.skipped = false,
     this.completed = false,
+    this.hymnPosted = false,
+    this.bookmarked = false,
+    bool? roleFilled,
     List<CollectionCause>? collections,
-  }) : collections = kind == Kind.collection
+  }) : roleFilled = roleFilled ?? person.trim().isNotEmpty,
+       collections = kind == Kind.collection
            ? collections ?? List.generate(3, (_) => CollectionCause())
            : const [];
 
@@ -70,6 +84,9 @@ class ServiceItem {
     details: data['details'],
     hymn: data['hymn'],
     skipped: data['skipped'] ?? false,
+    hymnPosted: data['hymnPosted'] ?? false,
+    bookmarked: data['bookmarked'] ?? false,
+    roleFilled: data['roleFilled'],
     completed: data['completed'] ?? false,
     collections: data['collections'] == null
         ? null
@@ -87,6 +104,9 @@ class ServiceItem {
     'hymn': hymn,
     'skipped': skipped,
     'completed': completed,
+    if (hymnPosted) 'hymnPosted': true,
+    if (bookmarked) 'bookmarked': true,
+    if (roleFilled != person.trim().isNotEmpty) 'roleFilled': roleFilled,
     if (kind == Kind.collection) 'collections': collections,
   };
 }
@@ -97,8 +117,16 @@ class Service {
   final bool template;
   // Local calendar day. Only templates and pre-date saves have no date.
   DateTime? date;
-  Service(this.name, this.items, {this.template = false, this.date})
-    : assert(!template || date == null);
+  bool bibleOut;
+  bool numbersAway;
+  Service(
+    this.name,
+    this.items, {
+    this.template = false,
+    this.date,
+    this.bibleOut = false,
+    this.numbersAway = false,
+  }) : assert(!template || date == null);
 
   List<ServiceItem> get active => items.where((item) => !item.skipped).toList();
 
@@ -225,12 +253,16 @@ class Service {
     data['name'],
     _readItems(data['items'], data['template'] ?? false),
     template: data['template'] ?? false,
+    bibleOut: data['bibleOut'] ?? false,
+    numbersAway: data['numbersAway'] ?? false,
     date: data['date'] == null ? null : DateTime.parse(data['date']),
   );
   Map<String, dynamic> toJson() => {
     'name': name,
     'items': items,
     'template': template,
+    if (bibleOut) 'bibleOut': true,
+    if (numbersAway) 'numbersAway': true,
     if (date != null) 'date': date!.toIso8601String().split('T').first,
   };
 }

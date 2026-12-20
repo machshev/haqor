@@ -4,11 +4,100 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/christadelphian_readings.dart';
+import 'package:haqor/src/presiding/meeting_checks.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
 import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('hymnboard keeps repeats in order and omits skipped jobs', (
+    tester,
+  ) async {
+    final meeting = Service('Sunday', [
+      ServiceItem(Kind.hymn, 'Opening', hymn: 321),
+      ServiceItem(Kind.hymn, 'Skipped', hymn: 99, skipped: true),
+      ServiceItem(Kind.hymn, 'Middle', hymn: 11),
+      ServiceItem(Kind.reading, 'Extra reading', skipped: true),
+      ServiceItem(Kind.hymn, 'Closing', hymn: 321),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MeetingChecks(service: meeting, change: (update) => update()),
+        ),
+      ),
+    );
+    expect(find.text('99'), findsNothing);
+    expect(find.textContaining('Extra reading'), findsNothing);
+    final repeated = find.text('321');
+    expect(repeated, findsNWidgets(2));
+    final middle = tester.getCenter(find.text('11')).dy;
+    expect(tester.getCenter(repeated.first).dy, lessThan(middle));
+    expect(tester.getCenter(repeated.last).dy, greaterThan(middle));
+    await tester.tap(repeated.last);
+    expect(meeting.items.first.hymnPosted, isFalse);
+    expect(meeting.items.last.hymnPosted, isTrue);
+  });
+
+  testWidgets('meeting checks persist independently of the running order', (
+    tester,
+  ) async {
+    final (_, tap) = await _startMeeting(tester);
+    await tap(find.text('Prepare'));
+    await tester.enterText(find.byType(TextFormField).first, '123');
+    await tap(find.text('First reading'));
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextFormField),
+      ),
+      'Psalm 23',
+    );
+    await tap(find.text('Save'));
+    await tap(find.text('Checks'));
+    await tap(find.text('123'));
+    await tap(find.text('Opening prayer'));
+    expect(find.text('Ask for volunteers · 5 left'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -550));
+    await tester.pumpAndSettle();
+    await tap(find.text('Put out the lectern Bible'));
+    await tap(find.text('Bookmark · First reading'));
+    await tap(find.text('After meeting'));
+    await tap(find.text('Put away the hymn numbers'));
+    await tap(find.text('Roles'));
+    expect(find.text('Roles to assign · 5'), findsOneWidget);
+    await tap(find.text('View'));
+    expect(find.text('0 of 16 done'), findsOneWidget);
+
+    final data = jsonDecode(
+      (await SharedPreferences.getInstance()).getString(
+        'presiding.services.v1',
+      )!,
+    );
+    final saved = Service.fromJson(data['services'][data['selected']]);
+    expect(saved.bibleOut && saved.numbersAway, isTrue);
+    expect(saved.items.first.hymnPosted, isTrue);
+    expect(saved.items[2].roleFilled, isTrue);
+    expect(saved.items[3].bookmarked, isTrue);
+    final fresh = saved.fresh('Next week');
+    expect(fresh.bibleOut || fresh.numbersAway, isFalse);
+    expect(
+      fresh.items.any((i) => i.hymnPosted || i.roleFilled || i.bookmarked),
+      isFalse,
+    );
+    await tap(find.text('Prepare'));
+    await tester.enterText(find.byType(TextFormField).first, '321');
+    await tap(find.text('Checks'));
+    expect(
+      tester
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, '321'),
+          )
+          .value,
+      isFalse,
+    );
+  });
+
   testWidgets('only an unchanged Sunday template is upgraded', (tester) async {
     const key = 'presiding.services.v1';
     final custom = Service.originalSunday();
