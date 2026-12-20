@@ -3,6 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/bindings/bindings.dart'
+    show
+        GetVerseTexts,
+        VerseTexts,
+        VerseTextEntry,
+        TranslationSpanEntry,
+        assignRustSignal;
 import 'package:haqor/src/christadelphian_readings.dart';
 import 'package:haqor/src/presiding/meeting_checks.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
@@ -11,6 +18,125 @@ import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('editing the memorial introduction saves a favourite', (
+    tester,
+  ) async {
+    final (_, tap) = await _startMeeting(tester);
+    final edit = find.byTooltip('Edit Bread and wine introduction');
+    await tester.scrollUntilVisible(
+      edit,
+      230,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tap(edit);
+    await tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('1 Corinthians 11:23–26'),
+      ),
+    );
+    await tap(find.text('Matthew 26:26–29').last);
+    await tap(find.text('Save'));
+    final store = await PresidingStore.load();
+    final template = store.services[store.selected].fresh(
+      'Memorial',
+      template: true,
+    );
+    final next = template.fresh('Sunday');
+    expect(
+      next.items.singleWhere((i) => i.kind == Kind.introduction).introduction,
+      MemorialPassage.matthew,
+    );
+  });
+
+  testWidgets(
+    'choose and read the entire introduction without advancing View',
+    (tester) async {
+      final sent = <GetVerseTexts>[];
+      final (open, tap) = await _startMeeting(
+        tester,
+        sendVerseRequest: (request) {
+          sent.add(request);
+          assignRustSignal['VerseTexts']!(
+            VerseTexts(
+              requestId: request.requestId,
+              englishOnly: request.englishOnly,
+              verses: [
+                for (final ref in request.refs)
+                  VerseTextEntry(
+                    book: ref.book,
+                    chapter: ref.chapter,
+                    verse: ref.verse,
+                    text: 'gloss',
+                    glossWords: const [],
+                    sourceWords: const [],
+                    translation: [
+                      TranslationSpanEntry(
+                        text: 'Translation ${ref.verse}',
+                        supplied: false,
+                        words: const [],
+                      ),
+                    ],
+                  ),
+              ],
+            ).bincodeSerialize(),
+            Uint8List(0),
+          );
+        },
+      );
+      await tap(find.text('Prepare'));
+      await tester.scrollUntilVisible(
+        find.text('1 Corinthians 11:23–26'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tap(find.text('1 Corinthians 11:23–26'));
+      await tap(find.text('Luke 22:14–20').last);
+      final store = await PresidingStore.load();
+      final saved = PresidingStore(store.prefs).services[store.selected];
+      final index = saved.items.indexWhere((i) => i.kind == Kind.introduction);
+      expect(saved.items[index + 1].label, 'Prayer for the bread');
+      expect(saved.items[index].introduction, MemorialPassage.luke);
+      expect(
+        saved.fresh('Next Sunday').items[index].introduction,
+        MemorialPassage.luke,
+      );
+      expect(saved.roles, hasLength(7));
+      await tester.pumpWidget(const SizedBox());
+      await open();
+      await tap(find.text('View'));
+      final button = find.text('Luke 22:14–20');
+      await tester.scrollUntilVisible(
+        button,
+        220,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tap(button);
+      expect(sent.single.englishOnly && sent.single.greek, isTrue);
+      expect(
+        sent.single.refs.every((r) => r.book == 42 && r.chapter == 22),
+        isTrue,
+      );
+      expect(sent.single.refs.map((r) => r.verse), [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+      ]);
+      expect(find.textContaining('Translation 14'), findsOneWidget);
+      expect(find.textContaining('Translation 20'), findsOneWidget);
+      await tap(find.text('Close'));
+      expect(find.text('NOT READY TO START'), findsOneWidget);
+      expect(store.services[store.selected].items[index].completed, isFalse);
+    },
+  );
+
   testWidgets('empty welfare is grey and skipped until a notice is added', (
     tester,
   ) async {
@@ -25,13 +151,13 @@ void main() {
     final row = find.widgetWithText(ListTile, 'Welfare announcements');
     expect(tester.widget<ListTile>(row).enabled, isFalse);
     expect(find.text('Next · Welcome to visitors'), findsOneWidget);
-    expect(find.text('1 of 15 done'), findsOneWidget);
+    expect(find.text('1 of 16 done'), findsOneWidget);
     await tap(find.text('Welfare'));
     await tester.enterText(find.byType(TextFormField), 'Visits welcome');
     await tap(find.text('View'));
     expect(tester.widget<ListTile>(row).enabled, isTrue);
     expect(find.text('Next · Welfare announcements'), findsOneWidget);
-    expect(find.text('1 of 16 done'), findsOneWidget);
+    expect(find.text('1 of 17 done'), findsOneWidget);
   });
 
   testWidgets(
@@ -403,6 +529,7 @@ void main() {
       'Hymn',
       '[Remove cloth]',
       'Exhortation',
+      'Bread and wine introduction',
       'Prayer for the bread',
       '[Bread]',
       'Prayer for the wine',
@@ -438,8 +565,8 @@ void main() {
       find.widgetWithText(TextFormField, 'Cause 1'),
       'Hall repairs',
     );
-    await tap(find.byType(Switch).at(4));
-    await tap(find.byType(Switch).at(5));
+    await tap(find.bySemanticsLabel('Enable cause 2'));
+    await tap(find.bySemanticsLabel('Enable cause 3'));
     await tester.pumpAndSettle();
     await tap(find.text('Roles'));
     expect(find.text('Opening hymn'), findsNothing);
@@ -515,7 +642,7 @@ void main() {
     await tap(find.text('Opening hymn · 438'));
     expect(find.text('Next · Welfare announcements'), findsOneWidget);
     await tap(find.text('Welfare announcements'));
-    expect(find.text('2 of 16 done'), findsOneWidget);
+    expect(find.text('2 of 17 done'), findsOneWidget);
     await tap(find.text('Checks'));
     await tap(find.text('438'));
     await tester.pumpWidget(const SizedBox());
@@ -525,7 +652,7 @@ void main() {
     expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(2));
     await tap(find.text('Welfare announcements'));
     expect(find.text('Next · Welfare announcements'), findsOneWidget);
-    expect(find.text('1 of 16 done'), findsOneWidget);
+    expect(find.text('1 of 17 done'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('1st for Hall repairs'),
       300,
@@ -533,13 +660,13 @@ void main() {
     );
     expect(find.text('1st for Hall repairs'), findsOneWidget);
     await tap(find.text('Collections'));
-    expect(find.text('2 of 16 done'), findsOneWidget);
+    expect(find.text('2 of 17 done'), findsOneWidget);
     await tap(find.text('Prepare'));
     await tester.ensureVisible(find.text('Collections'));
     await tester.pumpAndSettle();
-    await tap(find.byType(Switch).at(3));
+    await tap(find.bySemanticsLabel('Enable cause 1'));
     await tap(find.text('View'));
-    expect(find.text('1 of 15 done'), findsOneWidget);
+    expect(find.text('1 of 16 done'), findsOneWidget);
   });
 
   testWidgets(
@@ -690,6 +817,7 @@ class _Assets extends CachingAssetBundle {
 Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   WidgetTester tester, {
   ThemeData? theme,
+  ValueChanged<GetVerseTexts>? sendVerseRequest,
 }) async {
   tester.view.physicalSize = const Size(360, 760);
   tester.view.devicePixelRatio = 1;
@@ -708,7 +836,7 @@ Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
         theme: theme,
         home: DefaultAssetBundle(
           bundle: _Assets(source!),
-          child: const PresidingPage(),
+          child: PresidingPage(sendVerseRequest: sendVerseRequest),
         ),
       ),
     );

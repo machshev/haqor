@@ -1,9 +1,29 @@
+import '../bible_data.dart';
 import '../christadelphian_readings.dart';
+
+enum MemorialPassage {
+  paul(46, 11, 23, 26),
+  paulExtended(46, 11, 23, 29),
+  matthew(40, 26, 26, 29),
+  mark(41, 14, 22, 25),
+  luke(42, 22, 14, 20),
+  lukeShort(42, 22, 19, 20),
+  fellowship(46, 10, 16, 17);
+
+  const MemorialPassage(this.book, this.chapter, this.first, this.last);
+  final int book;
+  final int chapter;
+  final int first;
+  final int last;
+  String get reference =>
+      '${kEnglishBookNames[book - 1]} $chapter:$first–$last';
+}
 
 enum Kind {
   hymn('Hymn'),
   reading('Reading'),
   prayer('Prayer'),
+  introduction('Bread and wine introduction'),
   weeklyAnnouncements('Weekly announcements'),
   collection('Collections'),
   welfare('Welfare'),
@@ -38,6 +58,7 @@ class ServiceItem {
       .join('\n');
 
   final Kind kind;
+  MemorialPassage introduction;
   String label;
   String person;
   String details;
@@ -70,6 +91,7 @@ class ServiceItem {
     this.kind,
     this.label, {
     this.person = '',
+    this.introduction = MemorialPassage.paul,
     this.portions = const [],
     this.details = '',
     this.hymn,
@@ -109,13 +131,18 @@ class ServiceItem {
   }
 
   factory ServiceItem.fromJson(Map<String, dynamic> data) => ServiceItem(
-    data['welfare'] != null
+    data['introduction'] != null
+        ? Kind.introduction
+        : data['welfare'] != null
         ? Kind.welfare
         : data['weeklyAnnouncements'] == true
         ? Kind.weeklyAnnouncements
         : Kind.values.byName(data['kind']),
     data['label'],
     person: data['person'],
+    introduction:
+        MemorialPassage.values.asNameMap()[data['introduction']] ??
+        MemorialPassage.paul,
     notices: [for (final text in data['welfare'] ?? []) WelfareNotice(text)],
     portions: [
       for (final (i, row) in ((data['portions'] as List?) ?? []).indexed)
@@ -144,7 +171,11 @@ class ServiceItem {
 
   Map<String, dynamic> toJson() => {
     // Older clients can still display this as a free-text item.
-    'kind': kind == Kind.weeklyAnnouncements || kind == Kind.welfare
+    if (kind == Kind.introduction) 'introduction': introduction.name,
+    'kind':
+        kind == Kind.introduction ||
+            kind == Kind.weeklyAnnouncements ||
+            kind == Kind.welfare
         ? Kind.other.name
         : kind.name,
     if (kind == Kind.welfare) 'welfare': [for (final n in notices) n.text],
@@ -439,6 +470,7 @@ class Service {
       ServiceItem(Kind.hymn, 'Hymn'),
       ServiceItem(Kind.other, '[Remove cloth]'),
       ServiceItem(Kind.other, 'Exhortation'),
+      ServiceItem(Kind.introduction, Kind.introduction.label),
       ServiceItem(Kind.prayer, 'Prayer for the bread'),
       ServiceItem(Kind.other, '[Bread]'),
       ServiceItem(Kind.prayer, 'Prayer for the wine'),
@@ -462,6 +494,7 @@ class Service {
       ServiceItem(Kind.hymn, 'Hymn'),
       ServiceItem(Kind.other, 'Exhortation'),
       ServiceItem(Kind.hymn, 'Hymn before the emblems'),
+      ServiceItem(Kind.introduction, Kind.introduction.label),
       ServiceItem(Kind.prayer, 'Thanks for the bread'),
       ServiceItem(Kind.prayer, 'Thanks for the wine'),
       ServiceItem(Kind.weeklyAnnouncements, 'Weekly announcements'),
@@ -481,6 +514,7 @@ class Service {
             ServiceItem(
               item.kind,
               item.label,
+              introduction: item.introduction,
               portions: [
                 for (final p in item.portions)
                   ReadingPortion(p.index, skipped: p.skipped),
@@ -571,6 +605,29 @@ class Service {
         );
       }
     }
+    // Upgrade older orders once. A later deliberate removal must stick.
+    if (memorial &&
+        data['memorialOrderVersion'] == null &&
+        !items.any((i) => i.kind == Kind.introduction)) {
+      final index = items.indexWhere(
+        (i) =>
+            i.kind == Kind.prayer &&
+            (i.label == 'Prayer for the bread' ||
+                i.label == 'Thanks for the bread'),
+      );
+      if (index >= 0) {
+        final bread = items[index];
+        items.insert(
+          index,
+          ServiceItem(
+            Kind.introduction,
+            Kind.introduction.label,
+            skipped: bread.skipped,
+            completed: bread.completed,
+          ),
+        );
+      }
+    }
     return Service(
       data['name'],
       items,
@@ -588,6 +645,7 @@ class Service {
     'items': items,
     'template': template,
     if (memorial) 'memorial': true,
+    if (memorial) 'memorialOrderVersion': 1,
     if (breadOut) 'breadOut': true,
     if (wineOut) 'wineOut': true,
     if (organistConfirmed) 'confirmedHymns': _confirmedHymns,

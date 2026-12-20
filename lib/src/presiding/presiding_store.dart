@@ -77,7 +77,7 @@ class PresidingStore extends ChangeNotifier {
       final legacyMemorial =
           s.memorial &&
           index < savedRows.length &&
-          savedRows[index]['memorial'] == null;
+          savedRows[index]['memorialOrderVersion'] == null;
       if (legacyMemorial) _upgraded = true;
       final fingerprint = existingId == null
           ? sha256

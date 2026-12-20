@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../bindings/bindings.dart' show GetVerseTexts;
 import '../christadelphian_readings.dart';
 import '../tutor/progress_sync.dart';
 import 'hymns.dart';
 import 'meeting_checks.dart';
+import 'memorial_reading.dart';
 import 'presiding_store.dart';
 import 'role_field.dart';
 import 'service.dart';
@@ -26,7 +28,8 @@ enum _Mode {
 }
 
 class PresidingPage extends StatefulWidget {
-  const PresidingPage({super.key});
+  const PresidingPage({super.key, this.sendVerseRequest});
+  final ValueChanged<GetVerseTexts>? sendVerseRequest;
   @override
   State<PresidingPage> createState() => _PresidingPageState();
 }
@@ -504,6 +507,7 @@ class _PresidingPageState extends State<PresidingPage> {
             .where(
               (item) =>
                   item.kind == Kind.hymn ||
+                  item.kind == Kind.introduction ||
                   item.kind == Kind.collection ||
                   item.kind == Kind.reading,
             )
@@ -704,6 +708,16 @@ class _PresidingPageState extends State<PresidingPage> {
         item: item,
         last: last,
         onChanged: (name) => _change(() => item.person = name),
+      );
+    }
+    if (item.kind == Kind.introduction) {
+      return Padding(
+        key: ObjectKey(item),
+        padding: const EdgeInsets.all(16),
+        child: _passageSelector(
+          item.introduction,
+          (p) => _change(() => item.introduction = p),
+        ),
       );
     }
     if (item.portions.isNotEmpty) {
@@ -948,7 +962,22 @@ class _PresidingPageState extends State<PresidingPage> {
               ),
               style: theme.textTheme.titleLarge?.copyWith(color: textColor),
             ),
-            subtitle: details.isEmpty
+            subtitle: item.kind == Kind.introduction
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => MemorialReading(
+                          passage: item.introduction,
+                          send: widget.sendVerseRequest,
+                        ),
+                      ),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text(item.introduction.reference),
+                    ),
+                  )
+                : details.isEmpty
                 ? null
                 : Text.rich(
                     TextSpan(children: details),
@@ -967,6 +996,7 @@ class _PresidingPageState extends State<PresidingPage> {
         ? (service.template ? '' : item.collectionSummary)
         : [
             if (number != null) book.hymns[number - 1].opening,
+            if (item.kind == Kind.introduction) item.introduction.reference,
             if (item.details.isNotEmpty)
               switch (item.kind) {
                 Kind.prayer => 'Prayer for ${item.details}',
@@ -1051,6 +1081,25 @@ class _NotReadyWatermark extends StatelessWidget {
   }
 }
 
+Widget _passageSelector(
+  MemorialPassage selected,
+  ValueChanged<MemorialPassage> select,
+) => DropdownButtonFormField<MemorialPassage>(
+  isExpanded: true,
+  initialValue: selected,
+  decoration: const InputDecoration(
+    labelText: 'Bread and wine introduction',
+    border: OutlineInputBorder(),
+  ),
+  items: [
+    for (final passage in MemorialPassage.values)
+      DropdownMenuItem(value: passage, child: Text(passage.reference)),
+  ],
+  onChanged: (value) {
+    if (value != null) select(value);
+  },
+);
+
 class _ItemDialog extends StatefulWidget {
   final ServiceItem? item;
   final bool template;
@@ -1065,6 +1114,8 @@ class _ItemDialogState extends State<_ItemDialog> {
   late String label = widget.item?.label ?? '';
   late String person = widget.item?.person ?? '';
   late String details = widget.item?.details ?? '';
+  late MemorialPassage introduction =
+      widget.item?.introduction ?? MemorialPassage.paul;
   bool skipped = false;
   late final portions = widget.item?.portions ?? <ReadingPortion>[];
   late final included = [for (final p in portions) !p.skipped];
@@ -1083,7 +1134,7 @@ class _ItemDialogState extends State<_ItemDialog> {
           decoration: const InputDecoration(labelText: 'Type'),
           items: [
             for (final k in Kind.values)
-              if (k != Kind.weeklyAnnouncements ||
+              if ((k != Kind.weeklyAnnouncements && k != Kind.introduction) ||
                   widget.memorial ||
                   widget.item?.kind == k)
                 DropdownMenuItem(
@@ -1118,7 +1169,13 @@ class _ItemDialogState extends State<_ItemDialog> {
               value: included[i],
               onChanged: (v) => setState(() => included[i] = v),
             ),
-        if (!grouped &&
+        if (kind == Kind.introduction)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _passageSelector(introduction, (p) => introduction = p),
+          ),
+        if (kind != Kind.introduction &&
+            !grouped &&
             !widget.template &&
             kind != Kind.hymn &&
             kind != Kind.collection)
@@ -1142,7 +1199,8 @@ class _ItemDialogState extends State<_ItemDialog> {
         if (kind == Kind.collection && !widget.template)
           const Text('Enter causes or switch them off in Prepare.'),
         if (kind == Kind.prayer ||
-            (!grouped &&
+            (kind != Kind.introduction &&
+                !grouped &&
                 !widget.template &&
                 kind != Kind.hymn &&
                 kind != Kind.collection))
@@ -1205,7 +1263,13 @@ class _ItemDialogState extends State<_ItemDialog> {
           ServiceItem(
             kind,
             label.isEmpty ? kind.label : label,
-            person: kind == Kind.hymn || kind == Kind.collection ? '' : person,
+            introduction: introduction,
+            person:
+                kind == Kind.hymn ||
+                    kind == Kind.collection ||
+                    kind == Kind.introduction
+                ? ''
+                : person,
             details: kind == Kind.hymn ? '' : details,
             hymn: kind == Kind.hymn ? widget.item?.hymn : null,
             portions: [

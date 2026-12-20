@@ -11,6 +11,33 @@ Future<PresidingStore> device([Map<String, Object> data = const {}]) async {
 }
 
 void main() {
+  test('older memorials gain the introduction once and stay completed', () {
+    final old = Service.sunday().fresh('Sunday');
+    old.items.removeWhere((i) => i.kind == Kind.introduction);
+    for (final item in old.items) {
+      item.completed = true;
+    }
+    final data = jsonDecode(jsonEncode(old)) as Map<String, dynamic>
+      ..remove('memorialOrderVersion');
+    final upgraded = Service.fromJson(data);
+    expect(upgraded.meetingComplete, isTrue);
+    final intro = upgraded.items.singleWhere(
+      (i) => i.kind == Kind.introduction,
+    );
+    expect(intro.introduction.reference, '1 Corinthians 11:23–26');
+    upgraded.items.remove(intro);
+    expect(
+      Service.fromJson(
+        jsonDecode(jsonEncode(upgraded)),
+      ).items.any((i) => i.kind == Kind.introduction),
+      isFalse,
+    );
+    expect(
+      Service.templates().last.items.any((i) => i.kind == Kind.introduction),
+      isFalse,
+    );
+  });
+
   test(
     'saved memorial meetings retain the weekly volunteer and reset checks on reuse',
     () {
@@ -190,7 +217,7 @@ void main() {
       store.services.first.items.where((i) => i.kind == Kind.reading),
       hasLength(2),
     );
-    expect(store.services.last.items, hasLength(16));
+    expect(store.services.last.items, hasLength(17));
     expect(store.services.last.items[4].label, 'Readings');
     expect(jsonEncode(store.services[1]), jsonEncode(Service.sunday()));
     final meeting = store.services[1].fresh(
@@ -275,7 +302,7 @@ void main() {
       a.services.add(Service('Wedding', [], date: DateTime(2027, 2, 4)));
       a.capture();
       await b.receive(a.upload);
-      expect(b.services.first.items, hasLength(15));
+      expect(b.services.first.items, hasLength(16));
       final stale = b.upload;
       b.services.last.name = 'Updated wedding';
       b.capture();
