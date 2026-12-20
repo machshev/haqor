@@ -819,29 +819,6 @@ class _PresidingPageState extends State<PresidingPage> {
     final number = item.hymn;
     final music = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
-    final title = number == null ? item.label : '${item.label} · $number';
-    final details = item.portions.isNotEmpty
-        ? service.portionSummary(item)
-        : collection
-        ? (service.template ? '' : item.collectionSummary)
-        : [
-            if (number != null) book.hymns[number - 1].opening,
-            if (item.details.isNotEmpty)
-              switch (item.kind) {
-                Kind.prayer => 'Prayer for ${item.details}',
-
-                _ => item.details,
-              },
-            if (item.person.isNotEmpty) item.person,
-            if (mode == _Mode.edit && !service.template) ...[
-              if (music && number == null) 'Choose hymn',
-              if (item.kind == Kind.reading && item.details.isEmpty)
-                'Enter passage',
-              if (item.kind == Kind.reading && !item.roleFilled)
-                'Assign reader',
-              if (item.kind == Kind.prayer && !item.roleFilled) 'Assign prayer',
-            ],
-          ].join(' · ');
     if (mode == _Mode.view) {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
@@ -850,6 +827,57 @@ class _PresidingPageState extends State<PresidingPage> {
           : isNext
           ? colors.onPrimaryContainer
           : colors.onSurface;
+      final dark = theme.brightness == Brightness.dark;
+      TextStyle accent(Color light, Color night, double size) => TextStyle(
+        color: item.completed ? textColor : (dark ? night : light),
+        fontWeight: FontWeight.bold,
+        fontSize: size,
+      );
+      final hymnStyle = accent(
+        const Color(0xff883600),
+        const Color(0xffffc184),
+        26,
+      );
+      final passageStyle = accent(
+        const Color(0xff074c91),
+        const Color(0xffa0ceff),
+        18,
+      );
+      final nameStyle = accent(
+        const Color(0xff712269),
+        const Color(0xffffb4ec),
+        18,
+      );
+      final details = <TextSpan>[];
+      void add(String text, {TextStyle? style, bool newLine = false}) {
+        if (text.isEmpty) return;
+        if (details.isNotEmpty) {
+          details.add(TextSpan(text: newLine ? '\n' : ' · '));
+        }
+        details.add(TextSpan(text: text, style: style));
+      }
+
+      if (item.portions.isNotEmpty) {
+        for (final portion in item.enabledPortions) {
+          add(portion.label, newLine: true);
+          add(service.passage(portion).trim(), style: passageStyle);
+          add(portion.person, style: nameStyle);
+        }
+      } else if (collection) {
+        add(item.collectionSummary);
+      } else {
+        if (number != null) add(book.hymns[number - 1].opening);
+        if (item.kind == Kind.prayer && item.details.isNotEmpty) {
+          add('Prayer for ${item.details}');
+        } else {
+          add(
+            item.details,
+            style: item.kind == Kind.reading ? passageStyle : null,
+          );
+        }
+        add(item.person, style: nameStyle);
+      }
+
       return Semantics(
         checked: item.completed,
         onTapHint: locked
@@ -871,14 +899,22 @@ class _PresidingPageState extends State<PresidingPage> {
                       color: textColor,
                     ),
                   ),
-            title: Text(
-              title,
+            title: Text.rich(
+              TextSpan(
+                text: item.label,
+                children: [
+                  if (number != null) ...[
+                    const TextSpan(text: ' · '),
+                    TextSpan(text: '$number', style: hymnStyle),
+                  ],
+                ],
+              ),
               style: theme.textTheme.titleLarge?.copyWith(color: textColor),
             ),
             subtitle: details.isEmpty
                 ? null
-                : Text(
-                    details,
+                : Text.rich(
+                    TextSpan(children: details),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: textColor,
                     ),
@@ -887,6 +923,29 @@ class _PresidingPageState extends State<PresidingPage> {
         ),
       );
     }
+    final title = number == null ? item.label : '${item.label} · $number';
+    final details = item.portions.isNotEmpty
+        ? service.portionSummary(item)
+        : collection
+        ? (service.template ? '' : item.collectionSummary)
+        : [
+            if (number != null) book.hymns[number - 1].opening,
+            if (item.details.isNotEmpty)
+              switch (item.kind) {
+                Kind.prayer => 'Prayer for ${item.details}',
+
+                _ => item.details,
+              },
+            if (item.person.isNotEmpty) item.person,
+            if (!service.template) ...[
+              if (music && number == null) 'Choose hymn',
+              if (item.kind == Kind.reading && item.details.isEmpty)
+                'Enter passage',
+              if (item.kind == Kind.reading && !item.roleFilled)
+                'Assign reader',
+              if (item.kind == Kind.prayer && !item.roleFilled) 'Assign prayer',
+            ],
+          ].join(' · ');
     return ListTile(
       key: ObjectKey(item),
       contentPadding: const EdgeInsets.only(left: 12, right: 4),

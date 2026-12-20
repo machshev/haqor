@@ -11,6 +11,68 @@ import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('View emphasises numbers, passages and names in $brightness', (
+      tester,
+    ) async {
+      final colors = ColorScheme.fromSeed(
+        seedColor: const Color(0xff2d5a27),
+        brightness: brightness,
+      );
+      final (_, tap) = await _startMeeting(
+        tester,
+        theme: ThemeData(colorScheme: colors),
+      );
+      final store = await PresidingStore.load();
+      final meeting = store.services[store.selected];
+      meeting.items.first.hymn = 123;
+      meeting.items.last.completed = true;
+      meeting.items[2].person = 'James';
+      meeting.items[3].portions[1]
+        ..details = 'Acts 2'
+        ..person = 'Dave';
+      meeting.items.insert(
+        4,
+        ServiceItem(Kind.reading, 'Extra reading', details: 'Psalm 23'),
+      );
+      await tap(find.text('View'));
+
+      Color accent(String line, String value) {
+        final text = tester.widget<Text>(find.textContaining(line));
+        final span = (text.textSpan! as TextSpan).children!
+            .whereType<TextSpan>()
+            .singleWhere((s) => s.text == value);
+        expect(span.style!.fontWeight, FontWeight.bold);
+        return span.style!.color!;
+      }
+
+      final hymn = accent('Opening hymn · 123', '123');
+      final passage = accent('Acts 2 · Dave', 'Acts 2');
+      final name = accent('Acts 2 · Dave', 'Dave');
+      expect(accent('James', 'James'), name);
+      expect(accent('Psalm 23', 'Psalm 23'), passage);
+      final accents = {hymn, passage, name};
+      expect(accents, hasLength(3));
+      for (final color in accents) {
+        for (final background in [colors.surface, colors.primaryContainer]) {
+          final ratio =
+              (color.computeLuminance() + 0.05) /
+              (background.computeLuminance() + 0.05);
+          expect(
+            ratio >= 4.5 || 1 / ratio >= 4.5,
+            isTrue,
+            reason: '$color against $background',
+          );
+        }
+      }
+      await tap(find.text('Opening hymn · 123'));
+      expect(
+        accent('Opening hymn · 123', '123'),
+        colors.onSurface.withValues(alpha: 0.5),
+      );
+    });
+  }
+
   testWidgets(
     'finishing the visible order links directly to unfinished clear-up',
     (tester) async {
@@ -545,8 +607,9 @@ class _Assets extends CachingAssetBundle {
 }
 
 Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
-  WidgetTester tester,
-) async {
+  WidgetTester tester, {
+  ThemeData? theme,
+}) async {
   tester.view.physicalSize = const Size(360, 760);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -561,6 +624,7 @@ Future<(Future<void> Function(), Future<void> Function(Finder))> _startMeeting(
   Future<void> open() async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: DefaultAssetBundle(
           bundle: _Assets(source!),
           child: const PresidingPage(),
