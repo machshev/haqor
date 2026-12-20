@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 
-import 'role_field.dart';
 import 'service.dart';
 
 class MeetingChecks extends StatelessWidget {
-  const MeetingChecks({super.key, required this.service, required this.change});
+  const MeetingChecks({
+    super.key,
+    required this.service,
+    required this.change,
+    required this.openRoles,
+    required this.openMeeting,
+  });
 
   final Service service;
+  final VoidCallback openRoles;
+  final VoidCallback openMeeting;
   final ValueChanged<VoidCallback> change;
 
   @override
@@ -36,59 +43,70 @@ class MeetingChecks extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
+                Column(
                   children: [
-                    if (hymns.isNotEmpty) ...[
-                      heading('Put up hymn numbers'),
-                      _hymnBoard(hymns),
-                      if (hymns.any((i) => i.hymn == null))
-                        const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text(
-                            'Choose missing hymns in Prepare.',
-                            textAlign: TextAlign.center,
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          if (hymns.isNotEmpty) ...[
+                            heading('Put up hymn numbers'),
+                            _hymnBoard(hymns),
+                            if (hymns.any((i) => i.hymn == null))
+                              const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Text(
+                                  'Choose missing hymns in Prepare.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                          ],
+                          if (roles.isNotEmpty)
+                            CheckboxListTile(
+                              value: needed == 0,
+                              title: Text(
+                                'Volunteers · ${roles.length - needed}/${roles.length}',
+                              ),
+                              secondary: needed == 0
+                                  ? null
+                                  : const Icon(Icons.chevron_right),
+                              onChanged: needed == 0
+                                  ? null
+                                  : (_) => openRoles(),
+                            ),
+                          heading('Lectern Bible'),
+                          CheckboxListTile(
+                            title: const Text('Put out the lectern Bible'),
+                            value: service.bibleOut,
+                            onChanged: (v) =>
+                                change(() => service.bibleOut = v!),
                           ),
-                        ),
-                    ],
-                    if (roles.isNotEmpty) ...[
-                      heading(
-                        needed == 0
-                            ? 'All roles covered'
-                            : 'Ask for volunteers · $needed left',
+                          for (final reading in readings)
+                            CheckboxListTile(
+                              title: Text('Bookmark · ${reading.label}'),
+                              subtitle: Text(
+                                service.passage(reading).trim().isEmpty
+                                    ? 'Choose a passage in Prepare'
+                                    : service.passage(reading),
+                              ),
+                              value: reading.bookmarked,
+                              onChanged: service.passage(reading).trim().isEmpty
+                                  ? null
+                                  : (v) =>
+                                        change(() => reading.bookmarked = v!),
+                            ),
+                        ],
                       ),
-                      for (final role in roles)
-                        Padding(
-                          key: ObjectKey(role),
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: RoleField(
-                            service: service,
-                            item: role,
-                            last: role == roles.last,
-                            onChanged: (name) =>
-                                change(() => role.person = name),
-                          ),
-                        ),
-                    ],
-                    heading('Lectern Bible'),
-                    CheckboxListTile(
-                      title: const Text('Put out the lectern Bible'),
-                      value: service.bibleOut,
-                      onChanged: (v) => change(() => service.bibleOut = v!),
                     ),
-                    for (final reading in readings)
-                      CheckboxListTile(
-                        title: Text('Bookmark · ${reading.label}'),
-                        subtitle: Text(
-                          service.passage(reading).isEmpty
-                              ? 'Choose a passage in Prepare'
-                              : service.passage(reading),
+                    if (!service.meetingStarted &&
+                        service.checksComplete &&
+                        items.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: FilledButton.icon(
+                          onPressed: openMeeting,
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Start meeting'),
                         ),
-                        value: reading.bookmarked,
-                        onChanged: service.passage(reading).isEmpty
-                            ? null
-                            : (v) => change(() => reading.bookmarked = v!),
                       ),
                   ],
                 ),

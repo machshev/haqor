@@ -473,6 +473,8 @@ class _PresidingPageState extends State<PresidingPage> {
         key: ObjectKey(service),
         service: service,
         change: _change,
+        openRoles: () => setState(() => mode = _Mode.roles),
+        openMeeting: () => setState(() => mode = _Mode.view),
       );
     }
     final items = mode == _Mode.roles
@@ -502,12 +504,22 @@ class _PresidingPageState extends State<PresidingPage> {
         }),
       );
     }
+    final locked =
+        mode == _Mode.view &&
+        !service.meetingStarted &&
+        !service.checksComplete;
     final next = items.indexWhere((item) => !item.completed);
     final done = items.where((item) => item.completed).length;
     final remaining = items.where((i) => !i.roleFilled).length;
     return Column(
       children: [
-        if (mode == _Mode.view) ...[
+        if (locked)
+          FilledButton.tonalIcon(
+            onPressed: _openChecks,
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Complete checks to start'),
+          )
+        else if (mode == _Mode.view) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -543,16 +555,28 @@ class _PresidingPageState extends State<PresidingPage> {
             ),
           ),
         Expanded(
-          child: ListView.separated(
-            key: ValueKey((service, mode)),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => mode == _Mode.roles
-                ? const SizedBox(height: 4)
-                : const Divider(height: 1),
-            itemBuilder: (_, i) => mode == _Mode.view
-                ? _row(i, items[i], isNext: i == next)
-                : _field(items[i], i == items.length - 1),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ListView.separated(
+                key: ValueKey((service, mode)),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                itemCount: items.length,
+                separatorBuilder: (_, _) => mode == _Mode.roles
+                    ? const SizedBox(height: 4)
+                    : const Divider(height: 1),
+                itemBuilder: (_, i) => mode == _Mode.view
+                    ? _row(
+                        i,
+                        items[i],
+                        isNext: !locked && i == next,
+                        locked: locked,
+                      )
+                    : _field(items[i], i == items.length - 1),
+              ),
+              if (locked) const _NotReadyWatermark(),
+            ],
           ),
         ),
       ],
@@ -773,7 +797,14 @@ class _PresidingPageState extends State<PresidingPage> {
     );
   }
 
-  Widget _row(int i, ServiceItem item, {bool isNext = false}) {
+  void _openChecks() => setState(() => mode = _Mode.checks);
+
+  Widget _row(
+    int i,
+    ServiceItem item, {
+    bool isNext = false,
+    bool locked = false,
+  }) {
     final number = item.hymn;
     final music = item.kind == Kind.hymn;
     final collection = item.kind == Kind.collection;
@@ -810,11 +841,17 @@ class _PresidingPageState extends State<PresidingPage> {
           : colors.onSurface;
       return Semantics(
         checked: item.completed,
-        onTapHint: item.completed ? 'Mark unfinished' : 'Mark complete',
+        onTapHint: locked
+            ? 'Open pre-meeting checks'
+            : item.completed
+            ? 'Mark unfinished'
+            : 'Mark complete',
         child: Material(
           color: isNext ? colors.primaryContainer : Colors.transparent,
           child: ListTile(
-            onTap: () => _change(() => item.completed = !item.completed),
+            onTap: locked
+                ? _openChecks
+                : () => _change(() => item.completed = !item.completed),
             leading: item.completed
                 ? Icon(Icons.check_circle_outline, color: textColor)
                 : Text(
@@ -856,6 +893,48 @@ class _PresidingPageState extends State<PresidingPage> {
         tooltip: 'Edit ${item.label}',
         icon: const Icon(Icons.edit_outlined),
         onPressed: () => _edit(item),
+      ),
+    );
+  }
+}
+
+class _NotReadyWatermark extends StatelessWidget {
+  const _NotReadyWatermark();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 0.88,
+          child: Transform.rotate(
+            angle: -0.22,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surface.withValues(alpha: 0.88),
+                  border: Border.all(color: colors.error, width: 3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'NOT READY TO START',
+                  style: TextStyle(
+                    color: colors.error,
+                    fontSize: 48,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

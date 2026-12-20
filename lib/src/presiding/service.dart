@@ -187,6 +187,20 @@ class Service {
 
   List<ServiceItem> get roles => active.expand((item) => item.roles).toList();
 
+  bool get meetingStarted => items.any((item) => item.completed);
+
+  bool get checksComplete =>
+      bibleOut &&
+      active
+          .where((i) => i.kind == Kind.hymn)
+          .every((i) => i.hymn != null && i.hymnPosted) &&
+      roles.every(
+        (role) =>
+            role.roleFilled &&
+            (role.kind != Kind.reading ||
+                (passage(role).trim().isNotEmpty && role.bookmarked)),
+      );
+
   bool bibleOut;
   bool numbersAway;
   Service(
