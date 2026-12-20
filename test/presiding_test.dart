@@ -11,6 +11,29 @@ import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('empty welfare is grey and skipped until a notice is added', (
+    tester,
+  ) async {
+    final (_, tap) = await _startMeeting(tester);
+    final store = await PresidingStore.load();
+    final meeting = store.services[store.selected];
+    meeting.items.first.completed = true;
+    await tap(find.text('Welfare'));
+    await tap(find.text('Add notice'));
+    await tester.enterText(find.byType(TextFormField), '   ');
+    await tap(find.text('View'));
+    final row = find.widgetWithText(ListTile, 'Welfare announcements');
+    expect(tester.widget<ListTile>(row).enabled, isFalse);
+    expect(find.text('Next · Welcome to visitors'), findsOneWidget);
+    expect(find.text('1 of 15 done'), findsOneWidget);
+    await tap(find.text('Welfare'));
+    await tester.enterText(find.byType(TextFormField), 'Visits welcome');
+    await tap(find.text('View'));
+    expect(tester.widget<ListTile>(row).enabled, isTrue);
+    expect(find.text('Next · Welfare announcements'), findsOneWidget);
+    expect(find.text('1 of 16 done'), findsOneWidget);
+  });
+
   testWidgets(
     'welfare notices are separate from the welcome and stay with the meeting',
     (tester) async {
@@ -393,6 +416,9 @@ void main() {
     tester,
   ) async {
     final (open, tap) = await _startMeeting(tester);
+    await tap(find.text('Welfare'));
+    await tap(find.text('Add notice'));
+    await tester.enterText(find.byType(TextFormField), 'Visiting arrangements');
     await tap(find.text('Prepare'));
     expect(find.text('Add item'), findsNothing);
     await tester.enterText(find.byType(TextFormField).first, '439');

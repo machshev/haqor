@@ -523,8 +523,10 @@ class _PresidingPageState extends State<PresidingPage> {
         mode == _Mode.view &&
         !service.meetingStarted &&
         !service.checksComplete;
-    final next = items.indexWhere((item) => !item.completed);
-    final done = items.where((item) => item.completed).length;
+    final steps = items.where((item) => !item.emptyWelfare).toList();
+    final next = steps.where((item) => !item.completed).firstOrNull;
+    final total = steps.length;
+    final done = steps.where((item) => item.completed).length;
     final remaining = items.where((i) => !i.roleFilled).length;
     return Column(
       children: [
@@ -541,20 +543,22 @@ class _PresidingPageState extends State<PresidingPage> {
               children: [
                 Expanded(
                   child: Text(
-                    next < 0
+                    total == 0
+                        ? 'No items to complete'
+                        : next == null
                         ? 'Meeting complete'
-                        : 'Next · ${items[next].label}',
+                        : 'Next · ${next.label}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text('$done of ${items.length} done'),
+                if (total > 0) Text('$done of $total done'),
               ],
             ),
           ),
-          LinearProgressIndicator(value: done / items.length),
-          if (next < 0 && service.clearUpNeeded)
+          if (total > 0) LinearProgressIndicator(value: done / total),
+          if (total > 0 && next == null && service.clearUpNeeded)
             Semantics(
               liveRegion: true,
               child: Padding(
@@ -598,9 +602,9 @@ class _PresidingPageState extends State<PresidingPage> {
                     : const Divider(height: 1),
                 itemBuilder: (_, i) => mode == _Mode.view
                     ? _row(
-                        i,
+                        steps.indexOf(items[i]),
                         items[i],
-                        isNext: !locked && i == next,
+                        isNext: !locked && items[i] == next,
                         locked: locked,
                       )
                     : _field(items[i], i == items.length - 1),
@@ -841,6 +845,19 @@ class _PresidingPageState extends State<PresidingPage> {
     if (mode == _Mode.view) {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
+      if (item.emptyWelfare) {
+        return ListTile(
+          enabled: false,
+          leading: const Icon(Icons.remove),
+          title: Text(
+            item.label,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: colors.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+          subtitle: const Text('No welfare notices'),
+        );
+      }
       final textColor = item.completed
           ? colors.onSurface.withValues(alpha: 0.5)
           : isNext

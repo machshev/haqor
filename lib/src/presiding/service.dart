@@ -28,6 +28,10 @@ class WelfareNotice {
 
 class ServiceItem {
   final List<WelfareNotice> notices;
+  bool get emptyWelfare =>
+      kind == Kind.welfare &&
+      details.trim().isEmpty &&
+      notices.every((n) => n.text.trim().isEmpty);
   String get welfareSummary => notices
       .where((n) => n.text.trim().isNotEmpty)
       .map((n) => '• ${n.text.trim()}')
@@ -224,7 +228,7 @@ class Service {
       .toList();
 
   bool get meetingComplete {
-    final order = runningOrder;
+    final order = runningOrder.where((item) => !item.emptyWelfare);
     return order.isNotEmpty && order.every((item) => item.completed);
   }
 
