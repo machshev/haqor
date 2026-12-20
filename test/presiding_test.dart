@@ -6,10 +6,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/christadelphian_readings.dart';
 import 'package:haqor/src/presiding/meeting_checks.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
+import 'package:haqor/src/presiding/presiding_store.dart';
 import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'finishing the visible order links directly to unfinished clear-up',
+    (tester) async {
+      final (open, tap) = await _startMeeting(tester);
+      final store = await PresidingStore.load();
+      final meeting = store.services[store.selected];
+      meeting.items.first.hymn = 123;
+      meeting.items.last.skipped = true;
+      for (final item in meeting.items) {
+        for (final cause in item.collections) {
+          cause.enabled = false;
+        }
+      }
+      for (final item in meeting.runningOrder.skip(1)) {
+        item.completed = true;
+      }
+      final reminder = find.text('Complete post-meeting checklist');
+      await tap(find.text('View'));
+      expect(reminder, findsNothing);
+      await tap(find.text('Opening hymn · 123'));
+      expect(reminder, findsOneWidget);
+      await tap(find.text('Opening hymn · 123'));
+      expect(reminder, findsNothing);
+      await tap(find.text('Opening hymn · 123'));
+      await tester.pumpWidget(const SizedBox());
+      await open();
+      await tap(find.text('View'));
+      await tap(reminder);
+      await tap(find.text('Put away the hymn numbers'));
+      await tap(find.text('View'));
+      expect(find.text('Meeting complete'), findsOneWidget);
+      expect(reminder, findsNothing);
+      meeting.numbersAway = false;
+      for (final item in meeting.items.where((i) => i.kind == Kind.hymn)) {
+        item.skipped = true;
+      }
+      await tap(find.text('Checks'));
+      expect(find.text('No hymn numbers to put away.'), findsOneWidget);
+      await tap(find.text('View'));
+      expect(reminder, findsNothing);
+    },
+  );
+
   test('only active pre-meeting tasks gate the start', () {
     final prayer = ServiceItem(Kind.prayer, 'Prayer');
     final meeting = Service('Evening', [

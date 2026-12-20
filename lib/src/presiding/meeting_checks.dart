@@ -32,6 +32,7 @@ class MeetingChecks extends StatelessWidget {
 
     return DefaultTabController(
       length: 2,
+      initialIndex: service.meetingComplete ? 1 : 0,
       child: Column(
         children: [
           const TabBar(

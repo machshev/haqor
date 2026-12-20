@@ -187,6 +187,23 @@ class Service {
 
   List<ServiceItem> get roles => active.expand((item) => item.roles).toList();
 
+  List<ServiceItem> get runningOrder => active
+      .where(
+        (item) =>
+            (item.kind != Kind.collection ||
+                item.enabledCollections.isNotEmpty) &&
+            (item.portions.isEmpty || item.enabledPortions.isNotEmpty),
+      )
+      .toList();
+
+  bool get meetingComplete {
+    final order = runningOrder;
+    return order.isNotEmpty && order.every((item) => item.completed);
+  }
+
+  bool get clearUpNeeded =>
+      !numbersAway && active.any((item) => item.kind == Kind.hymn);
+
   bool get meetingStarted => items.any((item) => item.completed);
 
   bool get checksComplete =>

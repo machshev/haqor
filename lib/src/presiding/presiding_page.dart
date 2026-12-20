@@ -477,24 +477,20 @@ class _PresidingPageState extends State<PresidingPage> {
         openMeeting: () => setState(() => mode = _Mode.view),
       );
     }
-    final items = mode == _Mode.roles
-        ? service.roles
-        : visible
-              .where(
-                (item) => switch (mode) {
-                  _Mode.prepare =>
-                    item.kind == Kind.hymn ||
-                        item.kind == Kind.collection ||
-                        item.kind == Kind.reading,
-                  _Mode.view =>
-                    (item.kind != Kind.collection ||
-                            item.enabledCollections.isNotEmpty) &&
-                        (item.portions.isEmpty ||
-                            item.enabledPortions.isNotEmpty),
-                  _ => true,
-                },
-              )
-              .toList();
+    final items = switch (mode) {
+      _Mode.roles => service.roles,
+      _Mode.view => service.runningOrder,
+      _Mode.prepare =>
+        visible
+            .where(
+              (item) =>
+                  item.kind == Kind.hymn ||
+                  item.kind == Kind.collection ||
+                  item.kind == Kind.reading,
+            )
+            .toList(),
+      _ => visible,
+    };
     if (items.isEmpty) {
       return Center(
         child: Text(switch (mode) {
@@ -539,6 +535,21 @@ class _PresidingPageState extends State<PresidingPage> {
             ),
           ),
           LinearProgressIndicator(value: done / items.length),
+          if (next < 0 && service.clearUpNeeded)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: FilledButton.icon(
+                  onPressed: _openChecks,
+                  icon: const Icon(Icons.checklist),
+                  label: const Text('Complete post-meeting checklist'),
+                ),
+              ),
+            ),
         ] else
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
