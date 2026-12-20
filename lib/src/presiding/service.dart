@@ -1,7 +1,13 @@
 import '../bible_data.dart';
 import '../christadelphian_readings.dart';
 
-typedef MemorialRange = ({int book, int chapter, int first, int last});
+typedef MemorialRange = ({
+  int book,
+  int chapter,
+  int first,
+  int last,
+  bool wordsOnly,
+});
 
 extension MemorialReference on MemorialRange {
   String get reference {
@@ -33,12 +39,26 @@ enum MemorialPassage {
   // The cup after supper in Luke is in verse 20. In 1 Cor 10:16
   // the cup and bread occur together, so there is no verse boundary.
   final int? wineVerse;
-  MemorialRange get whole =>
-      (book: book, chapter: chapter, first: first, last: last);
-  MemorialRange get bread =>
-      (book: book, chapter: chapter, first: first, last: wineVerse! - 1);
-  MemorialRange get wine =>
-      (book: book, chapter: chapter, first: wineVerse!, last: last);
+  MemorialRange _range(int start, int end, {bool wordsOnly = false}) => (
+    book: book,
+    chapter: chapter,
+    first: start,
+    last: end,
+    wordsOnly: wordsOnly,
+  );
+  MemorialRange get whole => _range(first, last);
+  MemorialRange get bread => _range(first, wineVerse! - 1);
+  MemorialRange get wine => _range(wineVerse!, last);
+
+  // The short readings start in the verse containing Jesus' direct speech.
+  // Mark 14:23 and 1 Cor 11:23 are narrative, and Paul resumes in 11:26.
+  MemorialRange get spokenBread =>
+      _range(wineVerse! - 1, wineVerse! - 1, wordsOnly: true);
+  MemorialRange get spokenWine => _range(
+    this == mark ? 24 : wineVerse!,
+    book == 46 ? 25 : last,
+    wordsOnly: true,
+  );
   String get reference => whole.reference;
 }
 
@@ -119,13 +139,13 @@ class ServiceItem {
     final pair = after ?? (split ? introduction : null);
     _breadStep = after?.wineVerse == null
         ? null
-        : _EmblemStep(after!, 'Bread reading', after.bread, breadDone);
+        : _EmblemStep(after!, 'Bread reading', after.spokenBread, breadDone);
     _wineStep = pair?.wineVerse == null
         ? null
         : _EmblemStep(
             pair!,
             after == null ? 'Wine introduction' : 'Wine reading',
-            pair.wine,
+            after == null ? pair.wine : pair.spokenWine,
             wineDone,
           );
   }

@@ -1005,7 +1005,7 @@ class _PresidingPageState extends State<PresidingPage> {
                   ? _splitReferences(item.introduction)
                   : item.afterPrayers == null
                   ? item.introduction.reference
-                  : '${item.introduction.reference}\nAfter prayers\n${_splitReferences(item.afterPrayers!)}',
+                  : '${item.introduction.reference}\nAfter prayers\n${_spokenReferences(item.afterPrayers!)}',
             if (item.details.isNotEmpty)
               switch (item.kind) {
                 Kind.prayer => 'Prayer for ${item.details}',
@@ -1092,6 +1092,9 @@ class _NotReadyWatermark extends StatelessWidget {
 
 String _splitReferences(MemorialPassage passage) =>
     'Bread · ${passage.bread.reference}\nWine · ${passage.wine.reference}';
+
+String _spokenReferences(MemorialPassage passage) =>
+    'Bread · ${passage.spokenBread.reference}\nWine · ${passage.spokenWine.reference}';
 
 enum _ReadingOrder {
   whole('Whole before bread'),
@@ -1193,7 +1196,7 @@ Widget _passageSelector(
               : 'Read the whole passage before the bread.',
         _ReadingOrder.split => _splitReferences(selected),
         _ReadingOrder.both =>
-          'Read the full introduction first, then read after each prayer.\n${_splitReferences(after!)}',
+          'Read the full introduction first, then only Jesus’ words after each prayer.\n${_spokenReferences(after!)}',
       }),
     ],
   );

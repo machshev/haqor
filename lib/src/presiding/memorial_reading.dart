@@ -4,6 +4,19 @@ import '../bindings/bindings.dart' show GetVerseTexts;
 import '../widgets/verse_text_cache.dart';
 import 'service.dart';
 
+// Each curated short range starts with the verse introducing the quotation.
+// Luke 22:20 continues beyond the reading, so its closing mark is absent.
+String spokenWords(List<String> verses) {
+  final opening = verses.first.indexOf(RegExp('[“"]'));
+  if (opening < 0) return '';
+  final speech = [
+    verses.first.substring(opening + 1),
+    ...verses.skip(1),
+  ].join(' ');
+  final closing = speech.indexOf(RegExp('[”"]'));
+  return (closing < 0 ? speech : speech.substring(0, closing)).trim();
+}
+
 class MemorialReading extends StatefulWidget {
   const MemorialReading({super.key, required this.passage, this.send});
 
@@ -59,7 +72,8 @@ class _MemorialReadingState extends State<MemorialReading> {
               for (final verse in verses)
                 verse.value!.translation.map((span) => span.text).join().trim(),
             ];
-            if (lines.any((text) => text.isEmpty)) {
+            final speech = widget.passage.wordsOnly ? spokenWords(lines) : null;
+            if (lines.any((text) => text.isEmpty) || speech == '') {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -69,6 +83,14 @@ class _MemorialReadingState extends State<MemorialReading> {
                     child: const Text('Retry'),
                   ),
                 ],
+              );
+            }
+            if (speech != null) {
+              return SingleChildScrollView(
+                child: Text(
+                  speech,
+                  style: theme.textTheme.headlineSmall?.copyWith(height: 1.45),
+                ),
               );
             }
             return SingleChildScrollView(

@@ -12,42 +12,97 @@ import 'package:haqor/src/bindings/bindings.dart'
         assignRustSignal;
 import 'package:haqor/src/christadelphian_readings.dart';
 import 'package:haqor/src/presiding/meeting_checks.dart';
+import 'package:haqor/src/presiding/memorial_reading.dart';
 import 'package:haqor/src/presiding/presiding_page.dart';
 import 'package:haqor/src/presiding/presiding_store.dart';
 import 'package:haqor/src/presiding/service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-ValueChanged<GetVerseTexts> _replyWithTranslation(List<GetVerseTexts> sent) =>
-    (request) {
-      sent.add(request);
-      assignRustSignal['VerseTexts']!(
-        VerseTexts(
-          requestId: request.requestId,
-          englishOnly: request.englishOnly,
-          verses: [
-            for (final ref in request.refs)
-              VerseTextEntry(
-                book: ref.book,
-                chapter: ref.chapter,
-                verse: ref.verse,
-                text: 'gloss',
-                glossWords: const [],
-                sourceWords: const [],
-                translation: [
-                  TranslationSpanEntry(
-                    text: 'Translation ${ref.verse}',
-                    supplied: false,
-                    words: const [],
-                  ),
-                ],
+ValueChanged<GetVerseTexts> _replyWithTranslation(
+  List<GetVerseTexts> sent,
+) => (request) {
+  sent.add(request);
+  assignRustSignal['VerseTexts']!(
+    VerseTexts(
+      requestId: request.requestId,
+      englishOnly: request.englishOnly,
+      verses: [
+        for (final ref in request.refs)
+          VerseTextEntry(
+            book: ref.book,
+            chapter: ref.chapter,
+            verse: ref.verse,
+            text: 'gloss',
+            glossWords: const [],
+            sourceWords: const [],
+            translation: [
+              TranslationSpanEntry(
+                text: switch ((ref.book, ref.verse)) {
+                  (41, 22) => 'And he said, “Take. This is my body.”',
+                  (41, 24) =>
+                    'And he said to them, “This is my blood of the covenant, which is being poured out for many.',
+                  (41, 25) => 'Truly I say to you …”',
+                  _ => 'Translation ${ref.verse}',
+                },
+                supplied: false,
+                words: const [],
               ),
-          ],
-        ).bincodeSerialize(),
-        Uint8List(0),
-      );
-    };
+            ],
+          ),
+      ],
+    ).bincodeSerialize(),
+    Uint8List(0),
+  );
+};
 
 void main() {
+  test('after-prayer readings show direct speech across verse boundaries', () {
+    expect(
+      spokenWords(['And he said, “Take, eat. This is my body.”']),
+      'Take, eat. This is my body.',
+    );
+    expect(
+      spokenWords([
+        'saying, “Drink from it, all of you.',
+        'For this is my blood.',
+        'Until that day.”',
+      ]),
+      'Drink from it, all of you. For this is my blood. Until that day.',
+    );
+    expect(
+      spokenWords([
+        'after the supper, saying, “This cup is the new covenant in my blood, which is poured out for you.',
+      ]),
+      'This cup is the new covenant in my blood, which is poured out for you.',
+    );
+    expect(spokenWords(['No direct speech.']), isEmpty);
+  });
+
+  test(
+    'short references exclude the narrative and leave ordinary splits intact',
+    () {
+      for (final (passage, bread, wine) in [
+        (MemorialPassage.paul, '1 Corinthians 11:24', '1 Corinthians 11:25'),
+        (MemorialPassage.mark, 'Mark 14:22', 'Mark 14:24–25'),
+        (MemorialPassage.matthew, 'Matthew 26:26', 'Matthew 26:27–29'),
+        (MemorialPassage.lukeShort, 'Luke 22:19', 'Luke 22:20'),
+      ]) {
+        expect(passage.spokenBread.reference, bread);
+        expect(passage.spokenWine.reference, wine);
+        expect(
+          passage.spokenBread.wordsOnly && passage.spokenWine.wordsOnly,
+          isTrue,
+        );
+        expect(
+          passage.whole.wordsOnly ||
+              passage.bread.wordsOnly ||
+              passage.wine.wordsOnly,
+          isFalse,
+        );
+      }
+    },
+  );
+
   testWidgets(
     'select a full introduction and open the two short readings after prayers',
     (tester) async {
@@ -77,7 +132,7 @@ void main() {
       for (final (ref, book, verses) in [
         ('1 Corinthians 11:23–29', 46, [23, 24, 25, 26, 27, 28, 29]),
         ('Mark 14:22', 41, [22]),
-        ('Mark 14:23–25', 41, [23, 24, 25]),
+        ('Mark 14:24–25', 41, [24, 25]),
       ]) {
         await tester.scrollUntilVisible(
           find.text(ref),
@@ -88,6 +143,19 @@ void main() {
         await tap(find.text(ref));
         expect(sent.last.refs.first.book, book);
         expect(sent.last.refs.map((r) => r.verse), verses);
+        if (book == 41) {
+          expect(find.textContaining('he said'), findsNothing);
+          expect(
+            find.text(
+              verses.first == 22
+                  ? 'Take. This is my body.'
+                  : 'This is my blood of the covenant, which is being poured out for many. Truly I say to you …',
+            ),
+            findsOneWidget,
+          );
+        } else {
+          expect(find.textContaining('Translation 23'), findsOneWidget);
+        }
         await tap(find.text('Close'));
       }
     },
