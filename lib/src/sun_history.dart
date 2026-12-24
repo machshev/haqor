@@ -8,8 +8,8 @@ const sunHistory = SymbolHistory(
   title: 'The sun in the worship of Rome',
   summary:
       'The halo, the obelisk, the rayed monstrance and other signs of the sun '
-      'in Catholic worship: which came from sun worship, which only look like '
-      'it, and how firmly each is known. Also the pagan statues made into '
+      'in Catholic worship: which came from the sun worship of pagan Rome, '
+      'which were made later in the same image, and how firmly each is known. Also the pagan statues made into '
       'saints.',
   intro:
       'The sun was the last great god of pagan Rome. Aurelian raised the '
@@ -20,11 +20,13 @@ const sunHistory = SymbolHistory(
       'St Peter’s. In the fifth century believers were still bowing '
       'to the sunrise on the steps of that very building, and a pope had to '
       'tell them to stop.\n\n'
-      'Not every sun in Catholic art is a survival, though. The rayed '
-      'monstrance and the sun around the letters IHS first appear in the '
-      'fifteenth century, a thousand years after the sun’s last temples '
-      'closed. They show how much at home the image had become. They '
-      'do not show an unbroken worship.',
+      'And the imagery is still alive. In the fifteenth century, a thousand '
+      'years after the sun’s last temples closed, Rome set the consecrated '
+      'bread in a golden sun, and the letters IHS in another. These are new '
+      'forms, but not a new idea. The sun already had its place in her '
+      'tradition, inherited from pagan Rome. That she went on making such '
+      'signs, and uses them today, shows that they still seem fitting to '
+      'her.',
   forms: [
     (
       shape: SymbolShape.sunDisc,
@@ -163,9 +165,10 @@ const sunHistory = SymbolHistory(
           'the sun, with rays”, a shape dating from the fifteenth century. The '
           'consecrated bread is set in the middle and people kneel to '
           'it.\n\nThe reason given is to draw “all eyes to the Sacred Host”. No '
-          'record found ties the design to a sun god, and it is too late to '
-          'be a survival. But the act is the real trouble: Rome adores the '
-          'bread as God. Christ said, “this do in remembrance of me” ([1 Cor '
+          'record found ties the design to a sun god directly. But the sun was '
+          'long at home in Rome’s worship by then, and here it frames the '
+          'very thing that is adored as God. The form is later; the '
+          'imagery is inherited, and still in use. Christ said, “this do in remembrance of me” ([1 Cor '
           '11:24](haqor:/1Cor.11.24)).',
     ),
     (
@@ -186,8 +189,10 @@ const sunHistory = SymbolHistory(
           'and Seb. The blazing sun was made popular by Bernardino of Siena, a '
           'preacher of the fifteenth century, to displace the badges of '
           'warring parties. Opponents thought it a dangerous '
-          'innovation, and in 1426 he was called to Rome to answer for it. The '
-          'people were given a sun to revere all the same.',
+          'innovation, and in 1426 he was tried for it at Rome, but he was cleared, and the pope asked him to preach there. So '
+          'the sign itself is not ancient. The sun in it is: that a preacher '
+          'could put the name of Jesus in a blazing sun, and Rome '
+          'allow it, shows how natural the old image had become.',
     ),
     (
       claim: 'Constantine began the keeping of Sunday',
