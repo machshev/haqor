@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'element_ref.dart';
 import 'widgets/element_actions.dart';
 import 'widgets/markdown_note.dart';
+import 'winter_feasts_table.dart';
 import 'winter_feasts_traditions.dart';
 
 /// Where Christmas and Chanukkah come from: what the oldest sources say of
@@ -51,6 +52,10 @@ class WinterFeastsPage extends StatelessWidget {
                 const SizedBox(height: 12),
                 MarkdownNote(winterFeastsIntro, style: text.bodyLarge),
                 const SizedBox(height: 24),
+                _Heading('What the feasts share'),
+                const SizedBox(height: 8),
+                const WinterFeastsTable(),
+                const SizedBox(height: 28),
                 _Heading('Side by side'),
                 const SizedBox(height: 8),
                 for (final row in winterFeastsCompared) _Compared(row),
@@ -256,6 +261,40 @@ class _Compared extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
+            if (row.nations case final nations?) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: theme.colorScheme.onTertiaryContainer,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'The nations',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onTertiaryContainer,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      MarkdownNote(
+                        nations,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onTertiaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -273,6 +312,7 @@ class _Compared extends StatelessWidget {
 
 typedef WinterFeastsComparison = ({
   String point,
+  String? nations,
   String christmas,
   String chanukkah,
 });
@@ -295,46 +335,63 @@ const winterFeastsIntro =
 const List<WinterFeastsComparison> winterFeastsCompared = [
   (
     point: 'The day',
+    nations:
+        '**25 December:** the birthday of the Unconquered Sun. '
+        '**25 Kislev:** Antiochus’s sacrifice on the idol altar. The '
+        '**Saturnalia** ran 17–23 December, the **Kalends** from 1 January, '
+        'and **Yule** fell at midwinter.',
     christmas: '25 December, the solstice in the Roman reckoning',
     chanukkah:
         '25th of the ninth month (Kislev), by the moon, so it moves against '
         'the solstice',
   ),
   (
-    point: 'What the nations kept on it',
-    christmas: 'The birthday of the Unconquered Sun, with games',
-    chanukkah: 'Antiochus’s sacrifice on the idol altar (1 Maccabees 1:59)',
-  ),
-  (
     point: 'First recorded',
+    nations:
+        'The Saturnalia long before Christ; a feast of the Sun on '
+        '25 December only in 354; Yule by Bede in the eighth century, and '
+        'the sagas later',
     christmas:
         'Rome, in a list of about AD 336, over 300 years after the birth',
     chanukkah: '1 and 2 Maccabees, within about a century of the event',
   ),
   (
     point: 'Reason given',
+    nations:
+        'Saturn’s golden age, when none was slave or free; the sun '
+        'turning back; the new year',
     christmas: 'The birth of Christ, on a day Scripture does not give',
     chanukkah: 'The altar dedicated again after three years',
   ),
   (
     point: 'Length',
+    nations:
+        '**Saturnalia**, one day grown to seven; **Kalends**, up to five; '
+        '**Yule**, three. The Talmud counts the first two as eight each.',
     christmas: 'One day; twelve by the sixth century',
     chanukkah: 'Eight days, “as in the feast of the tabernacles”',
   ),
   (
     point: 'Lights',
-    christmas: 'Wax candles were already Saturnalia gifts',
+    nations:
+        'Wax candles at the **Saturnalia**; lamps all night round the '
+        'houses at **Sais**; 365 lamps for **Osiris**',
+    christmas: 'Candles, then lights on the tree and house',
     chanukkah:
         'None in Maccabees but the temple’s own; “Lights” in Josephus; eight, '
         'and the miracle of the oil, in the Talmud',
   ),
   (
     point: 'Game',
+    nations:
+        'Dice, allowed even to slaves at the **Saturnalia**, and played at '
+        'home at the **Kalends**',
     christmas: 'The teetotum, a gambling top',
     chanukkah: 'The dreidel, the same top with Hebrew letters',
   ),
   (
     point: 'In Scripture',
+    nations: null,
     christmas: 'The birth, but no feast of it',
     chanukkah: 'Named once, at [John 10:22](haqor:/John.10.22)',
   ),
@@ -629,6 +686,8 @@ const winterFeastsSources =
     'Graham\n'
     '- [The Saga of Hakon the Good](https://www.gutenberg.org/files/598/598-h/598-h.htm), '
     'in the *Heimskringla*\n'
+    '- The customs of the Saturnalia not in Macrobius: '
+    '[Wikipedia, “Saturnalia”](https://en.wikipedia.org/wiki/Saturnalia)\n'
     '- Libanius, the Kalends preachers and the tree of 1605: in '
     '[Clement Miles, *Christmas in Ritual and Tradition*](https://www.gutenberg.org/files/19098/19098-h/19098-h.htm) (1912)\n'
     '- The dates of most later customs are from the Wikipedia article on '

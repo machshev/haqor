@@ -8,6 +8,7 @@ import 'package:haqor/src/element_ref.dart';
 import 'package:haqor/src/reference_page.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/winter_feasts_page.dart';
+import 'package:haqor/src/winter_feasts_table.dart';
 import 'package:haqor/src/winter_feasts_traditions.dart';
 
 void main() {
@@ -106,7 +107,7 @@ void main() {
   });
 
   testWidgets('the traditions show by feast and by origin', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.physicalSize = const Size(400, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
@@ -125,6 +126,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The dreidel'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the table of feasts opens an element and a feast', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
+    await tester.tap(find.text('Lamps set about the house'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('round about the houses'), findsOneWidget);
+    await tester.tap(find.text(TableFeast.yule.label));
+    await tester.pumpAndSettle();
+    expect(find.text('Yule: The north, at midwinter.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    for (final e in feastElements) {
+      expect(e.clear.intersection(e.partly), isEmpty, reason: e.name);
+    }
   });
 
   test('every passage the winter feasts page links exists', () {
