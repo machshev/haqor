@@ -9,6 +9,10 @@ import 'widgets/markdown_note.dart';
 /// How far the sources found bear out something said of a symbol.
 enum ClaimGrade {
   shown('Shown', 'An early record or object shows it.'),
+  likely(
+    'Likely',
+    'The best reading of the evidence, though no early record says it outright.',
+  ),
   possible('Possible', 'Something points to it, but no record settles it.'),
   unproven('Unproven', 'Often said; no early source was found that shows it.'),
   against('Evidence against', 'The sources found tell against it.');
@@ -185,7 +189,7 @@ class _Claim extends StatelessWidget {
         claim.grade.label,
         style: theme.textTheme.labelMedium?.copyWith(
           color: switch (claim.grade) {
-            ClaimGrade.shown => colors.primary,
+            ClaimGrade.shown || ClaimGrade.likely => colors.primary,
             ClaimGrade.possible => colors.tertiary,
             ClaimGrade.unproven => colors.onSurfaceVariant,
             ClaimGrade.against => colors.error,

@@ -47,7 +47,7 @@ const remphanStarHistory = SymbolHistory(
   claims: [
     (
       claim: 'Remphan is Saturn',
-      grade: ClaimGrade.possible,
+      grade: ClaimGrade.likely,
       text:
           'It is the best explanation found. Where Acts has Remphan (or '
           'Rephan), and the Greek of Amos *Raiphan*, the Hebrew has כִּיּוּן '

@@ -22,11 +22,14 @@ const crossHistory = SymbolHistory(
       'command in Scripture. In the fourth century Constantine carried it '
       'at the head of an army, and in Egypt the pagan sign of life was taken '
       'over as a cross.\n\n'
-      'So the *shape* is older than Christ and was sacred to the nations, '
-      'and one form of it was plainly taken from them. That the ordinary cross '
-      'of the churches was taken from a pagan god is often said, but no early '
-      'record found shows it: the first writers who explain it all explain '
-      'it by the death of Christ.',
+      'Nothing in Scripture speaks of a cross symbol, or raises any one '
+      'symbol above others. The nations already revered this one. So it is '
+      'reasonable to take the reverence paid to it in the churches as a '
+      'continuation of theirs: it did not come from Scripture, and it was '
+      'there before. In Egypt the takeover is on record. Elsewhere it is an '
+      'inference, since the early Christian writers explain the sign by the '
+      'death of Christ; but that gives it a new meaning, and does not say '
+      'why a symbol should be revered at all.',
   forms: [
     (
       shape: SymbolShape.equalCross,
@@ -65,6 +68,25 @@ const crossHistory = SymbolHistory(
     ),
   ],
   claims: [
+    (
+      claim: 'Reverence for the cross carried on from the nations',
+      grade: ClaimGrade.likely,
+      text:
+          '**For it:**\n\n- The reverence is older than Christ, in Assyria and '
+          'in Egypt.\n- Nothing in Scripture prompts it. There is no cross '
+          'symbol there, and no command to honour one. Tertullian says '
+          'as much of the sign on the forehead: its source is tradition and '
+          'custom.\n- Those who joined the churches came largely from the '
+          'nations, and brought customs with them. Pagans and Christians '
+          'at the temple of Serapis both claimed the same sign.\n- Minucius '
+          'Felix, a Christian, treats the adoring of crosses as something '
+          'pagans did and believers did not. Later believers did it too.\n\n'
+          '**Against it:** the early writers give the death of Christ as the '
+          'reason for the sign, and none says it was kept from an older '
+          'worship. The death explains why *this* shape came to mind. It does '
+          'not explain the reverence, which neither Christ nor the apostles '
+          'taught.',
+    ),
     (
       claim: 'The cross was a sacred sign before Christ',
       grade: ClaimGrade.shown,
