@@ -331,17 +331,21 @@ const winterFeastsIntro =
     'birthday of the Unconquered Sun, though whether it was chosen for '
     'that is disputed.\n- **Chanukkah** began as the opposite: the '
     'altar of Yahweh dedicated again on the day it had been defiled by '
-    'a pagan sacrifice. But much of how it is kept today is not in '
-    'that first record, and several of its customs are borrowed. The '
-    'dreidel is a European gambling top with German rules, the '
-    'doughnuts are German, and the usual tune of Maʿoz Tzur is a '
-    'German folk song. Presents every night grew up beside Christmas, '
-    'and so go back through it to a custom of the Saturnalia. The '
-    'eight lights and the miracle of the oil are first recorded '
-    'centuries later too.\n\n'
-    'There is an irony in this. A feast for the cleansing of Yahweh’s altar '
-    'from a pagan sacrifice has come to be kept with customs of the nations, '
-    'and one of them, the midwinter presents, goes back to a pagan feast.';
+    'a pagan sacrifice. But several of the customs it is kept with today '
+    'are borrowed. The dreidel is a European gambling top with German '
+    'rules, the doughnuts are German, and the usual tune of Maʿoz Tzur is '
+    'a German folk song. The eight lights and the miracle of the oil are '
+    'not in the first record either.\n\n'
+    'The borrowing has grown with time. The first Chanukkah had sacrifices, '
+    'psalms and branches, as at Tabernacles. The gambling top had joined it by '
+    'about the eighteenth century, and in modern times the doughnuts, the '
+    'nightly presents and even a decorated tree. The last two come from '
+    'Christmas, which had itself taken over so much of the pagan midwinter.\n\n'
+    'There is a deep irony in this. The feast that celebrates the cleansing of '
+    'Yahweh’s altar from pagan sacrifice, and the refusal of the nations’ '
+    'ways, has age by age taken on more of the customs of the nations: '
+    'among them midwinter presents and gambling, which were kept at the '
+    'Saturnalia long before.';
 
 const List<WinterFeastsComparison> winterFeastsCompared = [
   (

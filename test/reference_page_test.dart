@@ -135,10 +135,21 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
-    await tester.tap(find.text('Lights outside or at the door'));
+    final element = find.text('Lights outside or at the door');
+    await tester.scrollUntilVisible(
+      element,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(element);
+    await tester.pumpAndSettle();
+    await tester.tap(element);
     await tester.pumpAndSettle();
     expect(find.textContaining('round about the houses'), findsOneWidget);
-    await tester.tap(find.text(TableFeast.yule.label));
+    final feast = find.text(TableFeast.yule.label);
+    await tester.ensureVisible(feast);
+    await tester.pumpAndSettle();
+    await tester.tap(feast);
     await tester.pumpAndSettle();
     expect(find.text('Yule: The north, at midwinter.'), findsOneWidget);
     expect(tester.takeException(), isNull);
