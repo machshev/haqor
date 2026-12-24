@@ -5,26 +5,30 @@ library;
 /// How a tradition stands to the nations' feasts, as the sources found
 /// show it.
 enum TraditionOrigin {
+  adopted(
+    'Adopted',
+    'A record tells of the pagan feast or custom itself being taken over.',
+  ),
   pagan(
-    'Pagan',
-    'Recorded in the nations’ own midwinter feasts before it was kept at '
-        'this one.',
+    'Pagan precedent',
+    'Recorded at an earlier pagan midwinter feast. How far it passed from '
+        'there to this one may be uncertain.',
   ),
   likely(
-    'Likely pagan',
-    'Close to an older pagan custom, but no record joins the two.',
+    'Possibly pagan',
+    'Like an older pagan custom, but whether it comes from it is uncertain.',
   ),
   claimed(
-    'Claimed',
+    'Unproven',
     'Often said to be pagan; the sources found do not show it, or tell '
         'against it.',
   ),
   shared(
-    'Shared custom',
+    'Borrowed custom',
     'Taken from the neighbours’ general custom, not from their worship.',
   ),
   own('Its own', 'From the feast’s own beginnings, as its first record tells.'),
-  later('Later', 'Grew up or was invented within the feast, long after.');
+  later('Later', 'First recorded within the feast long after it began.');
 
   const TraditionOrigin(this.label, this.meaning);
 
@@ -54,8 +58,9 @@ const winterTraditions = [
     _c,
     'The date, 25 December',
     TraditionOrigin.likely,
-    'The Roman calendar of 354 has the birthday of the Unconquered Sun on it. '
-        'See “How the day was chosen” below for both sides.',
+    'The Roman calendar of 354 has the birthday of the Unconquered '
+        'Sun on it. But the day can also be reached by a Christian '
+        'reckoning. See “How the day was chosen” below for both.',
   ),
   WinterTradition(
     _c,
@@ -65,7 +70,8 @@ const winterTraditions = [
         'January: “Everywhere may be seen carousals and well-laden tables … '
         'The impulse to spend seizes everyone … People are not only generous '
         'towards themselves, but also towards their fellow-men.” At the '
-        'Saturnalia before it masters and slaves feasted as equals.',
+        'Saturnalia before it masters feasted their slaves. Meals and good '
+        'will are common to all feasts, of course.',
   ),
   WinterTradition(
     _c,
@@ -75,15 +81,17 @@ const winterTraditions = [
         '(*sigillaria*); at the New Year, *strenae*, whence the French '
         '*étrennes*. “A stream of presents pours itself out on all sides,” '
         'says Libanius. Tertullian blames believers for joining in, about AD '
-        '200. The gifts of the magi ([Matt 2:11](haqor:/Matt.2.11)) were '
-        'given as the reason later.',
+        '200. The magi gave gifts to the child ([Matt '
+        '2:11](haqor:/Matt.2.11)), but nothing is said of giving them to one '
+        'another at his birth.',
   ),
   WinterTradition(
     _c,
     'Candles and lights',
     TraditionOrigin.pagan,
     'Wax candles were lit to Saturn and given at his feast (Macrobius 1.7, '
-        '1.11). Tertullian speaks of lamps at the doors of the heathen on '
+        '1.11), and houses were lit at the Kalends. Tertullian speaks of '
+        'lamps at the doors of the heathen on '
         'their feast days, and of believers copying them. Electric lights on '
         'the tree date from New York in 1882.',
   ),
@@ -91,8 +99,8 @@ const winterTraditions = [
     _c,
     'Decking the house with greenery',
     TraditionOrigin.pagan,
-    'At the Kalends people “decorate their houses with laurels and other '
-        'greenery” (Libanius). Martin of Braga, about 575, asks of believers '
+    'Libanius tells of houses decorated with laurel and other greenery at '
+        'the Kalends. Martin of Braga, about 575, asks of believers '
         '“celebrating the feast of Vulcan and the calends, decking tables, '
         'laying laurel wreaths … what else is this but worshipping the devil?”',
   ),
@@ -110,8 +118,8 @@ const winterTraditions = [
     TraditionOrigin.claimed,
     'Ivy was the plant of Bacchus: the Jews were made to carry it in his '
         'procession (2 Maccabees 6:7). Holly is often said to have been '
-        'sacred to Saturn, but no ancient source for that was found. Both are '
-        'green at midwinter, which is reason enough to use them.',
+        'sacred to Saturn, but no ancient source for that was found. Both '
+        'stay green in winter, which may itself explain their use.',
   ),
   WinterTradition(
     _c,
@@ -126,43 +134,47 @@ const winterTraditions = [
     _c,
     'The Christmas tree',
     TraditionOrigin.claimed,
-    'First clearly described at Strasbourg in 1605: fir-trees set up in the '
-        'parlours and hung with paper roses, apples, wafers and sweets. Some '
-        'put it a little earlier in the same region. The apples and wafers '
+    'An account of Strasbourg in 1605 has fir trees set up in the parlours '
+        'and hung with paper roses, apples, wafers and sweets. Some put it a '
+        'little earlier in the same region. The apples and wafers '
         'may come from the “tree of paradise” in plays of Adam and Eve given '
         'on 24 December. The nations did worship at green trees '
         '([Deut 12:2](haqor:/Deut.12.2)), but no line has been shown from '
-        'that to this. [Jer 10:3–4](haqor:/Jer.10.3-4), often quoted of it, '
+        'that to this. [Jer 10:3–5](haqor:/Jer.10.3-5), often quoted of it, '
         'is of a tree cut and carved into an idol.',
   ),
   WinterTradition(
     _c,
-    'The name Yule',
-    TraditionOrigin.pagan,
-    'The heathen midwinter feast of the north. King Hakon of Norway, in the '
-        'tenth century, “made a law that the festival of Yule should begin at '
-        'the same time as Christian people held it”: one feast laid upon the '
-        'other by decree. The saga says it had been kept from midwinter night '
-        'for three days.',
+    'Yule',
+    TraditionOrigin.adopted,
+    'The heathen midwinter feast of the north. A saga of the '
+        'thirteenth century says of Hakon, king of Norway in the tenth, '
+        'that he “made a law that the festival of Yule should begin at '
+        'the same time as Christian people held it”: one feast laid upon '
+        'the other by decree. Before that, it says, Yule began on '
+        'midwinter night and was kept three days.',
   ),
   WinterTradition(
     _c,
     'Christmas Eve',
-    TraditionOrigin.likely,
-    'Bede says the heathen English began their year on 25 December, and '
-        'called that night *Modranecht*, “mothers’ night”, he suspects from '
-        'the ceremonies they kept all through it. Beginning a holy day at '
-        'evening is also the way of Scripture ([Lev 23:32](haqor:/Lev.23.32)), '
-        'so the eve need not come from this.',
+    TraditionOrigin.claimed,
+    'Bede says the heathen English began their year on 25 December, '
+        'and called that night *Modranecht*, “mothers’ night”, he '
+        'suspects from the ceremonies they kept all through it. But '
+        'Christians kept other feasts with a night watch by about 200 '
+        '(Clement), and the Day of Atonement too begins at evening ([Lev '
+        '23:32](haqor:/Lev.23.32)), so the eve need not come from this.',
   ),
   WinterTradition(
     _c,
     'The Yule log',
     TraditionOrigin.likely,
-    'Martin of Braga lists “throwing food and wine over the hearth-log” among '
-        'the heathen customs of the Kalends, and pouring wine on the log was '
-        'still done in France, Italy and the Balkans. The Christmas log '
-        'itself is first firmly recorded in 1184.',
+    'Martin of Braga condemns “throwing food and wine over the '
+        'hearth-log” in one list with keeping the Kalends, and pouring '
+        'wine on the log was still done in France, Italy and the Balkans '
+        'in later times. The Christmas log itself is said to be first '
+        'recorded in 1184, and whether it comes from the older rite is '
+        'uncertain.',
   ),
   WinterTradition(
     _c,
@@ -176,19 +188,20 @@ const winterTraditions = [
     _c,
     'Drinking healths and wassailing',
     TraditionOrigin.likely,
-    'Toasts were part of the Norse Yule sacrifice, and Hakon’s law bade every '
-        'man brew ale for the new Yule as well. *Wassail* is “be in health”. '
-        'Singing to the apple trees on Twelfth Night, and pouring them cider, '
-        'looks like an offering, but is known only from late records.',
+    'Toasts were part of the Norse Yule sacrifice, and Hakon’s law '
+        'required every man to brew ale for the new Yule as well. '
+        '*Wassail* is “be in health”. Singing to the apple trees on '
+        'Twelfth Night and pouring cider for them resemble an offering, '
+        'but are recorded only late.',
   ),
   WinterTradition(
     _c,
     'The Lord of Misrule and the king of the bean',
-    TraditionOrigin.claimed,
-    'The Saturnalia had its mock king chosen by lot, and the Christmas season '
-        'later had a Lord of Misrule, a boy bishop, and a king found by the '
-        'bean in the Twelfth Night cake. They are very alike, but centuries '
-        'lie between them without a record.',
+    TraditionOrigin.likely,
+    '“Appointing of kings” was part of the Saturnalia (Lucian), and '
+        'the Christmas season later had a Lord of Misrule, a boy bishop, '
+        'and a king found by the bean in the Twelfth Night cake. They '
+        'are very alike, but centuries lie between them without a record.',
   ),
   WinterTradition(
     _c,
@@ -201,27 +214,29 @@ const winterTraditions = [
   ),
   WinterTradition(
     _c,
-    'Carols and singing from door to door',
+    'Carols and going from door to door',
     TraditionOrigin.likely,
-    'Libanius has the streets full of singing on the eve of the Kalends, and '
-        'about 400 Asterius complains of children going from door to door at '
-        'it for gifts. Songs of the birth itself are their own thing: the '
-        'earliest English carols are in a manuscript of 1426.',
+    'Libanius has the streets full of singing on the eve of the '
+        'Kalends, and about 400 Asterius complains of children going '
+        'from house to house then, giving small gifts to get larger. '
+        'Songs of the birth itself are another thing: English carols '
+        'survive from the early fifteenth century.',
   ),
   WinterTradition(
     _c,
     'Games and gambling',
     TraditionOrigin.pagan,
-    'On the day after the Kalends, Libanius says, it is customary “to stay at '
-        'home playing dice, masters and slaves together”. The teetotum, a '
-        'gambling top, was a Christmas game in England and Ireland, and '
-        'became the dreidel.',
+    'On the day after the Kalends, Libanius says, masters and slaves stayed '
+        'at home and played dice together; “noise and games and dice” were '
+        'part of the Saturnalia too (Lucian). The teetotum, a gambling top, '
+        'was later a Christmas game in England and Ireland.',
   ),
   WinterTradition(
     _c,
     'The twelve days',
     TraditionOrigin.later,
-    'They join two rival dates for the feast, 25 December and 6 January. The '
+    'From Christmas to the eve of Epiphany, 6 January, a feast of the birth '
+        'in some places and of the baptism in others. The '
         'Council of Tours in 567 kept three of them, at the New Year, as '
         'days of prayer and fasting, *against* the heathen Kalends.',
   ),
@@ -240,8 +255,9 @@ const winterTraditions = [
     _c,
     'Stockings by the fire',
     TraditionOrigin.later,
-    'From the legend that Nicholas threw bags of gold by night into the house '
-        'of three poor girls, one landing in a stocking.',
+    'In the American poem of 1823. Later tellings join them to the '
+        'old story that Nicholas threw bags of gold by night into the '
+        'house of three poor girls, by having one land in a stocking.',
   ),
   WinterTradition(
     _c,
@@ -255,8 +271,10 @@ const winterTraditions = [
     _c,
     'Lucy’s day and her crown of candles',
     TraditionOrigin.claimed,
-    '13 December was the solstice by the old calendar in the late Middle '
-        'Ages, which explains the lights. A goddess behind it is a guess.',
+    '13 December fell on the solstice by the old calendar in the '
+        'late Middle Ages, which may explain the lights. The Swedish '
+        'custom of a girl crowned with candles is recorded much later, '
+        'and the goddess sometimes put behind it is not shown.',
   ),
   WinterTradition(
     _c,
@@ -292,9 +310,10 @@ const winterTraditions = [
     _c,
     'Cards, crackers, candy canes, poinsettias',
     TraditionOrigin.later,
-    'All of the nineteenth century. The first printed card is of 1843, '
-        'crackers are named from 1847, and the “candy cane” from 1866; the '
-        'poinsettia came from Mexico in the 1820s.',
+    'The first printed card is of 1843, crackers are named from '
+        '1847, and the “candy cane” from 1866. The poinsettia was '
+        'already a Christmas flower in Mexico when it was taken to the '
+        'United States in the 1820s.',
   ),
 
   // --- Chanukkah -------------------------------------------------------------
@@ -302,9 +321,10 @@ const winterTraditions = [
     _h,
     'The date, 25 Kislev',
     TraditionOrigin.own,
-    'The day the heathen first sacrificed on the altar, chosen on purpose to '
-        'undo it (1 Maccabees 4:54). So the day was a pagan one first, but '
-        'the feast is set against it.',
+    'The day the heathen had sacrificed on the altar, and the same '
+        'day on which the new one was dedicated (1 Maccabees 4:54). It '
+        'is tied to a pagan rite, then, but as its undoing. That it was '
+        'already a yearly pagan feast is not recorded.',
   ),
   WinterTradition(
     _h,
@@ -320,45 +340,50 @@ const winterTraditions = [
     TraditionOrigin.own,
     'From Tabernacles ([Lev 23:40](haqor:/Lev.23.40)). 2 Maccabees 10:7 uses '
         'the word *thyrsoi*, the wands of Bacchus, whose ivy the Jews had '
-        'been forced to carry: perhaps on purpose.',
+        'been forced to carry. The writer may mean the contrast; but the word '
+        'was also used of the branches of Tabernacles.',
   ),
   WinterTradition(
     _h,
-    'Praise with the Hallel',
+    'Songs of praise',
     TraditionOrigin.own,
     '“Dedicated with songs, and citherns, and harps, and cymbals” (1 '
-        'Maccabees 4:54). The Hallel is [Psalm 113](haqor:/Ps.113) to '
-        '[118](haqor:/Ps.118), and the Talmud appoints it for these days.',
+        'Maccabees 4:54). The Talmud appoints the Hallel for these days, '
+        '[Psalm 113](haqor:/Ps.113) to [118](haqor:/Ps.118).',
   ),
   WinterTradition(
     _h,
     'The eight lights',
     TraditionOrigin.claimed,
-    'Not in Maccabees. They are first described in the Talmud, and where the '
-        'custom came from is not recorded. Lamp feasts at pagan temples are, '
+    'Not in Maccabees. A Chanukkah lamp is known to the Mishnah, about 200; '
+        'the eight are first described in the Talmud, and where the custom '
+        'came from is not recorded. Lamp feasts at pagan temples are, '
         'so a borrowing is possible. See “The eight lights” below.',
   ),
   WinterTradition(
     _h,
-    'The miracle of the oil',
+    'The story of the miracle of the oil',
     TraditionOrigin.later,
     'One day’s oil burning eight days. First told in the Talmud (Shabbat '
-        '21b); neither book of Maccabees nor Josephus has it.',
+        '21b); neither book of Maccabees nor Josephus has it. '
+        'How old it was by then is not known.',
   ),
   WinterTradition(
     _h,
     'The ninth light, the shamash',
     TraditionOrigin.later,
-    'The eight may not be used to see by, so Raba in the Talmud asks for '
-        '“another lamp” beside them. It became the “servant” that lights the '
-        'rest.',
+    'The eight are not to be used for ordinary light, so Raba in the '
+        'Talmud asks for “another lamp” to see by, unless there is a '
+        'fire. The *shamash*, “servant”, which also lights the rest, '
+        'came later.',
   ),
   WinterTradition(
     _h,
     'The lamp at the door or window',
     TraditionOrigin.claimed,
-    'The Talmud sets it “by the door of one’s house on the outside”. Lamps at '
-        'the door were also how the heathen kept their feasts, as Tertullian '
+    'The Talmud sets it “by the door of one’s house on the outside”. The '
+        'Mishnah already knows one outside a shop. Lamps at the door were also '
+        'how the heathen kept their public feasts, as Tertullian '
         'shows, and at Sais lamps burned all night round the houses '
         '(Herodotus 2.62). The likeness is close, but the reason given is to '
         'make the miracle known.',
@@ -374,61 +399,59 @@ const winterTraditions = [
     _h,
     'Doughnuts (sufganiyot)',
     TraditionOrigin.shared,
-    'The jam-filled doughnut is German, the *Berliner*, taken up by the Jews '
-        'of Poland and from there brought to Israel, where the trade union '
-        'federation promoted it from the 1920s.',
+    'The jam-filled doughnut belongs to northern Europe, where the '
+        'Germans call it a *Berliner*. The Jews of Poland took it up, '
+        'and it became the common Chanukkah food of Israel in the '
+        'twentieth century.',
   ),
   WinterTradition(
     _h,
     'Latkes and cheese',
     TraditionOrigin.shared,
-    'Pancakes were first of cheese, tied to the story of Judith, who gave '
-        'Holofernes cheese to make him thirsty. Potato came only when Eastern '
-        'Europe took up the potato in the nineteenth century.',
+    'Many of the older pancakes were of cheese, tied to a later '
+        'telling of the story of Judith, in which she gives Holofernes '
+        'cheese to make him thirsty. Potato ones became usual once '
+        'Eastern Europe had taken up the potato, in the nineteenth '
+        'century.',
   ),
   WinterTradition(
     _h,
     'The dreidel',
     TraditionOrigin.shared,
-    'The European teetotum, a Christmas gambling top, with German rules in '
-        'Hebrew letters. See “The dreidel” below.',
+    'A European gambling top with German rules in Hebrew letters. The same '
+        'kind of top was played at Christmas in England and Ireland; how it '
+        'came to Chanukkah is not known. See “The dreidel” below.',
   ),
   WinterTradition(
     _h,
     'Money (gelt)',
     TraditionOrigin.later,
-    'In seventeenth-century Poland children were given coins to take to their '
-        'teachers, and in time kept some. Chocolate coins are of the '
-        'twentieth century.',
-  ),
-  WinterTradition(
-    _h,
-    'Playing games at Christmas',
-    TraditionOrigin.shared,
-    'By the seventeenth century some Jews of Europe did not study the Torah '
-        'on Christmas Eve (*Nittel Nacht*), and stayed up with games instead. '
-        'Some have suggested this is how the top reached Chanukkah.',
+    'Giving money at this season to teachers and to the poor is told '
+        'of the Jews of Poland from about the seventeenth century, and '
+        'giving it to children grew from there. Chocolate coins are of '
+        'the twentieth century.',
   ),
   WinterTradition(
     _h,
     'The song Maʿoz Tzur',
-    TraditionOrigin.shared,
-    'A hymn probably of twelfth-century Germany, telling of Egypt, Babylon, '
-        'Haman and the Greeks. Its usual tune is a German folk song, which '
-        'Luther also used for a hymn.',
+    TraditionOrigin.later,
+    'A Hebrew hymn probably of twelfth-century Germany, telling of '
+        'Egypt, Babylon, Haman and the Greeks. Only its usual tune is '
+        'borrowed: a German folk song, which Luther also used for a hymn.',
   ),
   WinterTradition(
     _h,
     'Presents every night',
     TraditionOrigin.shared,
-    'From living beside Christmas, above all in America. Gifts were the '
-        'custom of Purim ([Esth 9:22](haqor:/Esth.9.22)).',
+    'In some homes, above all in America, where the custom grew '
+        'beside Christmas. Gifts to one another were appointed for Purim '
+        '([Esth 9:22](haqor:/Esth.9.22)).',
   ),
   WinterTradition(
     _h,
-    'The Hanukkah bush',
+    'The Chanukkah bush',
     TraditionOrigin.shared,
-    'A Christmas tree with Jewish ornaments, in some American homes, and '
-        'much argued over.',
+    'A Christmas tree with Jewish ornaments, in some American Jewish '
+        'homes; others there object to it.',
   ),
 ];

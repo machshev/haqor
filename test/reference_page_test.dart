@@ -135,7 +135,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
-    await tester.tap(find.text('Lamps set about the house'));
+    await tester.tap(find.text('Lights outside or at the door'));
     await tester.pumpAndSettle();
     expect(find.textContaining('round about the houses'), findsOneWidget);
     await tester.tap(find.text(TableFeast.yule.label));

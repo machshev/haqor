@@ -10,12 +10,12 @@ enum TableFeast {
   yule('Yule', 'The north, at midwinter'),
   antiochus(
     'Antiochus’s rites',
-    'Forced on the Jews from 167 BC: the king’s day on the altar each month, '
-        'and the feast of Bacchus',
+    'Forced on the Jews from 167 BC: the sacrifice of 25 Kislev, the king’s '
+        'birthday each month, and the procession of Bacchus',
   ),
   lamps(
     'Egypt’s lamp feasts',
-    'At Sais, and for Osiris on 22 Khoiak, about December',
+    'At Sais, and for Osiris on 22 Khoiak, about December in Roman times',
   ),
   christmas('Christmas', '25 December', nations: false),
   chanukkah('Chanukkah', 'From 25 Kislev', nations: false);
@@ -27,8 +27,9 @@ enum TableFeast {
   final bool nations;
 }
 
-/// One element and the feasts it is found in: [clear] where a source says so,
-/// [partly] where it is late, doubtful or only part of the feast.
+/// One element and the feasts it is found in: [clear] where it is recorded
+/// of that feast, early or late; [partly] where that is uncertain or indirect,
+/// or it was only one part or time of it.
 class FeastElement {
   const FeastElement(
     this.name, {
@@ -53,15 +54,14 @@ const feastElements = [
       TableFeast.sun,
       TableFeast.kalends,
       TableFeast.yule,
-      TableFeast.antiochus,
       TableFeast.christmas,
       TableFeast.chanukkah,
     },
-    partly: {TableFeast.lamps},
+    partly: {TableFeast.antiochus, TableFeast.lamps},
     note:
-        'The altar was profaned on 25 Kislev; the feast of Bacchus itself is '
-        'not dated. Of the lamp feasts, that of Osiris was about December, '
-        'and Herodotus gives no date for the one at Sais.',
+        'Of Antiochus’s rites only the sacrifice of 25 Kislev is dated '
+        'to this season. Of the lamp feasts, that of Osiris was about '
+        'December, and Herodotus gives no date for the one at Sais.',
   ),
   FeastElement(
     'The 25th day',
@@ -91,24 +91,29 @@ const feastElements = [
     'Lights',
     clear: {
       TableFeast.saturnalia,
+      TableFeast.kalends,
       TableFeast.lamps,
       TableFeast.christmas,
       TableFeast.chanukkah,
     },
     partly: {TableFeast.sun},
     note:
-        'Candles were lit to Saturn and given at his feast (Macrobius); at '
-        'Sais lamps burned all night (Herodotus 2.62). For the Sun’s birthday '
-        'lights are named only in the late note on bar Salibi. Chanukkah’s '
-        'eight are not in Maccabees.',
+        'Candles were lit to Saturn and given at his feast (Macrobius); '
+        'houses were lit at the Kalends; at Sais lamps burned all night '
+        '(Herodotus 2.62). For the Sun’s birthday lights are named only '
+        'in the late note on bar Salibi. Chanukkah’s are first told of '
+        'about AD 200, and its eight later still.',
   ),
   FeastElement(
-    'Lamps set about the house',
+    'Lights outside or at the door',
     clear: {TableFeast.lamps, TableFeast.christmas, TableFeast.chanukkah},
+    partly: {TableFeast.kalends},
     note:
-        'At Sais “in the open air round about the houses”, and by those who '
-        'stayed at home as well; the Chanukkah lamp “by the door of one’s '
-        'house on the outside” (Shabbat 21b).',
+        'At Sais “in the open air round about the houses”, and by those '
+        'who stayed at home as well; the Chanukkah lamp “by the door of '
+        'one’s house on the outside” (Shabbat 21b). Tertullian has lamps '
+        'at the doors of the heathen on public feasts, without naming '
+        'the Kalends.',
   ),
   FeastElement(
     'Greenery and branches',
@@ -116,17 +121,22 @@ const feastElements = [
     partly: {TableFeast.chanukkah},
     note:
         'Laurel at the Kalends (Libanius, Martin of Braga); ivy for Bacchus '
-        '(2 Maccabees 6:7); “branches, and fair boughs, and palms” at the '
-        'first Chanukkah only (10:7), as at Tabernacles.',
+        '(2 Maccabees 6:7); “branches, and fair boughs, and palms” are recorded '
+        'of the first Chanukkah (10:7), as at Tabernacles, and not since.',
   ),
   FeastElement(
     'Presents',
-    clear: {TableFeast.saturnalia, TableFeast.kalends, TableFeast.christmas},
-    partly: {TableFeast.chanukkah},
+    clear: {
+      TableFeast.saturnalia,
+      TableFeast.kalends,
+      TableFeast.christmas,
+      TableFeast.chanukkah,
+    },
     note:
-        'Candles and little figures at the Saturnalia, *strenae* at the New '
-        'Year. At Chanukkah, money from the seventeenth century and presents '
-        'later still, beside Christmas.',
+        'Candles and little figures at the Saturnalia, *strenae* at the '
+        'New Year. At Chanukkah they are late: money from about the '
+        'seventeenth century, and other presents later still, beside '
+        'Christmas.',
   ),
   FeastElement(
     'Feasting',
@@ -134,28 +144,31 @@ const feastElements = [
       TableFeast.saturnalia,
       TableFeast.kalends,
       TableFeast.yule,
-      TableFeast.antiochus,
       TableFeast.christmas,
       TableFeast.chanukkah,
     },
+    partly: {TableFeast.antiochus},
     note:
-        'Under Antiochus the Jews were brought “by bitter constraint to eat '
-        'of the sacrifices” (2 Maccabees 6:7). Judas “feasted them upon very '
-        'rich and splendid sacrifices” (Josephus).',
+        'Under Antiochus it was no free feast: the Jews were brought “by '
+        'bitter constraint to eat of the sacrifices” (2 Maccabees 6:7). '
+        'Judas “feasted them upon very rich and splendid sacrifices” '
+        '(Josephus).',
   ),
   FeastElement(
     'Sacrifice',
     clear: {
       TableFeast.saturnalia,
+      TableFeast.sun,
       TableFeast.yule,
       TableFeast.antiochus,
       TableFeast.lamps,
     },
-    partly: {TableFeast.christmas, TableFeast.chanukkah},
+    partly: {TableFeast.chanukkah},
     note:
-        'At the first Chanukkah, burnt offerings to Yahweh on the new altar '
-        '(1 Maccabees 4:56), which ended with the temple. For Christmas, only '
-        'if the ham and boar’s head come from the boar of Yule.',
+        'Julian speaks of Rome’s yearly sacrifices at the feast of the '
+        'Sun. At the first Chanukkah there were burnt offerings to '
+        'Yahweh on the new altar (1 Maccabees 4:56), which ended with '
+        'the temple.',
   ),
   FeastElement(
     'Dice and games of chance',
@@ -166,25 +179,28 @@ const feastElements = [
       TableFeast.chanukkah,
     },
     note:
-        'The calendar of 354 pictures December with a table of dice: “Now you '
-        'have licence, slave, to game with your master.” Then the teetotum at '
-        'Christmas, and from it the dreidel at Chanukkah.',
+        '“Noise and games and dice” at the Saturnalia (Lucian); dice at '
+        'home at the Kalends (Libanius). The teetotum at Christmas and '
+        'the dreidel at Chanukkah are tops of the same kind, both much '
+        'later.',
   ),
   FeastElement(
-    'Songs and processions',
+    'Songs or processions',
     clear: {
+      TableFeast.saturnalia,
       TableFeast.kalends,
       TableFeast.antiochus,
       TableFeast.christmas,
       TableFeast.chanukkah,
     },
     note:
-        'Singing in the streets on the eve of the Kalends (Libanius); the '
-        'procession of Bacchus (2 Maccabees 6:7); psalms, harps and cymbals '
-        'at the dedication (1 Maccabees 4:54).',
+        'Singing at the Saturnalia (Lucian) and in the streets on the '
+        'eve of the Kalends (Libanius); the procession of Bacchus (2 '
+        'Maccabees 6:7); psalms, harps and cymbals at the dedication (1 '
+        'Maccabees 4:54).',
   ),
   FeastElement(
-    'Drinking and healths',
+    'Drinking and toasts',
     clear: {
       TableFeast.saturnalia,
       TableFeast.kalends,
@@ -192,16 +208,18 @@ const feastElements = [
       TableFeast.christmas,
     },
     note:
-        'Toasts were part of the Yule sacrifice, and King Hakon’s law bade '
-        'every man brew ale for it; hence, perhaps, the wassail.',
+        '“Drinking and being drunk” heads Lucian’s list for the '
+        'Saturnalia. Toasts were part of the Yule sacrifice, and King '
+        'Hakon’s law required every man to brew ale for it; hence, '
+        'perhaps, the wassail.',
   ),
   FeastElement(
     'Mock king, ranks reversed',
     clear: {TableFeast.saturnalia, TableFeast.christmas},
     partly: {TableFeast.kalends},
     note:
-        'At the Saturnalia a king was chosen by lot and masters served their '
-        'slaves; at Christmas there was a Lord of Misrule. At the Kalends '
+        '“Appointing of kings and feasting of slaves” at the Saturnalia '
+        '(Lucian); a Lord of Misrule at Christmas. At the Kalends '
         'masters and slaves played together.',
   ),
   FeastElement(
@@ -209,21 +227,24 @@ const feastElements = [
     clear: {TableFeast.kalends, TableFeast.christmas},
     partly: {TableFeast.saturnalia},
     note:
-        'Animal hides and masks at the Kalends, often condemned; mumming at '
-        'Christmas. For the Saturnalia there are only hints.',
+        'Animal hides and masks at the Kalends, often condemned; mumming '
+        'at Christmas. For the Saturnalia Lucian has only blackened '
+        'faces, ducked in cold water.',
   ),
   FeastElement(
-    'A birth',
+    'A birth or birthday',
     clear: {TableFeast.sun, TableFeast.christmas},
+    partly: {TableFeast.antiochus},
     note:
         '“Birthday of the Unconquered” and “Christ born in Bethlehem of '
-        'Judea”, both at 25 December in the book of 354.',
+        'Judea”, both at 25 December in the book of 354. The king’s '
+        'birthday was kept every month under Antiochus (2 Maccabees 6:7).',
   ),
 ];
 
 /// Which elements each feast has, the nations' beside Christmas and
-/// Chanukkah: a filled square where a source says so, an outlined one where
-/// it is late or doubtful. An element opens to where its marks come from; a
+/// Chanukkah: a filled square where it is recorded, an outlined one where that
+/// is uncertain or only in part. An element opens to where its marks come from; a
 /// feast's heading marks its column and says what it was.
 class WinterFeastsTable extends StatefulWidget {
   const WinterFeastsTable({super.key});
@@ -267,7 +288,7 @@ class _WinterFeastsTableState extends State<WinterFeastsTable> {
               '${clear
                   ? 'yes'
                   : partly
-                  ? 'late or doubtful'
+                  ? 'uncertain, or in part'
                   : 'not found'}',
           child: Container(
             constraints: const BoxConstraints(minHeight: 40),
@@ -323,13 +344,14 @@ class _WinterFeastsTableState extends State<WinterFeastsTable> {
             key(mark(TableFeast.christmas, clear: true), 'The two compared'),
             key(
               mark(TableFeast.saturnalia, clear: false),
-              'Late, doubtful, or in part',
+              'Uncertain, or in part',
             ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
-          'Tap an element for its sources, or a feast for what it was. A blank '
+          'Tap an element for its sources and whether it is early or late, or a '
+          'feast for what it was. A blank '
           'means nothing was found in the sources used here. A shared element '
           'does not of itself show that one feast took it from another.',
           style: quiet,
