@@ -145,7 +145,17 @@ const crossHistory = SymbolHistory(
           'foreheads”, and no one may buy or sell without the mark ([Rev '
           '13:16–17](haqor:/Rev.13.16-17)). John Thomas argued in *Eureka*, in '
           'the 1860s, that this is the sign of the cross.\n\n'
-          '**For it:**\n\n- The places match. The sign is made on the forehead, '
+          '**For it:**\n\n- The beast is Rome, and that is known without the '
+          'cross. Daniel’s kingdoms run from Babylon ([Dan '
+          '2:38](haqor:/Dan.2.38)) through Media-Persia and Greece ([Dan '
+          '8:20–21](haqor:/Dan.8.20-21)) to a fourth beast with ten horns '
+          '([Dan 7:7](haqor:/Dan.7.7)). Revelation’s beast has the ten horns, '
+          'and the leopard, bear and lion of the first three ([Rev '
+          '13:1–2](haqor:/Rev.13.1-2)). Its woman sits on seven hills, the '
+          'city that reigned over the kings of the earth ([Rev '
+          '17:9](haqor:/Rev.17.9), [18](haqor:/Rev.17.18)). So the mark to look '
+          'for is one that Rome imposed.\n- The places match. The sign is '
+          'made on the forehead, '
           'with the right hand, and Rome’s rite of ordination made it on the '
           'hands.\n- It was put on whole nations, through infant baptism.\n'
           '- Trade was cut off too. In 1179 the Third Lateran Council forbade '
@@ -154,9 +164,7 @@ const crossHistory = SymbolHistory(
           '([Rev 14:1](haqor:/Rev.14.1)). Nothing is said of a cross.\n\n'
           '**Against it:** Revelation does not say what the mark looks like, '
           'and ties it to the beast’s name and number: “the mark of his name” '
-          '([Rev 14:11](haqor:/Rev.14.11)). An early work under the name of '
-          'Hippolytus says the reverse, that the mark is given so that no one '
-          'can make the sign of the cross.',
+          '([Rev 14:11](haqor:/Rev.14.11)).',
     ),
     (
       claim: 'The cross is the T of Tammuz',
@@ -320,8 +328,6 @@ const crossHistory = SymbolHistory(
       '- [John Thomas, *Eureka*, “The Sign of the Beast”](https://www.eurekaonline.co.uk/node/442), '
       'also the source here for the rite of ordination\n'
       '- [The Third Lateran Council, canon 27](https://www.papalencyclicals.net/councils/ecum11.htm)\n'
-      '- [*On the End of the World* 29](https://bkv.unifr.ch/en/works/x-61/versions/hippolytus-on-the-end-of-the-world-and-on-antichrist-and-on-the-second-coming-of-our-lord-jesus-christ/divisions/29), '
-      'under the name of Hippolytus\n'
       '- Vine and others on *stauros*, as quoted in '
       '[Wikipedia, “Stauros”](https://en.wikipedia.org/wiki/Stauros)\n'
       '- Not checked further, from Wikipedia: '
