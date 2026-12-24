@@ -9,7 +9,8 @@ const sunHistory = SymbolHistory(
   summary:
       'The halo, the obelisk, the rayed monstrance and other signs of the sun '
       'in Catholic worship: which came from sun worship, which only look like '
-      'it, and how firmly each is known.',
+      'it, and how firmly each is known. Also the pagan statues made into '
+      'saints.',
   intro:
       'The sun was the last great god of pagan Rome. Aurelian raised the '
       'Unconquered Sun above the other gods in 274, and Constantine put him '
@@ -96,6 +97,39 @@ const sunHistory = SymbolHistory(
           'different. Of that same city Jeremiah says: “He shall break also the '
           'images of Beth-shemesh”, the house of the sun, “that is in the land '
           'of Egypt” ([Jer 43:13](haqor:/Jer.43.13)).',
+    ),
+    (
+      claim: 'Pagan statues were made into saints',
+      grade: ClaimGrade.shown,
+      text:
+          '- **Peter, in the Vatican.** A marble Peter in the grottoes under '
+          'the basilica is an ancient statue of a philosopher, remodelled. The '
+          'famous bronze Peter above was modelled on it.\n'
+          '- **Helena, from Juno.** In the basilica of Santa Croce in Rome the '
+          'altar statue of Constantine’s mother is an ancient Juno from Ostia, '
+          'with a cross added.\n'
+          '- **Peter, in Trajan’s place.** In 1587, the year after the '
+          'obelisk, Sixtus V set a bronze Peter on top of Trajan’s Column, where '
+          'the emperor’s own statue had stood.\n'
+          '- **The bronze pine cone.** It stood beside the temple of Isis in '
+          'Rome, then in the forecourt of the old St Peter’s, and is in the '
+          'Vatican still.\n\n'
+          'Most of the pagan statues in the Vatican are another matter: they are '
+          'shown in its museums as ancient art, under their own names.',
+    ),
+    (
+      claim: 'The bronze Peter in the basilica is a statue of Jupiter',
+      grade: ClaimGrade.against,
+      text:
+          'An old tradition says that Leo of Rome had it cast from the metal of '
+          'the Jupiter of the Capitol. But nothing is recorded of the statue '
+          'before the fifteenth century, and a test of the bronze in 1957 is '
+          'reported to confirm a date in the late thirteenth. Some still '
+          'argue for the fifth.\n\nWhat is done to it is not in doubt. Its '
+          'foot is worn thin by the touching and kissing of pilgrims, and on '
+          'his feast it is dressed in robes. When Cornelius fell at the living '
+          'Peter’s feet, Peter raised him up: “Stand up; I myself also am a '
+          'man” ([Acts 10:25–26](haqor:/Acts.10.25-26)).',
     ),
     (
       claim: 'Believers bowed to the sun at St Peter’s',
@@ -213,7 +247,8 @@ const sunHistory = SymbolHistory(
           'meaning. Gregory told his missionaries in 601 to keep the temples and '
           'destroy only the idols, and Sixtus did the same with the '
           'obelisk.\n\n'
-          'The law goes the other way: “Ye shall utterly destroy all the '
+          'The law goes the other way: “The graven images of their gods shall '
+          'ye burn with fire” ([Deut 7:25](haqor:/Deut.7.25)). “Ye shall utterly destroy all the '
           'places”, and “enquire not after their gods, saying, How did these '
           'nations serve their gods? even so will I do likewise” ([Deut '
           '12:2](haqor:/Deut.12.2), [30](haqor:/Deut.12.30)). A new name does '
@@ -237,6 +272,7 @@ const sunHistory = SymbolHistory(
     ('c. 450', 'Leo rebukes those who bow to the sunrise.'),
     ('15th century', 'The rayed monstrance, and IHS in the sun.'),
     ('1586', 'Sixtus V sets up the obelisk before St Peter’s.'),
+    ('1587', 'He sets a bronze Peter on Trajan’s Column.'),
   ],
   sources:
       'The early Christian writers are cited as history, not as Scripture.\n\n'
@@ -252,8 +288,13 @@ const sunHistory = SymbolHistory(
       'and [“Ostensorium”](https://www.newadvent.org/cathen/11344a.htm)\n'
       '- [Constantine’s coins of the Sun](https://heurist.huma-num.fr/judaism_and_rome/tpl/public-record/385), '
       '*Judaism and Rome*\n'
+      '- The two statues of Peter: [University of Notre Dame](https://marble.nd.edu/item/4x51hh66b3k) '
+      'and [stpetersbasilica.info](https://stpetersbasilica.info/Statues/StPeter/StPeter.htm)\n'
       '- Not checked further, from Wikipedia: '
       '[the Vatican obelisk](https://en.wikipedia.org/wiki/Vatican_obelisk) and its inscriptions, '
+      '[Santa Croce](https://en.wikipedia.org/wiki/Santa_Croce_in_Gerusalemme), '
+      '[Trajan’s Column](https://en.wikipedia.org/wiki/Trajan%27s_Column), '
+      '[the pine cone](https://en.wikipedia.org/wiki/Fontana_della_Pigna), '
       '[the tomb of the Julii](https://en.wikipedia.org/wiki/Tomb_of_the_Julii), '
       '[the Unconquered Sun](https://en.wikipedia.org/wiki/Sol_Invictus), '
       '[the column of Constantine](https://en.wikipedia.org/wiki/Column_of_Constantine), '

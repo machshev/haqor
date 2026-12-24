@@ -155,8 +155,8 @@ class ReferencePage extends StatelessWidget {
                 icon: Icons.wb_sunny_outlined,
                 title: sunHistory.label,
                 subtitle:
-                    'The halo, the obelisk and the rayed monstrance, and '
-                    'which of them come from sun worship',
+                    'The halo, the obelisk, the monstrance and the remade '
+                    'statues, and which of them are pagan',
                 page: (_) => const SymbolHistoryPage(sunHistory),
               ),
             ],
