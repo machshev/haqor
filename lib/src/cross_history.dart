@@ -162,8 +162,8 @@ const crossHistory = SymbolHistory(
           'anyone, under anathema, to trade with those it called heretics.\n'
           '- Those with the Lamb have the Father’s *name* on their foreheads '
           '([Rev 14:1](haqor:/Rev.14.1)). Nothing is said of a cross.\n\n'
-          '**Against it:** Revelation does not say what the mark looks like, '
-          'and ties it to the beast’s name and number: “the mark of his name” '
+          '**Left open:** Revelation does not say what the mark looks like. '
+          'It ties it to the beast’s name and number: “the mark of his name” '
           '([Rev 14:11](haqor:/Rev.14.11)).',
     ),
     (
