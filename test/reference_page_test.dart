@@ -4,10 +4,9 @@ import 'package:haqor/src/lexicon/early_alphabet_page.dart';
 import 'package:haqor/src/lexicon/semitic_sounds_page.dart';
 import 'package:haqor/src/commentary_links.dart';
 import 'package:haqor/src/element_link.dart';
-import 'package:haqor/src/cross_history.dart';
 import 'package:haqor/src/element_ref.dart';
 import 'package:haqor/src/reference_page.dart';
-import 'package:haqor/src/remphan_star_history.dart';
+import 'package:haqor/src/symbol_histories.dart';
 import 'package:haqor/src/symbol_history_page.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/winter_feasts_page.dart';
@@ -196,7 +195,7 @@ void main() {
     );
   });
 
-  for (final history in [crossHistory, remphanStarHistory]) {
+  for (final history in symbolHistories) {
     testWidgets('${history.page} opens and reads to its end on a phone', (
       tester,
     ) async {

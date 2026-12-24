@@ -27,9 +27,9 @@ typedef SymbolClaim = ({String claim, ClaimGrade grade, String text});
 typedef SymbolSection = ({String title, String text});
 typedef SymbolForm = ({SymbolShape shape, String name, String note});
 
-/// The history of one symbol: its forms, what is said of it and how well
-/// that stands, the account at length, the dated witnesses and the sources.
-/// Texts are Markdown, with `haqor:` links for passages.
+/// The history of one symbol or teaching: its forms, what is said of it and
+/// how well that stands, the account at length, the dated witnesses and the
+/// sources. Texts are Markdown, with `haqor:` links for passages.
 class SymbolHistory {
   const SymbolHistory({
     required this.page,
@@ -258,6 +258,15 @@ enum SymbolShape {
   pentagram,
   hexagram,
   eightPointed,
+  triangle,
+  threeCircles,
+  hornedDisc,
+  crescent,
+  sunDisc,
+  nimbus,
+  crossNimbus,
+  obelisk,
+  monstrance,
 }
 
 /// The outline of [shape] in a square of side 1.
@@ -284,6 +293,18 @@ Path symbolPath(SymbolShape shape) {
     for (var i = 0; i < points; i++) {
       final from = at(i), to = at(i + step);
       line(from.dx, from.dy, to.dx, to.dy);
+    }
+  }
+
+  void circle(double x, double y, double r) =>
+      path.addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
+
+  // Rays about (0.5, y), from radius [from] to radius [to].
+  void rays(double y, double from, double to, int count) {
+    for (var i = 0; i < count; i++) {
+      final angle = 2 * math.pi * i / count;
+      final dx = math.cos(angle), dy = math.sin(angle);
+      line(0.5 + from * dx, y + from * dy, 0.5 + to * dx, y + to * dy);
     }
   }
 
@@ -319,6 +340,55 @@ Path symbolPath(SymbolShape shape) {
       star(6, 2);
     case SymbolShape.eightPointed:
       star(8, 3);
+    case SymbolShape.triangle:
+      path.addPolygon(const [
+        Offset(0.5, 0.1),
+        Offset(0.95, 0.88),
+        Offset(0.05, 0.88),
+      ], true);
+    case SymbolShape.threeCircles:
+      circle(0.5, 0.32, 0.25);
+      circle(0.34, 0.6, 0.25);
+      circle(0.66, 0.6, 0.25);
+    case SymbolShape.hornedDisc:
+      circle(0.5, 0.38, 0.2);
+      path
+        ..moveTo(0.22, 0.08)
+        ..cubicTo(0.02, 0.5, 0.28, 0.75, 0.5, 0.75)
+        ..cubicTo(0.72, 0.75, 0.98, 0.5, 0.78, 0.08);
+      line(0.5, 0.75, 0.5, 0.95);
+    case SymbolShape.crescent:
+      path
+        ..moveTo(0.1, 0.35)
+        ..cubicTo(0.15, 1, 0.85, 1, 0.9, 0.35)
+        ..cubicTo(0.75, 0.75, 0.25, 0.75, 0.1, 0.35);
+    case SymbolShape.sunDisc:
+      circle(0.5, 0.5, 0.2);
+      rays(0.5, 0.3, 0.46, 12);
+    case SymbolShape.nimbus:
+      circle(0.5, 0.5, 0.42);
+      circle(0.5, 0.55, 0.2);
+    case SymbolShape.crossNimbus:
+      circle(0.5, 0.5, 0.42);
+      circle(0.5, 0.55, 0.2);
+      line(0.5, 0.08, 0.5, 0.35);
+      line(0.08, 0.55, 0.3, 0.55);
+      line(0.7, 0.55, 0.92, 0.55);
+    case SymbolShape.obelisk:
+      path.addPolygon(const [
+        Offset(0.5, 0.04),
+        Offset(0.6, 0.16),
+        Offset(0.66, 0.84),
+        Offset(0.34, 0.84),
+        Offset(0.4, 0.16),
+      ], true);
+      line(0.4, 0.16, 0.6, 0.16);
+      line(0.22, 0.94, 0.78, 0.94);
+    case SymbolShape.monstrance:
+      circle(0.5, 0.36, 0.13);
+      rays(0.36, 0.2, 0.33, 12);
+      line(0.5, 0.69, 0.5, 0.94);
+      line(0.3, 0.94, 0.7, 0.94);
   }
   return path;
 }

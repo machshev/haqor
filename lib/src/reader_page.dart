@@ -29,9 +29,8 @@ import 'games/games_page.dart';
 import 'games/games_store.dart';
 import 'games/question_review_page.dart';
 import 'memorise/memorise_page.dart';
-import 'cross_history.dart';
 import 'passage_selection.dart';
-import 'remphan_star_history.dart';
+import 'symbol_histories.dart';
 import 'symbol_history_page.dart';
 import 'surface.dart';
 import 'standard_studies.dart';
@@ -5870,12 +5869,13 @@ class _ReaderSessionState extends State<_ReaderSession>
           'sounds' => SemiticSoundsPage(onNavigateToPassage: verse),
           'alphabet' => const EarlyAlphabetPage(),
           WinterFeastsPage.page => const WinterFeastsPage(),
-          'cross-symbol' => const SymbolHistoryPage(crossHistory),
-          'remphan-star' => const SymbolHistoryPage(remphanStarHistory),
           'pronunciation' => PronunciationPage(
             initialGlyph: element.data['card'] as String?,
           ),
-          _ => null,
+          final id => switch (symbolHistoryFor(id)) {
+            final history? => SymbolHistoryPage(history),
+            null => null,
+          },
         };
         if (page == null) {
           ReferencePage.open(context, onNavigateToPassage: verse);

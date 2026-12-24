@@ -4,8 +4,11 @@ import 'cross_history.dart';
 import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_view.dart';
 import 'lexicon/semitic_sounds_page.dart';
+import 'mary_history.dart';
 import 'remphan_star_history.dart';
+import 'sun_history.dart';
 import 'symbol_history_page.dart';
+import 'trinity_history.dart';
 import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
 import 'winter_feasts_page.dart';
@@ -131,6 +134,30 @@ class ReferencePage extends StatelessWidget {
                     'The star in Amos and Acts, and where the six-pointed '
                     'star comes from',
                 page: (_) => const SymbolHistoryPage(remphanStarHistory),
+              ),
+              entry(
+                icon: Icons.change_history,
+                title: trinityHistory.label,
+                subtitle:
+                    'How one God came to be described as three persons, and '
+                    'what philosophy and emperors had to do with it',
+                page: (_) => const SymbolHistoryPage(trinityHistory),
+              ),
+              entry(
+                icon: Icons.nightlight_outlined,
+                title: maryHistory.label,
+                subtitle:
+                    'The queen of heaven among the nations, and how Mary came '
+                    'to be prayed to',
+                page: (_) => const SymbolHistoryPage(maryHistory),
+              ),
+              entry(
+                icon: Icons.wb_sunny_outlined,
+                title: sunHistory.label,
+                subtitle:
+                    'The halo, the obelisk and the rayed monstrance, and '
+                    'which of them come from sun worship',
+                page: (_) => const SymbolHistoryPage(sunHistory),
               ),
             ],
           ),
