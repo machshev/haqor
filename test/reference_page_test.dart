@@ -4,8 +4,11 @@ import 'package:haqor/src/lexicon/early_alphabet_page.dart';
 import 'package:haqor/src/lexicon/semitic_sounds_page.dart';
 import 'package:haqor/src/commentary_links.dart';
 import 'package:haqor/src/element_link.dart';
+import 'package:haqor/src/cross_history.dart';
 import 'package:haqor/src/element_ref.dart';
 import 'package:haqor/src/reference_page.dart';
+import 'package:haqor/src/remphan_star_history.dart';
+import 'package:haqor/src/symbol_history_page.dart';
 import 'package:haqor/src/verse_counts.dart';
 import 'package:haqor/src/winter_feasts_page.dart';
 import 'package:haqor/src/winter_feasts_table.dart';
@@ -192,4 +195,72 @@ void main() {
       WinterFeastsPage.page,
     );
   });
+
+  for (final history in [crossHistory, remphanStarHistory]) {
+    testWidgets('${history.page} opens and reads to its end on a phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: ReferencePage()));
+      final entry = find.text(history.label);
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(SymbolHistoryPage), findsOneWidget);
+      final claim = history.claims.first;
+      await tester.scrollUntilVisible(
+        find.text(claim.claim),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(claim.claim));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(claim.claim));
+      await tester.pumpAndSettle();
+      expect(find.text(claim.grade.meaning), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Sources'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 100,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    test('every passage ${history.page} links exists', () {
+      final all = [
+        history.intro,
+        for (final c in history.claims) c.text,
+        for (final s in history.sections) s.text,
+      ].join('\n');
+      final links = RegExp(r'\]\((haqor:[^)]*)\)').allMatches(all);
+      expect(links, isNotEmpty);
+      for (final link in links) {
+        final href = link[1]!;
+        final passage = elementFromHref(href)?.passage;
+        expect(passage, isNotNull, reason: href);
+        final verses = verseCount(passage!.bookIndex, passage.chapter);
+        expect(verses, isNotNull, reason: href);
+        expect(
+          passage.endVerse ?? passage.verse,
+          lessThanOrEqualTo(verses!),
+          reason: href,
+        );
+      }
+    });
+
+    test('a shared link to ${history.page} names the page', () {
+      final element = ElementRef.reference(
+        page: history.page,
+        label: history.label,
+      );
+      expect(elementFromLink(elementLink(element))?.data['page'], history.page);
+    });
+  }
 }

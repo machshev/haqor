@@ -7,9 +7,11 @@ import 'package:rinf/rinf.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart';
 import '../commentary.dart';
+import '../cross_history.dart';
 import '../element_hub.dart';
 import '../lexicon/early_alphabet_page.dart' show petrovichLetters;
 import '../lexicon/haqor_lexicon_view.dart' show cognateLanguages;
+import '../remphan_star_history.dart';
 import '../request_failure.dart' show requestTimeout;
 import '../study_workspace.dart';
 import '../tutor/pronunciation_data.dart' show soundSignFor;
@@ -912,6 +914,13 @@ Future<ElementSummary?> _reference(ElementRef element) async {
             'Where Christmas and Chanukkah come from: what the oldest sources '
             'say of each, and how firmly each is tied to the midwinter feasts '
             'of the nations.',
+      );
+    case 'cross-symbol':
+      return ElementSummary(kind: 'Reference', body: crossHistory.summary);
+    case 'remphan-star':
+      return ElementSummary(
+        kind: 'Reference',
+        body: remphanStarHistory.summary,
       );
     case 'pronunciation':
       final sign = card.isEmpty ? null : soundSignFor(card);

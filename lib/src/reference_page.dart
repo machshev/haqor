@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'cross_history.dart';
 import 'lexicon/early_alphabet_page.dart';
 import 'lexicon/haqor_lexicon_view.dart';
 import 'lexicon/semitic_sounds_page.dart';
+import 'remphan_star_history.dart';
+import 'symbol_history_page.dart';
 import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
 import 'winter_feasts_page.dart';
 
 /// The reference shelf behind the reader's top-bar button: the tutor's
 /// explanation cards, the Semitic sound correspondences, the early
-/// alphabet and the history of the winter feasts, gathered in one place.
+/// alphabet and the histories of feasts and symbols, gathered in one place.
 class ReferencePage extends StatelessWidget {
   const ReferencePage({super.key, this.onNavigateToPassage});
 
@@ -112,6 +115,22 @@ class ReferencePage extends StatelessWidget {
                     'Where the two midwinter feasts come from, and what ties '
                     'each to the nations’ own',
                 page: (_) => const WinterFeastsPage(),
+              ),
+              entry(
+                icon: Icons.add,
+                title: crossHistory.label,
+                subtitle:
+                    'A sacred sign of the nations before Christ, and how it '
+                    'became the sign of Christendom',
+                page: (_) => const SymbolHistoryPage(crossHistory),
+              ),
+              entry(
+                icon: Icons.star_outline,
+                title: remphanStarHistory.label,
+                subtitle:
+                    'The star in Amos and Acts, and where the six-pointed '
+                    'star comes from',
+                page: (_) => const SymbolHistoryPage(remphanStarHistory),
               ),
             ],
           ),
