@@ -354,11 +354,10 @@ const winterTraditions = [
   WinterTradition(
     _h,
     'The eight lights',
-    TraditionOrigin.claimed,
+    TraditionOrigin.later,
     'Not in Maccabees. A Chanukkah lamp is known to the Mishnah, about 200; '
-        'the eight are first described in the Talmud, and where the custom '
-        'came from is not recorded. Lamp feasts at pagan temples are, '
-        'so a borrowing is possible. See “The eight lights” below.',
+        'the eight are first described in the Talmud. See “The eight lights” '
+        'below.',
   ),
   WinterTradition(
     _h,
@@ -380,13 +379,10 @@ const winterTraditions = [
   WinterTradition(
     _h,
     'The lamp at the door or window',
-    TraditionOrigin.claimed,
-    'The Talmud sets it “by the door of one’s house on the outside”. The '
-        'Mishnah already knows one outside a shop. Lamps at the door were also '
-        'how the heathen kept their public feasts, as Tertullian '
-        'shows, and at Sais lamps burned all night round the houses '
-        '(Herodotus 2.62). The likeness is close, but the reason given is to '
-        'make the miracle known.',
+    TraditionOrigin.later,
+    'The Mishnah already knows one outside a shop. The Talmud sets it “by the '
+        'door of one’s house on the outside”, or in a window, to make the '
+        'miracle known.',
   ),
   WinterTradition(
     _h,

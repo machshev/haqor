@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mistletoe'), findsNothing);
     expect(find.text('The dreidel'), findsOneWidget);
-    await tester.tap(find.byType(FilterChip).first);
+    await tester.tap(find.textContaining('Its own '));
     await tester.pumpAndSettle();
     expect(find.text('The dreidel'), findsNothing);
     expect(tester.takeException(), isNull);
