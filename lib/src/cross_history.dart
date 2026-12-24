@@ -11,25 +11,21 @@ const crossHistory = SymbolHistory(
       'came to be the sign of Christendom, and how firmly each link between '
       'the two is known.',
   intro:
-      'The cross was a sacred sign of the nations long before Christ. An '
-      'Assyrian king wears one as the sign of the sun god, and the Egyptians '
-      'put a looped cross, the sign of life, in the hands of their gods. The '
-      'stake on which Christ died was itself a pagan thing: Rome’s instrument '
-      'for killing slaves and rebels.\n\n'
-      'Scripture never makes a sign of it. No one in the New Testament draws '
-      'a cross, wears one or bows to one. By about AD 200 believers were '
-      'tracing the sign on their foreheads, a custom Tertullian admits has no '
-      'command in Scripture. In the fourth century Constantine carried it '
-      'at the head of an army, and in Egypt the pagan sign of life was taken '
-      'over as a cross.\n\n'
-      'Nothing in Scripture speaks of a cross symbol, or raises any one '
-      'symbol above others. The nations already revered this one. So it is '
-      'reasonable to take the reverence paid to it in the churches as a '
-      'continuation of theirs: it did not come from Scripture, and it was '
-      'there before. In Egypt the takeover is on record. Elsewhere it is an '
-      'inference, since the early Christian writers explain the sign by the '
-      'death of Christ; but that gives it a new meaning, and does not say '
-      'why a symbol should be revered at all.',
+      'The nations revered the cross long before Christ. In Assyria it was '
+      'the sign of the sun god; in Egypt a looped cross was the sign of '
+      'life, held by the gods. The stake Christ died on was pagan too: '
+      'Rome’s tool for killing slaves and rebels.\n\n'
+      'Scripture has no cross symbol, and tells us to revere no symbol at '
+      'all. No one in the New Testament draws a cross, wears one or bows to '
+      'one. By about AD 200 believers were tracing it on their foreheads, '
+      'and Tertullian admits that Scripture does not command it. In the '
+      'fourth century Constantine carried it at the head of an army.\n\n'
+      'The reverence was there before, and it did not come from Scripture. '
+      'The reasonable conclusion is that it carried on from the nations. In '
+      'Egypt the takeover is on record; elsewhere it is inferred. Early '
+      'Christian writers explain the sign by the death of Christ, but that '
+      'gives an old symbol a new meaning. It does not explain why a symbol '
+      'should be revered.',
   forms: [
     (
       shape: SymbolShape.equalCross,
@@ -73,19 +69,16 @@ const crossHistory = SymbolHistory(
       grade: ClaimGrade.likely,
       text:
           '**For it:**\n\n- The reverence is older than Christ, in Assyria and '
-          'in Egypt.\n- Nothing in Scripture prompts it. There is no cross '
-          'symbol there, and no command to honour one. Tertullian says '
-          'as much of the sign on the forehead: its source is tradition and '
-          'custom.\n- Those who joined the churches came largely from the '
-          'nations, and brought customs with them. Pagans and Christians '
-          'at the temple of Serapis both claimed the same sign.\n- Minucius '
-          'Felix, a Christian, treats the adoring of crosses as something '
-          'pagans did and believers did not. Later believers did it too.\n\n'
-          '**Against it:** the early writers give the death of Christ as the '
-          'reason for the sign, and none says it was kept from an older '
-          'worship. The death explains why *this* shape came to mind. It does '
-          'not explain the reverence, which neither Christ nor the apostles '
-          'taught.',
+          'in Egypt.\n- Scripture does not prompt it. Tertullian himself rests '
+          'the sign on tradition and custom.\n- Most converts came from the '
+          'nations, and brought customs with them. At the temple of Serapis '
+          'pagans and Christians claimed the same sign.\n- Minucius Felix, a '
+          'Christian, calls adoring crosses a pagan practice. Later believers '
+          'took it up.\n\n'
+          '**Against it:** no early writer says the sign was kept from an older '
+          'worship; they give the death of Christ as the reason. That explains '
+          'the *shape*. It does not explain the reverence, which neither '
+          'Christ nor the apostles taught.',
     ),
     (
       claim: 'The cross was a sacred sign before Christ',
