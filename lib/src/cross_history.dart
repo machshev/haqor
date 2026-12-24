@@ -138,6 +138,27 @@ const crossHistory = SymbolHistory(
           'does not say what the mark was, nor which custom was the older.',
     ),
     (
+      claim: 'The sign of the cross is the mark of the beast',
+      grade: ClaimGrade.possible,
+      text:
+          'The beast has all people marked “in their right hand, or in their '
+          'foreheads”, and no one may buy or sell without the mark ([Rev '
+          '13:16–17](haqor:/Rev.13.16-17)). John Thomas argued in *Eureka*, in '
+          'the 1860s, that this is the sign of the cross.\n\n'
+          '**For it:**\n\n- The places match. The sign is made on the forehead, '
+          'with the right hand, and Rome’s rite of ordination made it on the '
+          'hands.\n- It was put on whole nations, through infant baptism.\n'
+          '- Trade was cut off too. In 1179 the Third Lateran Council forbade '
+          'anyone, under anathema, to trade with those it called heretics.\n'
+          '- Those with the Lamb have the Father’s *name* on their foreheads '
+          '([Rev 14:1](haqor:/Rev.14.1)). Nothing is said of a cross.\n\n'
+          '**Against it:** Revelation does not say what the mark looks like, '
+          'and ties it to the beast’s name and number: “the mark of his name” '
+          '([Rev 14:11](haqor:/Rev.14.11)). An early work under the name of '
+          'Hippolytus says the reverse, that the mark is given so that no one '
+          'can make the sign of the cross.',
+    ),
+    (
       claim: 'The cross is the T of Tammuz',
       grade: ClaimGrade.unproven,
       text:
@@ -272,7 +293,9 @@ const crossHistory = SymbolHistory(
     ('312', 'Constantine’s soldiers bear the sign of Christ.'),
     ('c. 350', 'Cyril: the cross “our seal … on everything”.'),
     ('c. 391', 'The looped crosses found in the temple of Serapis.'),
+    ('1179', 'The Third Lateran Council forbids trade with “heretics”.'),
     ('1858', 'Hislop’s *The Two Babylons*, with the T of Tammuz.'),
+    ('1860s', 'John Thomas, *Eureka*: the sign is the mark of the beast.'),
   ],
   sources:
       'The early Christian writers are cited as history, not as Scripture.\n\n'
@@ -294,6 +317,11 @@ const crossHistory = SymbolHistory(
       '- [Lucian, *Trial in the Court of Vowels*](https://www.gutenberg.org/ebooks/6327), '
       'Fowler\n'
       '- [Seneca, *To Marcia* 20](https://en.wikisource.org/wiki/Of_Consolation:_To_Marcia)\n'
+      '- [John Thomas, *Eureka*, “The Sign of the Beast”](https://www.eurekaonline.co.uk/node/442), '
+      'also the source here for the rite of ordination\n'
+      '- [The Third Lateran Council, canon 27](https://www.papalencyclicals.net/councils/ecum11.htm)\n'
+      '- [*On the End of the World* 29](https://bkv.unifr.ch/en/works/x-61/versions/hippolytus-on-the-end-of-the-world-and-on-antichrist-and-on-the-second-coming-of-our-lord-jesus-christ/divisions/29), '
+      'under the name of Hippolytus\n'
       '- Vine and others on *stauros*, as quoted in '
       '[Wikipedia, “Stauros”](https://en.wikipedia.org/wiki/Stauros)\n'
       '- Not checked further, from Wikipedia: '
