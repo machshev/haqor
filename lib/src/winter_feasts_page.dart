@@ -338,7 +338,10 @@ const winterFeastsIntro =
     'German folk song. Presents every night grew up beside Christmas, '
     'and so go back through it to a custom of the Saturnalia. The '
     'eight lights and the miracle of the oil are first recorded '
-    'centuries later too.';
+    'centuries later too.\n\n'
+    'There is an irony in this. A feast for the cleansing of Yahweh’s altar '
+    'from a pagan sacrifice has come to be kept with customs of the nations, '
+    'and one of them, the midwinter presents, goes back to a pagan feast.';
 
 const List<WinterFeastsComparison> winterFeastsCompared = [
   (
@@ -617,7 +620,12 @@ const List<WinterFeastsSection> winterFeastsSections = [
         'to the other, but no record says so.\n\nThe story that children '
         'under Antiochus hid their study of the Torah behind the game is '
         'a late one: Stephen Winick, who looked for its source, found '
-        'nothing before 1890.',
+        'nothing before 1890.\n\n'
+        'David Golinkin, a rabbi, sees the irony: to celebrate “our victory '
+        'over cultural assimilation, we play the dreidel game, which is an '
+        'excellent example of cultural assimilation!” He adds that there is “a '
+        'world of difference between imitating non-Jewish games and worshiping '
+        'idols”.',
   ),
   (
     title: 'What Scripture says of such days',

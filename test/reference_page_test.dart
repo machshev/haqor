@@ -107,7 +107,7 @@ void main() {
   });
 
   testWidgets('the traditions show by feast and by origin', (tester) async {
-    tester.view.physicalSize = const Size(400, 6000);
+    tester.view.physicalSize = const Size(400, 9000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
