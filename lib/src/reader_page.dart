@@ -74,6 +74,7 @@ import 'widgets/syntax_sheet.dart';
 import 'widgets/verse_row.dart';
 import 'widgets/word_info_sheet.dart';
 import 'widgets/word_search_page.dart';
+import 'winter_feasts_page.dart';
 import 'word_proximity.dart';
 
 class _PassageRef {
@@ -5865,6 +5866,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           'concept' => const ConceptReferencePage(),
           'sounds' => SemiticSoundsPage(onNavigateToPassage: verse),
           'alphabet' => const EarlyAlphabetPage(),
+          WinterFeastsPage.page => const WinterFeastsPage(),
           'pronunciation' => PronunciationPage(
             initialGlyph: element.data['card'] as String?,
           ),

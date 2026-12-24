@@ -5,10 +5,11 @@ import 'lexicon/haqor_lexicon_view.dart';
 import 'lexicon/semitic_sounds_page.dart';
 import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
+import 'winter_feasts_page.dart';
 
 /// The reference shelf behind the reader's top-bar button: the tutor's
-/// explanation cards, the Semitic sound correspondences and the early
-/// alphabet, gathered in one place.
+/// explanation cards, the Semitic sound correspondences, the early
+/// alphabet and the history of the winter feasts, gathered in one place.
 class ReferencePage extends StatelessWidget {
   const ReferencePage({super.key, this.onNavigateToPassage});
 
@@ -102,6 +103,15 @@ class ReferencePage extends StatelessWidget {
                     'Douglas Petrovich’s reconstruction, with the Egyptian '
                     'hieroglyphs behind each letter',
                 page: (_) => const EarlyAlphabetPage(),
+              ),
+              section('Feasts and history'),
+              entry(
+                icon: Icons.light_mode_outlined,
+                title: 'Christmas and Chanukkah',
+                subtitle:
+                    'Where the two midwinter feasts come from, and what ties '
+                    'each to the nations’ own',
+                page: (_) => const WinterFeastsPage(),
               ),
             ],
           ),

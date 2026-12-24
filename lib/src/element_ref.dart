@@ -449,6 +449,12 @@ class ElementRef {
           'entry': id.substring(0, hash),
           if (detail.isNotEmpty) 'root': detail.split(' · ').first,
         });
+      case ElementKind.reference:
+        final colon = id.indexOf(':');
+        return plain({
+          'page': colon < 0 ? id : id.substring(0, colon),
+          if (colon >= 0) 'card': id.substring(colon + 1),
+        });
       default:
         return plain();
     }

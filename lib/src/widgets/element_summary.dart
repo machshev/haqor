@@ -905,6 +905,14 @@ Future<ElementSummary?> _reference(ElementRef element) async {
             'both ʿ and ġ, ח for ḥ and ḫ, ש for š and ṯ, and so on), so a '
             'cognate can be matched to its Hebrew root.',
       );
+    case 'winter-feasts':
+      return const ElementSummary(
+        kind: 'Reference',
+        body:
+            'Where Christmas and Chanukkah come from: what the oldest sources '
+            'say of each, and how firmly each is tied to the midwinter feasts '
+            'of the nations.',
+      );
     case 'pronunciation':
       final sign = card.isEmpty ? null : soundSignFor(card);
       if (sign == null) {

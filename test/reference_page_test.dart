@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/lexicon/early_alphabet_page.dart';
 import 'package:haqor/src/lexicon/semitic_sounds_page.dart';
+import 'package:haqor/src/commentary_links.dart';
+import 'package:haqor/src/element_link.dart';
+import 'package:haqor/src/element_ref.dart';
 import 'package:haqor/src/reference_page.dart';
+import 'package:haqor/src/verse_counts.dart';
+import 'package:haqor/src/winter_feasts_page.dart';
+import 'package:haqor/src/winter_feasts_traditions.dart';
 
 void main() {
   testWidgets('lists the reference pages and opens them', (tester) async {
@@ -72,5 +78,87 @@ void main() {
     expect(went, isNotNull);
     expect(find.byType(ReferencePage), findsNothing);
     expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('the winter feasts page opens and reads to its end on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: ReferencePage()));
+    final entry = find.text('Christmas and Chanukkah');
+    await tester.scrollUntilVisible(
+      entry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(WinterFeastsPage), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sources'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 100,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the traditions show by feast and by origin', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: WinterFeastsPage()));
+    expect(find.text('Mistletoe'), findsOneWidget);
+    expect(find.text('The dreidel'), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<WinterFeast>),
+        matching: find.text('Chanukkah'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mistletoe'), findsNothing);
+    expect(find.text('The dreidel'), findsOneWidget);
+    await tester.tap(find.byType(FilterChip).first);
+    await tester.pumpAndSettle();
+    expect(find.text('The dreidel'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('every passage the winter feasts page links exists', () {
+    final all = [
+      winterFeastsIntro,
+      for (final r in winterFeastsCompared) ...[r.christmas, r.chanukkah],
+      for (final s in winterFeastsSections) s.text,
+      for (final t in winterTraditions) t.text,
+    ].join('\n');
+    final hrefs = [
+      for (final m in RegExp(r'\]\((haqor:[^)]*)\)').allMatches(all)) m[1]!,
+    ];
+    expect(hrefs, isNotEmpty);
+    for (final href in hrefs) {
+      final passage = elementFromHref(href)?.passage;
+      expect(passage, isNotNull, reason: href);
+      final verses = verseCount(passage!.bookIndex, passage.chapter);
+      expect(verses, isNotNull, reason: href);
+      expect(
+        passage.endVerse ?? passage.verse,
+        lessThanOrEqualTo(verses!),
+        reason: href,
+      );
+    }
+  });
+
+  test('a shared link to the winter feasts page names the page', () {
+    final element = ElementRef.reference(
+      page: WinterFeastsPage.page,
+      label: 'Christmas and Chanukkah',
+    );
+    expect(
+      elementFromLink(elementLink(element))?.data['page'],
+      WinterFeastsPage.page,
+    );
   });
 }
