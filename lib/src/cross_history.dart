@@ -139,7 +139,7 @@ const crossHistory = SymbolHistory(
     ),
     (
       claim: 'The sign of the cross is the mark of the beast',
-      grade: ClaimGrade.possible,
+      grade: ClaimGrade.likely,
       text:
           'The beast has all people marked “in their right hand, or in their '
           'foreheads”, and no one may buy or sell without the mark ([Rev '
