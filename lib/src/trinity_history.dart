@@ -24,8 +24,10 @@ const trinityHistory = SymbolHistory(
       'Spirit.\n\n'
       '**Is it pagan?** Its language and its frame of thought owe much '
       'to Greek philosophy, and its own defenders say how near the two '
-      'are. That it was copied from the triads of Babylon or Egypt is often '
-      'said, but no record found shows it.',
+      'are. Behind that stand the triads of the nations. Revelation calls Rome '
+      '“Babylon the great” ([Rev 17:5](haqor:/Rev.17.5)), and her feasts and '
+      'signs show the same pagan roots. That her threefold God has them too '
+      'is likely, though no early record says so outright.',
   forms: [
     (
       shape: SymbolShape.triangle,
@@ -83,6 +85,36 @@ const trinityHistory = SymbolHistory(
           'philosophers’ three are also ranked one below another, not equal.',
     ),
     (
+      claim: 'The triads of the pagans live on in it',
+      grade: ClaimGrade.likely,
+      text:
+          '**For it:**\n\n'
+          '- Revelation calls the woman on the seven hills, the city that '
+          'reigned over the kings of the earth, “Babylon the great” ([Rev '
+          '17:5](haqor:/Rev.17.5), [9](haqor:/Rev.17.9), '
+          '[18](haqor:/Rev.17.18)). That is Rome, and the name says whose '
+          'religion she carries on.\n'
+          '- The pattern bears it out. Christmas took over much of the pagan '
+          'midwinter, reverence for the cross was there before Christ, and '
+          'the halo came from the gods. It would be strange if the '
+          'doctrine of God alone had escaped.\n'
+          '- The nations already worshipped gods in threes: Anu, Enlil and Ea '
+          'in Babylon; Osiris, Isis and Horus in Egypt. Rome’s own chief '
+          'temple, on the Capitol, belonged to three: Jupiter, Juno and '
+          'Minerva. An Egyptian hymn of about 1200 BC comes nearest: “Three '
+          'are all the gods, Amun, Re, and Ptah”, the name, face and body of '
+          'one.\n'
+          '- Scripture does not teach a threefold God, so the idea came from '
+          'elsewhere. The law of 380 imposed it as the faith of the bishop of '
+          'Rome, on an empire still full of pagans.\n\n'
+          '**Against it:** no early writer found says that a triad was taken '
+          'over, and the road that can be traced runs through the '
+          'philosophers. Most triads were also families or partners, not one '
+          'god in three; Rome’s was a god, his wife and his daughter. So '
+          'the case rests on Revelation and the pattern, and not on a direct '
+          'record.',
+    ),
+    (
       claim: 'An emperor put forward the word “of one substance”',
       grade: ClaimGrade.shown,
       text:
@@ -124,20 +156,6 @@ const trinityHistory = SymbolHistory(
           '“was the first to devise the notion of three subsistent entities”, '
           'and that he had it from Hermes and Plato. Marcellus was attacking '
           'opponents, and the book of Valentinus he names is lost.',
-    ),
-    (
-      claim: 'It was copied from the triads of Babylon or Egypt',
-      grade: ClaimGrade.unproven,
-      text:
-          'The nations did group gods in threes: Anu, Enlil and Ea in Babylon; '
-          'Osiris, Isis and Horus in Egypt; Jupiter, Juno and Minerva at Rome. '
-          'But most of these are families or partners, not one god in three. '
-          'The nearest is an Egyptian hymn of about 1200 BC: “Three are all the '
-          'gods, Amun, Re, and Ptah”, which treats them as the name, face and '
-          'body of one.\n\nThe likeness is real, and Alexandria, where much of the '
-          'doctrine was worked out, is in Egypt. But no early writer found '
-          'draws on such a triad. The road that can be traced runs '
-          'through the philosophers.',
     ),
     (
       claim: 'It was invented at Nicaea',
