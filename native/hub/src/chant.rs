@@ -4,7 +4,7 @@ use haqor_core::chant::{ChantSyllable, ChantVerse};
 use rinf::{DartSignal, RustSignal, debug_print};
 
 use crate::functions::{SharedBible, lock};
-use crate::signals::{Chant, ChantSyllableEntry, ChantVerseEntry, GetChant};
+use crate::signals::{Chant, ChantNoteEntry, ChantSyllableEntry, ChantVerseEntry, GetChant};
 
 fn syllable(s: ChantSyllable) -> ChantSyllableEntry {
     ChantSyllableEntry {
@@ -13,6 +13,14 @@ fn syllable(s: ChantSyllable) -> ChantSyllableEntry {
         vowel: s.vowel.to_string(),
         coda: s.coda,
         signs: s.signs.into_iter().map(|sign| sign as u8).collect(),
+        ornate: s
+            .ornate
+            .into_iter()
+            .map(|n| ChantNoteEntry {
+                sign: n.sign as u8,
+                offset: n.offset,
+            })
+            .collect(),
         stressed: s.stressed,
         light: s.light,
         pause: s.pause as u8,

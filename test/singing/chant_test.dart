@@ -22,12 +22,14 @@ ChantSyllableEntry syl(
   bool stressed = false,
   bool light = false,
   int pause = 0,
+  List<ChantNoteEntry>? ornate,
 }) => ChantSyllableEntry(
   word: word,
   onset: onset,
   vowel: vowel,
   coda: coda,
   signs: signs,
+  ornate: ornate ?? [for (final s in signs) ChantNoteEntry(sign: s, offset: 0)],
   stressed: stressed,
   light: light,
   pause: pause,
@@ -47,6 +49,29 @@ ChantVerseEntry verse(int number, {bool poetic = false}) => ChantVerseEntry(
     syl(2, 'h', 'i', [2], coda: 'm', stressed: true, pause: 4),
   ],
 );
+
+/// A clock that stands still, so that only [FakeOutput.reach] moves the singing
+/// on, however slow the machine.
+class StillClock implements Stopwatch {
+  @override
+  bool isRunning = false;
+  @override
+  void start() => isRunning = true;
+  @override
+  void stop() => isRunning = false;
+  @override
+  void reset() {}
+  @override
+  int get elapsedMicroseconds => 0;
+  @override
+  int get elapsedMilliseconds => 0;
+  @override
+  int get elapsedTicks => 0;
+  @override
+  Duration get elapsed => Duration.zero;
+  @override
+  int get frequency => 1000000;
+}
 
 class FakeOutput implements ChantOutput {
   final played = <Uint8List>[];
@@ -127,6 +152,51 @@ void main() {
       );
     });
 
+    test('ornaments step along the scale, within their syllable', () {
+      const s = ChantSettings();
+      String at(ChantSettings s, int sign, int offset, {bool poetic = false}) =>
+          noteName(s.note(sign, offset: offset, poetic: poetic));
+      // Gen 22:11: geresh on silluq, zaqef on mahpakh.
+      expect(at(s, 2, 4), 'G♯3');
+      expect(at(s, 7, -2), 'B3');
+      // Shalshelet on mahpakh, as in her example (p. 344).
+      expect(
+        [
+          for (final o in [-4, -3, -2]) at(s, 7, o, poetic: true),
+        ],
+        ['A3', 'A♯3', 'B3'],
+      );
+      // Past the top of the octave, and turned over.
+      expect(at(s, 7, 6), 'F4');
+      expect(at(s.copyWith(key: ChantKey.upsideDown), 2, 2), 'D3');
+
+      final adorned = ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          syl(0, 'b', 'a', [6]),
+          syl(
+            0,
+            'r',
+            'a',
+            [6],
+            ornate: const [
+              ChantNoteEntry(sign: 6, offset: 4),
+              ChantNoteEntry(sign: 6, offset: 0),
+              ChantNoteEntry(sign: 6, offset: 4),
+            ],
+          ),
+        ],
+      );
+      final sung = scoreVerse(adorned, s);
+      expect(sung[1].notes, [62, 59, 62]);
+      expect(sung[1].length, closeTo(sung[0].length, 1e-9));
+      final slower = scoreVerse(adorned, s.copyWith(flourish: 0.5));
+      expect(slower[1].length, closeTo(2 * sung[0].length, 1e-9));
+      final plain = scoreVerse(adorned, s.copyWith(ornaments: false));
+      expect(plain[1].notes, [59]);
+    });
+
     test('a steady beat sets the stresses at even times', () {
       final score = scoreVerse(
         verse(1),
@@ -156,6 +226,8 @@ void main() {
         shuffle: 5,
         scale: ChantScale.major,
         sound: ChantSound.harp,
+        ornaments: false,
+        flourish: 0.5,
         everySilluq: false,
         follow: false,
       );
@@ -230,6 +302,7 @@ void main() {
     ChantPlayer make() => ChantPlayer(
       sendRequest: requests.add,
       output: () => output,
+      clock: StillClock(),
       render: (job) async {
         renders.add(job);
         return Uint8List(0);

@@ -12,7 +12,7 @@ import 'package:haqor/src/singing/chant_player.dart';
 import 'package:haqor/src/widgets/verse_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'chant_test.dart' show FakeOutput, verse;
+import 'chant_test.dart' show FakeOutput, StillClock, verse;
 
 const _verses = 30;
 
@@ -78,6 +78,7 @@ void main() {
           makeChantPlayer: () => ChantPlayer(
             sendRequest: requests.add,
             output: () => output,
+            clock: StillClock(),
             render: (_) async => Uint8List(0),
           ),
         ),

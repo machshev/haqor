@@ -26,9 +26,11 @@ class ChantPlayer extends ChangeNotifier {
     void Function(GetChant request)? sendRequest,
     ChantOutput Function()? output,
     Future<Uint8List> Function(ChantRender job)? render,
+    Stopwatch? clock,
   }) : _send = sendRequest ?? ((r) => r.sendSignalToRust()),
        _makeOutput = output ?? AudioChantOutput.new,
-       _render = render ?? _renderAside {
+       _render = render ?? _renderAside,
+       _clock = clock ?? Stopwatch() {
     _replies = Chant.rustSignalStream.listen((pack) => _received(pack.message));
   }
 
@@ -101,7 +103,7 @@ class ChantPlayer extends ChangeNotifier {
 
   /// Where the sound playing starts in the verse.
   double _origin = 0;
-  final Stopwatch _clock = Stopwatch();
+  final Stopwatch _clock;
   double get _time => _from + _clock.elapsedMicroseconds / 1e6;
 
   /// Opens verses [first] to [last] of a chapter (all of it, without them)

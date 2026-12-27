@@ -62,6 +62,8 @@ class ChantSettings {
     this.shuffle = 1,
     this.scale = ChantScale.automatic,
     this.sound = ChantSound.voice,
+    this.ornaments = true,
+    this.flourish = 0,
     this.everySilluq = true,
     this.follow = true,
   });
@@ -97,6 +99,12 @@ class ChantSettings {
   final ChantScale scale;
   final ChantSound sound;
 
+  /// Whether the signs above the words are sung, and how much longer each
+  /// added note makes its syllable, in plain syllables; Haïk-Vantoura gives
+  /// them no time of their own.
+  final bool ornaments;
+  final double flourish;
+
   /// Whether the silluq-shaped marks inside a verse are sung as silluq, as
   /// Haïk-Vantoura does, or passed over as meteg.
   final bool everySilluq;
@@ -121,13 +129,16 @@ class ChantSettings {
     ChantKey.oneNote => const [0, 0, 0, 0, 0, 0, 0, 0],
   };
 
-  /// The MIDI note of a sign.
-  int note(int sign, {required bool poetic}) {
-    final step = steps[sign];
+  /// The MIDI note of a sign, or of an ornament [offset] half degrees from it:
+  /// an odd offset is a semitone above the degree below.
+  int note(int sign, {int offset = 0, required bool poetic}) {
+    // A key turned upside down turns its ornaments over too.
+    final half =
+        2 * steps[sign] + (key == ChantKey.upsideDown ? -offset : offset);
+    final step = (half / 2).floor();
     final octave = (step / 7).floor();
-    return tonic +
-        12 * octave +
-        scale.degrees(poetic: poetic)[step - 7 * octave];
+    final degree = scale.degrees(poetic: poetic)[step - 7 * octave];
+    return tonic + 12 * octave + degree + (half.isOdd ? 1 : 0);
   }
 
   ChantSettings copyWith({
@@ -142,6 +153,8 @@ class ChantSettings {
     int? shuffle,
     ChantScale? scale,
     ChantSound? sound,
+    bool? ornaments,
+    double? flourish,
     bool? everySilluq,
     bool? follow,
   }) => ChantSettings(
@@ -156,6 +169,8 @@ class ChantSettings {
     shuffle: shuffle ?? this.shuffle,
     scale: scale ?? this.scale,
     sound: sound ?? this.sound,
+    ornaments: ornaments ?? this.ornaments,
+    flourish: flourish ?? this.flourish,
     everySilluq: everySilluq ?? this.everySilluq,
     follow: follow ?? this.follow,
   );
@@ -172,6 +187,8 @@ class ChantSettings {
     'shuffle': shuffle,
     'scale': scale.name,
     'sound': sound.name,
+    'ornaments': ornaments,
+    'flourish': flourish,
     'everySilluq': everySilluq,
     'follow': follow,
   };
@@ -205,6 +222,8 @@ class ChantSettings {
       shuffle: number('shuffle', 1, 1e9, 1).round(),
       scale: choice('scale', ChantScale.values, d.scale),
       sound: choice('sound', ChantSound.values, d.sound),
+      ornaments: flag('ornaments', d.ornaments),
+      flourish: number('flourish', 0, 1, d.flourish),
       everySilluq: flag('everySilluq', d.everySilluq),
       follow: flag('follow', d.follow),
     );

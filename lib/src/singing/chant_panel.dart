@@ -255,6 +255,22 @@ class _ChantPanelState extends State<ChantPanel> {
         ),
       ),
       _switch(
+        'Sing the signs above the words',
+        'Ornaments on the notes below',
+        _settings.ornaments,
+        (on) => _settings.copyWith(ornaments: on),
+      ),
+      if (_settings.ornaments)
+        _slider(
+          'Extra time for ornaments',
+          const ValueKey('chant-flourish'),
+          _settings.flourish,
+          0,
+          1,
+          '+${_settings.flourish.toStringAsFixed(1)}',
+          (v) => _settings.copyWith(flourish: v),
+        ),
+      _switch(
         'Sing every silluq-shaped mark',
         'Off, only the one that ends the verse',
         _settings.everySilluq,
@@ -270,10 +286,10 @@ class _ChantPanelState extends State<ChantPanel> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
           'An experiment. The notes follow Suzanne Haïk-Vantoura\'s reading '
-          'of the accents under the words; our own tests found nothing that '
-          'singles her key out from others. The accents above the words '
-          'are not sung, and no accent is known to mark tempo: that is '
-          'yours to try.',
+          'of the accents: those under the words give the notes, those above '
+          'adorn them. Our own tests of the notes found nothing that singles '
+          'her key out from others, and the ornaments are untested. No accent '
+          'is known to mark tempo: that is yours to try.',
           style: theme.textTheme.bodySmall,
         ),
       ),

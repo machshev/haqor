@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../bindings/bindings.dart';
@@ -55,7 +57,11 @@ List<SungSyllable> scoreVerse(
   final lengths = [
     for (final s in syllables)
       (s.stressed ? settings.stress : (s.light ? 0.5 : 1.0)) *
-          (1 + settings.easing * _drawn[strength(s)]),
+              (1 + settings.easing * _drawn[strength(s)]) +
+          (settings.ornaments
+              ? settings.flourish *
+                    math.max(0, s.ornate.length - s.signs.length)
+              : 0),
   ];
   final rests = [
     for (final s in syllables) settings.pauses * _rests[strength(s)],
@@ -89,8 +95,12 @@ List<SungSyllable> scoreVerse(
           vowel: s.vowel,
           coda: s.coda,
           notes: [
-            for (final sign in s.signs)
-              settings.note(sign, poetic: verse.poetic),
+            if (settings.ornaments)
+              for (final n in s.ornate)
+                settings.note(n.sign, offset: n.offset, poetic: verse.poetic)
+            else
+              for (final sign in s.signs)
+                settings.note(sign, poetic: verse.poetic),
           ],
           stressed: s.stressed,
           start: at,

@@ -3243,6 +3243,14 @@ pub struct GetChant {
     pub final_silluq_only: bool,
 }
 
+/// A sign's note, or an ornament's step from it in half degrees of the scale
+/// (see `haqor_core::chant::ChantNote`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ChantNoteEntry {
+    pub sign: u8,
+    pub offset: i8,
+}
+
 /// One syllable to sing (see `haqor_core::chant::ChantSyllable`).
 #[derive(Debug, Serialize, SignalPiece)]
 pub struct ChantSyllableEntry {
@@ -3254,6 +3262,8 @@ pub struct ChantSyllableEntry {
     /// The signs sung on it in turn, from 0 (darga, the lowest step of
     /// Haïk-Vantoura's scale) to 7 (mahpakh, the highest).
     pub signs: Vec<u8>,
+    /// The same with the ornaments of the signs above the text.
+    pub ornate: Vec<ChantNoteEntry>,
     pub stressed: bool,
     pub light: bool,
     /// The break after it, from 0 (none) to 4 (the verse's end).
