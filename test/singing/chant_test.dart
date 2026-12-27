@@ -406,124 +406,143 @@ void main() {
       expect(over(s, 0), closeTo(over(s.copyWith(manyVoices: false), 0), 0.01));
     });
 
-    test('a lyre string rings on under the next, and dies away by the end', () {
-      SungSyllable at(double start, int note, double rest) => SungSyllable(
-        word: 0,
-        onset: 'l',
-        vowel: 'a',
-        coda: '',
-        notes: [note],
-        stressed: true,
-        start: start,
-        length: 0.4,
-        rest: rest,
-      );
-      Int16List played(List<SungSyllable> score) => Int16List.sublistView(
-        renderChant((
-          score: score,
-          sound: ChantSound.harp,
-          drum: false,
-          instrument: ChantInstrument.lyre,
-          octaves: 1,
-          harp: 1,
-        ), voice),
-        44,
-      );
-      double heard(Int16List wav, int note, double from, double to) {
-        final hertz = 440 * math.pow(2, (note + 12 - 69) / 12);
-        var re = 0.0, im = 0.0;
-        final a = (from * kChantSampleRate).round();
-        final b = (to * kChantSampleRate).round();
-        for (var i = a; i < b; i++) {
-          final x = 2 * math.pi * hertz * i / kChantSampleRate;
-          re += wav[i] * math.cos(x);
-          im += wav[i] * math.sin(x);
-        }
-        return 2 * math.sqrt(re * re + im * im) / (b - a) / 32768;
-      }
-
-      final wav = played([at(0, 52, 0), at(0.4, 57, 0.6)]);
-      final first = heard(wav, 52, 0.1, 0.3);
-      expect(heard(wav, 52, 0.5, 0.7), greaterThan(first / 6));
-      // No step where one note gives way to the other, nor at the end.
-      final join = (0.4 * kChantSampleRate).round();
-      var step = 0, usual = 0;
-      for (var i = join - 4000; i < join + 20; i++) {
-        final d = (wav[i + 1] - wav[i]).abs();
-        i < join - 20 ? usual = math.max(usual, d) : step = math.max(step, d);
-      }
-      expect(step, lessThan(usual * 1.5));
-      expect(wav.sublist(wav.length - 20).every((x) => x.abs() < 100), isTrue);
-      // Many notes at once stay short of the loudest a file can hold.
-      final watch = Stopwatch()..start();
-      final many = played([
-        for (var i = 0; i < 40; i++) at(0.4 * i, 48 + i * 5 % 13, 0),
-      ]);
-      printOnFailure('${watch.elapsedMilliseconds} ms');
-      if (Platform.environment['LYRE_TIME'] != null) {
-        debugPrint('16 s of lyre in ${watch.elapsedMilliseconds} ms');
-      }
-      final peak = many.fold(0, (m, x) => math.max(m, x.abs()));
-      expect(peak, inInclusiveRange(8000, 31000));
-    });
-
-    test('lyre and flute play in tune, above the voice', () {
-      const note = 57;
-      for (final instrument in [ChantInstrument.lyre, ChantInstrument.flute]) {
-        final wav = renderChant((
-          score: const [
-            SungSyllable(
-              word: 0,
-              onset: 'l',
-              vowel: 'a',
-              coda: '',
-              notes: [note],
-              stressed: true,
-              start: 0,
-              length: 1,
-              rest: 0.5,
-            ),
-          ],
-          sound: ChantSound.harp,
-          drum: false,
-          instrument: instrument,
-          octaves: 1,
-          harp: 1,
-        ), voice);
-        final data = ByteData.sublistView(wav, 44);
-        double heard(double hertz, double from, double to) {
-          var re = 0.0, im = 0.0, n = 0;
-          for (
-            var i = (from * kChantSampleRate).round();
-            i < to * kChantSampleRate;
-            i++, n++
-          ) {
-            final x = data.getInt16(2 * i, Endian.little) / 32768;
-            final at = 2 * math.pi * hertz * i / kChantSampleRate;
-            re += x * math.cos(at);
-            im += x * math.sin(at);
-          }
-          return 2 * math.sqrt(re * re + im * im) / n;
-        }
-
-        // A4 is louder than notes a fifth of a semitone to either side.
-        final right = heard(440, 0.1, 0.9);
-        expect(right, greaterThan(0.05), reason: '$instrument');
-        for (final cents in [-20, 20]) {
-          expect(
-            heard(440 * math.pow(2, cents / 1200).toDouble(), 0.1, 0.9),
-            lessThan(right),
+    for (final instrument in [ChantInstrument.harp, ChantInstrument.lyre]) {
+      test(
+        '${instrument.name} strings ring on under the next, and die away by the end',
+        () {
+          SungSyllable at(double start, int note, double rest) => SungSyllable(
+            word: 0,
+            onset: 'l',
+            vowel: 'a',
+            coda: '',
+            notes: [note],
+            stressed: true,
+            start: start,
+            length: 0.4,
+            rest: rest,
           );
+          Int16List played(List<SungSyllable> score) => Int16List.sublistView(
+            renderChant((
+              score: score,
+              sound: ChantSound.harp,
+              drum: false,
+              instrument: instrument,
+              octaves: 1,
+              harp: 1,
+            ), voice),
+            44,
+          );
+          double heard(Int16List wav, int note, double from, double to) {
+            final hertz = 440 * math.pow(2, (note + 12 - 69) / 12);
+            var re = 0.0, im = 0.0;
+            final a = (from * kChantSampleRate).round();
+            final b = (to * kChantSampleRate).round();
+            for (var i = a; i < b; i++) {
+              final x = 2 * math.pi * hertz * i / kChantSampleRate;
+              re += wav[i] * math.cos(x);
+              im += wav[i] * math.sin(x);
+            }
+            return 2 * math.sqrt(re * re + im * im) / (b - a) / 32768;
+          }
+
+          final wav = played([at(0, 52, 0), at(0.4, 57, 0.6)]);
+          final first = heard(wav, 52, 0.1, 0.3);
+          expect(heard(wav, 52, 0.5, 0.7), greaterThan(first / 6));
+          // No step where one note joins the other but its own pluck, nor at the
+          // end.
+          final join = (0.4 * kChantSampleRate).round();
+          var step = 0, usual = 0;
+          for (var i = 0; i < join + 20; i++) {
+            final d = (wav[i + 1] - wav[i]).abs();
+            i < join - 20
+                ? usual = math.max(usual, d)
+                : step = math.max(step, d);
+          }
+          expect(step, lessThan(usual * 1.5));
+          expect(
+            wav.sublist(wav.length - 20).every((x) => x.abs() < 100),
+            isTrue,
+          );
+          // Many notes at once stay short of the loudest a file can hold.
+          final watch = Stopwatch()..start();
+          final many = played([
+            for (var i = 0; i < 40; i++) at(0.4 * i, 48 + i * 5 % 13, 0),
+          ]);
+          printOnFailure('${watch.elapsedMilliseconds} ms');
+          if (Platform.environment['LYRE_TIME'] != null) {
+            debugPrint(
+              '16 s of ${instrument.name} in ${watch.elapsedMilliseconds} ms',
+            );
+          }
+          final peak = many.fold(0, (m, x) => math.max(m, x.abs()));
+          if (Platform.environment['LYRE_TIME'] != null) {
+            debugPrint('peak $peak');
+          }
+          expect(peak, inInclusiveRange(8000, 31000));
+        },
+      );
+
+      test('lyre and flute play in tune, above the voice', () {
+        const note = 57;
+        for (final instrument in [
+          ChantInstrument.lyre,
+          ChantInstrument.flute,
+        ]) {
+          final wav = renderChant((
+            score: const [
+              SungSyllable(
+                word: 0,
+                onset: 'l',
+                vowel: 'a',
+                coda: '',
+                notes: [note],
+                stressed: true,
+                start: 0,
+                length: 1,
+                rest: 0.5,
+              ),
+            ],
+            sound: ChantSound.harp,
+            drum: false,
+            instrument: instrument,
+            octaves: 1,
+            harp: 1,
+          ), voice);
+          final data = ByteData.sublistView(wav, 44);
+          double heard(double hertz, double from, double to) {
+            var re = 0.0, im = 0.0, n = 0;
+            for (
+              var i = (from * kChantSampleRate).round();
+              i < to * kChantSampleRate;
+              i++, n++
+            ) {
+              final x = data.getInt16(2 * i, Endian.little) / 32768;
+              final at = 2 * math.pi * hertz * i / kChantSampleRate;
+              re += x * math.cos(at);
+              im += x * math.sin(at);
+            }
+            return 2 * math.sqrt(re * re + im * im) / n;
+          }
+
+          // A4 is louder than notes a fifth of a semitone to either side.
+          final right = heard(440, 0.1, 0.9);
+          expect(right, greaterThan(0.05), reason: '$instrument');
+          for (final cents in [-20, 20]) {
+            expect(
+              heard(440 * math.pow(2, cents / 1200).toDouble(), 0.1, 0.9),
+              lessThan(right),
+            );
+          }
+          expect(heard(220, 0.1, 0.9), lessThan(right / 20));
+          final after = heard(440, 1.1, 1.4);
+          if (instrument == ChantInstrument.flute) {
+            expect(after, lessThan(1e-3));
+          } else {
+            expect(after, greaterThan(1e-3));
+          }
         }
-        expect(heard(220, 0.1, 0.9), lessThan(right / 20));
-        final after = heard(440, 1.1, 1.4);
-        if (instrument == ChantInstrument.flute) {
-          expect(after, lessThan(1e-3));
-        } else {
-          expect(after, greaterThan(1e-3));
-        }
-      }
-    });
+      });
+    }
 
     test('the harp plays at selah though a voice sings', () {
       final entry = ChantVerseEntry(

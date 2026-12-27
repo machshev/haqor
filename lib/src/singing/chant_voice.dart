@@ -60,10 +60,11 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
     }
   }
   // Without an instrument to the singing, it still plays at selah.
-  final lyre = _Lyre();
+  final strings = _Strings(
+    job.instrument == ChantInstrument.harp ? _harpString : _lyreString,
+  );
   final play = switch (job.instrument) {
-    ChantInstrument.harp => _harpString(out),
-    ChantInstrument.lyre => lyre.pluck,
+    ChantInstrument.harp || ChantInstrument.lyre => strings.pluck,
     ChantInstrument.flute => _fluteNote(out),
   };
   _accompany(score, job, play, sample, switch (job.sound) {
@@ -71,7 +72,10 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
     ChantSound.both => _harpBeside * job.harp,
     ChantSound.harp => 0.9,
   });
-  lyre.ring(out, sample(score.isEmpty ? 0 : score.last.end - score.last.rest));
+  strings.ring(
+    out,
+    sample(score.isEmpty ? 0 : score.last.end - score.last.rest),
+  );
   if (job.drum) _drum(score, out, sample);
   return _wav(out);
 }
@@ -123,31 +127,49 @@ void _accompany(
   }
 }
 
-_Play _harpString(Float32List out) {
+/// Adds a string plucked at [from] and stopped by [to]; [again] if by plucking
+/// it again, and not by fading.
+typedef _String =
+    void Function(
+      Float32List out,
+      int note,
+      int from,
+      int to,
+      double loud, {
+      required bool again,
+    });
+
+void _harpString(
+  Float32List out,
+  int note,
+  int from,
+  int to,
+  double loud, {
+  required bool again,
+}) {
   const rate = kChantSampleRate;
-  final random = math.Random(11);
-  return (note, from, to, loud, {ringOut = false}) {
-    final period = (rate / _frequency(note)).round();
-    final string = Float32List(period);
-    var smooth = 0.0;
-    for (var n = 0; n < period; n++) {
-      smooth += ((random.nextDouble() * 2 - 1) - smooth) * 0.5;
-      string[n] = smooth;
-    }
-    final fade = math.min(rate ~/ 100, math.max(1, (to - from) ~/ 2));
-    for (var n = from, at = 0; n < to; n++) {
-      final next = at + 1 == period ? 0 : at + 1;
-      final x = string[at];
-      string[at] = 0.498 * (x + string[next]);
-      at = next;
-      out[n] += loud * (ringOut ? 1.0 : math.min(1.0, (to - n) / fade)) * x;
-    }
-  };
+  final random = math.Random(from);
+  // Averaging two samples below holds the string back by half of one.
+  final period = (rate / _frequency(note) - 0.5).round();
+  final string = Float32List(period);
+  var smooth = 0.0;
+  for (var n = 0; n < period; n++) {
+    smooth += ((random.nextDouble() * 2 - 1) - smooth) * 0.5;
+    string[n] = smooth;
+  }
+  final fade = again ? rate ~/ 100 : rate ~/ 2;
+  for (var n = from, at = 0; n < to; n++) {
+    final next = at + 1 == period ? 0 : at + 1;
+    final x = string[at];
+    string[at] = 0.498 * (x + string[next]);
+    at = next;
+    out[n] += 0.7 * loud * math.min(1.0, (to - n) / fade) * x;
+  }
 }
 
 /// Adds sines at whole multiples of a note, [partial] giving the strength of
-/// the k-th [seconds] in. Unlike the harp's, its strings are in tune at any
-/// height, so that a real one can play along.
+/// the k-th [seconds] in. In tune at any height, so that a real
+/// instrument can play along.
 void _partials(
   Float32List out,
   int note,
@@ -184,9 +206,30 @@ double _edges(double seconds, double length, double rise, double fall) =>
     math.min(1.0, seconds / rise) *
     math.min(1.0, math.max(0.0, length - seconds) / fall);
 
-/// A lyre, whose strings all ring on after they are plucked: nothing damps one
-/// but plucking it again.
-class _Lyre {
+void _lyreString(
+  Float32List out,
+  int note,
+  int from,
+  int to,
+  double loud, {
+  required bool again,
+}) {
+  final length = (to - from) / kChantSampleRate;
+  // Long strings ring longer than short ones.
+  final decay = math.pow(2, (note - 69) / 24);
+  _partials(out, note, from, to, 7, (k, t) {
+    final ring = math.exp(-t * decay * (0.7 + 0.9 * k)) / math.pow(k, 1.4);
+    return ring < 0.002
+        ? 0
+        : loud * 0.3 * _edges(t, length, 0.003, 0.02) * ring;
+  });
+}
+
+/// The strings of a harp or lyre, which all ring on after they are plucked:
+/// nothing damps one but plucking it again.
+class _Strings {
+  _Strings(this._string);
+  final _String _string;
   final _plucks = <({int note, int from, double loud})>[];
 
   void pluck(int note, int from, int to, double loud, {bool ringOut = false}) =>
@@ -202,16 +245,15 @@ class _Lyre {
     for (final p in _plucks.reversed) {
       final next = again[p.note] ?? out.length;
       again[p.note] = p.from;
-      final to = math.min(next, p.from + 3 * rate);
-      final length = (to - p.from) / rate;
-      // Long strings ring longer than short ones.
-      final decay = math.pow(2, (p.note - 69) / 24);
-      _partials(strings, p.note, p.from, to, 7, (k, t) {
-        final ring = math.exp(-t * decay * (0.7 + 0.9 * k)) / math.pow(k, 1.4);
-        return ring < 0.002
-            ? 0
-            : p.loud * 0.3 * _edges(t, length, 0.003, 0.02) * ring;
-      });
+      final faded = p.from + 3 * rate;
+      _string(
+        strings,
+        p.note,
+        p.from,
+        math.min(next, faded),
+        p.loud,
+        again: next < faded,
+      );
     }
     final room = _room(strings);
     final fade = math.max(
