@@ -3268,6 +3268,9 @@ pub struct ChantSyllableEntry {
     pub light: bool,
     /// The break after it, from 0 (none) to 4 (the verse's end).
     pub pause: u8,
+    /// Whether its word is selah, or part of "for his kindness is for ever".
+    pub selah: bool,
+    pub refrain: bool,
 }
 
 #[derive(Debug, Serialize, SignalPiece)]

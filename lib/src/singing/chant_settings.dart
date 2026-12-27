@@ -46,6 +46,100 @@ enum ChantSound {
   final String label;
 }
 
+/// What the player does after the word selah. Scripture does not say what it
+/// means, only that it belongs to the performance.
+enum ChantSelah {
+  singOn('Sing on'),
+  pause('Pause'),
+  harp('Harp plays');
+
+  const ChantSelah(this.label);
+  final String label;
+}
+
+/// A kind of song Scripture describes, as a place to start from. That the kinds
+/// differed is well attested; the tempo and the rest are guesses, for no
+/// passage gives any.
+enum ChantKind {
+  plain('Plain', null),
+  dance(
+    'Dance',
+    'With drums and dancing: Exodus 15:20–21, Psalm 149:3',
+    tempo: 260,
+    easing: 0,
+    steadyBeat: true,
+    drum: true,
+    sound: ChantSound.both,
+  ),
+  procession(
+    'Procession',
+    'Singers, then players, among girls with drums: Psalm 68:25–26',
+    tempo: 190,
+    easing: 0.2,
+    steadyBeat: true,
+    drum: true,
+    sound: ChantSound.both,
+  ),
+  lament(
+    'Lament',
+    'A skill women taught their daughters: Jeremiah 9:16–19, '
+        '2 Samuel 1:17–27',
+    tempo: 95,
+    stress: 2,
+    pauses: 1.8,
+    easing: 0.8,
+  ),
+  prayer(
+    'Prayer alone',
+    'A song in the night, with the heart: Psalm 77:7, Psalm 42:9',
+    tempo: 120,
+    stress: 1.3,
+    pauses: 1.5,
+    easing: 0.5,
+    sound: ChantSound.both,
+  );
+
+  const ChantKind(
+    this.label,
+    this.passages, {
+    this.tempo = 150,
+    this.stress = 1.5,
+    this.pauses = 1,
+    this.easing = 0.4,
+    this.steadyBeat = false,
+    this.drum = false,
+    this.sound = ChantSound.voice,
+  });
+
+  final String label;
+
+  /// Where Scripture describes it.
+  final String? passages;
+  final double tempo, stress, pauses, easing;
+  final bool steadyBeat, drum;
+  final ChantSound sound;
+
+  /// [settings] sung as this kind, its notes left as they are.
+  ChantSettings of(ChantSettings settings) => settings.copyWith(
+    tempo: tempo,
+    stress: stress,
+    pauses: pauses,
+    easing: easing,
+    steadyBeat: steadyBeat,
+    drum: drum,
+    sound: sound,
+  );
+
+  bool matches(ChantSettings s) =>
+      s.tempo == tempo &&
+      s.stress == stress &&
+      s.pauses == pauses &&
+      s.easing == easing &&
+      s.steadyBeat == steadyBeat &&
+      s.drum == drum &&
+      s.sound == sound;
+}
+
 /// How a passage is sung. Everything but the key's steps is the singer's to
 /// choose: no accent is known to mark tempo.
 @immutable
@@ -64,6 +158,8 @@ class ChantSettings {
     this.sound = ChantSound.voice,
     this.ornaments = true,
     this.flourish = 0,
+    this.selah = ChantSelah.singOn,
+    this.manyVoices = true,
     this.everySilluq = true,
     this.follow = true,
   });
@@ -104,6 +200,11 @@ class ChantSettings {
   /// them no time of their own.
   final bool ornaments;
   final double flourish;
+
+  final ChantSelah selah;
+
+  /// Whether many voices sing "for his kindness is for ever".
+  final bool manyVoices;
 
   /// Whether the silluq-shaped marks inside a verse are sung as silluq, as
   /// Haïk-Vantoura does, or passed over as meteg.
@@ -155,6 +256,8 @@ class ChantSettings {
     ChantSound? sound,
     bool? ornaments,
     double? flourish,
+    ChantSelah? selah,
+    bool? manyVoices,
     bool? everySilluq,
     bool? follow,
   }) => ChantSettings(
@@ -171,6 +274,8 @@ class ChantSettings {
     sound: sound ?? this.sound,
     ornaments: ornaments ?? this.ornaments,
     flourish: flourish ?? this.flourish,
+    selah: selah ?? this.selah,
+    manyVoices: manyVoices ?? this.manyVoices,
     everySilluq: everySilluq ?? this.everySilluq,
     follow: follow ?? this.follow,
   );
@@ -189,6 +294,8 @@ class ChantSettings {
     'sound': sound.name,
     'ornaments': ornaments,
     'flourish': flourish,
+    'selah': selah.name,
+    'manyVoices': manyVoices,
     'everySilluq': everySilluq,
     'follow': follow,
   };
@@ -224,6 +331,8 @@ class ChantSettings {
       sound: choice('sound', ChantSound.values, d.sound),
       ornaments: flag('ornaments', d.ornaments),
       flourish: number('flourish', 0, 1, d.flourish),
+      selah: choice('selah', ChantSelah.values, d.selah),
+      manyVoices: flag('manyVoices', d.manyVoices),
       everySilluq: flag('everySilluq', d.everySilluq),
       follow: flag('follow', d.follow),
     );

@@ -24,6 +24,8 @@ fn syllable(s: ChantSyllable) -> ChantSyllableEntry {
         stressed: s.stressed,
         light: s.light,
         pause: s.pause as u8,
+        selah: s.selah,
+        refrain: s.refrain,
     }
 }
 

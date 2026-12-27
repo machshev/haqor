@@ -76,6 +76,19 @@ List<String> consonantSounds(String text) => [
   for (final m in RegExp("sh|ch|kh|ts|.").allMatches(text)) m[0]!,
 ];
 
+/// A voice beside the first: semitones from it, seconds behind it, how loud.
+typedef _Voice = ({double shift, double late, double level});
+
+/// The people answering: men about the note and women an octave above, none
+/// quite together or quite in tune. One melody, for Scripture says nothing of
+/// harmony.
+const _crowd = <_Voice>[
+  (shift: 0.14, late: 0.022, level: 0.5),
+  (shift: -0.12, late: 0.037, level: 0.5),
+  (shift: 12.08, late: 0.015, level: 0.4),
+  (shift: 11.9, late: 0.045, level: 0.4),
+];
+
 /// Sings [job] as a WAV file: mono, 16 bits, [kChantSampleRate].
 Uint8List renderChant(ChantRender job) {
   const rate = kChantSampleRate;
@@ -86,9 +99,18 @@ Uint8List renderChant(ChantRender job) {
   int sample(double seconds) =>
       ((seconds - origin) * rate).round().clamp(0, out.length);
   if (job.sound != ChantSound.harp) _sing(score, out, sample);
-  if (job.sound != ChantSound.voice) {
-    _pluck(score, out, sample, job.sound == ChantSound.both ? 0.5 : 0.9);
+  final answer = score.where((s) => s.many).toList();
+  if (answer.isNotEmpty) {
+    for (final (i, voice) in _crowd.indexed) {
+      _sing(answer, out, sample, voice: voice, seed: 20 + i);
+    }
   }
+  // Without a harp to the singing, it still plays at selah.
+  _pluck(score, out, sample, switch (job.sound) {
+    ChantSound.voice => 0,
+    ChantSound.both => 0.5,
+    ChantSound.harp => 0.9,
+  });
   if (job.drum) _drum(score, out, sample);
   return _wav(out);
 }
@@ -96,20 +118,23 @@ Uint8List renderChant(ChantRender job) {
 void _sing(
   List<SungSyllable> score,
   Float32List out,
-  int Function(double) sample,
-) {
+  int Function(double) sample, {
+  _Voice voice = (shift: 0, late: 0, level: 1),
+  int seed = 7,
+}) {
   const rate = kChantSampleRate;
-  final random = math.Random(7);
+  double pitch(int note) => _frequency(note + voice.shift);
+  final random = math.Random(seed);
   final cycles = <(String, int), Float32List>{};
   Float32List cycle(String vowel, int note) =>
-      cycles[(vowel, note)] ??= _cycle(vowel, _frequency(note));
+      cycles[(vowel, note)] ??= _cycle(vowel, pitch(note));
   var phase = 0.0;
-  var frequency = score.isEmpty ? 0.0 : _frequency(score.first.notes.first);
+  var frequency = score.isEmpty ? 0.0 : pitch(score.first.notes.first);
   // The pitch slides to a new note over about 25 ms.
   final slide = 1 - math.exp(-1 / (0.025 * rate));
 
   void tone(int from, int to, Float32List table, int note, double level) {
-    final target = _frequency(note);
+    final target = pitch(note);
     final edge = math.min(rate ~/ 80, (to - from) ~/ 2);
     for (var n = from; n < to; n++) {
       frequency += (target - frequency) * slide;
@@ -120,7 +145,7 @@ void _sing(
           : 1 +
                 0.006 *
                     math.min(1, held * 3) *
-                    math.sin(2 * math.pi * 5.2 * n / rate);
+                    math.sin(2 * math.pi * 5.2 * n / rate + seed);
       phase += frequency * vibrato * _tableSize / rate;
       if (phase >= _tableSize) phase -= _tableSize;
       final i = phase.toInt();
@@ -128,7 +153,7 @@ void _sing(
       final fade = edge == 0
           ? 1.0
           : math.min(1.0, math.min(n - from + 1, to - n) / edge);
-      out[n] += level * fade * (a + (b - a) * (phase - i));
+      out[n] += voice.level * level * fade * (a + (b - a) * (phase - i));
     }
   }
 
@@ -151,13 +176,14 @@ void _sing(
         y1 = y;
         final t = (n - start) / math.max(1, b - start);
         final shape = kind.stop ? math.exp(-4 * t) : math.sin(math.pi * t);
-        out[n] += kind.hiss * 0.5 * shape * y;
+        out[n] += voice.level * kind.hiss * 0.5 * shape * y;
       }
     }
   }
 
   for (final s in score) {
-    final from = sample(s.start), to = sample(s.start + s.length);
+    final from = sample(s.start + voice.late);
+    final to = sample(s.start + s.length + voice.late);
     final opening = consonantSounds(s.onset), closing = consonantSounds(s.coda);
     int room(int count) =>
         math.min((count * 0.075 * rate).round(), ((to - from) * 0.3).round());
@@ -178,7 +204,8 @@ void _sing(
   }
 }
 
-/// A plucked string for each new note, ringing on until the next.
+/// A plucked string for each new note, ringing on until the next, and those the
+/// harp plays alone; [level] is how loud it goes with the singing.
 void _pluck(
   List<SungSyllable> score,
   Float32List out,
@@ -187,29 +214,52 @@ void _pluck(
 ) {
   const rate = kChantSampleRate;
   final random = math.Random(11);
+
+  // One string, plucked at [from] and stopped by [to].
+  void string(int note, int from, int to, double loud, {bool ringOut = false}) {
+    final period = (rate / _frequency(note)).round();
+    final string = Float32List(period);
+    var smooth = 0.0;
+    for (var n = 0; n < period; n++) {
+      smooth += ((random.nextDouble() * 2 - 1) - smooth) * 0.5;
+      string[n] = smooth;
+    }
+    final fade = math.min(rate ~/ 100, math.max(1, (to - from) ~/ 2));
+    for (var n = from, at = 0; n < to; n++) {
+      final next = at + 1 == period ? 0 : at + 1;
+      final x = string[at];
+      string[at] = 0.498 * (x + string[next]);
+      at = next;
+      out[n] += loud * (ringOut ? 1.0 : math.min(1.0, (to - n) / fade)) * x;
+    }
+  }
+
   for (final (index, s) in score.indexed) {
-    final each = s.length / s.notes.length;
-    for (final (i, note) in s.notes.indexed) {
-      final from = sample(s.start + each * i);
-      final last = i + 1 == s.notes.length;
-      final to = last ? sample(s.end) : sample(s.start + each * (i + 1));
-      final period = (rate / _frequency(note)).round();
-      final string = Float32List(period);
-      var smooth = 0.0;
-      for (var n = 0; n < period; n++) {
-        smooth += ((random.nextDouble() * 2 - 1) - smooth) * 0.5;
-        string[n] = smooth;
+    final sung = s.start + s.length;
+    if (level > 0) {
+      final each = s.length / s.notes.length;
+      for (final (i, note) in s.notes.indexed) {
+        final last = i + 1 == s.notes.length;
+        string(
+          note,
+          sample(s.start + each * i),
+          last
+              ? sample(s.interlude.isEmpty ? s.end : sung)
+              : sample(s.start + each * (i + 1)),
+          level * (s.stressed ? 1 : 0.7),
+          ringOut: last && index + 1 == score.length,
+        );
       }
-      final loud = level * (s.stressed ? 1 : 0.7);
-      final fade = math.min(rate ~/ 100, math.max(1, (to - from) ~/ 2));
-      for (var n = from, at = 0; n < to; n++) {
-        final next = at + 1 == period ? 0 : at + 1;
-        final x = string[at];
-        string[at] = 0.498 * (x + string[next]);
-        at = next;
-        final ending = index + 1 == score.length ? 1.0 : (to - n) / fade;
-        out[n] += loud * math.min(1, ending) * x;
-      }
+    }
+    final step = s.rest / math.max(1, s.interlude.length);
+    for (final (i, note) in s.interlude.indexed) {
+      string(
+        note,
+        sample(sung + step * i),
+        sample(sung + step * (i + 1)),
+        0.8,
+        ringOut: i + 1 == s.interlude.length && index + 1 == score.length,
+      );
     }
   }
 }

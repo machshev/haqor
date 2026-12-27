@@ -174,6 +174,7 @@ class _ChantPanelState extends State<ChantPanel> {
   Widget _controls(ThemeData theme) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      _kinds(theme),
       _range(),
       ..._tempoMarks(theme),
       const Divider(),
@@ -270,6 +271,19 @@ class _ChantPanelState extends State<ChantPanel> {
           '+${_settings.flourish.toStringAsFixed(1)}',
           (v) => _settings.copyWith(flourish: v),
         ),
+      _choices(
+        'At selah',
+        ChantSelah.values,
+        _settings.selah,
+        (s) => s.label,
+        (s) => _settings.copyWith(selah: s),
+      ),
+      _switch(
+        'Many voices answer',
+        'At “for his kindness is for ever”, as in Psalm 136',
+        _settings.manyVoices,
+        (on) => _settings.copyWith(manyVoices: on),
+      ),
       _switch(
         'Sing every silluq-shaped mark',
         'Off, only the one that ends the verse',
@@ -289,7 +303,8 @@ class _ChantPanelState extends State<ChantPanel> {
           'of the accents: those under the words give the notes, those above '
           'adorn them. Our own tests of the notes found nothing that singles '
           'her key out from others, and the ornaments are untested. No accent '
-          'is known to mark tempo: that is yours to try.',
+          'is known to mark tempo, and Scripture never says how fast anything '
+          'was sung: that is yours to try.',
           style: theme.textTheme.bodySmall,
         ),
       ),
@@ -303,6 +318,31 @@ class _ChantPanelState extends State<ChantPanel> {
       ),
     ],
   );
+
+  /// Kinds of song to start from, and where Scripture describes the one chosen.
+  Widget _kinds(ThemeData theme) {
+    final chosen = ChantKind.values
+        .where((k) => k.matches(_settings))
+        .firstOrNull;
+    final passages = chosen?.passages;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _choices(
+          'Start from',
+          ChantKind.values,
+          chosen,
+          (k) => k!.label,
+          (k) => k!.of(_settings),
+        ),
+        if (passages != null)
+          Text(
+            '$passages. Its speed is our guess.',
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
+    );
+  }
 
   Widget _range() {
     final verses = _player.verses;

@@ -23,6 +23,8 @@ ChantSyllableEntry syl(
   bool light = false,
   int pause = 0,
   List<ChantNoteEntry>? ornate,
+  bool selah = false,
+  bool refrain = false,
 }) => ChantSyllableEntry(
   word: word,
   onset: onset,
@@ -33,6 +35,8 @@ ChantSyllableEntry syl(
   stressed: stressed,
   light: light,
   pause: pause,
+  selah: selah,
+  refrain: refrain,
 );
 
 ChantVerseEntry verse(int number, {bool poetic = false}) => ChantVerseEntry(
@@ -197,6 +201,49 @@ void main() {
       expect(plain[1].notes, [59]);
     });
 
+    test('a kind of song sets the manner and leaves the notes', () {
+      const mine = ChantSettings(
+        tonic: 57,
+        scale: ChantScale.minor,
+        ornaments: false,
+        selah: ChantSelah.harp,
+      );
+      expect(ChantKind.plain.matches(const ChantSettings()), isTrue);
+      for (final kind in ChantKind.values) {
+        final sung = kind.of(mine);
+        expect(ChantKind.values.where((k) => k.matches(sung)), [kind]);
+        expect((sung.tonic, sung.scale), (57, ChantScale.minor));
+        expect((sung.ornaments, sung.selah), (false, ChantSelah.harp));
+        expect(ChantSettings.fromJson(sung.toJson()).toJson(), sung.toJson());
+      }
+    });
+
+    test('at selah the singing waits, or the harp gives back the phrase', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: true,
+        syllables: [
+          syl(0, 'b', 'a', [6], stressed: true, pause: 3),
+          syl(1, 'l', 'o', [4], stressed: true),
+          syl(2, 's', 'e', [3], selah: true),
+          syl(2, 'l', 'a', [2], selah: true, stressed: true, pause: 4),
+        ],
+      );
+      const s = ChantSettings();
+      final on = scoreVerse(entry, s);
+      final wait = scoreVerse(entry, s.copyWith(selah: ChantSelah.pause));
+      final harp = scoreVerse(entry, s.copyWith(selah: ChantSelah.harp));
+      expect(wait.last.rest, closeTo(on.last.rest + 6 * 60 / 150, 1e-9));
+      expect(wait.last.interlude, isEmpty);
+      expect(harp.last.interlude, [
+        for (final sung in on.skip(1)) ...sung.notes,
+      ]);
+      expect([
+        for (final h in harp.take(3)) h.interlude,
+      ], everyElement(isEmpty));
+      expect([for (final h in harp) h.start], [for (final o in on) o.start]);
+    });
+
     test('a steady beat sets the stresses at even times', () {
       final score = scoreVerse(
         verse(1),
@@ -228,6 +275,8 @@ void main() {
         sound: ChantSound.harp,
         ornaments: false,
         flourish: 0.5,
+        selah: ChantSelah.harp,
+        manyVoices: false,
         everySilluq: false,
         follow: false,
       );
@@ -271,6 +320,69 @@ void main() {
         }
       });
     }
+
+    double f(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+
+    test('many voices sing the refrain, women an octave above', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: true,
+        syllables: [
+          syl(0, '', 'u', [2]),
+          syl(1, '', 'u', [2], refrain: true),
+        ],
+      );
+      double over(ChantSettings s, int i) {
+        final score = scoreVerse(entry, s);
+        final wav = renderChant((
+          score: score,
+          sound: ChantSound.voice,
+          drum: false,
+        ));
+        final from = score[i].start + 0.3, to = from + 0.5;
+        final note = score[i].notes.single;
+        // The women alone are off the men's second harmonic.
+        return strength(wav, f(note + 11.9), from, to) /
+            strength(wav, f(note), from, to);
+      }
+
+      const s = ChantSettings(tempo: 50);
+      final alone = over(s.copyWith(manyVoices: false), 1);
+      expect(over(s, 1), greaterThan(1.5 * alone));
+      expect(over(s, 0), closeTo(over(s.copyWith(manyVoices: false), 0), 0.01));
+    });
+
+    test('the harp plays at selah though a voice sings', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: true,
+        syllables: [
+          syl(0, 's', 'e', [5], selah: true),
+          syl(0, 'l', 'a', [2], selah: true, stressed: true),
+        ],
+      );
+      double heard(ChantSelah selah, int note) {
+        final score = scoreVerse(
+          entry,
+          const ChantSettings().copyWith(selah: selah),
+        );
+        final wav = renderChant((
+          score: score,
+          sound: ChantSound.voice,
+          drum: false,
+        ));
+        final from = score.last.start + score.last.length + 0.05;
+        return strength(wav, f(note), from, from + 0.8);
+      }
+
+      final note = const ChantSettings().note(5, poetic: true);
+      expect(heard(ChantSelah.pause, note), lessThan(1e-4));
+      expect(heard(ChantSelah.harp, note), greaterThan(1e-3));
+      expect(
+        heard(ChantSelah.harp, note),
+        greaterThan(2 * heard(ChantSelah.harp, note + 1)),
+      );
+    });
 
     test('starting at a later syllable drops what comes before', () {
       final score = scoreVerse(verse(1), const ChantSettings());
@@ -482,6 +594,11 @@ void main() {
       expect(player.settings.tempo, isNot(before));
       await tester.tap(find.byKey(const ValueKey('chant-tune')));
       await tester.pump();
+      expect(find.textContaining('Exodus 15'), findsNothing);
+      await tester.tap(find.text('Dance'));
+      await tester.pump();
+      expect(ChantKind.dance.matches(player.settings), isTrue);
+      expect(find.textContaining('Exodus 15'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('chant-mark-verse')),
       );
