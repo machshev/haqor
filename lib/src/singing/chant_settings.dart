@@ -244,12 +244,16 @@ class ChantSettings {
     ChantKey.oneNote => const [0, 0, 0, 0, 0, 0, 0, 0],
   };
 
-  /// The MIDI note of a sign, or of an ornament [offset] half degrees from it:
-  /// an odd offset is a semitone above the degree below.
+  /// How many half degrees above the tonic a sign is sung, or an ornament
+  /// [offset] half degrees from it: an odd number is a semitone above the
+  /// degree below.
+  int halfDegrees(int sign, {int offset = 0}) =>
+      // A key turned upside down turns its ornaments over too.
+      2 * steps[sign] + (key == ChantKey.upsideDown ? -offset : offset);
+
+  /// The MIDI note of a sign, or of an ornament on it (see [halfDegrees]).
   int note(int sign, {int offset = 0, required bool poetic}) {
-    // A key turned upside down turns its ornaments over too.
-    final half =
-        2 * steps[sign] + (key == ChantKey.upsideDown ? -offset : offset);
+    final half = halfDegrees(sign, offset: offset);
     final step = (half / 2).floor();
     final octave = (step / 7).floor();
     final degree = scale.degrees(poetic: poetic)[step - 7 * octave];

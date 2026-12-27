@@ -27,8 +27,10 @@ ChantSyllableEntry syl(
   List<ChantNoteEntry>? ornate,
   bool selah = false,
   bool refrain = false,
+  String text = '',
 }) => ChantSyllableEntry(
   word: word,
+  text: text,
   onset: onset,
   vowel: vowel,
   coda: coda,

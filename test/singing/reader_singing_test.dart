@@ -9,6 +9,7 @@ import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/reader_page.dart';
 import 'package:haqor/src/singing/chant_panel.dart';
 import 'package:haqor/src/singing/chant_player.dart';
+import 'package:haqor/src/singing/chant_sheet_page.dart';
 import 'package:haqor/src/widgets/verse_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -212,6 +213,42 @@ void main() {
       was = firstShown();
     }
     expect(turns, lessThan(5));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('opens its sheet music, and comes back to the verse reached', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('reader-sing-toggle')));
+    await answer(tester);
+    await tester.tap(find.byKey(const ValueKey('chant-sheet')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChantSheetPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('sheet-verse-1')), findsOneWidget);
+    for (var v = 2; v <= 25; v++) {
+      output.finish();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+    }
+    await tester.pageBack();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byType(ChantSheetPage), findsNothing);
+    expect(_lit(tester, 25), hasLength(1));
+    final row = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is VerseRow && w.key != null && w.entry.verse == 25,
+      ),
+    );
+    expect(row.top, greaterThanOrEqualTo(0));
+    expect(
+      row.bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ChantPanel)).top),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -34,6 +34,7 @@ import 'symbol_histories.dart';
 import 'symbol_history_page.dart';
 import 'singing/chant_panel.dart';
 import 'singing/chant_player.dart';
+import 'singing/chant_sheet_page.dart';
 import 'surface.dart';
 import 'standard_studies.dart';
 import 'study_workspace.dart';
@@ -3200,6 +3201,23 @@ class _ReaderSessionState extends State<_ReaderSession>
     unawaited(player.open(bookIndex + 1, chapter, first: first, last: last));
   }
 
+  bool _sheetShown = false;
+
+  /// Opens the sheet music of what is being sung over the reader, which comes
+  /// to the verse reached when it closes.
+  Future<void> _openSheetMusic(String bookName) async {
+    _sheetShown = true;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChantSheetPage(player: _chant!, bookName: bookName),
+      ),
+    );
+    _sheetShown = false;
+    if (!mounted) return;
+    _sungVerse = null;
+    _singingChanged();
+  }
+
   void _closeSinging() {
     _chant?.close();
     setState(() => _singingShown = false);
@@ -3235,7 +3253,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         : (player.book - 1, player.chapter, verse.verse);
     if (now == _sungVerse || !mounted) return;
     setState(() => _sungVerse = now);
-    if (now == null || !player.settings.follow) return;
+    if (now == null || !player.settings.follow || _sheetShown) return;
     final (book, chapter, number) = now;
     for (final section in _sections) {
       if (section.bookIndex != book || section.chapter != chapter) continue;
@@ -8087,6 +8105,14 @@ class _ReaderSessionState extends State<_ReaderSession>
                 useEnglish: _englishBookNames,
               ),
               onClose: _closeSinging,
+              onSheet: () => unawaited(
+                _openSheetMusic(
+                  bookDisplayName(
+                    _chant!.book == 0 ? _bookIndex : _chant!.book - 1,
+                    useEnglish: _englishBookNames,
+                  ),
+                ),
+              ),
             )
           : null,
       // The columns fill the screen; the scrolling text keeps to a readable

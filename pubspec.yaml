@@ -118,6 +118,11 @@ flutter:
     - family: Noto Sans Egyptian Hieroglyphs
       fonts:
         - asset: fonts/NotoSansEgyptianHieroglyphs-Subset.ttf
+    # Bravura (SMuFL), only the signs the sheet music draws (pyftsubset), renamed
+    # because its licence reserves the name.
+    - family: Haqor Music
+      fonts:
+        - asset: fonts/HaqorMusic.otf
     - family: Noto Sans Phoenician
       fonts:
         - asset: fonts/NotoSansPhoenician-Regular.ttf

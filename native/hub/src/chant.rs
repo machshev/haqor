@@ -9,6 +9,7 @@ use crate::signals::{Chant, ChantNoteEntry, ChantSyllableEntry, ChantVerseEntry,
 fn syllable(s: ChantSyllable) -> ChantSyllableEntry {
     ChantSyllableEntry {
         word: s.word,
+        text: s.text,
         onset: s.onset,
         vowel: s.vowel.to_string(),
         coda: s.coda,

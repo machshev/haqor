@@ -3256,6 +3256,8 @@ pub struct ChantNoteEntry {
 pub struct ChantSyllableEntry {
     /// The lexical position of its word in the verse.
     pub word: u32,
+    /// Its letters as written, with their points and accents.
+    pub text: String,
     pub onset: String,
     pub vowel: String,
     pub coda: String,

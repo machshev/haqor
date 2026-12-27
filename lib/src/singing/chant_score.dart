@@ -115,6 +115,23 @@ List<double> verseLevels(
   return [for (final x in out) x - middle];
 }
 
+/// How long a syllable is in plain syllables, before the singing slows into a
+/// break or is fitted to a beat.
+double plainLength(ChantSyllableEntry s, ChantSettings settings) =>
+    _weight(s, settings) + _flourish(s, settings);
+
+double _weight(ChantSyllableEntry s, ChantSettings settings) =>
+    s.stressed ? settings.stress : (s.light ? 0.5 : 1.0);
+
+double _flourish(ChantSyllableEntry s, ChantSettings settings) =>
+    settings.ornaments
+    ? settings.flourish * math.max(0, s.ornate.length - s.signs.length)
+    : 0;
+
+/// The rest at the break after a syllable, in plain syllables.
+double plainRest(ChantSyllableEntry s, ChantSettings settings) =>
+    settings.pauses * _rests[s.pause.clamp(0, 4)];
+
 /// Places a verse's syllables in time, each word at [tempoOf] times the
 /// settings' tempo.
 List<SungSyllable> scoreVerse(
@@ -126,16 +143,10 @@ List<SungSyllable> scoreVerse(
   int strength(ChantSyllableEntry s) => s.pause.clamp(0, 4);
   final lengths = [
     for (final s in syllables)
-      (s.stressed ? settings.stress : (s.light ? 0.5 : 1.0)) *
-              (1 + settings.easing * _drawn[strength(s)]) +
-          (settings.ornaments
-              ? settings.flourish *
-                    math.max(0, s.ornate.length - s.signs.length)
-              : 0),
+      _weight(s, settings) * (1 + settings.easing * _drawn[strength(s)]) +
+          _flourish(s, settings),
   ];
-  final rests = [
-    for (final s in syllables) settings.pauses * _rests[strength(s)],
-  ];
+  final rests = [for (final s in syllables) plainRest(s, settings)];
   if (settings.steadyBeat) {
     // Each stress and the syllables up to the next fill one beat, and the
     // rests are whole beats.

@@ -398,6 +398,11 @@ class ChantPlayer extends ChangeNotifier {
   /// Moves to a syllable of the verse being sung.
   void seek(int syllable) => _goTo(_index, syllable);
 
+  /// Moves to a syllable of [verse], one of those being sung.
+  void goTo(int verse, int syllable) {
+    if (_verses.isNotEmpty) _goTo(_indexOf(verse), syllable);
+  }
+
   void _goTo(int index, int from) {
     if (_verses.isEmpty) return;
     _stale = true;

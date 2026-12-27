@@ -1,0 +1,373 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/singing/chant_notation.dart';
+import 'package:haqor/src/singing/chant_panel.dart';
+import 'package:haqor/src/singing/chant_player.dart';
+import 'package:haqor/src/singing/chant_settings.dart';
+import 'package:haqor/src/singing/chant_sheet.dart';
+import 'package:haqor/src/singing/chant_sheet_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'chant_test.dart' show FakeOutput, StillClock, syl, verse;
+
+List<WrittenSyllable> _write(
+  ChantVerseEntry verse, [
+  ChantSettings settings = const ChantSettings(),
+]) => writeVerse(
+  verse,
+  settings,
+  Spelling(settings, poetic: verse.poetic),
+  tempoOf: (_) => 150,
+);
+
+void main() {
+  test('writes each scale on its own letters, sounding as it is sung', () {
+    for (final scale in ChantScale.values) {
+      for (
+        var tonic = ChantSettings.minTonic;
+        tonic <= ChantSettings.maxTonic;
+        tonic++
+      ) {
+        final settings = ChantSettings(scale: scale, tonic: tonic);
+        for (final poetic in [true, false]) {
+          final spelling = Spelling(settings, poetic: poetic);
+          final notes = [for (var s = 0; s < 8; s++) spelling.write(s)];
+          for (final (sign, note) in notes.indexed) {
+            expect(note.midi, settings.note(sign, poetic: poetic));
+            expect(note.alter.abs(), lessThan(3));
+            if (sign > 0) expect(note.step, notes[sign - 1].step + 1);
+            for (var offset = -7; offset <= 8; offset++) {
+              expect(
+                spelling.write(sign, offset: offset).midi,
+                settings.note(sign, offset: offset, poetic: poetic),
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('her usual scales need one sharp of their own', () {
+    final prose = Spelling(const ChantSettings(), poetic: false);
+    expect(
+      [for (var s = 0; s < 8; s++) '${prose.write(s)}'],
+      ['C3', 'D3', 'E3', 'F3', 'G♯3', 'A3', 'B3', 'C4'],
+    );
+    expect((prose.signature, prose.clef), (0, StaffClef.treble8));
+    final psalms = Spelling(const ChantSettings(), poetic: true);
+    expect(
+      [for (var s = 0; s < 8; s++) '${psalms.write(s)}'],
+      ['C3', 'D♯3', 'E3', 'F♯3', 'G3', 'A3', 'B3', 'C4'],
+    );
+    expect(psalms.signature, 1);
+    // E flat, and not D sharp with its double sharps.
+    const flat = ChantSettings(tonic: 51, scale: ChantScale.major);
+    expect(Spelling(flat, poetic: false).signature, -3);
+    // Her prose scale there is spelt with five sharps, not seven flats.
+    const prose51 = ChantSettings(tonic: 51);
+    expect(Spelling(prose51, poetic: false).signature, 5);
+  });
+
+  test('lengths and rests follow the stress and pause controls', () {
+    final plain = _write(verse(1));
+    expect(plain.map((s) => s.value), [
+      NoteValue.eighth,
+      NoteValue.quarter,
+      NoteValue.dottedQuarter,
+      NoteValue.quarter,
+      NoteValue.dottedQuarter,
+      NoteValue.eighth,
+      NoteValue.quarter,
+      NoteValue.dottedQuarter,
+    ]);
+    expect(plain.map((s) => s.rest).nonNulls, [
+      NoteValue.dottedQuarter,
+      NoteValue.half,
+    ]);
+    expect(plain.first.above, '♩ = 150');
+    expect(plain.skip(1).every((s) => s.above == null), isTrue);
+    final other = _write(verse(1), const ChantSettings(stress: 2, pauses: 0));
+    expect(other[2].value, NoteValue.half);
+    expect(other.every((s) => s.rest == null), isTrue);
+  });
+
+  test('ornaments share their syllable, and selah is held', () {
+    final written = _write(
+      ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          syl(
+            0,
+            's',
+            'e',
+            [6],
+            text: 'סֶ֣',
+            ornate: const [
+              ChantNoteEntry(sign: 6, offset: 4),
+              ChantNoteEntry(sign: 6, offset: 2),
+            ],
+            selah: true,
+          ),
+          syl(0, 'l', 'a', [2], text: 'לָה׃', selah: true, pause: 4),
+        ],
+      ),
+      const ChantSettings(selah: ChantSelah.pause),
+    );
+    expect(written[0].notes, hasLength(2));
+    expect(written[0].value, NoteValue.eighth);
+    expect(written.map((s) => s.hold), [false, true]);
+    expect(written[1].hebrew, 'לָה');
+  });
+
+  test('lines fit the width and break between words', () {
+    for (final width in [280.0, 500.0, 900.0]) {
+      final ink = SheetInk(
+        space: 7,
+        color: Colors.black,
+        hebrewFont: 'Cardo',
+        words: SheetWords.both,
+      );
+      final written = [
+        for (var i = 0; i < 6; i++) ..._write(verse(1, poetic: i.isOdd)),
+      ];
+      final sheet = SheetVerse(
+        number: 1,
+        syllables: written,
+        spelling: Spelling(const ChantSettings(), poetic: false),
+        ink: ink,
+        width: width,
+      );
+      expect(
+        sheet.lines.expand((l) => l.syllables).map((s) => s.index),
+        List.generate(written.length, (i) => i),
+      );
+      for (final line in sheet.lines) {
+        expect(line.syllables.last.end, lessThanOrEqualTo(width + 3));
+        expect(line.syllables.last.written.endsWord, isTrue);
+        for (final (i, s) in line.syllables.indexed.skip(1)) {
+          expect(s.x, greaterThan(line.syllables[i - 1].x));
+        }
+      }
+      for (var i = 0; i < written.length; i++) {
+        expect(sheet.syllableAt(sheet.placeOf(i)!.center), i);
+      }
+      ink.dispose();
+    }
+  });
+
+  group('page', () {
+    late FakeOutput output;
+    late ChantPlayer player;
+
+    Future<void> pump(
+      WidgetTester tester,
+      List<ChantVerseEntry> verses, {
+      Size size = const Size(800, 700),
+      ChantSettings settings = const ChantSettings(),
+      Map<String, Object> prefs = const {},
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'chant_settings': jsonEncode(settings.toJson()),
+        ...prefs,
+      });
+      output = FakeOutput();
+      final requests = <GetChant>[];
+      player = ChantPlayer(
+        sendRequest: requests.add,
+        output: () => output,
+        clock: StillClock(),
+        render: (_) async => Uint8List(0),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: ChantSheetPage(player: player, bookName: 'Genesis'),
+        ),
+      );
+      await player.open(1, 1);
+      assignRustSignal['Chant']!(
+        Chant(
+          requestId: requests.last.requestId,
+          verses: verses,
+        ).bincodeSerialize(),
+        Uint8List(0),
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+    }
+
+    SheetVerse sheetOf(WidgetTester tester, int number) => tester
+        .widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byKey(ValueKey('sheet-verse-$number')),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .map((p) => p.painter)
+        .whereType<SheetPainter>()
+        .single
+        .verse;
+
+    testWidgets('sings from a syllable tapped, and follows the singing', (
+      tester,
+    ) async {
+      await pump(tester, [for (var v = 1; v <= 30; v++) verse(v)]);
+      final corner = tester.getTopLeft(
+        find.byKey(const ValueKey('sheet-verse-2')),
+      );
+      await tester.tapAt(corner + sheetOf(tester, 2).placeOf(4)!.center);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect((player.current?.verse, player.syllable.value), (2, 4));
+      for (var v = 3; v <= 25; v++) {
+        output.finish();
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        final at = tester.getRect(find.byKey(ValueKey('sheet-verse-$v')));
+        expect(at.top, greaterThanOrEqualTo(56), reason: 'verse $v');
+        expect(
+          at.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(ChantPanel)).top),
+          reason: 'verse $v',
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      player.dispose();
+    });
+
+    testWidgets('its words and size are chosen, and kept', (tester) async {
+      await pump(tester, [verse(1)]);
+      final before = sheetOf(tester, 1).height;
+      await tester.tap(find.byKey(const ValueKey('sheet-words')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sounds'));
+      await tester.pumpAndSettle();
+      expect(sheetOf(tester, 1).ink.words, SheetWords.sounds);
+      expect(sheetOf(tester, 1).height, lessThan(before));
+      await tester.tap(find.byKey(const ValueKey('sheet-larger')));
+      await tester.pumpAndSettle();
+      expect(sheetOf(tester, 1).ink.space, 8);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('chant_sheet_words'), 'sounds');
+      expect(prefs.getString('chant_sheet_size'), '8.0');
+      await tester.pumpWidget(const SizedBox());
+      player.dispose();
+    });
+
+    // To look at: SHEET_JSON holds verses as lists of syllables, SHEET_SHOT the
+    // folder the pictures go to.
+    final shot = Platform.environment['SHEET_SHOT'];
+    testWidgets('pictures', skip: shot == null, (tester) async {
+      Future<void> font(String family, String path) async {
+        final bytes = File(path).readAsBytesSync();
+        await (FontLoader(
+          family,
+        )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      }
+
+      await tester.runAsync(() async {
+        await font('Haqor Music', 'fonts/HaqorMusic.otf');
+        await font('Cardo', 'fonts/Cardo-Regular.ttf');
+        await font('Roboto', 'fonts/DavidLibre-Regular.ttf');
+        final icons = Platform.environment['SHEET_ICONS'];
+        if (icons != null) await font('MaterialIcons', icons);
+      });
+      final rows =
+          jsonDecode(
+                File(Platform.environment['SHEET_JSON']!).readAsStringSync(),
+              )
+              as List;
+      List<int> ints(Object? l) => (l! as List).cast<int>();
+      final passages = <int, Map<int, List<ChantSyllableEntry>>>{};
+      var last = (0, 0), part = -1;
+      for (final r in rows.cast<List<Object?>>()) {
+        final at = (r[0]! as int, r[1]! as int);
+        if (at.$1 != last.$1 || at.$2 < last.$2) part++;
+        last = at;
+        ((passages[part] ??= {})[at.$2] ??= []).add(
+          syl(
+            r[2]! as int,
+            r[4]! as String,
+            r[5]! as String,
+            ints(r[7]),
+            text: r[3]! as String,
+            coda: r[6]! as String,
+            ornate: [
+              for (final n in r[8]! as List)
+                ChantNoteEntry(sign: ints(n)[0], offset: ints(n)[1]),
+            ],
+            stressed: r[9]! as bool,
+            light: r[10]! as bool,
+            pause: r[11]! as int,
+            selah: r[12]! as bool,
+            refrain: r[13]! as bool,
+          ),
+        );
+      }
+      for (final (i, size, settings, prefs) in [
+        (0, const Size(900, 1000), const ChantSettings(), <String, Object>{}),
+        (
+          0,
+          const Size(390, 900),
+          const ChantSettings(tonic: 51),
+          <String, Object>{},
+        ),
+        (
+          2,
+          const Size(900, 1000),
+          const ChantSettings(tonic: 44, selah: ChantSelah.harp, stress: 2),
+          <String, Object>{'chant_sheet_words': 'hebrew'},
+        ),
+        (1, const Size(900, 1000), const ChantSettings(), <String, Object>{}),
+        (
+          3,
+          const Size(900, 700),
+          const ChantSettings(),
+          <String, Object>{'chant_sheet_size': '11'},
+        ),
+      ]) {
+        await pump(
+          tester,
+          [
+            for (final MapEntry(:key, :value) in passages[i]!.entries)
+              ChantVerseEntry(
+                verse: key,
+                poetic: i == 1 || i == 2,
+                syllables: value,
+              ),
+          ],
+          size: size,
+          settings: settings,
+          prefs: prefs,
+        );
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byType(RepaintBoundary).first,
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1.5);
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '$shot/sheet-$i-${size.width.round()}.png',
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        });
+        await tester.pumpWidget(const SizedBox());
+        player.dispose();
+      }
+    });
+  });
+}

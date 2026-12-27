@@ -10,12 +10,15 @@ class ChantPanel extends StatefulWidget {
     super.key,
     required this.player,
     required this.bookName,
-    required this.onClose,
+    this.onClose,
+    this.onSheet,
   });
 
   final ChantPlayer player;
   final String bookName;
-  final VoidCallback onClose;
+
+  /// Closes the player, and opens its sheet music; no button without them.
+  final VoidCallback? onClose, onSheet;
 
   @override
   State<ChantPanel> createState() => _ChantPanelState();
@@ -108,13 +111,22 @@ class _ChantPanelState extends State<ChantPanel> {
                   },
                 ),
         ),
-        IconButton(
-          key: const ValueKey('chant-close'),
-          icon: const Icon(Icons.close),
-          tooltip: 'Close the player',
-          visualDensity: VisualDensity.compact,
-          onPressed: widget.onClose,
-        ),
+        if (widget.onSheet != null)
+          IconButton(
+            key: const ValueKey('chant-sheet'),
+            icon: const Icon(Icons.library_music_outlined),
+            tooltip: 'Sheet music',
+            visualDensity: VisualDensity.compact,
+            onPressed: widget.onSheet,
+          ),
+        if (widget.onClose != null)
+          IconButton(
+            key: const ValueKey('chant-close'),
+            icon: const Icon(Icons.close),
+            tooltip: 'Close the player',
+            visualDensity: VisualDensity.compact,
+            onPressed: widget.onClose,
+          ),
       ],
     );
   }
