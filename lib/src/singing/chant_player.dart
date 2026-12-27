@@ -150,6 +150,7 @@ class ChantPlayer extends ChangeNotifier {
         book: _book,
         chapter: _chapter,
         finalSilluqOnly: !_settings.everySilluq,
+        oldSounds: _settings.speech == ChantSpeech.old,
       ),
     );
     notifyListeners();
@@ -439,7 +440,10 @@ class ChantPlayer extends ChangeNotifier {
     final old = _settings;
     _settings = settings;
     _save(_settingsKey, jsonEncode(settings.toJson()));
-    if (old.everySilluq != settings.everySilluq && _verses.isNotEmpty) {
+    final other =
+        old.everySilluq != settings.everySilluq ||
+        old.speech != settings.speech;
+    if (other && _verses.isNotEmpty) {
       _ask();
     } else if (old.follow == settings.follow) {
       _changed();

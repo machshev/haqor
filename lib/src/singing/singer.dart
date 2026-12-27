@@ -5,7 +5,8 @@ import 'chant_score.dart';
 
 /// A real voice measured sound by sound: each consonant between and after each
 /// vowel, as a spectrum every [_step] seconds. Written by
-/// `tool/singing_voice/build_voice.py`.
+/// `tool/singing_voice/build_voice.py`, and the consonants of the older
+/// pronunciation by `add_older_sounds.py` there.
 ///
 /// A frame is [bins] levels in dB, evenly spaced by ear from nothing to half
 /// the sample rate, then how breathy the sound is in each of [bands] bands.
@@ -13,7 +14,7 @@ class SingerVoice {
   SingerVoice._(this.bins, this.bands, this._held, this._between, this._after);
 
   factory SingerVoice.read(Uint8List bytes) {
-    if (bytes.length < 8 || String.fromCharCodes(bytes, 0, 4) != 'HQV1') {
+    if (bytes.length < 8 || String.fromCharCodes(bytes, 0, 4) != 'HQV2') {
       throw const FormatException('not a singing voice');
     }
     final bins = bytes[4], bands = bytes[5];
@@ -33,8 +34,8 @@ class SingerVoice {
         }(),
     ];
     final held = {for (final v in _vowels) v: frames(1).single};
-    Map<(String, String), _Unit> units() => {
-      for (final c in _consonants)
+    Map<(String, String), _Unit> units(List<String> consonants) => {
+      for (final c in consonants)
         for (final v in _vowels)
           (c, v): () {
             final count = bytes[at], from = bytes[at + 1], to = bytes[at + 2];
@@ -52,7 +53,12 @@ class SingerVoice {
             );
           }(),
     };
-    return SingerVoice._(bins, bands, held, units(), units());
+    final between = units(_consonants), after = units(_consonants);
+    assert(bytes[at] == _older.length);
+    at++;
+    between.addAll(units(_older));
+    after.addAll(units(_older));
+    return SingerVoice._(bins, bands, held, between, after);
   }
 
   static const _vowels = ['a', 'e', 'i', 'o', 'u'];
@@ -61,9 +67,12 @@ class SingerVoice {
     'k', 'l', 'm', 'n', 's', 'p', 'f', 'ts', 'r', 'sh',
   ];
 
+  static const _older = ['w', 'ḥ', 'ʿ', 'ṭ', 'ṣ', 'q', 'ḡ', 'ḏ', 'ṯ'];
+
   /// How many times over each voiced consonant is evened.
   static const _evening = {
     'v': 2, 'h': 2, 'z': 2, 'y': 2, 'l': 2, 'm': 2, 'n': 2, 'r': 4, //
+    'w': 2, 'ʿ': 2, 'ḡ': 2, 'ḏ': 2,
   };
 
   final int bins, bands;

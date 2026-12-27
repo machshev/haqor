@@ -22,6 +22,7 @@ BINS = 44
 BANDS = [0, 1000, 3000, 6000, RATE / 2]
 MARGIN = 18  # frames of vowel kept on each side
 TAKES = 5
+CARRIER = [("", "."), ("", ".")]
 CONSONANTS = ["'", "b", "v", "g", "d", "h", "z", "kh", "t", "y", "k", "l",
               "m", "n", "s", "p", "f", "ts", "r", "sh"]
 IPA = {"'": "ʔ", "g": "ɡ", "kh": "x", "y": "j", "sh": "ʃ", "e": "ɛ"}
@@ -59,14 +60,17 @@ def say(phonemes):
 
 
 def take(kind, c, v):
+    """One saying of a consonant, between the words of [CARRIER] if any."""
     consonant, vowel = IPA.get(c, c), IPA.get(v, v)
     text = (f"{vowel}ːˈ{consonant}{vowel}ː." if kind == 0
             else f"ˈ{vowel}ː{consonant}.")
+    before, after = CARRIER[kind]
+    text = before + text.rstrip(".") + after
     audio, lengths = say(text)
     ends = np.cumsum(lengths)
     # Each phoneme has a blank before and after, shared with its neighbours.
     edge = lambda n: ends[2 * n + 1] - lengths[2 * n + 1] / 2
-    at = text.index(consonant, 1)
+    at = text.index(consonant, len(before) + 1)
     c0 = round(edge(at) / STEP)
     c1 = round(edge(at + len(consonant)) / STEP)
     f0, t = pw.harvest(audio, RATE, f0_floor=71, f0_ceil=300, frame_period=5)

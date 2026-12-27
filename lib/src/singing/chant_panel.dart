@@ -240,6 +240,7 @@ class _ChantPanelState extends State<ChantPanel> {
       ),
       const Divider(),
       if (_settings.sound != ChantSound.harp) ..._voices(theme),
+      ..._speech(theme),
       _homeNote(),
       _choices(
         'Sound',
@@ -338,7 +339,8 @@ class _ChantPanelState extends State<ChantPanel> {
           'Nor is loudness marked: the voice grows into each phrase and falls '
           'away at its break, lifting the stresses and the higher notes, as a '
           'singer might. The voice is built from recordings of a German '
-          'speaker, Thorsten Müller.',
+          'speaker, Thorsten Müller, and the old sounds from a reader of '
+          'Classical Arabic (the ClArTTS corpus).',
           style: theme.textTheme.bodySmall,
         ),
       ),
@@ -352,6 +354,24 @@ class _ChantPanelState extends State<ChantPanel> {
       ),
     ],
   );
+
+  /// How the words are said, which the sheet music follows too.
+  List<Widget> _speech(ThemeData theme) => [
+    _choices(
+      'Pronunciation',
+      ChantSpeech.values,
+      _settings.speech,
+      (s) => s.label,
+      (s) => _settings.copyWith(speech: s),
+    ),
+    if (_settings.speech == ChantSpeech.old)
+      Text(
+        'Vav is w; ḥet, tet, ayin, tsadi and qof have their own sounds again '
+        '(ḥ ṭ ʿ ṣ q), as in Arabic; and gimel, dalet and tav without a dot '
+        'are soft (ḡ ḏ ṯ). The vowels are the same.',
+        style: theme.textTheme.bodySmall,
+      ),
+  ];
 
   /// Who sings: one voice, or four in parts with the singer's own among them.
   List<Widget> _voices(ThemeData theme) {

@@ -64,3 +64,9 @@ of its dataset, Thorsten-Voice by Thorsten Müller
 (https://github.com/thorstenMueller/Thorsten-Voice), as CC0, and says it was
 finetuned from the Flemish `rdh` voice, also CC0.
 `tool/build-singing-voice.sh` makes the file.
+
+The consonants of the older pronunciation (w, ḥ, ʿ, ṭ, ṣ, q and the soft ḡ, ḏ
+and ṯ) are measured from the Piper voice `ar_JO-clartts-medium`, and altered to
+fit the other speaker. Its model card gives its dataset, the Classical Arabic
+Text-to-Speech Corpus (https://www.clartts.com/), as Creative Commons
+Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).

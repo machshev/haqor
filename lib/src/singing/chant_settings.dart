@@ -89,6 +89,15 @@ enum ChantInstrument {
   final String label;
 }
 
+/// How the consonants are said; the divine name is Yahweh either way.
+enum ChantSpeech {
+  modern('Modern'),
+  old('Old sounds');
+
+  const ChantSpeech(this.label);
+  final String label;
+}
+
 /// What the player does after the word selah. Scripture does not say what it
 /// means, only that it belongs to the performance.
 enum ChantSelah {
@@ -214,6 +223,7 @@ class ChantSettings {
     this.voice = ChantVoice.tenor,
     this.harmony = false,
     this.balance = ChantBalance.all,
+    this.speech = ChantSpeech.modern,
     this.manyVoices = true,
     this.everySilluq = true,
     this.follow = true,
@@ -272,6 +282,8 @@ class ChantSettings {
   /// Whether four voices sing in parts, the soprano having the melody.
   final bool harmony;
   final ChantBalance balance;
+
+  final ChantSpeech speech;
 
   /// Whether many voices sing "for his kindness is for ever".
   final bool manyVoices;
@@ -365,6 +377,7 @@ class ChantSettings {
     ChantVoice? voice,
     bool? harmony,
     ChantBalance? balance,
+    ChantSpeech? speech,
     bool? manyVoices,
     bool? everySilluq,
     bool? follow,
@@ -389,6 +402,7 @@ class ChantSettings {
     voice: voice ?? this.voice,
     harmony: harmony ?? this.harmony,
     balance: balance ?? this.balance,
+    speech: speech ?? this.speech,
     manyVoices: manyVoices ?? this.manyVoices,
     everySilluq: everySilluq ?? this.everySilluq,
     follow: follow ?? this.follow,
@@ -415,6 +429,7 @@ class ChantSettings {
     'voice': voice.name,
     'harmony': harmony,
     'balance': balance.name,
+    'speech': speech.name,
     'manyVoices': manyVoices,
     'everySilluq': everySilluq,
     'follow': follow,
@@ -458,6 +473,7 @@ class ChantSettings {
       voice: choice('voice', ChantVoice.values, d.voice),
       harmony: flag('harmony', d.harmony),
       balance: choice('balance', ChantBalance.values, d.balance),
+      speech: choice('speech', ChantSpeech.values, d.speech),
       manyVoices: flag('manyVoices', d.manyVoices),
       everySilluq: flag('everySilluq', d.everySilluq),
       follow: flag('follow', d.follow),

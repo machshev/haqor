@@ -1,6 +1,6 @@
 //! Handler for singing a chapter by its accents (see `haqor_core::chant`).
 
-use haqor_core::chant::{ChantSyllable, ChantVerse};
+use haqor_core::chant::{ChantSpeech, ChantSyllable, ChantVerse};
 use rinf::{DartSignal, RustSignal, debug_print};
 
 use crate::functions::{SharedBible, lock};
@@ -43,8 +43,13 @@ pub async fn get_chant(bible: SharedBible) {
     while let Some(signal_pack) = receiver.recv().await {
         let req = signal_pack.message;
         debug_print!("{:?}", req);
+        let speech = if req.old_sounds {
+            ChantSpeech::Old
+        } else {
+            ChantSpeech::Modern
+        };
         let verses = lock(&bible)
-            .chapter_chant(req.book, req.chapter, req.final_silluq_only)
+            .chapter_chant(req.book, req.chapter, req.final_silluq_only, speech)
             .unwrap_or_else(|e| {
                 debug_print!("get_chant error: {e:?}");
                 Vec::new()

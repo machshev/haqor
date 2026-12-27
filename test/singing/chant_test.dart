@@ -320,6 +320,7 @@ void main() {
         ornaments: false,
         flourish: 0.5,
         selah: ChantSelah.harp,
+        speech: ChantSpeech.old,
         manyVoices: false,
         everySilluq: false,
         follow: false,
@@ -902,6 +903,52 @@ void main() {
       }
     });
 
+    test('the older sounds are each their own, and no louder than a vowel', () {
+      Uint8List sing(String onset, String coda) => renderChant((
+        score: scoreVerse(
+          ChantVerseEntry(
+            verse: 1,
+            poetic: false,
+            syllables: [
+              syl(0, 'l', 'a', [2]),
+              syl(0, onset, 'a', [2], coda: coda, stressed: true, pause: 4),
+            ],
+          ),
+          const ChantSettings(),
+        ),
+        singers: const [(ChantVoice.tenor, 1.0)],
+        sound: ChantSound.voice,
+        drum: false,
+        instrument: ChantInstrument.harp,
+        octaves: 0,
+        harp: 0.4,
+      ), voice);
+      double power(Uint8List wav) {
+        final x = Int16List.sublistView(wav, 44);
+        return x.fold(0.0, (sum, v) => sum + v * v) / x.length;
+      }
+
+      final unknown = sing("'", "'");
+      final plain = power(sing('b', 'l'));
+      for (final (older, modern) in const [
+        ('w', 'v'),
+        ('ḥ', 'ch'),
+        ('ʿ', "'"),
+        ('ṭ', 't'),
+        ('ṣ', 'ts'),
+        ('q', 'k'),
+        ('ḡ', 'g'),
+        ('ḏ', 'd'),
+        ('ṯ', 't'),
+      ]) {
+        final wav = sing(older, older);
+        expect(wav, isNot(sing(modern, modern)), reason: older);
+        expect(wav, isNot(unknown), reason: older);
+        expect(power(wav), inInclusiveRange(plain / 3, plain * 2));
+      }
+      expect(consonantSounds('ṣḥkh'), ['ṣ', 'ḥ', 'kh']);
+    });
+
     test('splits romanized consonants into sounds', () {
       expect(consonantSounds("shkhts'"), ['sh', 'kh', 'ts', "'"]);
     });
@@ -947,6 +994,19 @@ void main() {
       answer();
       await settle();
     }
+
+    test('asks for the words again in the other pronunciation', () async {
+      await open();
+      expect(requests.single.oldSounds, isFalse);
+      player.update(player.settings.copyWith(speech: ChantSpeech.old));
+      expect(requests, hasLength(2));
+      expect(requests.last.oldSounds, isTrue);
+      answer();
+      await settle();
+      expect(player.playing, isTrue);
+      player.update(player.settings.copyWith(tempo: 200));
+      expect(requests, hasLength(2));
+    });
 
     test('sings each verse in turn and stops at the end', () async {
       await open(first: 2);

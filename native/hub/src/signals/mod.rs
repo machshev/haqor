@@ -3241,6 +3241,8 @@ pub struct GetChant {
     pub chapter: u8,
     /// Take the silluq-shaped marks inside a verse as meteg, and not sing them.
     pub final_silluq_only: bool,
+    /// Say the consonants with their older sounds, not as in modern Hebrew.
+    pub old_sounds: bool,
 }
 
 /// A sign's note, or an ornament's step from it in half degrees of the scale
