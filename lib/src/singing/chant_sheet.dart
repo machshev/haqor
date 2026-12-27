@@ -156,23 +156,27 @@ class SheetInk {
   }
 }
 
-/// A note head of a syllable: how far right of the first it stands, and the
-/// accidental written before it.
+/// A note head of a syllable: how far right of the first it stands, the
+/// accidental written before it, and where that and its dot stand from it.
 typedef _Head = ({
   double dx,
   double y,
   int position,
   int? accidental,
+  double signDx,
+  double? dotDx,
+  double dotDy,
   bool amiss,
 });
 
-/// One part of a verse, on a staff of its own.
+/// One part of a verse, on a staff of its own or sharing one.
 class SheetPart {
   const SheetPart(
     this.syllables,
     this.spelling, {
     this.label = '',
     this.own = false,
+    this.joined = false,
   });
 
   final List<WrittenSyllable> syllables;
@@ -183,15 +187,22 @@ class SheetPart {
 
   /// Whether it is the singer's own among several.
   final bool own;
+
+  /// Whether it stands on the staff of the part before it, under its notes.
+  final bool joined;
 }
 
 /// A syllable's notes in one part.
 class _Notes {
-  _Notes(this.written, this.heads);
+  _Notes(this.written, this.heads, {this.stemUp});
   final WrittenSyllable written;
   final List<_Head> heads;
 
-  bool get up => heads.fold(0, (sum, h) => sum + h.position) < 4 * heads.length;
+  /// Which way its stems go where two parts share a staff.
+  final bool? stemUp;
+
+  bool get up =>
+      stemUp ?? heads.fold(0, (sum, h) => sum + h.position) < 4 * heads.length;
 }
 
 /// A syllable placed on its line of music.
@@ -202,7 +213,9 @@ class PlacedSyllable {
       for (final p in _parts)
         p.heads.last.dx +
             (p.written.value == NoteValue.whole ? 1.7 : 1.2) * space +
-            (p.written.value.dotted ? 0.7 * space : 0),
+            (p.written.value.dotted
+                ? 0.7 * space + (p.heads.last.dotDx ?? 0)
+                : 0),
     ].reduce(math.max);
     _lyric = [
       if (_ink.words != SheetWords.sounds) _ink.hebrew(written.hebrew).width,
@@ -242,9 +255,11 @@ class PlacedSyllable {
   late final double _notesEnd, _lyric, _lyricStart, _after;
   double? _restAt, _breathAt, _barAt;
 
-  double get _before => _parts.any((p) => p.heads.first.accidental != null)
-      ? 1.2 * _ink.space
-      : 0;
+  double get _before => [
+    for (final p in _parts)
+      if (p.heads.first case final h when h.accidental != null)
+        -h.dx - h.signDx,
+  ].fold(0.0, math.max);
   double get _left => math.min(-_before, _lyricStart);
   double get _right => math.max(_after, _lyricStart + _lyric);
 
@@ -303,6 +318,15 @@ class SheetVerse {
   /// From the highest to the lowest, with the same syllables.
   final List<SheetPart> parts;
   Spelling get spelling => parts.first.spelling;
+
+  /// The parts on each staff, by their places in [parts].
+  late final List<List<int>> _staves = () {
+    final staves = <List<int>>[];
+    for (final (i, part) in parts.indexed) {
+      part.joined && i > 0 ? staves.last.add(i) : staves.add([i]);
+    }
+    return staves;
+  }();
   final SheetInk ink;
   final double width;
 
@@ -322,57 +346,115 @@ class SheetVerse {
   /// Room for the names of several parts.
   double get _indent => parts.length > 1 ? 2.2 * _space : 0;
 
-  /// The notes of a part, each under the note of the [melody] it falls with.
-  List<_Notes> _notesOf(SheetPart part, List<_Notes>? melody) {
-    final spelling = part.spelling;
-    final out = <_Notes>[];
+  /// The notes of the parts on one staff, each under the note of the [melody]
+  /// it falls with; without it, the first of them is the melody.
+  List<List<_Notes>> _notesOn(List<SheetPart> staff, List<_Notes>? melody) {
+    final out = [for (final _ in staff) <_Notes>[]];
+    final shared = staff.length > 1;
     // The sharps and flats in force since the last bar line.
     final inForce = <int, int>{};
-    for (final (i, s) in part.syllables.indexed) {
-      final heads = <_Head>[];
-      var dx = 0.0;
-      for (final (n, note) in s.notes.indexed) {
-        final usual = inForce[note.step] ?? spelling.alterOf(note.step);
-        final accidental = note.alter == usual ? null : note.alter;
+    for (var i = 0; i < staff.first.syllables.length; i++) {
+      final sung = [for (final part in staff) part.syllables[i]];
+      // Which notes need an accidental, in the order they are sung.
+      int place(int v, int n) => sung[v].places?[n] ?? n;
+      final order =
+          [
+            for (var v = 0; v < sung.length; v++)
+              for (var n = 0; n < sung[v].notes.length; n++) (v, n),
+          ]..sort((a, b) {
+            final by = place(a.$1, a.$2) - place(b.$1, b.$2);
+            return by != 0 ? by : a.$1 - b.$1;
+          });
+      final accidentals = <(int, int), int>{};
+      for (final (v, n) in order) {
+        final note = sung[v].notes[n];
+        final usual =
+            inForce[note.step] ?? staff[v].spelling.alterOf(note.step);
+        if (note.alter != usual) accidentals[(v, n)] = note.alter;
         inForce[note.step] = note.alter;
-        if (n > 0) {
-          dx +=
-              (1.7 +
-                  0.6 * s.value.quarters +
-                  (s.value.dotted ? 0.5 : 0) +
-                  (accidental == null ? 0 : 1.1)) *
-              _space;
-          final over = melody?[i].heads;
-          final at = s.places?[n];
-          if (over != null && at != null && at < over.length) {
-            dx = math.max(dx, over[at].dx);
-          }
-        }
-        final position = note.step - spelling.clef.bottom;
-        final missed = !(has?.call(note) ?? true);
-        if (missed) amiss++;
-        heads.add((
-          dx: dx,
-          y: (8 - position) * _space / 2,
-          position: position,
-          accidental: accidental,
-          amiss: missed,
-        ));
       }
-      out.add(_Notes(s, heads));
-      if (s.pause >= 3) inForce.clear();
+      // Two heads that would run into one another stand side by side.
+      bool clash(int n, int over) {
+        final (a, b) = (sung[0], sung[1]);
+        final apart = a.notes[over].step - b.notes[n].step;
+        return apart == 1 || (apart == 0 && _open(a.value) != _open(b.value));
+      }
+
+      final beside = 1.18 * _space;
+      for (final (v, part) in staff.indexed) {
+        final s = sung[v];
+        final over = v > 0 ? out[0][i].heads : melody?[i].heads;
+        final heads = <_Head>[];
+        var dx = 0.0;
+        for (final (n, note) in s.notes.indexed) {
+          final accidental = accidentals[(v, n)];
+          if (n > 0) {
+            dx +=
+                (1.7 +
+                    0.6 * s.value.quarters +
+                    (s.value.dotted ? 0.5 : 0) +
+                    (accidental == null ? 0 : 1.1)) *
+                _space;
+            // Room for the other voice's head beside the first.
+            if (n == 1 && shared && v == 0 && clash(0, 0)) dx += beside;
+          }
+          final at = place(v, n);
+          final under = over != null && at < over.length ? at : null;
+          if (under != null) dx = math.max(dx, over![under].dx);
+          final position = note.step - part.spelling.clef.bottom;
+          final missed = !(has?.call(note) ?? true);
+          if (missed) amiss++;
+          final line = position.isEven;
+          var shift = 0.0, signDx = -1.2 * _space;
+          double? dotDx = 0;
+          if (shared && v == 0 && n == 0 && clash(0, 0)) dotDx = beside;
+          if (shared && v > 0 && under != null) {
+            if (clash(n, under)) {
+              shift = beside;
+              signDx -= beside;
+            }
+            final above = over![under];
+            // Clear of the accidental above, unless that is far enough off.
+            if (above.accidental != null && above.position - position < 6) {
+              signDx -= 1.1 * _space;
+            }
+            if (above.position == position &&
+                sung[0].value.dotted &&
+                shift == 0) {
+              dotDx = null;
+            }
+          }
+          heads.add((
+            dx: dx + shift,
+            y: (8 - position) * _space / 2,
+            position: position,
+            accidental: accidental,
+            signDx: signDx,
+            dotDx: dotDx,
+            // In the space above, for a note on a line; below, for a voice
+            // under another.
+            dotDy: !line ? 0.0 : (v > 0 ? 0.5 : -0.5) * _space,
+            amiss: missed,
+          ));
+        }
+        out[v].add(_Notes(s, heads, stemUp: shared ? v == 0 : null));
+      }
+      if (sung.first.pause >= 3) inForce.clear();
     }
     return out;
   }
 
+  static bool _open(NoteValue value) => value.quarters >= 2;
+
   void _place() {
-    final melody = _notesOf(parts.first, null);
-    final notes = [
-      melody,
-      for (final part in parts.skip(1)) _notesOf(part, melody),
-    ];
+    final notes = <List<_Notes>>[];
+    for (final staff in _staves) {
+      notes.addAll(
+        _notesOn([for (final p in staff) parts[p]], notes.firstOrNull),
+      );
+    }
     final placed = [
-      for (var i = 0; i < melody.length; i++)
+      for (var i = 0; i < notes.first.length; i++)
         PlacedSyllable._(i, [for (final n in notes) n[i]], ink),
     ];
     var from = 0;
@@ -429,23 +511,30 @@ class SheetVerse {
     line.top = top;
     line._directionBase = top + 2 * _space;
     var base = top;
-    for (var p = 0; p < parts.length; p++) {
+    for (final (i, staffParts) in _staves.indexed) {
       // From the staff's top line, up being less.
       var high = -1.5 * _space, low = 5.5 * _space;
       var directions = false;
       for (final s in line.syllables) {
-        final notes = s._parts[p];
-        final up = notes.up;
-        final many = notes.heads.length > 1;
-        for (final h in notes.heads) {
-          high = math.min(high, h.y - (up ? 3.8 : (many ? 1.8 : 0.8)) * _space);
-          low = math.max(low, h.y + (up ? (many ? 1.8 : 0.8) : 3.8) * _space);
+        for (final p in staffParts) {
+          final notes = s._parts[p];
+          final many = notes.heads.length > 1;
+          // The slur stands by the heads, or beyond the stems of two voices.
+          final byHeads = many && notes.stemUp == null ? 1.8 : 0.8;
+          final byStems = many && notes.stemUp != null ? 5.4 : 3.8;
+          final (over, under) = notes.up
+              ? (byStems, byHeads)
+              : (byHeads, byStems);
+          for (final h in notes.heads) {
+            high = math.min(high, h.y - over * _space);
+            low = math.max(low, h.y + under * _space);
+          }
         }
         // The fermata of a held rest stands under the directions.
         if (s.written.hold) high = math.min(high, -2.4 * _space);
         directions |= s.written.above != null || s.written.hold;
       }
-      if (p == 0) {
+      if (i == 0) {
         if (directions) high -= 2 * _space;
         // The verse's number stands over the clef.
         if (line.first) high = math.min(high, -3.4 * _space);
@@ -500,8 +589,8 @@ class SheetVerse {
       final text = ink.sounds('$number', bold: true);
       ink.draw(canvas, text, Offset(0, line._directionBase));
     }
-    for (var p = 0; p < parts.length; p++) {
-      _paintStaff(canvas, line, p);
+    for (final (i, staff) in _staves.indexed) {
+      _paintStaff(canvas, line, line.staves[i], staff);
     }
     final rule = _rule(ink.color);
     if (parts.length > 1) _across(canvas, line, _indent, rule);
@@ -530,27 +619,31 @@ class SheetVerse {
     );
   }
 
-  void _paintStaff(Canvas canvas, SheetLine line, int p) {
-    final part = parts[p];
-    final spelling = part.spelling;
-    final staff = line.staves[p];
+  /// Draws the staff at [staff] with the parts [on] it.
+  void _paintStaff(Canvas canvas, SheetLine line, double staff, List<int> on) {
+    final spelling = parts[on.first].spelling;
     final rule = _rule(ink.color);
     for (var i = 0; i < 5; i++) {
       final y = staff + i * _space;
       canvas.drawLine(Offset(_indent, y), Offset(line.end, y), rule);
     }
-    final color = part.own ? ink.own ?? ink.color : ink.color;
-    final thin = _rule(color);
-    void sign(String glyph, double x, double y, {bool amiss = false}) =>
-        ink.draw(
+    Color colorOf(SheetPart part) =>
+        part.own ? ink.own ?? ink.color : ink.color;
+    void Function(String, double, double, {bool amiss}) signIn(Color color) =>
+        (glyph, x, y, {amiss = false}) => ink.draw(
           canvas,
           ink.sign(glyph, amiss ? ink.missing : color),
           Offset(x, staff + y),
         );
+    // What belongs to the staff has the colour of a part alone on it.
+    final sign = signIn(on.length == 1 ? colorOf(parts[on.single]) : ink.color);
 
     if (parts.length > 1) {
-      final label = ink.sounds(part.label, bold: part.own);
-      ink.draw(canvas, label, Offset(0, staff + 2.6 * _space));
+      for (final (i, p) in on.indexed) {
+        final label = ink.sounds(parts[p].label, bold: parts[p].own);
+        final y = on.length == 1 ? 2.6 : 1.5 + 2.2 * i;
+        ink.draw(canvas, label, Offset(0, staff + y * _space));
+      }
     }
     final clef = spelling.clef;
     sign(
@@ -572,7 +665,22 @@ class SheetVerse {
       );
     }
     for (final s in line.syllables) {
-      _paintNotes(canvas, staff, s, s._parts[p], thin, sign);
+      // The singer's own last, over a note both sing.
+      for (final own in const [false, true]) {
+        for (final p in on) {
+          if (parts[p].own != own) continue;
+          final color = colorOf(parts[p]);
+          _paintNotes(
+            canvas,
+            staff,
+            s,
+            s._parts[p],
+            _rule(color),
+            signIn(color),
+          );
+        }
+      }
+      _paintBreak(s, sign);
     }
   }
 
@@ -601,7 +709,7 @@ class SheetVerse {
       if (h.accidental != null) {
         sign(
           _Sign.accidentals[h.accidental]!,
-          x - 1.2 * _space,
+          x + h.signDx,
           h.y,
           amiss: h.amiss,
         );
@@ -622,10 +730,8 @@ class SheetVerse {
         h.y,
         amiss: h.amiss,
       );
-      if (value.dotted) {
-        // In the space above, for a note on a line.
-        final lift = h.position.isEven ? _space / 2 : 0;
-        sign(_Sign.dot, x + headWidth + 0.35 * _space, h.y - lift);
+      if (h.dotDx case final dot? when value.dotted) {
+        sign(_Sign.dot, x + headWidth + 0.35 * _space + dot, h.y + h.dotDy);
       }
       if (whole) continue;
       final tip = beamed ? beam : h.y + (up ? -3.5 : 3.5) * _space;
@@ -648,9 +754,9 @@ class SheetVerse {
         final y = staff + beam + (up ? b : -b - 0.67) * 0.75 * _space;
         canvas.drawRect(
           Rect.fromLTWH(
-            s.x + stemX - half,
+            s.x + heads.first.dx + stemX - half,
             y,
-            heads.last.dx + 2 * half,
+            heads.last.dx - heads.first.dx + 2 * half,
             0.5 * _space,
           ),
           Paint()..color = thin.color,
@@ -658,9 +764,35 @@ class SheetVerse {
       }
     }
     if (heads.length > 1) {
-      _slur(canvas, staff, s, heads, headWidth, thin.color, above: !up);
+      // Two voices on a staff have theirs beyond the stems, out of the
+      // other's way.
+      final outside = notes.stemUp != null;
+      _slur(
+        canvas,
+        s.x + headWidth / 2,
+        [
+          for (final h in heads)
+            Offset(
+              h.dx,
+              staff +
+                  (!outside || whole
+                      ? h.y
+                      : beamed
+                      ? beam
+                      : h.y + (up ? -3.5 : 3.5) * _space),
+            ),
+        ],
+        thin.color,
+        above: outside ? up : !up,
+      );
     }
+  }
 
+  /// The rest or breath after a syllable.
+  void _paintBreak(
+    PlacedSyllable s,
+    void Function(String glyph, double x, double y, {bool amiss}) sign,
+  ) {
     final (rest, breath) = (s._restAt, s._breathAt);
     if (rest != null) {
       final written = s.written.rest!;
@@ -692,24 +824,19 @@ class SheetVerse {
     );
   }
 
-  /// The slur over a syllable of several notes, on the side away from the stems.
+  /// The slur over a syllable of several notes at [places], from [x].
   void _slur(
     Canvas canvas,
-    double staff,
-    PlacedSyllable s,
-    List<_Head> heads,
-    double headWidth,
+    double x,
+    List<Offset> places,
     Color color, {
     required bool above,
   }) {
     final side = above ? -1 : 1;
-    Offset end(_Head h) =>
-        Offset(s.x + h.dx + headWidth / 2, staff + h.y + side * 0.8 * _space);
-    final (a, b) = (end(heads.first), end(heads.last));
+    final ends = [for (final p in places) p.translate(x, side * 0.8 * _space)];
+    final (a, b) = (ends.first, ends.last);
     // Clear of the notes between.
-    final far = heads
-        .map((h) => staff + h.y + side * 0.8 * _space)
-        .reduce(above ? math.min : math.max);
+    final far = ends.map((p) => p.dy).reduce(above ? math.min : math.max);
     double bend(double thickness) => far + side * (1.1 * _space + thickness);
     final dx = (b.dx - a.dx) / 4;
     canvas.drawPath(

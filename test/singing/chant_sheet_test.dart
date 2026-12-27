@@ -347,7 +347,7 @@ void main() {
 
       await pump(tester, [verse(1), verse(2)]);
       expect(sheetOf(tester, 1).parts, hasLength(1));
-      await choose('All four voices');
+      await choose('Four voices, four staves');
       expect(player.settings.harmony, isTrue);
       final sheet = sheetOf(tester, 1);
       expect([for (final p in sheet.parts) p.label], ['S', 'A', 'T', 'B']);
@@ -362,6 +362,15 @@ void main() {
       for (var i = 0; i < 8; i++) {
         expect(sheet.syllableAt(sheet.placeOf(i)!.center), i);
       }
+      await choose('Four voices, two staves');
+      final pairs = sheetOf(tester, 1);
+      expect(pairs.parts, hasLength(4));
+      expect(
+        [for (final p in pairs.parts) p.spelling.clef],
+        [StaffClef.treble, StaffClef.treble, StaffClef.bass, StaffClef.bass],
+      );
+      expect(pairs.lines.first.staves, hasLength(2));
+      expect(pairs.height, lessThan(0.85 * sheet.height));
       await choose('Tenor');
       expect(sheetOf(tester, 1).parts, hasLength(1));
       expect(sheetOf(tester, 1).spelling.clef, StaffClef.treble8);
@@ -472,6 +481,18 @@ void main() {
             Size(901.0 + n, 700),
             const ChantSettings().inHarmony(true).copyWith(voice: part),
             <String, Object>{'chant_sheet_part': 'voice'},
+          ),
+        for (final (i, size, voice) in [
+          (0, const Size(915, 1200), ChantVoice.tenor),
+          (0, const Size(392, 900), ChantVoice.alto),
+          (1, const Size(916, 1200), ChantVoice.alto),
+          (3, const Size(917, 1200), ChantVoice.soprano),
+        ])
+          (
+            i,
+            size,
+            const ChantSettings().inHarmony(true).copyWith(voice: voice),
+            <String, Object>{'chant_sheet_part': 'pairs'},
           ),
         // All four together, prose, a narrow screen and a psalm.
         for (final (i, size) in [

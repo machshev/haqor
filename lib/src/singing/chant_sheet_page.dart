@@ -20,7 +20,8 @@ const _partKey = 'chant_sheet_part';
 /// Whose music is shown: the four voices' together, one voice's, or an
 /// instrument's.
 enum _Part {
-  all('All four voices', null),
+  all('Four voices, four staves', null),
+  pairs('Four voices, two staves', null),
   voice('Voice', null),
   lyre('Lyre', ChantInstrument.lyre),
   flute('Flute', ChantInstrument.flute);
@@ -28,6 +29,8 @@ enum _Part {
   const _Part(this.label, this.instrument);
   final String label;
   final ChantInstrument? instrument;
+
+  bool get four => this == all || this == pairs;
 }
 
 /// The sheet music of the verses [player] sings, with their words under the
@@ -55,7 +58,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
 
   /// The part shown: without harmony there is but one voice.
   _Part get _part =>
-      _chosen == _Part.all && !_player.settings.harmony ? _Part.voice : _chosen;
+      _chosen.four && !_player.settings.harmony ? _Part.voice : _chosen;
 
   /// The distance between two staff lines.
   double _size = 7;
@@ -126,7 +129,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     setState(() => _chosen = part);
     _save(_partKey, part.name);
     final settings = _player.settings;
-    if (part == _Part.all && !settings.harmony) {
+    if (part.four && !settings.harmony) {
       _player.update(settings.inHarmony(true));
     }
     final instrument = part.instrument;
@@ -152,9 +155,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     final s = instrument == null ? placed : settingsFor(instrument, placed);
     // The voice's part in harmony; an instrument has the melody.
     final mine = instrument == null && s.harmony ? s.voice : ChantVoice.soprano;
-    final voices = _part == _Part.all
-        ? ChantVoice.values.reversed.toList()
-        : [mine];
+    final voices = _part.four ? ChantVoice.values.reversed.toList() : [mine];
     final marks = _player.marks;
     final made = (
       (_player.verses, _player.first, _player.last),
@@ -195,7 +196,10 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
               s,
               poetic: poetic,
               clef: instrument == null && s.harmony
-                  ? StaffClef.of(voice)
+                  ? _part == _Part.pairs && voice == ChantVoice.tenor
+                        // On one staff with the bass.
+                        ? StaffClef.bass
+                        : StaffClef.of(voice)
                   : null,
             ),
         ],
@@ -232,6 +236,9 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
                   spellings[verse.poetic]![i],
                   label: voice.label[0],
                   own: voices.length > 1 && voice == mine,
+                  joined:
+                      _part == _Part.pairs &&
+                      (voice == ChantVoice.alto || voice == ChantVoice.bass),
                 ),
             ];
             tempo = tempoAt(verse.verse, verse.syllables.last.word);
