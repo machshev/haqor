@@ -41,7 +41,12 @@ class SingerVoice {
             at += 3;
             final read = frames(count);
             return (
-              frames: _voiced.contains(c) ? _steady(_steady(read)) : read,
+              frames: [
+                for (final (n, f) in _steady(read, _evening[c] ?? 0).indexed)
+                  c == 'r'
+                      ? _mix(f, held[v]!, _softR * _within(n, from, to))
+                      : f,
+              ],
               from: from,
               to: to,
             );
@@ -56,7 +61,10 @@ class SingerVoice {
     'k', 'l', 'm', 'n', 's', 'p', 'f', 'ts', 'r', 'sh',
   ];
 
-  static const _voiced = {'v', 'h', 'z', 'y', 'l', 'm', 'n', 'r'};
+  /// How many times over each voiced consonant is evened.
+  static const _evening = {
+    'v': 2, 'h': 2, 'z': 2, 'y': 2, 'l': 2, 'm': 2, 'n': 2, 'r': 4, //
+  };
 
   final int bins, bands;
   final Map<String, Float32List> _held;
@@ -156,15 +164,35 @@ void _blend(List<Float32List> frames, List<Float32List> next) {
   frames.addAll(next.skip(over));
 }
 
-/// The frames of a voiced consonant without the speaker's own unevenness.
-List<Float32List> _steady(List<Float32List> frames) => [
-  for (var n = 0; n < frames.length; n++)
-    () {
-      final before = frames[math.max(0, n - 1)];
-      final after = frames[math.min(frames.length - 1, n + 1)];
-      return _mix(_mix(before, after, 0.5), frames[n], 0.5);
-    }(),
-];
+/// How far the r is drawn towards its vowel: the speaker's trill shuts the voice
+/// off too sharply to sing.
+const _softR = 0.3;
+
+/// One inside a consonant from [from] to [to], falling to nothing just outside.
+double _within(int n, int from, int to) =>
+    _smooth((n - from + 4) / 4) * _smooth((to + 3 - n) / 4);
+
+/// [frames] without the speaker's own unevenness, each made more like those
+/// beside it [times] over.
+List<Float32List> _steady(List<Float32List> frames, int times) {
+  var out = frames;
+  for (var time = 0; time < times; time++) {
+    final last = out;
+    out = [
+      for (var n = 0; n < last.length; n++)
+        _mix(
+          _mix(
+            last[math.max(0, n - 1)],
+            last[math.min(last.length - 1, n + 1)],
+            0.5,
+          ),
+          last[n],
+          0.5,
+        ),
+    ];
+  }
+  return out;
+}
 
 double _smooth(double t) {
   final x = t.clamp(0.0, 1.0);
