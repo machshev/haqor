@@ -18,6 +18,7 @@ class SungSyllable {
     required this.start,
     required this.length,
     required this.rest,
+    this.level = 0,
     this.many = false,
     this.interlude = const [],
   });
@@ -33,6 +34,9 @@ class SungSyllable {
   /// Seconds from the start of the verse, how long it is sung, and the
   /// silence after it.
   final double start, length, rest;
+
+  /// How loud it is sung, in dB from the middle.
+  final double level;
 
   /// Whether many voices sing it.
   final bool many;
@@ -63,6 +67,52 @@ int _phraseStart(List<ChantSyllableEntry> syllables, int end) {
     start--;
   }
   return start;
+}
+
+/// How loud each syllable is sung, in dB from the middle, before the settings
+/// have their say.
+///
+/// Nothing in the text marks loudness. This is what a singer would commonly do
+/// with what it does give: grow into the middle of each phrase and fall away at
+/// its break, further the stronger the break; lift the stresses and the
+/// ornamented words; and rise with the melody.
+List<double> verseLevels(
+  List<ChantSyllableEntry> syllables,
+  List<List<int>> notes,
+) {
+  final out = List.filled(syllables.length, 0.0);
+  // Swells over the stretch each strength of break closes, one within another.
+  void swell(int strength, double rise, double fall) {
+    var from = 0;
+    for (final (i, s) in syllables.indexed) {
+      if (s.pause < strength && i + 1 < syllables.length) continue;
+      final last = i - from;
+      for (var n = 0; n <= last; n++) {
+        final t = last == 0 ? 0.5 : n / last;
+        // From nothing up to the crest, then down to the fall.
+        const crest = 0.6;
+        out[from + n] += t <= crest
+            ? rise * math.sin(math.pi / 2 * t / crest)
+            : rise - (rise + fall) * math.pow((t - crest) / (1 - crest), 2);
+      }
+      from = i + 1;
+    }
+  }
+
+  swell(4, 1.5, 1.5);
+  swell(3, 1.5, 1);
+  swell(2, 2, 1);
+  final sung = [for (final n in notes) n.fold(0, (a, b) => a + b) / n.length];
+  final mean = sung.fold(0.0, (a, b) => a + b) / math.max(1, sung.length);
+  for (final (i, s) in syllables.indexed) {
+    out[i] +=
+        (s.stressed ? 1.5 : (s.light ? -2 : -0.5)) +
+        (s.ornate.length > s.signs.length ? 1 : 0) +
+        (0.35 * (sung[i] - mean)).clamp(-2.5, 2.5);
+  }
+  // About a middle of nothing, so that more feeling is not simply louder.
+  final middle = out.fold(0.0, (a, b) => a + b) / math.max(1, out.length);
+  return [for (final x in out) x - middle];
 }
 
 /// Places a verse's syllables in time, each word at [tempoOf] times the
@@ -111,6 +161,8 @@ List<SungSyllable> scoreVerse(
     else
       for (final sign in s.signs) settings.note(sign, poetic: verse.poetic),
   ];
+  final notes = [for (final s in syllables) notesOf(s)];
+  final levels = verseLevels(syllables, notes);
   // The harp gives back the notes of the phrase that selah closes.
   final interludes = <int, List<int>>{};
   for (final (i, s) in syllables.indexed) {
@@ -120,12 +172,11 @@ List<SungSyllable> scoreVerse(
     if (!ends || settings.selah == ChantSelah.singOn) continue;
     var length = _selahRest;
     if (settings.selah == ChantSelah.harp) {
-      final notes = [
-        for (final p in syllables.sublist(_phraseStart(syllables, i), i + 1))
-          ...notesOf(p),
+      final phrase = [
+        for (final n in notes.sublist(_phraseStart(syllables, i), i + 1)) ...n,
       ];
-      interludes[i] = notes;
-      length = math.max(length, notes.length.toDouble());
+      interludes[i] = phrase;
+      length = math.max(length, phrase.length.toDouble());
     }
     // Whole beats, where the beat is steady.
     if (settings.steadyBeat) length = (length / _beat).ceil() * _beat;
@@ -141,11 +192,12 @@ List<SungSyllable> scoreVerse(
           onset: s.onset,
           vowel: s.vowel,
           coda: s.coda,
-          notes: notesOf(s),
+          notes: notes[i],
           stressed: s.stressed,
           start: at,
           length: lengths[i] * unit,
           rest: rests[i] * unit,
+          level: settings.swell * levels[i],
           many: settings.manyVoices && s.refrain,
           interlude: interludes[i] ?? const [],
         );

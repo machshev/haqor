@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bindings/bindings.dart';
@@ -10,11 +11,22 @@ import 'chant_output.dart';
 import 'chant_score.dart';
 import 'chant_settings.dart';
 import 'chant_voice.dart';
+import 'singer.dart';
 
 const _settingsKey = 'chant_settings';
 const _marksKey = 'chant_tempo_marks';
 
-Future<Uint8List> _renderAside(ChantRender job) => compute(renderChant, job);
+const _voiceAsset = 'assets/audio/voice/singer.bin';
+
+/// Sings [job] away from the interface, in the voice the app carries.
+@visibleForTesting
+Future<Uint8List> renderAside(ChantRender job) async {
+  final voice = await rootBundle.load(_voiceAsset);
+  return compute(_renderIn, (job, Uint8List.sublistView(voice)));
+}
+
+Uint8List _renderIn((ChantRender, Uint8List) work) =>
+    renderChant(work.$1, SingerVoice.read(work.$2));
 
 /// Sings verses of a chapter by their accents, one sound a verse.
 ///
@@ -29,7 +41,7 @@ class ChantPlayer extends ChangeNotifier {
     Stopwatch? clock,
   }) : _send = sendRequest ?? ((r) => r.sendSignalToRust()),
        _makeOutput = output ?? AudioChantOutput.new,
-       _render = render ?? _renderAside,
+       _render = render ?? renderAside,
        _clock = clock ?? Stopwatch() {
     _replies = Chant.rustSignalStream.listen((pack) => _received(pack.message));
   }

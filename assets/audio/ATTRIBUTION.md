@@ -54,3 +54,13 @@ GFDL.
 | `voiceless_uvular_plosive.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_uvular_plosive.ogg |
 | `voiceless_velar_fricative.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_velar_fricative.ogg |
 | `voiceless_velar_plosive.mp3` | https://commons.wikimedia.org/wiki/File:Voiceless_velar_plosive.ogg |
+
+# Singing voice
+
+`voice/singer.bin` holds spectra, not recordings: each Hebrew consonant with
+each vowel, as said by the Piper voice `de_DE-thorsten-medium`
+(https://huggingface.co/rhasspy/piper-voices). Its model card gives the licence
+of its dataset, Thorsten-Voice by Thorsten Müller
+(https://github.com/thorstenMueller/Thorsten-Voice), as CC0, and says it was
+finetuned from the Flemish `rdh` voice, also CC0.
+`tool/build-singing-voice.sh` makes the file.

@@ -205,6 +205,15 @@ class _ChantPanelState extends State<ChantPanel> {
         '${(_settings.easing * 100).round()}%',
         (v) => _settings.copyWith(easing: v),
       ),
+      _slider(
+        'Loud and soft',
+        const ValueKey('chant-swell'),
+        _settings.swell,
+        0,
+        2,
+        '×${_settings.swell.toStringAsFixed(1)}',
+        (v) => _settings.copyWith(swell: v),
+      ),
       _switch(
         'Steady beat',
         'Stresses fall at even times',
@@ -304,7 +313,11 @@ class _ChantPanelState extends State<ChantPanel> {
           'adorn them. Our own tests of the notes found nothing that singles '
           'her key out from others, and the ornaments are untested. No accent '
           'is known to mark tempo, and Scripture never says how fast anything '
-          'was sung: that is yours to try.',
+          'was sung: that is yours to try. '
+          'Nor is loudness marked: the voice grows into each phrase and falls '
+          'away at its break, lifting the stresses and the higher notes, as a '
+          'singer might. The voice is built from recordings of a German '
+          'speaker, Thorsten Müller.',
           style: theme.textTheme.bodySmall,
         ),
       ),

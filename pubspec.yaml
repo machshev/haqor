@@ -92,6 +92,7 @@ flutter:
     - assets/map/
     - assets/map/relief/
     - assets/audio/ipa/
+    - assets/audio/voice/
     - assets/walkthroughs/
 
   fonts:

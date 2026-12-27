@@ -67,6 +67,7 @@ enum ChantKind {
     'With drums and dancing: Exodus 15:20–21, Psalm 149:3',
     tempo: 260,
     easing: 0,
+    swell: 0.7,
     steadyBeat: true,
     drum: true,
     sound: ChantSound.both,
@@ -88,6 +89,7 @@ enum ChantKind {
     stress: 2,
     pauses: 1.8,
     easing: 0.8,
+    swell: 1.8,
   ),
   prayer(
     'Prayer alone',
@@ -96,6 +98,7 @@ enum ChantKind {
     stress: 1.3,
     pauses: 1.5,
     easing: 0.5,
+    swell: 1.4,
     sound: ChantSound.both,
   );
 
@@ -106,6 +109,7 @@ enum ChantKind {
     this.stress = 1.5,
     this.pauses = 1,
     this.easing = 0.4,
+    this.swell = 1,
     this.steadyBeat = false,
     this.drum = false,
     this.sound = ChantSound.voice,
@@ -115,7 +119,7 @@ enum ChantKind {
 
   /// Where Scripture describes it.
   final String? passages;
-  final double tempo, stress, pauses, easing;
+  final double tempo, stress, pauses, easing, swell;
   final bool steadyBeat, drum;
   final ChantSound sound;
 
@@ -125,6 +129,7 @@ enum ChantKind {
     stress: stress,
     pauses: pauses,
     easing: easing,
+    swell: swell,
     steadyBeat: steadyBeat,
     drum: drum,
     sound: sound,
@@ -135,6 +140,7 @@ enum ChantKind {
       s.stress == stress &&
       s.pauses == pauses &&
       s.easing == easing &&
+      s.swell == swell &&
       s.steadyBeat == steadyBeat &&
       s.drum == drum &&
       s.sound == sound;
@@ -149,6 +155,7 @@ class ChantSettings {
     this.stress = 1.5,
     this.pauses = 1,
     this.easing = 0.4,
+    this.swell = 1,
     this.steadyBeat = false,
     this.drum = false,
     this.tonic = 52,
@@ -178,6 +185,9 @@ class ChantSettings {
 
   /// How much the singing slows into each break.
   final double easing;
+
+  /// How far the singing swells and falls with the verse; zero sings all alike.
+  final double swell;
 
   /// Whether the stresses fall at even times, the syllables between them
   /// hurrying or stretching to fit.
@@ -247,6 +257,7 @@ class ChantSettings {
     double? stress,
     double? pauses,
     double? easing,
+    double? swell,
     bool? steadyBeat,
     bool? drum,
     int? tonic,
@@ -265,6 +276,7 @@ class ChantSettings {
     stress: stress ?? this.stress,
     pauses: pauses ?? this.pauses,
     easing: easing ?? this.easing,
+    swell: swell ?? this.swell,
     steadyBeat: steadyBeat ?? this.steadyBeat,
     drum: drum ?? this.drum,
     tonic: tonic ?? this.tonic,
@@ -285,6 +297,7 @@ class ChantSettings {
     'stress': stress,
     'pauses': pauses,
     'easing': easing,
+    'swell': swell,
     'steadyBeat': steadyBeat,
     'drum': drum,
     'tonic': tonic,
@@ -317,6 +330,7 @@ class ChantSettings {
       stress: number('stress', 1, 3, d.stress),
       pauses: number('pauses', 0, 3, d.pauses),
       easing: number('easing', 0, 1, d.easing),
+      swell: number('swell', 0, 2, d.swell),
       steadyBeat: flag('steadyBeat', d.steadyBeat),
       drum: flag('drum', d.drum),
       tonic: number(

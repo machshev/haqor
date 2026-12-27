@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -11,6 +12,7 @@ import 'package:haqor/src/singing/chant_player.dart';
 import 'package:haqor/src/singing/chant_score.dart';
 import 'package:haqor/src/singing/chant_settings.dart';
 import 'package:haqor/src/singing/chant_voice.dart';
+import 'package:haqor/src/singing/singer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 ChantSyllableEntry syl(
@@ -122,6 +124,10 @@ double strength(Uint8List wav, double frequency, double from, double to) {
   return math.sqrt(re * re + im * im) / (b - a);
 }
 
+final voice = SingerVoice.read(
+  File('assets/audio/voice/singer.bin').readAsBytesSync(),
+);
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -218,6 +224,40 @@ void main() {
       }
     });
 
+    test('loudness grows into a phrase and falls away at its break', () {
+      ChantVerseEntry line({bool ornate = false}) => ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          for (var i = 0; i < 10; i++)
+            syl(
+              i,
+              'l',
+              'a',
+              [2],
+              pause: i == 4 ? 3 : (i == 9 ? 4 : 0),
+              ornate: ornate && i == 2
+                  ? const [
+                      ChantNoteEntry(sign: 2, offset: 0),
+                      ChantNoteEntry(sign: 2, offset: 2),
+                    ]
+                  : null,
+            ),
+        ],
+      );
+      List<double> levels(ChantVerseEntry v, double swell) => [
+        for (final s in scoreVerse(v, ChantSettings(swell: swell))) s.level,
+      ];
+      final one = levels(line(), 1);
+      expect(one[2], greaterThan(one[0]));
+      expect(one[2], greaterThan(one[4]));
+      expect(one[7], greaterThan(one[5]));
+      expect(one[9], lessThan(one[4]));
+      expect(levels(line(ornate: true), 1)[2], greaterThan(one[2]));
+      expect(levels(line(), 0), everyElement(0));
+      expect(levels(line(), 2)[2], closeTo(2 * one[2], 1e-9));
+    });
+
     test('at selah the singing waits, or the harp gives back the phrase', () {
       final entry = ChantVerseEntry(
         verse: 1,
@@ -268,6 +308,7 @@ void main() {
     test('settings survive saving, and bad ones fall back', () {
       const s = ChantSettings(
         tempo: 220,
+        swell: 1.7,
         steadyBeat: true,
         key: ChantKey.shuffled,
         shuffle: 5,
@@ -295,7 +336,11 @@ void main() {
           verse(1),
           const ChantSettings(tempo: 60, scale: ChantScale.minor),
         );
-        final wav = renderChant((score: score, sound: sound, drum: false));
+        final wav = renderChant((
+          score: score,
+          sound: sound,
+          drum: false,
+        ), voice);
         expect(
           wav.length,
           closeTo(44 + 2 * score.last.end * kChantSampleRate, 6),
@@ -338,7 +383,7 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
-        ));
+        ), voice);
         final from = score[i].start + 0.3, to = from + 0.5;
         final note = score[i].notes.single;
         // The women alone are off the men's second harmonic.
@@ -370,7 +415,7 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
-        ));
+        ), voice);
         final from = score.last.start + score.last.length + 0.05;
         return strength(wav, f(note), from, from + 0.8);
       }
@@ -390,7 +435,7 @@ void main() {
         score: score.sublist(4),
         sound: ChantSound.voice,
         drum: true,
-      ));
+      ), voice);
       expect(
         wav.length,
         closeTo(
@@ -398,6 +443,80 @@ void main() {
           6,
         ),
       );
+    });
+
+    test('a verse is sung louder where the score is louder', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          for (var i = 0; i < 9; i++)
+            syl(i, 'l', 'a', [2], stressed: true, pause: i == 8 ? 4 : 0),
+        ],
+      );
+      List<double> powers(double swell) {
+        final score = scoreVerse(entry, ChantSettings(swell: swell, easing: 0));
+        final wav = ByteData.sublistView(
+          renderChant((
+            score: score,
+            sound: ChantSound.voice,
+            drum: false,
+          ), voice),
+        );
+        return [
+          for (final s in score)
+            () {
+              var sum = 0.0;
+              final from = ((s.start + 0.15) * kChantSampleRate).round();
+              for (var n = from; n < from + 5000; n++) {
+                final x = wav.getInt16(44 + 2 * n, Endian.little) / 32768;
+                sum += x * x;
+              }
+              return sum / 5000;
+            }(),
+        ];
+      }
+
+      final alike = powers(0), swelling = powers(2);
+      expect(alike[5] / alike[0], inInclusiveRange(0.5, 2));
+      expect(swelling[5], greaterThan(3 * swelling[0]));
+      expect(swelling[5], greaterThan(3 * swelling[8]));
+    });
+
+    test('every sound in the text has a place in the voice', () {
+      for (final c in [
+        for (final c in "' b v g d h z ch kh t y k l m n s p f ts r sh".split(
+          ' ',
+        ))
+          c,
+      ]) {
+        for (final v in ['a', 'e', 'i', 'o', 'u']) {
+          final entry = ChantVerseEntry(
+            verse: 1,
+            poetic: false,
+            syllables: [
+              syl(0, c, v, [2]),
+              syl(0, c, v, [6], coda: '$c$c', stressed: true, pause: 4),
+            ],
+          );
+          final wav = renderChant((
+            score: scoreVerse(entry, const ChantSettings(tempo: 400)),
+            sound: ChantSound.voice,
+            drum: false,
+          ), voice);
+          expect(wav.length, greaterThan(1000), reason: '$c$v');
+        }
+      }
+    });
+
+    testWidgets('the app sings in the voice it carries', (tester) async {
+      final job = (
+        score: scoreVerse(verse(1), const ChantSettings()),
+        sound: ChantSound.voice,
+        drum: false,
+      );
+      final wav = await tester.runAsync(() => renderAside(job));
+      expect(wav, renderChant(job, voice));
     });
 
     test('splits romanized consonants into sounds', () {

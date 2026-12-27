@@ -453,6 +453,12 @@ converts them to MP3, trimming silence and evening out the volume; the files
 and their sources are listed in
 [`assets/audio/ATTRIBUTION.md`](assets/audio/ATTRIBUTION.md).
 
+**Singing voice** — the reader's singing player sings in a voice measured from
+the [Thorsten-Voice](https://github.com/thorstenMueller/Thorsten-Voice) German
+recordings of Thorsten Müller (CC0), by way of the Piper voice
+[`de_DE-thorsten-medium`](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/medium).
+`tool/build-singing-voice.sh` makes it.
+
 ## Licence
 
 Haqor is free software, licensed under the GNU Affero General Public License,
