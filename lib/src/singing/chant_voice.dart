@@ -60,9 +60,10 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
     }
   }
   // Without an instrument to the singing, it still plays at selah.
+  final lyre = _Lyre();
   final play = switch (job.instrument) {
     ChantInstrument.harp => _harpString(out),
-    ChantInstrument.lyre => _lyreString(out),
+    ChantInstrument.lyre => lyre.pluck,
     ChantInstrument.flute => _fluteNote(out),
   };
   _accompany(score, job, play, sample, switch (job.sound) {
@@ -70,6 +71,7 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
     ChantSound.both => _harpBeside * job.harp,
     ChantSound.harp => 0.9,
   });
+  lyre.ring(out, sample(score.isEmpty ? 0 : score.last.end - score.last.rest));
   if (job.drum) _drum(score, out, sample);
   return _wav(out);
 }
@@ -171,7 +173,7 @@ void _partials(
     phase += step * (bend == null ? 1 : bend(seconds));
     var x = 0.0;
     for (var k = 1; k <= last; k++) {
-      x += level[k] * math.sin(k * phase);
+      if (level[k] != 0) x += level[k] * math.sin(k * phase);
     }
     out[n] += x;
   }
@@ -182,17 +184,78 @@ double _edges(double seconds, double length, double rise, double fall) =>
     math.min(1.0, seconds / rise) *
     math.min(1.0, math.max(0.0, length - seconds) / fall);
 
-_Play _lyreString(Float32List out) =>
-    (note, from, to, loud, {ringOut = false}) {
-      final length = (to - from) / kChantSampleRate;
-      _partials(out, note, from, to, 7, (k, t) {
-        final ring = math.exp(-t * (1.1 + 0.9 * k));
-        final edges = ringOut
-            ? math.min(1.0, t / 0.003)
-            : _edges(t, length, 0.003, 0.015);
-        return loud * 0.55 * edges * ring / math.pow(k, 1.4);
+/// A lyre, whose strings all ring on after they are plucked: nothing damps one
+/// but plucking it again.
+class _Lyre {
+  final _plucks = <({int note, int from, double loud})>[];
+
+  void pluck(int note, int from, int to, double loud, {bool ringOut = false}) =>
+      _plucks.add((note: note, from: from, loud: loud));
+
+  /// Adds the strings to [out] with the room about them, dying away from
+  /// [sung], where the last syllable ends, to the end of the sound.
+  void ring(Float32List out, int sung) {
+    if (_plucks.isEmpty) return;
+    const rate = kChantSampleRate;
+    final strings = Float32List(out.length);
+    final again = <int, int>{};
+    for (final p in _plucks.reversed) {
+      final next = again[p.note] ?? out.length;
+      again[p.note] = p.from;
+      final to = math.min(next, p.from + 3 * rate);
+      final length = (to - p.from) / rate;
+      // Long strings ring longer than short ones.
+      final decay = math.pow(2, (p.note - 69) / 24);
+      _partials(strings, p.note, p.from, to, 7, (k, t) {
+        final ring = math.exp(-t * decay * (0.7 + 0.9 * k)) / math.pow(k, 1.4);
+        return ring < 0.002
+            ? 0
+            : p.loud * 0.3 * _edges(t, length, 0.003, 0.02) * ring;
       });
-    };
+    }
+    final room = _room(strings);
+    final fade = math.max(
+      1,
+      math.min(rate ~/ 2, math.max(rate ~/ 20, out.length - sung)),
+    );
+    for (var n = 0; n < out.length; n++) {
+      out[n] +=
+          (strings[n] + 0.3 * room[n]) *
+          math.min(1.0, (out.length - 1 - n) / fade);
+    }
+  }
+}
+
+/// What a small room gives back of [dry]: echoes too close to tell apart,
+/// duller each time round (Schroeder's combs and all-passes), gone in about a
+/// second.
+Float32List _room(Float32List dry) {
+  const rate = kChantSampleRate;
+  final wet = Float32List(dry.length);
+  for (final delay in const [653, 727, 809, 877]) {
+    final line = Float32List(delay);
+    final back = math.pow(10, -3 * delay / rate / 1.1).toDouble();
+    var dull = 0.0;
+    for (var n = 0, at = 0; n < dry.length; n++) {
+      final x = line[at];
+      dull += 0.7 * (x - dull);
+      line[at] = dry[n] + back * dull;
+      at = at + 1 == delay ? 0 : at + 1;
+      wet[n] += 0.4 * x;
+    }
+  }
+  for (final delay in const [113, 37]) {
+    final line = Float32List(delay);
+    for (var n = 0, at = 0; n < wet.length; n++) {
+      final held = line[at];
+      final x = wet[n] + 0.6 * held;
+      line[at] = x;
+      wet[n] = held - 0.6 * x;
+      at = at + 1 == delay ? 0 : at + 1;
+    }
+  }
+  return wet;
+}
 
 _Play _fluteNote(Float32List out) => (note, from, to, loud, {ringOut = false}) {
   final length = (to - from) / kChantSampleRate;
