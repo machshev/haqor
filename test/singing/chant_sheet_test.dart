@@ -347,6 +347,12 @@ void main() {
 
       await pump(tester, [verse(1), verse(2)]);
       expect(sheetOf(tester, 1).parts, hasLength(1));
+      // In harmony, two staves unless another part is chosen.
+      player.update(player.settings.inHarmony(true));
+      await tester.pumpAndSettle();
+      expect(sheetOf(tester, 1).lines.first.staves, hasLength(2));
+      player.update(player.settings.inHarmony(false));
+      await tester.pumpAndSettle();
       await choose('Four voices, four staves');
       expect(player.settings.harmony, isTrue);
       final sheet = sheetOf(tester, 1);
@@ -501,7 +507,12 @@ void main() {
           (1, const Size(906, 1200)),
           (3, const Size(907, 1200)),
         ])
-          (i, size, const ChantSettings().inHarmony(true), <String, Object>{}),
+          (
+            i,
+            size,
+            const ChantSettings().inHarmony(true),
+            <String, Object>{'chant_sheet_part': 'all'},
+          ),
       ]) {
         await pump(
           tester,

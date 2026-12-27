@@ -20,8 +20,8 @@ const _partKey = 'chant_sheet_part';
 /// Whose music is shown: the four voices' together, one voice's, or an
 /// instrument's.
 enum _Part {
-  all('Four voices, four staves', null),
   pairs('Four voices, two staves', null),
+  all('Four voices, four staves', null),
   voice('Voice', null),
   lyre('Lyre', ChantInstrument.lyre),
   flute('Flute', ChantInstrument.flute);
@@ -54,7 +54,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
 
   final _scroll = ScrollController();
   SheetWords _words = SheetWords.both;
-  _Part _chosen = _Part.all;
+  _Part _chosen = _Part.pairs;
 
   /// The part shown: without harmony there is but one voice.
   _Part get _part =>
