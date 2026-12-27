@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../bindings/bindings.dart';
+import 'chant_harmony.dart';
 import 'chant_score.dart';
 import 'chant_settings.dart';
 
@@ -43,13 +44,25 @@ enum StaffClef {
 
   const StaffClef(this.bottom);
 
+  /// The clef each of four voices reads.
+  static StaffClef of(ChantVoice voice) => switch (voice) {
+    ChantVoice.bass => bass,
+    ChantVoice.tenor => treble8,
+    ChantVoice.alto || ChantVoice.soprano => treble,
+  };
+
   /// The step sounding on the bottom line.
   final int bottom;
 }
 
 /// How the notes of a scale are written: its letters, clef and key signature.
 class Spelling {
-  factory Spelling(ChantSettings settings, {required bool poetic}) {
+  /// Without a [clef], the one that suits the home note.
+  factory Spelling(
+    ChantSettings settings, {
+    required bool poetic,
+    StaffClef? clef,
+  }) {
     final tonic = settings.tonic;
     final degrees = settings.scale.degrees(poetic: poetic);
     // The signature that leaves fewest notes of a scale to mark one by one.
@@ -97,11 +110,12 @@ class Spelling {
       poetic,
       name,
       signature,
-      tonic < 47
-          ? StaffClef.bass
-          : tonic < 59
-          ? StaffClef.treble8
-          : StaffClef.treble,
+      clef ??
+          (tonic < 47
+              ? StaffClef.bass
+              : tonic < 59
+              ? StaffClef.treble8
+              : StaffClef.treble),
     );
   }
 
@@ -138,16 +152,20 @@ class Spelling {
   }
 
   StaffNote write(int sign, {int offset = 0}) {
-    final half = _settings.halfDegrees(sign, offset: offset);
-    final midi = _settings.note(sign, offset: offset, poetic: _poetic);
+    return writeAt(_settings.halfDegrees(sign, offset: offset));
+  }
+
+  /// The note [half] half degrees above the tonic.
+  StaffNote writeAt(int half) {
+    final midi = _settings.noteAt(half, poetic: _poetic);
     StaffNote at(int step) => StaffNote(step, midi - StaffNote(step, 0).midi);
     final low = at(_tonic + (half / 2).floor());
     if (half.isEven) return low;
     // Between two degrees: the upper if that is its own note, else the lower
     // raised, unless that would be sharpened twice.
     final high = at(low.step + 1);
-    final own = _settings.note(sign, offset: offset + 1, poetic: _poetic);
-    final below = _settings.note(sign, offset: offset - 1, poetic: _poetic);
+    final own = _settings.noteAt(half + 1, poetic: _poetic);
+    final below = _settings.noteAt(half - 1, poetic: _poetic);
     return math.max(own, below) == midi || low.alter > 1 ? high : low;
   }
 }
@@ -224,12 +242,19 @@ const kPlainNote = '♩';
 /// paseq and sof pasuq.
 final _punctuation = RegExp('[\u05BE\u05C0\u05C3]');
 
+/// [notes] with those that only go on sounding left out.
+List<StaffNote> _held(List<StaffNote> notes) => [
+  for (final (n, note) in notes.indexed)
+    if (n == 0 || note != notes[n - 1]) note,
+];
+
 /// Writes a verse's syllables as notes. The slowing at breaks and the steady
 /// beat are left to the singer: written out, they would hide the rhythm the
 /// accents give.
 ///
 /// [tempoOf] gives the tempo from a word on, written where it changes from
-/// [tempoBefore]; likewise who sings, from [answeringBefore].
+/// [tempoBefore]; likewise who sings, from [answeringBefore]. With a [part], it
+/// writes what that voice sings in harmony; the soprano has the melody.
 List<WrittenSyllable> writeVerse(
   ChantVerseEntry verse,
   ChantSettings settings,
@@ -237,7 +262,9 @@ List<WrittenSyllable> writeVerse(
   required double Function(int word) tempoOf,
   double? tempoBefore,
   bool answeringBefore = false,
+  ChantVoice part = ChantVoice.soprano,
 }) {
+  final chords = part == ChantVoice.soprano ? null : harmonize(verse, settings);
   final syllables = verse.syllables;
   final out = <WrittenSyllable>[];
   var tempo = tempoBefore;
@@ -255,7 +282,11 @@ List<WrittenSyllable> writeVerse(
     if (many != answering) directions.add(many ? 'all' : 'one');
     answering = many;
     final notes = [
-      if (settings.ornaments)
+      if (chords != null)
+        ..._held([
+          for (final chord in chords[i]) spelling.writeAt(2 * chord[part]!),
+        ])
+      else if (settings.ornaments)
         for (final n in s.ornate) spelling.write(n.sign, offset: n.offset)
       else
         for (final sign in s.signs) spelling.write(sign),

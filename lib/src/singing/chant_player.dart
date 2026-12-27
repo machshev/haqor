@@ -196,10 +196,11 @@ class ChantPlayer extends ChangeNotifier {
 
   Future<Uint8List> _sound(List<SungSyllable> score) => _render((
     score: score,
+    singers: _settings.singers,
     sound: _settings.sound,
     drum: _settings.drum,
     instrument: _settings.instrument,
-    octaves: octavesUp(_settings.instrument, _settings),
+    octaves: octavesUp(_settings.instrument, _settings.placed),
     harp: _settings.harp,
   ));
 

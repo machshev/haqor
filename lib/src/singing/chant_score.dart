@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../bindings/bindings.dart';
+import 'chant_harmony.dart';
 import 'chant_settings.dart';
 
 /// One syllable placed in time.
@@ -21,13 +22,14 @@ class SungSyllable {
     this.level = 0,
     this.many = false,
     this.interlude = const [],
+    this.parts = const {},
   });
 
   /// The lexical position of its word.
   final int word;
   final String onset, vowel, coda;
 
-  /// MIDI notes, sung one after another.
+  /// MIDI notes, sung one after another: the melody.
   final List<int> notes;
   final bool stressed;
 
@@ -43,6 +45,29 @@ class SungSyllable {
 
   /// MIDI notes the harp plays through the rest, evenly.
   final List<int> interlude;
+
+  /// In harmony, the notes under [notes] of the other voices, as many.
+  final Map<ChantVoice, List<int>> parts;
+
+  /// The notes [voice] sings: the melody, unless it has a part of its own.
+  List<int> notesOf(ChantVoice voice) => parts[voice] ?? notes;
+
+  /// This syllable as [voice] sings it.
+  SungSyllable sungBy(ChantVoice voice) => !parts.containsKey(voice)
+      ? this
+      : SungSyllable(
+          word: word,
+          onset: onset,
+          vowel: vowel,
+          coda: coda,
+          notes: parts[voice]!,
+          stressed: stressed,
+          start: start,
+          length: length,
+          rest: rest,
+          level: level,
+          many: many,
+        );
 
   double get end => start + length + rest;
   String get text => '$onset$vowel$coda';
@@ -139,6 +164,7 @@ List<SungSyllable> scoreVerse(
   ChantSettings settings, {
   double Function(int word)? tempoOf,
 }) {
+  settings = settings.placed;
   final syllables = verse.syllables;
   int strength(ChantSyllableEntry s) => s.pause.clamp(0, 4);
   final lengths = [
@@ -173,6 +199,7 @@ List<SungSyllable> scoreVerse(
       for (final sign in s.signs) settings.note(sign, poetic: verse.poetic),
   ];
   final notes = [for (final s in syllables) notesOf(s)];
+  final chords = settings.harmony ? harmonize(verse, settings) : null;
   final levels = verseLevels(syllables, notes);
   // The harp gives back the notes of the phrase that selah closes.
   final interludes = <int, List<int>>{};
@@ -211,6 +238,18 @@ List<SungSyllable> scoreVerse(
           level: settings.swell * levels[i],
           many: settings.manyVoices && s.refrain,
           interlude: interludes[i] ?? const [],
+          parts: {
+            if (chords != null)
+              for (final v in const [
+                ChantVoice.alto,
+                ChantVoice.tenor,
+                ChantVoice.bass,
+              ])
+                v: [
+                  for (final chord in chords[i])
+                    settings.noteAt(2 * chord[v]!, poetic: verse.poetic),
+                ],
+          },
         );
         at = sung.end;
         return sung;

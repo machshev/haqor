@@ -11,6 +11,7 @@ import 'package:haqor/src/singing/chant_instrument.dart';
 import 'package:haqor/src/singing/chant_notation.dart';
 import 'package:haqor/src/singing/chant_panel.dart';
 import 'package:haqor/src/singing/chant_player.dart';
+import 'package:haqor/src/singing/chant_score.dart';
 import 'package:haqor/src/singing/chant_settings.dart';
 import 'package:haqor/src/singing/chant_sheet.dart';
 import 'package:haqor/src/singing/chant_sheet_page.dart';
@@ -163,6 +164,32 @@ void main() {
     expect(written[0].value, NoteValue.eighth);
     expect(written.map((s) => s.hold), [false, true]);
     expect(written[1].hebrew, 'לָה');
+  });
+
+  test('a part in harmony is written on its own clef, as it is sung', () {
+    final settings = const ChantSettings().inHarmony(true).placed;
+    final score = scoreVerse(verse(1), settings);
+    for (final part in ChantVoice.values) {
+      final spelling = Spelling(
+        settings,
+        poetic: false,
+        clef: StaffClef.of(part),
+      );
+      final written = writeVerse(
+        verse(1),
+        settings,
+        spelling,
+        tempoOf: (_) => 150,
+        part: part,
+      );
+      for (final (i, s) in written.indexed) {
+        expect([for (final n in s.notes) n.midi], score[i].notesOf(part));
+        // Near enough the staff to read.
+        for (final n in s.notes) {
+          expect(n.step - spelling.clef.bottom, inInclusiveRange(-5, 12));
+        }
+      }
+    }
   });
 
   test('lines fit the width and break between words', () {
@@ -403,6 +430,13 @@ void main() {
           const ChantSettings(),
           <String, Object>{'chant_sheet_part': 'lyre'},
         ),
+        for (final (n, part) in ChantVoice.values.indexed)
+          (
+            0,
+            Size(901.0 + n, 700),
+            const ChantSettings().inHarmony(true).copyWith(voice: part),
+            <String, Object>{},
+          ),
       ]) {
         await pump(
           tester,

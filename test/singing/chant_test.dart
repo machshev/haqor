@@ -332,6 +332,162 @@ void main() {
     });
   });
 
+  group('harmony', () {
+    final random = math.Random(3);
+    // Every sign, in no order, with breaks as a verse has them.
+    ChantVerseEntry any(bool poetic) => ChantVerseEntry(
+      verse: 1,
+      poetic: poetic,
+      syllables: [
+        for (var i = 0; i < 24; i++)
+          syl(i ~/ 2, 'b', 'a', [
+            i == 23 ? 2 : random.nextInt(8),
+          ], pause: i == 23 ? 4 : (i == 11 ? 3 : (i % 5 == 4 ? 1 : 0))),
+      ],
+    );
+    const lower = [ChantVoice.alto, ChantVoice.tenor, ChantVoice.bass];
+    const compass = {
+      ChantVoice.alto: (53, 74),
+      ChantVoice.tenor: (48, 67),
+      ChantVoice.bass: (40, 60),
+    };
+
+    test('the parts stay in the scale, in order and in their compass', () {
+      for (final scale in ChantScale.values) {
+        for (final poetic in [true, false]) {
+          for (var tonic = 46; tonic < 58; tonic++) {
+            final s = ChantSettings(scale: scale, tonic: tonic, harmony: true);
+            final scaleNotes = {
+              for (final d in scale.degrees(poetic: poetic)) (tonic + d) % 12,
+            };
+            for (final x in scoreVerse(any(poetic), s)) {
+              var above = x.notes.single;
+              for (final part in lower) {
+                final note = x.notesOf(part).single;
+                expect(scaleNotes, contains(note % 12));
+                expect(note, lessThanOrEqualTo(above));
+                final (low, high) = compass[part]!;
+                expect(
+                  note,
+                  inInclusiveRange(low - 1, high + 1),
+                  reason: '$scale $tonic ${part.label}',
+                );
+                above = note;
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('a verse comes home, with the home note in the bass', () {
+      for (final poetic in [true, false]) {
+        final s = const ChantSettings().inHarmony(true);
+        final end = scoreVerse(any(poetic), s).last;
+        expect(end.notes.single, 64);
+        expect(end.notesOf(ChantVoice.bass).single % 12, 64 % 12);
+        expect({
+          for (final v in ChantVoice.values) (end.notesOf(v).single - 64) % 12,
+        }, contains(poetic ? 3 : 4));
+      }
+    });
+
+    test('a chord holds while the melody does, and under ornaments', () {
+      final score = scoreVerse(
+        ChantVerseEntry(
+          verse: 1,
+          poetic: false,
+          syllables: [
+            syl(0, 'b', 'a', [4]),
+            syl(
+              0,
+              'b',
+              'a',
+              [4],
+              ornate: const [
+                ChantNoteEntry(sign: 4, offset: 0),
+                ChantNoteEntry(sign: 4, offset: 2),
+              ],
+            ),
+            syl(1, 'b', 'a', [2], pause: 4),
+          ],
+        ),
+        const ChantSettings().inHarmony(true),
+      );
+      for (final part in lower) {
+        final held = score[0].notesOf(part).single;
+        expect(score[1].notesOf(part), [held, held]);
+      }
+      expect(score[1].notes.toSet(), hasLength(2));
+    });
+
+    test('each voice alone has the melody within its compass', () {
+      for (final v in ChantVoice.values) {
+        final s = const ChantSettings().inHarmony(true).sungBy(v);
+        expect(s.harmony, isFalse);
+        expect(s.singers, [(v, 1.0)]);
+        for (final x in scoreVerse(any(false), s)) {
+          expect(x.parts, isEmpty);
+          expect(x.notes.single - v.home, inInclusiveRange(-4, 9));
+        }
+      }
+      // The default is what the player sang before it had voices.
+      expect(const ChantSettings().tonic, ChantVoice.tenor.home);
+    });
+
+    test('a part is heard as the balance has it', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          syl(0, '', 'u', [2], pause: 4),
+        ],
+      );
+      double f(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+      Map<ChantVoice, double> heard(ChantBalance balance) {
+        final s = const ChantSettings(
+          tempo: 50,
+        ).inHarmony(true).copyWith(voice: ChantVoice.alto, balance: balance);
+        final score = scoreVerse(entry, s);
+        final wav = renderChant((
+          score: score,
+          singers: s.singers,
+          sound: ChantSound.voice,
+          drum: false,
+          instrument: ChantInstrument.harp,
+          octaves: 0,
+          harp: 0.4,
+        ), voice);
+        return {
+          for (final v in [ChantVoice.alto, ChantVoice.bass])
+            v: strength(wav, f(score.single.notesOf(v).single), 0.4, 1),
+        };
+      }
+
+      final all = heard(ChantBalance.all);
+      final alone = heard(ChantBalance.alone);
+      final others = heard(ChantBalance.others);
+      expect(all[ChantVoice.alto], greaterThan(0.002));
+      expect(others[ChantVoice.alto], lessThan(0.3 * all[ChantVoice.alto]!));
+      expect(alone[ChantVoice.bass], lessThan(0.1 * all[ChantVoice.bass]!));
+      expect(
+        heard(ChantBalance.forward)[ChantVoice.bass],
+        closeTo(0.3 * all[ChantVoice.bass]!, 0.1 * all[ChantVoice.bass]!),
+      );
+    });
+
+    test('voices survive saving', () {
+      final s = const ChantSettings()
+          .inHarmony(true)
+          .copyWith(voice: ChantVoice.bass, balance: ChantBalance.others);
+      final back = ChantSettings.fromJson(s.toJson());
+      expect(
+        (back.voice, back.harmony, back.balance),
+        (ChantVoice.bass, true, ChantBalance.others),
+      );
+    });
+  });
+
   group('voice', () {
     for (final sound in ChantSound.values) {
       test('${sound.name} sounds the notes of the score', () {
@@ -341,6 +497,7 @@ void main() {
         );
         final wav = renderChant((
           score: score,
+          singers: const [(ChantVoice.tenor, 1.0)],
           sound: sound,
           drum: false,
           instrument: ChantInstrument.harp,
@@ -387,6 +544,7 @@ void main() {
         final score = scoreVerse(entry, s);
         final wav = renderChant((
           score: score,
+          singers: const [(ChantVoice.tenor, 1.0)],
           sound: ChantSound.voice,
           drum: false,
           instrument: ChantInstrument.harp,
@@ -424,6 +582,7 @@ void main() {
           Int16List played(List<SungSyllable> score) => Int16List.sublistView(
             renderChant((
               score: score,
+              singers: const [(ChantVoice.tenor, 1.0)],
               sound: ChantSound.harp,
               drum: false,
               instrument: instrument,
@@ -502,6 +661,7 @@ void main() {
                 rest: 0.5,
               ),
             ],
+            singers: const [(ChantVoice.tenor, 1.0)],
             sound: ChantSound.harp,
             drum: false,
             instrument: instrument,
@@ -560,6 +720,7 @@ void main() {
         );
         final wav = renderChant((
           score: score,
+          singers: const [(ChantVoice.tenor, 1.0)],
           sound: ChantSound.voice,
           drum: false,
           instrument: ChantInstrument.harp,
@@ -583,6 +744,7 @@ void main() {
       final score = scoreVerse(verse(1), const ChantSettings());
       final wav = renderChant((
         score: score.sublist(4),
+        singers: const [(ChantVoice.tenor, 1.0)],
         sound: ChantSound.voice,
         drum: true,
         instrument: ChantInstrument.harp,
@@ -612,6 +774,7 @@ void main() {
         final wav = ByteData.sublistView(
           renderChant((
             score: score,
+            singers: const [(ChantVoice.tenor, 1.0)],
             sound: ChantSound.voice,
             drum: false,
             instrument: ChantInstrument.harp,
@@ -657,6 +820,7 @@ void main() {
           );
           final wav = renderChant((
             score: scoreVerse(entry, const ChantSettings(tempo: 400)),
+            singers: const [(ChantVoice.tenor, 1.0)],
             sound: ChantSound.voice,
             drum: false,
             instrument: ChantInstrument.harp,
@@ -671,6 +835,7 @@ void main() {
     testWidgets('the app sings in the voice it carries', (tester) async {
       final job = (
         score: scoreVerse(verse(1), const ChantSettings()),
+        singers: const [(ChantVoice.tenor, 1.0)],
         sound: ChantSound.voice,
         drum: false,
         instrument: ChantInstrument.harp,
@@ -697,6 +862,7 @@ void main() {
         final wav = ByteData.sublistView(
           renderChant((
             score: score,
+            singers: const [(ChantVoice.tenor, 1.0)],
             sound: ChantSound.both,
             drum: false,
             instrument: instrument ?? ChantInstrument.harp,
@@ -941,6 +1107,19 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('chant-mark-verse')));
       await tester.pump();
       expect(find.byKey(const ValueKey('chant-mark-1-0')), findsOneWidget);
+      await tester.ensureVisible(find.text('Alto'));
+      await tester.tap(find.text('Alto'));
+      await tester.pump();
+      expect(player.settings.tonic, ChantVoice.alto.home);
+      expect(find.text('Mine alone'), findsNothing);
+      await tester.tap(find.text('Sing in harmony'));
+      await tester.pump();
+      expect(player.settings.harmony, isTrue);
+      expect(player.settings.voice, ChantVoice.alto);
+      await tester.ensureVisible(find.text('Mine alone'));
+      await tester.tap(find.text('Mine alone'));
+      await tester.pump();
+      expect(player.settings.singers, [(ChantVoice.alto, 1.0)]);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       player.dispose();

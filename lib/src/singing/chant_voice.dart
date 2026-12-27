@@ -7,10 +7,11 @@ import 'singer.dart';
 
 const kChantSampleRate = 22050;
 
-/// [harp] is how loud the instrument goes with a voice, from 0 to 1, and
+/// [singers] are the voices heard and how loud each is; [harp] is how loud the instrument goes with a voice, from 0 to 1, and
 /// [octaves] how far above the voice it plays.
 typedef ChantRender = ({
   List<SungSyllable> score,
+  List<(ChantVoice, double)> singers,
   ChantSound sound,
   bool drum,
   ChantInstrument instrument,
@@ -24,14 +25,24 @@ double _frequency(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
 const _harpBeside = 0.5, _harpAtSelah = 0.4;
 
 /// The people answering: men about the note and women an octave above, none
-/// quite together or quite in tune. One melody, for Scripture says nothing of
-/// harmony.
+/// quite together or quite in tune. Under a high voice the men are an octave
+/// below instead.
 const _crowd = <Singer>[
   (shift: 0.14, late: 0.022, level: 0.5, size: 1),
   (shift: -0.12, late: 0.037, level: 0.5, size: 0.96),
   (shift: 12.08, late: 0.015, level: 0.4, size: 1.16),
   (shift: 11.9, late: 0.045, level: 0.4, size: 1.2),
 ];
+
+/// How loud each of four voices is, for all together to be about as loud as one
+/// alone, and how far each is from exactly in time and in tune.
+const _blend = 0.55;
+const _human = {
+  ChantVoice.soprano: (0.0, 0.0),
+  ChantVoice.alto: (0.03, 0.012),
+  ChantVoice.tenor: (-0.03, 0.008),
+  ChantVoice.bass: (0.02, 0.004),
+};
 
 /// Sings [job] in [voice] as a WAV file: mono, 16 bits, [kChantSampleRate].
 Uint8List renderChant(ChantRender job, SingerVoice voice) {
@@ -42,21 +53,67 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
   final out = Float32List((length * rate).ceil() + 1);
   int sample(double seconds) =>
       ((seconds - origin) * rate).round().clamp(0, out.length);
+  final parts = score.any((s) => s.parts.isNotEmpty);
+  final blend = job.singers.length > 1 ? _blend : 1.0;
   if (job.sound != ChantSound.harp) {
-    singScore(voice, score, out, origin: origin, rate: rate);
-  }
-  final answer = score.where((s) => s.many).toList();
-  if (answer.isNotEmpty) {
-    for (final (i, singer) in _crowd.indexed) {
+    for (final (who, level) in job.singers) {
       singScore(
         voice,
-        answer,
+        parts ? [for (final s in score) s.sungBy(who)] : score,
         out,
         origin: origin,
         rate: rate,
-        singer: singer,
-        seed: 20 + i,
+        singer: parts
+            ? (
+                shift: _human[who]!.$1,
+                late: _human[who]!.$2,
+                level: level * blend,
+                size: who.size,
+              )
+            : (shift: 0, late: 0, level: level, size: who.size),
+        // Each wavers in their own time.
+        seed: parts ? 7 + 4 * who.index : 7,
       );
+    }
+  }
+  final answer = score.where((s) => s.many).toList();
+  if (answer.isNotEmpty) {
+    if (parts) {
+      // Another singer beside each.
+      for (final (who, level) in job.singers) {
+        singScore(
+          voice,
+          [for (final s in answer) s.sungBy(who)],
+          out,
+          origin: origin,
+          rate: rate,
+          singer: (
+            shift: who.index.isEven ? 0.12 : -0.12,
+            late: 0.02 + 0.006 * who.index,
+            level: 0.8 * level * blend,
+            size: who.size * 0.97,
+          ),
+          seed: 20 + who.index,
+        );
+      }
+    } else {
+      final down = job.singers.any((s) => s.$1.high) ? 12 : 0;
+      for (final (i, s) in _crowd.indexed) {
+        singScore(
+          voice,
+          answer,
+          out,
+          origin: origin,
+          rate: rate,
+          singer: (
+            shift: s.shift - down,
+            late: s.late,
+            level: s.level,
+            size: s.size,
+          ),
+          seed: 20 + i,
+        );
+      }
     }
   }
   // Without an instrument to the singing, it still plays at selah.

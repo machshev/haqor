@@ -46,6 +46,39 @@ enum ChantSound {
   final String label;
 }
 
+/// Who sings: how high they are at home, and how small their mouth is beside
+/// the measured voice's.
+///
+/// The melody with its ornaments runs from four semitones below the home note
+/// to thirteen above it, so that each of these homes keeps to its voice's
+/// compass.
+enum ChantVoice {
+  bass('Bass', 45, 0.92),
+  tenor('Tenor', 52, 1),
+  alto('Alto', 59, 1.13),
+  soprano('Soprano', 64, 1.19);
+
+  const ChantVoice(this.label, this.home, this.size);
+  final String label;
+  final int home;
+  final double size;
+
+  bool get high => index >= alto.index;
+}
+
+/// Which voices of the harmony are heard, to learn a part and then hold it
+/// against the others.
+enum ChantBalance {
+  all('All alike', 1, 1),
+  forward('Mine louder', 1, 0.3),
+  alone('Mine alone', 1, 0),
+  others('All but mine', 0, 1);
+
+  const ChantBalance(this.label, this.mine, this.theirs);
+  final String label;
+  final double mine, theirs;
+}
+
 /// What plays the melody beside the voice, or without it.
 enum ChantInstrument {
   harp('Harp'),
@@ -178,6 +211,9 @@ class ChantSettings {
     this.ornaments = true,
     this.flourish = 0,
     this.selah = ChantSelah.singOn,
+    this.voice = ChantVoice.tenor,
+    this.harmony = false,
+    this.balance = ChantBalance.all,
     this.manyVoices = true,
     this.everySilluq = true,
     this.follow = true,
@@ -230,6 +266,13 @@ class ChantSettings {
 
   final ChantSelah selah;
 
+  /// The voice that sings, or the singer's own among the four in [harmony].
+  final ChantVoice voice;
+
+  /// Whether four voices sing in parts, the soprano having the melody.
+  final bool harmony;
+  final ChantBalance balance;
+
   /// Whether many voices sing "for his kindness is for ever".
   final bool manyVoices;
 
@@ -239,6 +282,30 @@ class ChantSettings {
 
   /// Whether the reader keeps the verse being sung in view.
   final bool follow;
+
+  /// These settings sung by [voice] alone, where it is at home.
+  ChantSettings sungBy(ChantVoice voice) =>
+      copyWith(voice: voice, harmony: false, tonic: voice.home);
+
+  /// These settings in four parts, or by one voice again.
+  ChantSettings inHarmony(bool on) =>
+      on ? copyWith(harmony: true, tonic: 52) : sungBy(voice);
+
+  /// These settings with the home note where the melody has it: in harmony,
+  /// the soprano's, for [tonic] then gives only its name.
+  ChantSettings get placed =>
+      harmony ? copyWith(tonic: minPlaced + (tonic - minPlaced) % 12) : this;
+  static const minPlaced = 58;
+
+  /// The voices heard, and how loud each is.
+  List<(ChantVoice, double)> get singers => !harmony
+      ? [(voice, 1)]
+      : [
+          for (final v in ChantVoice.values.reversed)
+            if ((v == voice ? balance.mine : balance.theirs) case final level
+                when level > 0)
+              (v, level),
+        ];
 
   /// The step from the tonic each sign (0 to 7) is sung on.
   List<int> get steps => switch (key) {
@@ -266,7 +333,11 @@ class ChantSettings {
 
   /// The MIDI note of a sign, or of an ornament on it (see [halfDegrees]).
   int note(int sign, {int offset = 0, required bool poetic}) {
-    final half = halfDegrees(sign, offset: offset);
+    return noteAt(halfDegrees(sign, offset: offset), poetic: poetic);
+  }
+
+  /// The MIDI note [half] half degrees above the tonic.
+  int noteAt(int half, {required bool poetic}) {
     final step = (half / 2).floor();
     final octave = (step / 7).floor();
     final degree = scale.degrees(poetic: poetic)[step - 7 * octave];
@@ -291,6 +362,9 @@ class ChantSettings {
     bool? ornaments,
     double? flourish,
     ChantSelah? selah,
+    ChantVoice? voice,
+    bool? harmony,
+    ChantBalance? balance,
     bool? manyVoices,
     bool? everySilluq,
     bool? follow,
@@ -312,6 +386,9 @@ class ChantSettings {
     ornaments: ornaments ?? this.ornaments,
     flourish: flourish ?? this.flourish,
     selah: selah ?? this.selah,
+    voice: voice ?? this.voice,
+    harmony: harmony ?? this.harmony,
+    balance: balance ?? this.balance,
     manyVoices: manyVoices ?? this.manyVoices,
     everySilluq: everySilluq ?? this.everySilluq,
     follow: follow ?? this.follow,
@@ -335,6 +412,9 @@ class ChantSettings {
     'ornaments': ornaments,
     'flourish': flourish,
     'selah': selah.name,
+    'voice': voice.name,
+    'harmony': harmony,
+    'balance': balance.name,
     'manyVoices': manyVoices,
     'everySilluq': everySilluq,
     'follow': follow,
@@ -375,6 +455,9 @@ class ChantSettings {
       ornaments: flag('ornaments', d.ornaments),
       flourish: number('flourish', 0, 1, d.flourish),
       selah: choice('selah', ChantSelah.values, d.selah),
+      voice: choice('voice', ChantVoice.values, d.voice),
+      harmony: flag('harmony', d.harmony),
+      balance: choice('balance', ChantBalance.values, d.balance),
       manyVoices: flag('manyVoices', d.manyVoices),
       everySilluq: flag('everySilluq', d.everySilluq),
       follow: flag('follow', d.follow),

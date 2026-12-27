@@ -108,6 +108,12 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     _save(_sizeKey, '$_size');
   }
 
+  /// In harmony, the voice's part is that of the singer's own voice.
+  String _partName(_Part part) =>
+      part == _Part.voice && _player.settings.harmony
+      ? _player.settings.voice.label
+      : part.label;
+
   /// Shows a part, and has its instrument play.
   void _choose(_Part part) {
     setState(() => _part = part);
@@ -126,15 +132,17 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
   /// Writes the music out again if anything it shows has changed.
   void _write(double width, Color color, Color missing, String? font) {
     final instrument = _part.instrument;
-    final s = instrument == null
-        ? _player.settings
-        : settingsFor(instrument, _player.settings);
+    final placed = _player.settings.placed;
+    final s = instrument == null ? placed : settingsFor(instrument, placed);
+    // The voice's part in harmony; an instrument has the melody.
+    final part = instrument == null && s.harmony ? s.voice : ChantVoice.soprano;
     final marks = _player.marks;
     final made = (
       (_player.verses, _player.first, _player.last),
       (_part, width, color, missing, font, _size, _words, _hebrewFont),
       (s.tempo, s.stress, s.pauses, s.flourish, s.ornaments),
       (s.instrument, s.tonic, s.key, s.shuffle, s.scale, s.selah, s.manyVoices),
+      (s.harmony, part),
       marks.map((m) => '${m.toJson()}').join(),
     );
     if (made == _made) return;
@@ -159,11 +167,16 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       );
     }
     final spellings = {
-      for (final poetic in [true, false]) poetic: Spelling(s, poetic: poetic),
+      for (final poetic in [true, false])
+        poetic: Spelling(
+          s,
+          poetic: poetic,
+          clef: instrument == null && s.harmony ? StaffClef.of(part) : null,
+        ),
     };
     final tunings = {
       for (final poetic in [true, false])
-        poetic: LyreTuning(_player.settings, poetic: poetic),
+        poetic: LyreTuning(placed, poetic: poetic),
     };
     final range = instrument == null ? null : rangeOf(instrument);
     bool has(StaffNote note, bool poetic) => _part == _Part.lyre
@@ -185,6 +198,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
               tempoOf: (word) => tempoAt(verse.verse, word),
               tempoBefore: tempo,
               answeringBefore: answering,
+              part: part,
             );
             tempo = tempoAt(verse.verse, verse.syllables.last.word);
             answering = s.manyVoices && verse.syllables.last.refrain;
@@ -246,7 +260,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
         if (v.verse >= _player.first && v.verse <= _player.last) v.poetic,
     };
     final amiss = _sheet.fold(0, (sum, v) => sum + v.amiss);
-    final octaves = octavesUp(_part.instrument!, settings);
+    final octaves = octavesUp(_part.instrument!, settings.placed);
     final easier = _part == _Part.lyre && kinds.length == 1
         ? easierHomeNote(settings, poetic: kinds.single)
         : null;
@@ -324,12 +338,12 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
         PopupMenuButton<_Part>(
           key: const ValueKey('sheet-part'),
           icon: const Icon(Icons.piano),
-          tooltip: 'Whose part: ${_part.label}',
+          tooltip: 'Whose part: ${_partName(_part)}',
           initialValue: _part,
           onSelected: _choose,
           itemBuilder: (_) => [
             for (final part in _Part.values)
-              PopupMenuItem(value: part, child: Text(part.label)),
+              PopupMenuItem(value: part, child: Text(_partName(part))),
           ],
         ),
         PopupMenuButton<SheetWords>(
@@ -457,5 +471,6 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       'Slowing at breaks${settings.steadyBeat ? ' and the steady beat are' : ' is'} '
       'heard but not written. A single bar line is the verse\'s main break. '
       'The Hebrew syllables run left to right with the notes, each read right '
-      'to left.';
+      'to left.'
+      '${settings.harmony ? ' The parts under the melody are our own.' : ''}';
 }

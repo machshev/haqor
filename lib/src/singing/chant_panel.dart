@@ -102,7 +102,7 @@ class _ChantPanelState extends State<ChantPanel> {
                     }
                     final sung = score[at];
                     return Text(
-                      '${sung.text}  ${sung.notes.map(noteName).join(' ')}',
+                      '${sung.text}  ${sung.notesOf(_settings.voice).map(noteName).join(' ')}',
                       key: const ValueKey('chant-syllable'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: sung.stressed ? FontWeight.bold : null,
@@ -239,16 +239,8 @@ class _ChantPanelState extends State<ChantPanel> {
         (on) => _settings.copyWith(drum: on),
       ),
       const Divider(),
-      _slider(
-        'Home note',
-        const ValueKey('chant-tonic'),
-        _settings.tonic.toDouble(),
-        ChantSettings.minTonic.toDouble(),
-        ChantSettings.maxTonic.toDouble(),
-        noteName(_settings.tonic),
-        (v) => _settings.copyWith(tonic: v.round()),
-        divisions: ChantSettings.maxTonic - ChantSettings.minTonic,
-      ),
+      if (_settings.sound != ChantSound.harp) ..._voices(theme),
+      _homeNote(),
       _choices(
         'Sound',
         ChantSound.values,
@@ -360,6 +352,60 @@ class _ChantPanelState extends State<ChantPanel> {
       ),
     ],
   );
+
+  /// Who sings: one voice, or four in parts with the singer's own among them.
+  List<Widget> _voices(ThemeData theme) {
+    final harmony = _settings.harmony;
+    return [
+      _choices(
+        harmony ? 'My voice' : 'Voice',
+        ChantVoice.values,
+        _settings.voice,
+        (v) => v.label,
+        (v) => harmony ? _settings.copyWith(voice: v) : _settings.sungBy(v),
+      ),
+      _switch(
+        'Sing in harmony',
+        'Four voices, the soprano with the melody',
+        harmony,
+        _settings.inHarmony,
+      ),
+      if (harmony) ...[
+        _choices(
+          'Hear',
+          ChantBalance.values,
+          _settings.balance,
+          (b) => b.label,
+          (b) => _settings.copyWith(balance: b),
+        ),
+        Text(
+          'The harmony is our own, made to fit the melody. Scripture tells of '
+          'many singing as one (2 Chronicles 5:13), and does not say whether '
+          'they sang in parts.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    ];
+  }
+
+  /// In harmony the melody is always the soprano's, so an octave of home notes
+  /// is all there is to choose from.
+  Widget _homeNote() {
+    final harmony = _settings.harmony;
+    final low = harmony ? ChantSettings.minPlaced : ChantSettings.minTonic;
+    final high = harmony ? low + 11 : ChantSettings.maxTonic;
+    final home = _settings.placed.tonic;
+    return _slider(
+      'Home note',
+      const ValueKey('chant-tonic'),
+      home.toDouble(),
+      low.toDouble(),
+      high.toDouble(),
+      noteName(home),
+      (v) => _settings.copyWith(tonic: v.round() - (harmony ? 12 : 0)),
+      divisions: high - low,
+    );
+  }
 
   /// Kinds of song to start from, and where Scripture describes the one chosen.
   Widget _kinds(ThemeData theme) {
