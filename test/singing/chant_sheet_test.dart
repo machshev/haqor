@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/singing/chant_instrument.dart';
 import 'package:haqor/src/singing/chant_notation.dart';
 import 'package:haqor/src/singing/chant_panel.dart';
 import 'package:haqor/src/singing/chant_player.dart';
@@ -76,6 +77,42 @@ void main() {
     expect(Spelling(prose51, poetic: false).signature, 5);
   });
 
+  test('a lyre of sixteen strings has the accents\' notes, once retuned', () {
+    expect(kLyreStrings, hasLength(16));
+    expect(('${kLyreStrings.first}', '${kLyreStrings.last}'), ('G3', 'A5'));
+    const settings = ChantSettings();
+    expect(octavesUp(ChantInstrument.lyre, settings), 1);
+    final prose = LyreTuning(settings, poetic: false);
+    expect(prose.directions, 'G to G♯ (3 strings)');
+    expect(easierHomeNote(settings, poetic: false), isNull);
+    // The psalms from A need the same strings as prose from E.
+    expect(LyreTuning(settings, poetic: true).changed, hasLength(4));
+    final home = easierHomeNote(settings, poetic: true)!;
+    expect(noteName(home), 'A3');
+    final psalms = LyreTuning(settings.copyWith(tonic: home), poetic: true);
+    expect(psalms.directions, prose.directions);
+    // From every home note the flute has all eight, and the lyre from these.
+    for (var t = ChantSettings.minTonic; t <= ChantSettings.maxTonic; t++) {
+      final at = ChantSettings(tonic: t);
+      for (final poetic in [true, false]) {
+        for (final i in [ChantInstrument.lyre, ChantInstrument.flute]) {
+          final lifted = settingsFor(i, at);
+          final spelling = Spelling(lifted, poetic: poetic);
+          for (var sign = 0; sign < 8; sign++) {
+            final note = spelling.write(sign);
+            expect(
+              i == ChantInstrument.lyre
+                  ? LyreTuning(at, poetic: poetic).plays(note)
+                  : note.midi >= 60 && note.midi <= 96,
+              isTrue,
+              reason: '$i from ${noteName(t)}: $note',
+            );
+          }
+        }
+      }
+    }
+  });
+
   test('lengths and rests follow the stress and pause controls', () {
     final plain = _write(verse(1));
     expect(plain.map((s) => s.value), [
@@ -133,6 +170,7 @@ void main() {
       final ink = SheetInk(
         space: 7,
         color: Colors.black,
+        missing: Colors.red,
         hebrewFont: 'Cardo',
         words: SheetWords.both,
       );
@@ -269,6 +307,26 @@ void main() {
       player.dispose();
     });
 
+    testWidgets('a lyre part says how to tune, and has the lyre play', (
+      tester,
+    ) async {
+      await pump(tester, [verse(1, poetic: true)]);
+      await tester.tap(find.byKey(const ValueKey('sheet-part')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lyre').last);
+      await tester.pumpAndSettle();
+      expect(player.settings.instrument, ChantInstrument.lyre);
+      expect(player.settings.sound, ChantSound.both);
+      expect(sheetOf(tester, 1).spelling.clef, StaffClef.treble);
+      expect(find.textContaining('Retune: D to D♯'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('sheet-easier')));
+      await tester.pumpAndSettle();
+      expect(find.text('Retune: G to G♯ (3 strings)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sheet-easier')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      player.dispose();
+    });
+
     // To look at: SHEET_JSON holds verses as lists of syllables, SHEET_SHOT the
     // folder the pictures go to.
     final shot = Platform.environment['SHEET_SHOT'];
@@ -333,12 +391,17 @@ void main() {
           const ChantSettings(tonic: 44, selah: ChantSelah.harp, stress: 2),
           <String, Object>{'chant_sheet_words': 'hebrew'},
         ),
-        (1, const Size(900, 1000), const ChantSettings(), <String, Object>{}),
+        (
+          1,
+          const Size(900, 1000),
+          const ChantSettings(),
+          <String, Object>{'chant_sheet_part': 'flute'},
+        ),
         (
           3,
           const Size(900, 700),
           const ChantSettings(),
-          <String, Object>{'chant_sheet_size': '11'},
+          <String, Object>{'chant_sheet_part': 'lyre'},
         ),
       ]) {
         await pump(

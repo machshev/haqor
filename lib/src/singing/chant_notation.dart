@@ -20,6 +20,10 @@ class StaffNote {
 
   final int step, alter;
 
+  /// Its letter with its sharps or flats.
+  String get name =>
+      '${'CDEFGAB'[step % 7]}${(alter < 0 ? '♭' : '♯') * alter.abs()}';
+
   int get midi => 12 * (step ~/ 7 + 1) + _naturals[step % 7] + alter;
 
   @override
@@ -28,9 +32,7 @@ class StaffNote {
   @override
   int get hashCode => Object.hash(step, alter);
   @override
-  String toString() =>
-      '${'CDEFGAB'[step % 7]}${(alter < 0 ? '♭' : '♯') * alter.abs()}'
-      '${step ~/ 7}';
+  String toString() => '$name${step ~/ 7}';
 }
 
 enum StaffClef {
@@ -80,7 +82,7 @@ class Spelling {
 
     // Of the names the tonic could have, the one needing fewest signs.
     var name = 0, signature = 0, fewest = 100;
-    for (var step = 14; step < 42; step++) {
+    for (var step = 14; step < 63; step++) {
       if ((tonic - StaffNote(step, 0).midi).abs() > 1) continue;
       final (k, left) = signatureOf([
         for (final (i, d) in degrees.indexed)
@@ -127,6 +129,13 @@ class Spelling {
   }
 
   int alterOf(int step) => signatureAlter(signature, step);
+
+  /// The sharp or flat the scale itself gives a step, by signature or not.
+  int scaleAlter(int step) {
+    final up = (step - _tonic) % 7;
+    final degree = _settings.scale.degrees(poetic: _poetic)[up];
+    return _settings.tonic + degree - StaffNote(_tonic + up, 0).midi;
+  }
 
   StaffNote write(int sign, {int offset = 0}) {
     final half = _settings.halfDegrees(sign, offset: offset);
@@ -254,7 +263,9 @@ List<WrittenSyllable> writeVerse(
     final ends = i + 1 == syllables.length || syllables[i + 1].word != s.word;
     final rest = plainRest(s, settings);
     final hold = ends && s.selah && settings.selah != ChantSelah.singOn;
-    if (hold && settings.selah == ChantSelah.harp) directions.add('harp');
+    if (hold && settings.selah == ChantSelah.harp) {
+      directions.add(settings.instrument.label.toLowerCase());
+    }
     out.add(
       WrittenSyllable(
         word: s.word,

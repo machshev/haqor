@@ -256,9 +256,16 @@ class _ChantPanelState extends State<ChantPanel> {
         (s) => s.label,
         (s) => _settings.copyWith(sound: s),
       ),
+      _choices(
+        'Instrument',
+        ChantInstrument.values,
+        _settings.instrument,
+        (i) => i.label,
+        (i) => _settings.copyWith(instrument: i),
+      ),
       if (_settings.sound == ChantSound.both)
         _slider(
-          'Harp volume',
+          'Instrument volume',
           const ValueKey('chant-harp'),
           _settings.harp,
           0,

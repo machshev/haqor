@@ -7,17 +7,20 @@ import 'singer.dart';
 
 const kChantSampleRate = 22050;
 
-/// [harp] is how loud the harp goes with a voice, from 0 to 1.
+/// [harp] is how loud the instrument goes with a voice, from 0 to 1, and
+/// [octaves] how far above the voice it plays.
 typedef ChantRender = ({
   List<SungSyllable> score,
   ChantSound sound,
   bool drum,
+  ChantInstrument instrument,
+  int octaves,
   double harp,
 });
 
 double _frequency(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
 
-/// The harp at its loudest beside a voice, and alone at selah.
+/// The instrument at its loudest beside a voice, and alone at selah.
 const _harpBeside = 0.5, _harpAtSelah = 0.4;
 
 /// The people answering: men about the note and women an octave above, none
@@ -56,8 +59,13 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
       );
     }
   }
-  // Without a harp to the singing, it still plays at selah.
-  _pluck(score, out, sample, switch (job.sound) {
+  // Without an instrument to the singing, it still plays at selah.
+  final play = switch (job.instrument) {
+    ChantInstrument.harp => _harpString(out),
+    ChantInstrument.lyre => _lyreString(out),
+    ChantInstrument.flute => _fluteNote(out),
+  };
+  _accompany(score, job, play, sample, switch (job.sound) {
     ChantSound.voice => 0,
     ChantSound.both => _harpBeside * job.harp,
     ChantSound.harp => 0.9,
@@ -66,19 +74,57 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
   return _wav(out);
 }
 
-/// A plucked string for each new note, ringing on until the next, and those the
-/// harp plays alone; [level] is how loud it goes with the singing.
-void _pluck(
+/// Sounds a MIDI note from one sample to another; [ringOut] leaves a string
+/// ringing at the end.
+typedef _Play =
+    void Function(int note, int from, int to, double loud, {bool ringOut});
+
+/// The instrument's notes: each new one of the melody, and those it plays
+/// alone; [level] is how loud it goes with the singing.
+void _accompany(
   List<SungSyllable> score,
-  Float32List out,
+  ChantRender job,
+  _Play play,
   int Function(double) sample,
   double level,
 ) {
+  final up = 12 * job.octaves;
+  // A string rings on through a rest; a flute falls silent.
+  final rings = job.instrument != ChantInstrument.flute;
+  for (final (index, s) in score.indexed) {
+    final sung = s.start + s.length;
+    if (level > 0) {
+      final each = s.length / s.notes.length;
+      for (final (i, note) in s.notes.indexed) {
+        final last = i + 1 == s.notes.length;
+        play(
+          note + up,
+          sample(s.start + each * i),
+          last
+              ? sample(rings && s.interlude.isEmpty ? s.end : sung)
+              : sample(s.start + each * (i + 1)),
+          level * (s.stressed ? 1 : 0.7) * math.pow(10, s.level / 40),
+          ringOut: last && index + 1 == score.length,
+        );
+      }
+    }
+    final step = s.rest / math.max(1, s.interlude.length);
+    for (final (i, note) in s.interlude.indexed) {
+      play(
+        note + up,
+        sample(sung + step * i),
+        sample(sung + step * (i + 1)),
+        _harpAtSelah,
+        ringOut: i + 1 == s.interlude.length && index + 1 == score.length,
+      );
+    }
+  }
+}
+
+_Play _harpString(Float32List out) {
   const rate = kChantSampleRate;
   final random = math.Random(11);
-
-  // One string, plucked at [from] and stopped by [to].
-  void string(int note, int from, int to, double loud, {bool ringOut = false}) {
+  return (note, from, to, loud, {ringOut = false}) {
     final period = (rate / _frequency(note)).round();
     final string = Float32List(period);
     var smooth = 0.0;
@@ -94,37 +140,80 @@ void _pluck(
       at = next;
       out[n] += loud * (ringOut ? 1.0 : math.min(1.0, (to - n) / fade)) * x;
     }
-  }
+  };
+}
 
-  for (final (index, s) in score.indexed) {
-    final sung = s.start + s.length;
-    if (level > 0) {
-      final each = s.length / s.notes.length;
-      for (final (i, note) in s.notes.indexed) {
-        final last = i + 1 == s.notes.length;
-        string(
-          note,
-          sample(s.start + each * i),
-          last
-              ? sample(s.interlude.isEmpty ? s.end : sung)
-              : sample(s.start + each * (i + 1)),
-          level * (s.stressed ? 1 : 0.7) * math.pow(10, s.level / 40),
-          ringOut: last && index + 1 == score.length,
-        );
+/// Adds sines at whole multiples of a note, [partial] giving the strength of
+/// the k-th [seconds] in. Unlike the harp's, its strings are in tune at any
+/// height, so that a real one can play along.
+void _partials(
+  Float32List out,
+  int note,
+  int from,
+  int to,
+  int count,
+  double Function(int k, double seconds) partial, {
+  double Function(double seconds)? bend,
+}) {
+  const rate = kChantSampleRate;
+  final step = 2 * math.pi * _frequency(note) / rate;
+  final last = math.min(count, (0.45 * rate / _frequency(note)).floor());
+  final level = List.filled(last + 1, 0.0);
+  var phase = 0.0;
+  for (var n = from; n < to; n++) {
+    final seconds = (n - from) / rate;
+    // The strengths change slowly.
+    if ((n - from) % 32 == 0) {
+      for (var k = 1; k <= last; k++) {
+        level[k] = partial(k, seconds);
       }
     }
-    final step = s.rest / math.max(1, s.interlude.length);
-    for (final (i, note) in s.interlude.indexed) {
-      string(
-        note,
-        sample(sung + step * i),
-        sample(sung + step * (i + 1)),
-        _harpAtSelah,
-        ringOut: i + 1 == s.interlude.length && index + 1 == score.length,
-      );
+    phase += step * (bend == null ? 1 : bend(seconds));
+    var x = 0.0;
+    for (var k = 1; k <= last; k++) {
+      x += level[k] * math.sin(k * phase);
     }
+    out[n] += x;
   }
 }
+
+/// Fades in over [rise] seconds and out over [fall], within a note.
+double _edges(double seconds, double length, double rise, double fall) =>
+    math.min(1.0, seconds / rise) *
+    math.min(1.0, math.max(0.0, length - seconds) / fall);
+
+_Play _lyreString(Float32List out) =>
+    (note, from, to, loud, {ringOut = false}) {
+      final length = (to - from) / kChantSampleRate;
+      _partials(out, note, from, to, 7, (k, t) {
+        final ring = math.exp(-t * (1.1 + 0.9 * k));
+        final edges = ringOut
+            ? math.min(1.0, t / 0.003)
+            : _edges(t, length, 0.003, 0.015);
+        return loud * 0.55 * edges * ring / math.pow(k, 1.4);
+      });
+    };
+
+_Play _fluteNote(Float32List out) => (note, from, to, loud, {ringOut = false}) {
+  final length = (to - from) / kChantSampleRate;
+  const strengths = [0.0, 1.0, 0.28, 0.12, 0.04];
+  double waver(double t) =>
+      math.min(1.0, t / 0.6) * math.sin(2 * math.pi * 4.8 * t);
+  _partials(
+    out,
+    note,
+    from,
+    to,
+    4,
+    (k, t) =>
+        loud *
+        0.28 *
+        strengths[k] *
+        (1 + 0.12 * waver(t)) *
+        _edges(t, length, 0.045, 0.05),
+    bend: (t) => 1 + 0.003 * waver(t),
+  );
+};
 
 void _drum(
   List<SungSyllable> score,

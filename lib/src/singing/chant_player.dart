@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bindings/bindings.dart';
 import '../prefs_read.dart';
+import 'chant_instrument.dart';
 import 'chant_output.dart';
 import 'chant_score.dart';
 import 'chant_settings.dart';
@@ -197,6 +198,8 @@ class ChantPlayer extends ChangeNotifier {
     score: score,
     sound: _settings.sound,
     drum: _settings.drum,
+    instrument: _settings.instrument,
+    octaves: octavesUp(_settings.instrument, _settings),
     harp: _settings.harp,
   ));
 

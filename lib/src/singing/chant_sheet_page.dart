@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_settings.dart' show kFontFamilies;
 import '../bindings/bindings.dart';
 import '../prefs_read.dart';
+import 'chant_instrument.dart';
 import 'chant_notation.dart';
 import 'chant_panel.dart';
 import 'chant_player.dart';
@@ -14,6 +15,18 @@ import 'chant_sheet.dart';
 
 const _wordsKey = 'chant_sheet_words';
 const _sizeKey = 'chant_sheet_size';
+const _partKey = 'chant_sheet_part';
+
+/// Whose music is shown: the voice's, or an instrument's.
+enum _Part {
+  voice('Voice', null),
+  lyre('Lyre', ChantInstrument.lyre),
+  flute('Flute', ChantInstrument.flute);
+
+  const _Part(this.label, this.instrument);
+  final String label;
+  final ChantInstrument? instrument;
+}
 
 /// The sheet music of the verses [player] sings, with their words under the
 /// notes. It lights each syllable as it is sung, and sings from one tapped.
@@ -36,6 +49,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
 
   final _scroll = ScrollController();
   SheetWords _words = SheetWords.both;
+  _Part _part = _Part.voice;
 
   /// The distance between two staff lines.
   double _size = 7;
@@ -78,6 +92,8 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
           SheetWords.values.where((w) => w.name == words).firstOrNull ?? _words;
       final size = double.tryParse(prefs.readString(_sizeKey) ?? '');
       if (size != null && size >= _minSize && size <= _maxSize) _size = size;
+      final part = prefs.readString(_partKey);
+      _part = _Part.values.where((p) => p.name == part).firstOrNull ?? _part;
       final font = prefs.readString('font_family');
       if (kFontFamilies.contains(font)) _hebrewFont = font!;
     });
@@ -92,15 +108,33 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     _save(_sizeKey, '$_size');
   }
 
+  /// Shows a part, and has its instrument play.
+  void _choose(_Part part) {
+    setState(() => _part = part);
+    _save(_partKey, part.name);
+    final settings = _player.settings;
+    final instrument = part.instrument;
+    if (instrument == null) return;
+    _player.update(
+      settings.copyWith(
+        instrument: instrument,
+        sound: settings.sound == ChantSound.voice ? ChantSound.both : null,
+      ),
+    );
+  }
+
   /// Writes the music out again if anything it shows has changed.
-  void _write(double width, Color color, String? font) {
-    final s = _player.settings;
+  void _write(double width, Color color, Color missing, String? font) {
+    final instrument = _part.instrument;
+    final s = instrument == null
+        ? _player.settings
+        : settingsFor(instrument, _player.settings);
     final marks = _player.marks;
     final made = (
       (_player.verses, _player.first, _player.last),
-      (width, color, font, _size, _words, _hebrewFont),
+      (_part, width, color, missing, font, _size, _words, _hebrewFont),
       (s.tempo, s.stress, s.pauses, s.flourish, s.ornaments),
-      (s.tonic, s.key, s.shuffle, s.scale, s.selah, s.manyVoices),
+      (s.instrument, s.tonic, s.key, s.shuffle, s.scale, s.selah, s.manyVoices),
       marks.map((m) => '${m.toJson()}').join(),
     );
     if (made == _made) return;
@@ -110,6 +144,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     if (ink == null ||
         ink.space != _size ||
         ink.color != color ||
+        ink.missing != missing ||
         ink.font != font ||
         ink.words != _words ||
         ink.hebrewFont != _hebrewFont) {
@@ -117,6 +152,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       ink = _ink = SheetInk(
         space: _size,
         color: color,
+        missing: missing,
         font: font,
         hebrewFont: _hebrewFont,
         words: _words,
@@ -125,6 +161,14 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     final spellings = {
       for (final poetic in [true, false]) poetic: Spelling(s, poetic: poetic),
     };
+    final tunings = {
+      for (final poetic in [true, false])
+        poetic: LyreTuning(_player.settings, poetic: poetic),
+    };
+    final range = instrument == null ? null : rangeOf(instrument);
+    bool has(StaffNote note, bool poetic) => _part == _Part.lyre
+        ? tunings[poetic]!.plays(note)
+        : range == null || (note.midi >= range.$1 && note.midi <= range.$2);
     double tempoAt(int verse, int word) =>
         s.tempo *
         (marks.where((m) => m.startsBy(verse, word)).lastOrNull?.factor ?? 1);
@@ -150,6 +194,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
               spelling: spellings[verse.poetic]!,
               ink: ink!,
               width: width,
+              has: (note) => has(note, verse.poetic),
             );
           }(),
     ];
@@ -169,7 +214,10 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     _shown = now;
     final above = _sheet
         .take(index)
-        .fold(_listPadding, (sum, v) => sum + v.height);
+        .fold(
+          _listPadding + (_aboutKey.currentContext?.size?.height ?? 0),
+          (sum, v) => sum + v.height,
+        );
     final position = _scroll.position;
     final (top, bottom) = (above + line.top, above + line.bottom);
     // The next line shows too, to read ahead.
@@ -188,6 +236,70 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
   }
 
   static const _listPadding = 12.0;
+  final _aboutKey = GlobalKey();
+
+  /// How the instrument is tuned for the passage, and what it cannot play.
+  Widget _about(ThemeData theme) {
+    final settings = _player.settings;
+    final kinds = {
+      for (final v in _player.verses)
+        if (v.verse >= _player.first && v.verse <= _player.last) v.poetic,
+    };
+    final amiss = _sheet.fold(0, (sum, v) => sum + v.amiss);
+    final octaves = octavesUp(_part.instrument!, settings);
+    final easier = _part == _Part.lyre && kinds.length == 1
+        ? easierHomeNote(settings, poetic: kinds.single)
+        : null;
+    String tuning(bool poetic) {
+      final directions = LyreTuning(settings, poetic: poetic).directions;
+      return directions.isEmpty ? 'as it is' : directions;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_part == _Part.lyre) ...[
+            Text(
+              'Lyre of sixteen strings, G3 to A5, tuned in C',
+              style: theme.textTheme.titleSmall,
+            ),
+            if (kinds.length == 1)
+              Text('Retune: ${tuning(kinds.single)}')
+            else ...[
+              Text('Retune for the prose verses: ${tuning(false)}'),
+              Text('Retune for the poetic verses: ${tuning(true)}'),
+            ],
+          ] else
+            Text(
+              'Flute, written as it sounds, from C4',
+              style: theme.textTheme.titleSmall,
+            ),
+          if (octaves > 0)
+            Text(
+              octaves == 1
+                  ? 'It plays an octave above the voice.'
+                  : 'It plays $octaves octaves above the voice.',
+            ),
+          if (amiss > 0)
+            Text(
+              '$amiss ${amiss == 1 ? 'note it does not have is' : 'notes it does not have are'} '
+              'marked in this colour.',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          if (easier != null)
+            TextButton(
+              key: const ValueKey('sheet-easier'),
+              onPressed: () => _player.update(settings.copyWith(tonic: easier)),
+              child: Text(
+                'Fewer strings to retune: home note ${noteName(easier)}',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -208,6 +320,17 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
           icon: const Icon(Icons.zoom_in),
           tooltip: 'Larger',
           onPressed: _size >= _maxSize ? null : () => _resize(1),
+        ),
+        PopupMenuButton<_Part>(
+          key: const ValueKey('sheet-part'),
+          icon: const Icon(Icons.piano),
+          tooltip: 'Whose part: ${_part.label}',
+          initialValue: _part,
+          onSelected: _choose,
+          itemBuilder: (_) => [
+            for (final part in _Part.values)
+              PopupMenuItem(value: part, child: Text(part.label)),
+          ],
         ),
         PopupMenuButton<SheetWords>(
           key: const ValueKey('sheet-words'),
@@ -251,6 +374,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     _write(
       width,
       colors.onSurface,
+      colors.error,
       Theme.of(context).textTheme.bodyMedium?.fontFamily,
     );
     if (_made != fresh) {
@@ -261,6 +385,16 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       controller: _scroll,
       slivers: [
         const SliverPadding(padding: EdgeInsets.only(top: _listPadding)),
+        if (_part != _Part.voice)
+          SliverToBoxAdapter(
+            child: Center(
+              child: SizedBox(
+                key: _aboutKey,
+                width: width,
+                child: _about(Theme.of(context)),
+              ),
+            ),
+          ),
         SliverVariedExtentList.builder(
           itemCount: _sheet.length,
           itemExtentBuilder: (i, _) =>

@@ -48,6 +48,7 @@ class SheetInk {
   SheetInk({
     required this.space,
     required this.color,
+    required this.missing,
     this.font,
     required this.hebrewFont,
     required this.words,
@@ -55,6 +56,9 @@ class SheetInk {
 
   final double space;
   final Color color;
+
+  /// Marks the notes an instrument does not have.
+  final Color missing;
 
   /// The font of all but the Hebrew and the music.
   final String? font;
@@ -67,15 +71,19 @@ class SheetInk {
       _painters[(kind, text)] ??= TextPainter(
         text: TextSpan(
           text: text,
-          style: style.copyWith(color: color),
+          style: style.copyWith(color: style.color ?? color),
         ),
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       )..layout();
 
-  TextPainter sign(String text) => _text(
-    'sign',
+  TextPainter sign(String text, {bool amiss = false}) => _text(
+    amiss ? 'amiss' : 'sign',
     text,
-    TextStyle(fontFamily: 'Haqor Music', fontSize: 4 * space),
+    TextStyle(
+      fontFamily: 'Haqor Music',
+      fontSize: 4 * space,
+      color: amiss ? missing : color,
+    ),
     false,
   );
   TextPainter hebrew(String text) => _text(
@@ -150,7 +158,13 @@ class SheetInk {
 
 /// A note head of a syllable: how far right of the first it stands, and the
 /// accidental written before it.
-typedef _Head = ({double dx, double y, int position, int? accidental});
+typedef _Head = ({
+  double dx,
+  double y,
+  int position,
+  int? accidental,
+  bool amiss,
+});
 
 /// A syllable placed on its line of music.
 class PlacedSyllable {
@@ -242,6 +256,7 @@ class SheetVerse {
     required this.spelling,
     required this.ink,
     required this.width,
+    this.has,
   }) {
     _place(syllables);
   }
@@ -250,6 +265,12 @@ class SheetVerse {
   final Spelling spelling;
   final SheetInk ink;
   final double width;
+
+  /// Whether the instrument has a note; all, without it.
+  final bool Function(StaffNote note)? has;
+
+  /// How many notes it does not have.
+  int amiss = 0;
   final List<SheetLine> lines = [];
   late final double height;
 
@@ -278,11 +299,14 @@ class SheetVerse {
               _space;
         }
         final position = note.step - spelling.clef.bottom;
+        final missed = !(has?.call(note) ?? true);
+        if (missed) amiss++;
         heads.add((
           dx: dx,
           y: (8 - position) * _space / 2,
           position: position,
           accidental: accidental,
+          amiss: missed,
         ));
       }
       placed.add(PlacedSyllable._(i, s, heads, ink));
@@ -412,8 +436,8 @@ class SheetVerse {
       final y = line.staff + i * _space;
       canvas.drawLine(Offset(0, y), Offset(line.end, y), thin);
     }
-    void sign(String glyph, double x, double y) =>
-        ink.draw(canvas, ink.sign(glyph), Offset(x, line.staff + y));
+    void sign(String glyph, double x, double y, {bool amiss = false}) => ink
+        .draw(canvas, ink.sign(glyph, amiss: amiss), Offset(x, line.staff + y));
 
     final clef = spelling.clef;
     sign(
@@ -449,7 +473,7 @@ class SheetVerse {
     SheetLine line,
     PlacedSyllable s,
     Paint thin,
-    void Function(String glyph, double x, double y) sign,
+    void Function(String glyph, double x, double y, {bool amiss}) sign,
   ) {
     final value = s.written.value;
     final heads = s._heads;
@@ -466,7 +490,12 @@ class SheetVerse {
     for (final h in heads) {
       final x = s.x + h.dx;
       if (h.accidental != null) {
-        sign(_Sign.accidentals[h.accidental]!, x - 1.2 * _space, h.y);
+        sign(
+          _Sign.accidentals[h.accidental]!,
+          x - 1.2 * _space,
+          h.y,
+          amiss: h.amiss,
+        );
       }
       for (var p = -2; p >= h.position; p -= 2) {
         _ledger(canvas, line, x, headWidth, p, thin);
@@ -482,6 +511,7 @@ class SheetVerse {
             : _Sign.head,
         x,
         h.y,
+        amiss: h.amiss,
       );
       if (value.dotted) {
         // In the space above, for a note on a line.

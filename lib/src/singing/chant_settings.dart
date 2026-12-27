@@ -39,10 +39,20 @@ enum ChantScale {
 
 enum ChantSound {
   voice('Voice'),
-  harp('Harp'),
+  harp('Instrument'),
   both('Both');
 
   const ChantSound(this.label);
+  final String label;
+}
+
+/// What plays the melody beside the voice, or without it.
+enum ChantInstrument {
+  harp('Harp'),
+  lyre('Lyre'),
+  flute('Flute');
+
+  const ChantInstrument(this.label);
   final String label;
 }
 
@@ -51,7 +61,7 @@ enum ChantSound {
 enum ChantSelah {
   singOn('Sing on'),
   pause('Pause'),
-  harp('Harp plays');
+  harp('Instrument plays');
 
   const ChantSelah(this.label);
   final String label;
@@ -163,6 +173,7 @@ class ChantSettings {
     this.shuffle = 1,
     this.scale = ChantScale.automatic,
     this.sound = ChantSound.voice,
+    this.instrument = ChantInstrument.harp,
     this.harp = 0.35,
     this.ornaments = true,
     this.flourish = 0,
@@ -206,7 +217,9 @@ class ChantSettings {
   final ChantScale scale;
   final ChantSound sound;
 
-  /// How loud the harp goes with a voice.
+  final ChantInstrument instrument;
+
+  /// How loud the instrument goes with a voice.
   final double harp;
 
   /// Whether the signs above the words are sung, and how much longer each
@@ -273,6 +286,7 @@ class ChantSettings {
     int? shuffle,
     ChantScale? scale,
     ChantSound? sound,
+    ChantInstrument? instrument,
     double? harp,
     bool? ornaments,
     double? flourish,
@@ -293,6 +307,7 @@ class ChantSettings {
     shuffle: shuffle ?? this.shuffle,
     scale: scale ?? this.scale,
     sound: sound ?? this.sound,
+    instrument: instrument ?? this.instrument,
     harp: harp ?? this.harp,
     ornaments: ornaments ?? this.ornaments,
     flourish: flourish ?? this.flourish,
@@ -315,6 +330,7 @@ class ChantSettings {
     'shuffle': shuffle,
     'scale': scale.name,
     'sound': sound.name,
+    'instrument': instrument.name,
     'harp': harp,
     'ornaments': ornaments,
     'flourish': flourish,
@@ -354,6 +370,7 @@ class ChantSettings {
       shuffle: number('shuffle', 1, 1e9, 1).round(),
       scale: choice('scale', ChantScale.values, d.scale),
       sound: choice('sound', ChantSound.values, d.sound),
+      instrument: choice('instrument', ChantInstrument.values, d.instrument),
       harp: number('harp', 0, 1, d.harp),
       ornaments: flag('ornaments', d.ornaments),
       flourish: number('flourish', 0, 1, d.flourish),

@@ -343,6 +343,8 @@ void main() {
           score: score,
           sound: sound,
           drum: false,
+          instrument: ChantInstrument.harp,
+          octaves: 0,
           harp: 0.4,
         ), voice);
         expect(
@@ -387,6 +389,8 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
+          instrument: ChantInstrument.harp,
+          octaves: 0,
           harp: 0.4,
         ), voice);
         final from = score[i].start + 0.3, to = from + 0.5;
@@ -400,6 +404,64 @@ void main() {
       final alone = over(s.copyWith(manyVoices: false), 1);
       expect(over(s, 1), greaterThan(1.5 * alone));
       expect(over(s, 0), closeTo(over(s.copyWith(manyVoices: false), 0), 0.01));
+    });
+
+    test('lyre and flute play in tune, above the voice', () {
+      const note = 57;
+      for (final instrument in [ChantInstrument.lyre, ChantInstrument.flute]) {
+        final wav = renderChant((
+          score: const [
+            SungSyllable(
+              word: 0,
+              onset: 'l',
+              vowel: 'a',
+              coda: '',
+              notes: [note],
+              stressed: true,
+              start: 0,
+              length: 1,
+              rest: 0.5,
+            ),
+          ],
+          sound: ChantSound.harp,
+          drum: false,
+          instrument: instrument,
+          octaves: 1,
+          harp: 1,
+        ), voice);
+        final data = ByteData.sublistView(wav, 44);
+        double heard(double hertz, double from, double to) {
+          var re = 0.0, im = 0.0, n = 0;
+          for (
+            var i = (from * kChantSampleRate).round();
+            i < to * kChantSampleRate;
+            i++, n++
+          ) {
+            final x = data.getInt16(2 * i, Endian.little) / 32768;
+            final at = 2 * math.pi * hertz * i / kChantSampleRate;
+            re += x * math.cos(at);
+            im += x * math.sin(at);
+          }
+          return 2 * math.sqrt(re * re + im * im) / n;
+        }
+
+        // A4 is louder than notes a fifth of a semitone to either side.
+        final right = heard(440, 0.1, 0.9);
+        expect(right, greaterThan(0.05), reason: '$instrument');
+        for (final cents in [-20, 20]) {
+          expect(
+            heard(440 * math.pow(2, cents / 1200).toDouble(), 0.1, 0.9),
+            lessThan(right),
+          );
+        }
+        expect(heard(220, 0.1, 0.9), lessThan(right / 20));
+        final after = heard(440, 1.1, 1.4);
+        if (instrument == ChantInstrument.flute) {
+          expect(after, lessThan(1e-3));
+        } else {
+          expect(after, greaterThan(1e-3));
+        }
+      }
     });
 
     test('the harp plays at selah though a voice sings', () {
@@ -420,6 +482,8 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
+          instrument: ChantInstrument.harp,
+          octaves: 0,
           harp: 0.4,
         ), voice);
         final from = score.last.start + score.last.length + 0.05;
@@ -441,6 +505,8 @@ void main() {
         score: score.sublist(4),
         sound: ChantSound.voice,
         drum: true,
+        instrument: ChantInstrument.harp,
+        octaves: 0,
         harp: 0.4,
       ), voice);
       expect(
@@ -468,6 +534,8 @@ void main() {
             score: score,
             sound: ChantSound.voice,
             drum: false,
+            instrument: ChantInstrument.harp,
+            octaves: 0,
             harp: 0.4,
           ), voice),
         );
@@ -511,6 +579,8 @@ void main() {
             score: scoreVerse(entry, const ChantSettings(tempo: 400)),
             sound: ChantSound.voice,
             drum: false,
+            instrument: ChantInstrument.harp,
+            octaves: 0,
             harp: 0.4,
           ), voice);
           expect(wav.length, greaterThan(1000), reason: '$c$v');
@@ -523,6 +593,8 @@ void main() {
         score: scoreVerse(verse(1), const ChantSettings()),
         sound: ChantSound.voice,
         drum: false,
+        instrument: ChantInstrument.harp,
+        octaves: 0,
         harp: 0.4,
       );
       final wav = await tester.runAsync(() => renderAside(job));
@@ -547,6 +619,8 @@ void main() {
             score: score,
             sound: ChantSound.both,
             drum: false,
+            instrument: ChantInstrument.harp,
+            octaves: 0,
             harp: harp,
           ), voice),
         );
