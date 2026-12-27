@@ -529,6 +529,8 @@ void main() {
 
     await tester.longPress(find.byKey(const ValueKey('verse-number-3')).first);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add timeline event here'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add timeline event here'));
     await tester.pumpAndSettle();
     // Without a timeline, one is made first.
@@ -4970,6 +4972,8 @@ void commentaryTests() {
     expect(find.byKey(const ValueKey('verse-commentary-5')), findsNothing);
 
     await tester.longPress(find.byKey(const ValueKey('verse-number-5')).first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Link to a note'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Link to a note'));
     await tester.pumpAndSettle();

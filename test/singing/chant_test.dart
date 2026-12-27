@@ -1,0 +1,423 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/singing/chant_output.dart';
+import 'package:haqor/src/singing/chant_panel.dart';
+import 'package:haqor/src/singing/chant_player.dart';
+import 'package:haqor/src/singing/chant_score.dart';
+import 'package:haqor/src/singing/chant_settings.dart';
+import 'package:haqor/src/singing/chant_voice.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+ChantSyllableEntry syl(
+  int word,
+  String onset,
+  String vowel,
+  List<int> signs, {
+  String coda = '',
+  bool stressed = false,
+  bool light = false,
+  int pause = 0,
+}) => ChantSyllableEntry(
+  word: word,
+  onset: onset,
+  vowel: vowel,
+  coda: coda,
+  signs: signs,
+  stressed: stressed,
+  light: light,
+  pause: pause,
+);
+
+ChantVerseEntry verse(int number, {bool poetic = false}) => ChantVerseEntry(
+  verse: number,
+  poetic: poetic,
+  syllables: [
+    syl(0, 'b', 'e', [2], light: true),
+    syl(0, 'r', 'e', [2]),
+    syl(0, 'sh', 'i', [4], coda: 't', stressed: true, pause: 1),
+    syl(1, 'b', 'a', [6]),
+    syl(1, 'r', 'a', [6], stressed: true, pause: 3),
+    syl(2, "'", 'e', [5], light: true),
+    syl(2, 'l', 'o', [5]),
+    syl(2, 'h', 'i', [2], coda: 'm', stressed: true, pause: 4),
+  ],
+);
+
+class FakeOutput implements ChantOutput {
+  final played = <Uint8List>[];
+  final calls = <String>[];
+  final _position = StreamController<Duration>.broadcast(sync: true);
+  final _complete = StreamController<void>.broadcast(sync: true);
+
+  void reach(double seconds) =>
+      _position.add(Duration(microseconds: (seconds * 1e6).round()));
+  void finish() => _complete.add(null);
+
+  @override
+  Future<void> play(Uint8List wav) async {
+    played.add(wav);
+    calls.add('play');
+  }
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+  @override
+  Future<void> resume() async => calls.add('resume');
+  @override
+  Future<void> stop() async => calls.add('stop');
+  @override
+  Stream<Duration> get position => _position.stream;
+  @override
+  Stream<void> get complete => _complete.stream;
+  @override
+  Future<void> dispose() async => calls.add('dispose');
+}
+
+/// How strongly [frequency] sounds in the samples from [from] to [to] seconds.
+double strength(Uint8List wav, double frequency, double from, double to) {
+  final data = ByteData.sublistView(wav);
+  var re = 0.0, im = 0.0;
+  final a = (from * kChantSampleRate).round();
+  final b = (to * kChantSampleRate).round();
+  for (var n = a; n < b; n++) {
+    final x = data.getInt16(44 + 2 * n, Endian.little) / 32768;
+    final w = 2 * math.pi * frequency * n / kChantSampleRate;
+    re += x * math.cos(w);
+    im += x * math.sin(w);
+  }
+  return math.sqrt(re * re + im * im) / (b - a);
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('score', () {
+    test('her key in the prose scale, and its mirror', () {
+      const s = ChantSettings();
+      expect(
+        [for (var i = 0; i < 8; i++) noteName(s.note(i, poetic: false))],
+        ['C3', 'D3', 'E3', 'F3', 'G♯3', 'A3', 'B3', 'C4'],
+      );
+      expect(noteName(s.note(1, poetic: true)), 'D♯3');
+      final mirror = s.copyWith(key: ChantKey.upsideDown);
+      expect(mirror.steps, [for (final step in s.steps) -step]);
+      final shuffled = s.copyWith(key: ChantKey.shuffled);
+      expect([...shuffled.steps]..sort(), s.steps);
+    });
+
+    test('twice the tempo takes half the time, from the word it is set', () {
+      const settings = ChantSettings();
+      final plain = scoreVerse(verse(1), settings);
+      final fast = scoreVerse(verse(1), settings.copyWith(tempo: 300));
+      expect(fast.last.end, closeTo(plain.last.end / 2, 1e-9));
+      final late = scoreVerse(
+        verse(1),
+        settings,
+        tempoOf: (word) => word >= 2 ? 2 : 1,
+      );
+      expect(late[5].start, closeTo(plain[5].start, 1e-9));
+      expect(
+        late.last.end - late[5].start,
+        closeTo((plain.last.end - plain[5].start) / 2, 1e-9),
+      );
+    });
+
+    test('a steady beat sets the stresses at even times', () {
+      final score = scoreVerse(
+        verse(1),
+        const ChantSettings(steadyBeat: true, pauses: 0),
+      );
+      final at = [
+        for (final s in score)
+          if (s.stressed) s.start,
+      ];
+      expect(at[1] - at[0], closeTo(at[2] - at[1], 1e-9));
+    });
+
+    test('finds the syllable at a time', () {
+      final score = scoreVerse(verse(1), const ChantSettings());
+      expect(syllableAt(score, 0), 0);
+      for (final (i, s) in score.indexed) {
+        expect(syllableAt(score, s.start + 0.001), i);
+      }
+      expect(syllableAt(score, score.last.end), isNull);
+    });
+
+    test('settings survive saving, and bad ones fall back', () {
+      const s = ChantSettings(
+        tempo: 220,
+        steadyBeat: true,
+        key: ChantKey.shuffled,
+        shuffle: 5,
+        scale: ChantScale.major,
+        sound: ChantSound.harp,
+        everySilluq: false,
+        follow: false,
+      );
+      expect(ChantSettings.fromJson(s.toJson()).toJson(), s.toJson());
+      expect(
+        ChantSettings.fromJson(const {'tempo': 1e9, 'key': 'x'}).toJson(),
+        const ChantSettings().toJson(),
+      );
+    });
+  });
+
+  group('voice', () {
+    for (final sound in ChantSound.values) {
+      test('${sound.name} sounds the notes of the score', () {
+        final score = scoreVerse(
+          verse(1),
+          const ChantSettings(tempo: 60, scale: ChantScale.minor),
+        );
+        final wav = renderChant((score: score, sound: sound, drum: false));
+        expect(
+          wav.length,
+          closeTo(44 + 2 * score.last.end * kChantSampleRate, 6),
+        );
+        var peak = 0;
+        final data = ByteData.sublistView(wav);
+        for (var i = 44; i < wav.length; i += 2) {
+          peak = math.max(peak, data.getInt16(i, Endian.little).abs());
+        }
+        expect(peak, inInclusiveRange(3000, 32700));
+        double f(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+        for (final s in score.where((s) => s.stressed)) {
+          final from = s.start + s.length * 0.35;
+          final to = s.start + s.length * 0.65;
+          // The note, by its first three harmonics, over its neighbours.
+          double heard(num midi) => [
+            for (final h in [1, 2, 3]) strength(wav, f(midi) * h, from, to),
+          ].reduce((a, b) => a + b);
+          final note = s.notes.single;
+          expect(heard(note), greaterThan(2 * heard(note + 1)), reason: s.text);
+          expect(heard(note), greaterThan(2 * heard(note - 1)), reason: s.text);
+        }
+      });
+    }
+
+    test('starting at a later syllable drops what comes before', () {
+      final score = scoreVerse(verse(1), const ChantSettings());
+      final wav = renderChant((
+        score: score.sublist(4),
+        sound: ChantSound.voice,
+        drum: true,
+      ));
+      expect(
+        wav.length,
+        closeTo(
+          44 + 2 * (score.last.end - score[4].start) * kChantSampleRate,
+          6,
+        ),
+      );
+    });
+
+    test('splits romanized consonants into sounds', () {
+      expect(consonantSounds("shkhts'"), ['sh', 'kh', 'ts', "'"]);
+    });
+  });
+
+  group('player', () {
+    late FakeOutput output;
+    late List<GetChant> requests;
+    late List<ChantRender> renders;
+    late ChantPlayer player;
+
+    ChantPlayer make() => ChantPlayer(
+      sendRequest: requests.add,
+      output: () => output,
+      render: (job) async {
+        renders.add(job);
+        return Uint8List(0);
+      },
+    );
+
+    setUp(() {
+      output = FakeOutput();
+      requests = [];
+      renders = [];
+      player = make();
+    });
+
+    void answer([List<int> verses = const [1, 2, 3]]) =>
+        assignRustSignal['Chant']!(
+          Chant(
+            requestId: requests.last.requestId,
+            verses: [for (final v in verses) verse(v)],
+          ).bincodeSerialize(),
+          Uint8List(0),
+        );
+
+    Future<void> settle([int ms = 10]) =>
+        Future<void>.delayed(Duration(milliseconds: ms));
+
+    Future<void> open({int? first, int? last}) async {
+      await player.open(1, 1, first: first, last: last);
+      answer();
+      await settle();
+    }
+
+    test('sings each verse in turn and stops at the end', () async {
+      await open(first: 2);
+      expect(requests.single.book, 1);
+      expect(player.current!.verse, 2);
+      expect(player.playing, isTrue);
+      expect(player.word.value, 0);
+      output.reach(player.score[4].start + 0.02);
+      expect(player.syllable.value, 4);
+      expect(player.word.value, 1);
+      output.finish();
+      await settle();
+      expect(player.current!.verse, 3);
+      expect(player.word.value, 0);
+      output.finish();
+      await settle();
+      expect(player.playing, isFalse);
+      expect(player.word.value, isNull);
+      expect(output.played, hasLength(2));
+      player.dispose();
+    });
+
+    test('one verse alone, over and over', () async {
+      await open(first: 2, last: 2);
+      player.setLoop(true);
+      output.finish();
+      await settle();
+      expect((player.current!.verse, player.playing), (2, true));
+      expect(output.played, hasLength(2));
+      player.setLoop(false);
+      output.finish();
+      await settle();
+      expect(player.playing, isFalse);
+      player.dispose();
+    });
+
+    test('a change of tempo is taken up from the syllable reached', () async {
+      await open();
+      final before = player.score;
+      output.reach(before[4].start + 0.02);
+      player.update(player.settings.copyWith(tempo: 300));
+      await settle(200);
+      expect(output.played, hasLength(2));
+      expect(player.syllable.value, 4);
+      final sung = renders.lastWhere((r) => r.score.length == 4);
+      expect(sung.score.first.length, closeTo(before[4].length / 2, 1e-9));
+      // Its clock counts from that syllable.
+      output.reach(sung.score[1].start - sung.score[0].start + 0.02);
+      expect(player.syllable.value, 5);
+      player.dispose();
+    });
+
+    test('pausing keeps the place; a change while paused is sung on', () async {
+      await open();
+      output.reach(player.score[3].start + 0.02);
+      player.pause();
+      expect(output.calls.last, 'pause');
+      player.play();
+      expect(output.calls.last, 'resume');
+      expect(output.played, hasLength(1));
+      player.pause();
+      player.update(player.settings.copyWith(tonic: 57));
+      player.play();
+      await settle();
+      expect(output.played, hasLength(2));
+      expect(player.syllable.value, 3);
+      player.dispose();
+    });
+
+    test('tempo marks hold from their word to the next mark', () async {
+      await open();
+      TempoMark mark(int verse, int word, double factor) => TempoMark(
+        book: 1,
+        chapter: 1,
+        verse: verse,
+        word: word,
+        factor: factor,
+      );
+      player.setMark(mark(2, 1, 2));
+      player.setMark(mark(1, 1, 0.5));
+      expect(player.tempoAt(1, 0), 1);
+      expect(player.tempoAt(1, 1), 0.5);
+      expect(player.tempoAt(2, 0), 0.5);
+      expect(player.tempoAt(3, 0), 2);
+      await settle();
+      // Another player reads them back, in this chapter only.
+      final other = make();
+      await other.open(1, 1);
+      expect(other.marks.map((m) => m.factor), [0.5, 2]);
+      await other.open(1, 2);
+      expect(other.marks, isEmpty);
+      other.dispose();
+      player.removeMark(mark(1, 1, 0.5));
+      expect(player.tempoAt(1, 1), 1);
+      player.dispose();
+    });
+
+    test('says so when a chapter has nothing to sing', () async {
+      await player.open(1, 1);
+      answer(const []);
+      await settle();
+      expect(player.error, isNotNull);
+      expect(player.playing, isFalse);
+      player.dispose();
+    });
+
+    test('starting one player pauses another', () async {
+      await open();
+      final second = make();
+      await second.open(1, 1);
+      answer();
+      await settle();
+      expect((player.playing, second.playing), (false, true));
+      player.dispose();
+      second.dispose();
+    });
+
+    testWidgets('the panel sets the tempo and marks a change', (tester) async {
+      tester.view.physicalSize = const Size(360, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await player.open(1, 1);
+      answer();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: ChantPanel(
+              player: player,
+              bookName: 'Genesis',
+              onClose: player.close,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Genesis 1:1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chant-syllable')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('chant-play')));
+      await tester.pump();
+      expect(player.playing, isFalse);
+      final before = player.settings.tempo;
+      await tester.drag(
+        find.byKey(const ValueKey('chant-tempo')),
+        const Offset(60, 0),
+      );
+      await tester.pump();
+      expect(player.settings.tempo, isNot(before));
+      await tester.tap(find.byKey(const ValueKey('chant-tune')));
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('chant-mark-verse')),
+      );
+      await tester.tap(find.byKey(const ValueKey('chant-mark-verse')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('chant-mark-1-0')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      player.dispose();
+    });
+  });
+}

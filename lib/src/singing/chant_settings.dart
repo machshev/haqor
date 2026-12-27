@@ -1,0 +1,263 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+/// Which note each sign below the text is given.
+enum ChantKey {
+  haikVantoura('Haïk-Vantoura'),
+  upsideDown('Upside down'),
+  shuffled('Shuffled'),
+  oneNote('One note');
+
+  const ChantKey(this.label);
+  final String label;
+}
+
+/// The scale the steps are sung in. The signs give only the steps.
+enum ChantScale {
+  automatic('Her usual'),
+  raisedThird('Raised third'),
+  harmonicMinor('Harmonic minor'),
+  minor('Minor'),
+  major('Major');
+
+  const ChantScale(this.label);
+  final String label;
+
+  /// Semitones above the tonic of each step of the octave.
+  List<int> degrees({required bool poetic}) => switch (this) {
+    ChantScale.automatic =>
+      poetic
+          ? harmonicMinor.degrees(poetic: true)
+          : raisedThird.degrees(poetic: false),
+    ChantScale.raisedThird => const [0, 1, 4, 5, 7, 8, 10],
+    ChantScale.harmonicMinor => const [0, 2, 3, 5, 7, 8, 11],
+    ChantScale.minor => const [0, 2, 3, 5, 7, 8, 10],
+    ChantScale.major => const [0, 2, 4, 5, 7, 9, 11],
+  };
+}
+
+enum ChantSound {
+  voice('Voice'),
+  harp('Harp'),
+  both('Both');
+
+  const ChantSound(this.label);
+  final String label;
+}
+
+/// How a passage is sung. Everything but the key's steps is the singer's to
+/// choose: no accent is known to mark tempo.
+@immutable
+class ChantSettings {
+  const ChantSettings({
+    this.tempo = 150,
+    this.stress = 1.5,
+    this.pauses = 1,
+    this.easing = 0.4,
+    this.steadyBeat = false,
+    this.drum = false,
+    this.tonic = 52,
+    this.key = ChantKey.haikVantoura,
+    this.shuffle = 1,
+    this.scale = ChantScale.automatic,
+    this.sound = ChantSound.voice,
+    this.everySilluq = true,
+    this.follow = true,
+  });
+
+  static const minTempo = 50.0, maxTempo = 400.0;
+  static const minTonic = 40, maxTonic = 64;
+
+  /// Plain syllables a minute.
+  final double tempo;
+
+  /// How many times longer a stressed syllable is than a plain one.
+  final double stress;
+
+  /// How long the rests at the breaks are; zero runs straight on.
+  final double pauses;
+
+  /// How much the singing slows into each break.
+  final double easing;
+
+  /// Whether the stresses fall at even times, the syllables between them
+  /// hurrying or stretching to fit.
+  final bool steadyBeat;
+
+  /// A drum on each stress.
+  final bool drum;
+
+  /// The tonic, as a MIDI note; 52 is the E below middle C.
+  final int tonic;
+  final ChantKey key;
+
+  /// Which shuffled key [ChantKey.shuffled] uses.
+  final int shuffle;
+  final ChantScale scale;
+  final ChantSound sound;
+
+  /// Whether the silluq-shaped marks inside a verse are sung as silluq, as
+  /// Haïk-Vantoura does, or passed over as meteg.
+  final bool everySilluq;
+
+  /// Whether the reader keeps the verse being sung in view.
+  final bool follow;
+
+  /// The step from the tonic each sign (0 to 7) is sung on.
+  List<int> get steps => switch (key) {
+    ChantKey.haikVantoura => const [-2, -1, 0, 1, 2, 3, 4, 5],
+    ChantKey.upsideDown => const [2, 1, 0, -1, -2, -3, -4, -5],
+    ChantKey.shuffled => [
+      -2,
+      -1,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+    ]..shuffle(math.Random(shuffle)),
+    ChantKey.oneNote => const [0, 0, 0, 0, 0, 0, 0, 0],
+  };
+
+  /// The MIDI note of a sign.
+  int note(int sign, {required bool poetic}) {
+    final step = steps[sign];
+    final octave = (step / 7).floor();
+    return tonic +
+        12 * octave +
+        scale.degrees(poetic: poetic)[step - 7 * octave];
+  }
+
+  ChantSettings copyWith({
+    double? tempo,
+    double? stress,
+    double? pauses,
+    double? easing,
+    bool? steadyBeat,
+    bool? drum,
+    int? tonic,
+    ChantKey? key,
+    int? shuffle,
+    ChantScale? scale,
+    ChantSound? sound,
+    bool? everySilluq,
+    bool? follow,
+  }) => ChantSettings(
+    tempo: tempo ?? this.tempo,
+    stress: stress ?? this.stress,
+    pauses: pauses ?? this.pauses,
+    easing: easing ?? this.easing,
+    steadyBeat: steadyBeat ?? this.steadyBeat,
+    drum: drum ?? this.drum,
+    tonic: tonic ?? this.tonic,
+    key: key ?? this.key,
+    shuffle: shuffle ?? this.shuffle,
+    scale: scale ?? this.scale,
+    sound: sound ?? this.sound,
+    everySilluq: everySilluq ?? this.everySilluq,
+    follow: follow ?? this.follow,
+  );
+
+  Map<String, Object> toJson() => {
+    'tempo': tempo,
+    'stress': stress,
+    'pauses': pauses,
+    'easing': easing,
+    'steadyBeat': steadyBeat,
+    'drum': drum,
+    'tonic': tonic,
+    'key': key.name,
+    'shuffle': shuffle,
+    'scale': scale.name,
+    'sound': sound.name,
+    'everySilluq': everySilluq,
+    'follow': follow,
+  };
+
+  /// Settings as saved, whatever is missing or out of range at its default.
+  factory ChantSettings.fromJson(Map<String, Object?> json) {
+    const d = ChantSettings();
+    double number(String key, double low, double high, double fallback) =>
+        switch (json[key]) {
+          final num n when n >= low && n <= high => n.toDouble(),
+          _ => fallback,
+        };
+    bool flag(String key, bool fallback) =>
+        json[key] is bool ? json[key]! as bool : fallback;
+    T choice<T extends Enum>(String key, List<T> values, T fallback) =>
+        values.where((v) => v.name == json[key]).firstOrNull ?? fallback;
+    return ChantSettings(
+      tempo: number('tempo', minTempo, maxTempo, d.tempo),
+      stress: number('stress', 1, 3, d.stress),
+      pauses: number('pauses', 0, 3, d.pauses),
+      easing: number('easing', 0, 1, d.easing),
+      steadyBeat: flag('steadyBeat', d.steadyBeat),
+      drum: flag('drum', d.drum),
+      tonic: number(
+        'tonic',
+        minTonic.toDouble(),
+        maxTonic.toDouble(),
+        d.tonic.toDouble(),
+      ).round(),
+      key: choice('key', ChantKey.values, d.key),
+      shuffle: number('shuffle', 1, 1e9, 1).round(),
+      scale: choice('scale', ChantScale.values, d.scale),
+      sound: choice('sound', ChantSound.values, d.sound),
+      everySilluq: flag('everySilluq', d.everySilluq),
+      follow: flag('follow', d.follow),
+    );
+  }
+}
+
+/// A change of tempo from one word on, until the next mark in its chapter.
+@immutable
+class TempoMark {
+  const TempoMark({
+    required this.book,
+    required this.chapter,
+    required this.verse,
+    required this.word,
+    required this.factor,
+  });
+
+  static const minFactor = 0.4, maxFactor = 2.5;
+
+  /// 1-based book, as the database counts, and the word's lexical position.
+  final int book, chapter, verse, word;
+
+  /// How many times the settings' tempo it is sung at.
+  final double factor;
+
+  bool samePlace(TempoMark other) =>
+      book == other.book &&
+      chapter == other.chapter &&
+      verse == other.verse &&
+      word == other.word;
+
+  bool startsBy(int verse, int word) =>
+      this.verse < verse || (this.verse == verse && this.word <= word);
+
+  TempoMark withFactor(double factor) => TempoMark(
+    book: book,
+    chapter: chapter,
+    verse: verse,
+    word: word,
+    factor: factor,
+  );
+
+  List<num> toJson() => [book, chapter, verse, word, factor];
+
+  static TempoMark? fromJson(Object? json) => switch (json) {
+    [final int b, final int c, final int v, final int w, final num f]
+        when f >= minFactor && f <= maxFactor =>
+      TempoMark(book: b, chapter: c, verse: v, word: w, factor: f.toDouble()),
+    _ => null,
+  };
+}
+
+/// A MIDI note's name, as `E3`.
+String noteName(int midi) =>
+    '${const ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][midi % 12]}'
+    '${midi ~/ 12 - 1}';

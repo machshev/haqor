@@ -3,6 +3,7 @@
 
 mod apologetics;
 mod archaeology;
+mod chant;
 mod commentary;
 mod functions;
 mod games;
@@ -245,6 +246,7 @@ async fn main() {
         get_thematic_overview,
         prophecy::get_verse_prophecies,
         prophecy::get_prophecies,
+        chant::get_chant,
         idioms::get_idioms,
         apologetics::get_apologetics,
         games::get_games,

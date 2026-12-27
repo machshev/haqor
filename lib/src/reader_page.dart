@@ -32,6 +32,8 @@ import 'memorise/memorise_page.dart';
 import 'passage_selection.dart';
 import 'symbol_histories.dart';
 import 'symbol_history_page.dart';
+import 'singing/chant_panel.dart';
+import 'singing/chant_player.dart';
 import 'surface.dart';
 import 'standard_studies.dart';
 import 'study_workspace.dart';
@@ -285,6 +287,7 @@ enum _ReaderBarAction {
   commentary,
   columns,
   rapidReading,
+  sing,
   back,
   forward,
 }
@@ -326,6 +329,8 @@ enum _VerseMenuAction {
   chapterCrossReferences,
   parallels,
   syntax,
+  singVerse,
+  singOnward,
   memoriseChapter,
   addCommentary,
   linkCommentary,
@@ -394,6 +399,7 @@ class BibleReaderPage extends StatefulWidget {
     this.sendTranslationRequest,
     this.sendBibleEventsRequest,
     this.sendReadingPlanSignal,
+    this.makeChantPlayer,
   });
 
   final void Function(GetChapter request)? sendChapterRequest;
@@ -434,6 +440,9 @@ class BibleReaderPage extends StatefulWidget {
   /// [AddReadingPlan], [RemoveReadingPlan], [CompleteReadingChapter],
   /// [SetReadingPlanNext], [ImportReadingPlans]) reach the Rust side.
   final void Function(Object signal)? sendReadingPlanSignal;
+
+  /// Test seam: how a reader makes its singing player.
+  final ChantPlayer Function()? makeChantPlayer;
 
   @override
   State<BibleReaderPage> createState() => _BibleReaderPageState();
@@ -896,6 +905,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     sendChapterRequest: widget.sendChapterRequest,
     studyStore: _studyStore,
     sendReadingPlanSignal: widget.sendReadingPlanSignal,
+    makeChantPlayer: widget.makeChantPlayer,
     sendSyntaxTreesRequest: widget.sendSyntaxTreesRequest,
     sendTranslationRequest: widget.sendTranslationRequest,
     sendVerseTextsRequest: widget.sendVerseTextsRequest,
@@ -2271,10 +2281,14 @@ class _ReaderSession extends StatefulWidget {
     this.sendProphecyOverviewRequest,
     this.sendBibleEventsRequest,
     this.sendReadingPlanSignal,
+    this.makeChantPlayer,
   });
 
   /// Test seam: how the reading-plan signals reach the Rust side.
   final void Function(Object signal)? sendReadingPlanSignal;
+
+  /// Test seam: how the singing player is made.
+  final ChantPlayer Function()? makeChantPlayer;
 
   final String sessionId;
 
@@ -2895,6 +2909,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       for (final action in _ReaderBarAction.values)
         if (!switch (action) {
           _ReaderBarAction.ntText => _isOldTestament,
+          // Only the Hebrew Bible has accents to sing.
+          _ReaderBarAction.sing => !_isOldTestament,
           // Only a Gospel chapter telling an event another Gospel tells.
           _ReaderBarAction.parallels => _chapterParallels.isEmpty,
           // Only a chapter with a quiz, or places to find.
@@ -2961,6 +2977,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _ReaderBarAction.chapterGames,
     _ReaderBarAction.parallels,
     _ReaderBarAction.columns,
+    _ReaderBarAction.sing,
   ];
 
   void _runBarAction(_ReaderBarAction action) => switch (action) {
@@ -2975,6 +2992,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     ),
     _ReaderBarAction.rapidReading => _toggleRapidReading(),
     _ReaderBarAction.columns => _togglePagedColumns(),
+    _ReaderBarAction.sing => _toggleSinging(),
     _ReaderBarAction.back => _canGoBack ? _goBack() : null,
     _ReaderBarAction.forward => _canGoForward ? _goForward() : null,
   };
@@ -3073,6 +3091,14 @@ class _ReaderSessionState extends State<_ReaderSession>
       onPressed: _toggleRapidReading,
       tooltip: _rapidReading ? 'Stop rapid reading' : 'Rapid reading',
     ),
+    _ReaderBarAction.sing => IconButton(
+      key: const ValueKey('reader-sing-toggle'),
+      isSelected: _singingShown,
+      icon: const Icon(Icons.music_note_outlined),
+      selectedIcon: const Icon(Icons.music_note),
+      onPressed: _toggleSinging,
+      tooltip: _singingShown ? 'Close the singing player' : 'Sing',
+    ),
     _ReaderBarAction.back => IconButton(
       icon: const Icon(Icons.arrow_back),
       onPressed: _canGoBack ? _goBack : null,
@@ -3140,6 +3166,13 @@ class _ReaderSessionState extends State<_ReaderSession>
         ),
       ],
       _ReaderBarAction.rapidReading => const [],
+      _ReaderBarAction.sing => [
+        CheckedPopupMenuItem(
+          value: action,
+          checked: _singingShown,
+          child: const Text('Sing'),
+        ),
+      ],
       _ReaderBarAction.back => [
         item(Icons.arrow_back, 'Back', enabled: _canGoBack),
       ],
@@ -3147,6 +3180,72 @@ class _ReaderSessionState extends State<_ReaderSession>
         item(Icons.arrow_forward, 'Forward', enabled: _canGoForward),
       ],
     };
+  }
+
+  /// The singing player, made when first asked for, and whether its panel
+  /// shows; the verse it was last seen singing.
+  ChantPlayer? _chant;
+  bool _singingShown = false;
+  (int, int, int)? _sungVerse;
+
+  void _toggleSinging() => _singingShown
+      ? _closeSinging()
+      : _sing(_bookIndex, _chapter, first: _visibleVerse);
+
+  /// Sings verses [first] to [last], or on to the end of the chapter.
+  void _sing(int bookIndex, int chapter, {required int first, int? last}) {
+    final player = _chant ??= (widget.makeChantPlayer?.call() ?? ChantPlayer())
+      ..addListener(_singingChanged);
+    setState(() => _singingShown = true);
+    unawaited(player.open(bookIndex + 1, chapter, first: first, last: last));
+  }
+
+  void _closeSinging() {
+    _chant?.close();
+    setState(() => _singingShown = false);
+  }
+
+  /// Whether all of a verse's row shows: in paged columns, running on into
+  /// the next column too, unless the last.
+  bool _verseInView(BuildContext? row) {
+    final box = row?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final area = _pagedLayout
+        ? row!.findAncestorRenderObjectOfType<RenderPagedColumns>()
+        : _scrollViewKey.currentContext?.findRenderObject();
+    if (area is! RenderBox) return false;
+    final at = box.localToGlobal(Offset.zero, ancestor: area) & box.size;
+    final shown = Offset.zero & area.size;
+    if (at.top < -1 ||
+        at.top >= shown.bottom ||
+        at.right < 1 ||
+        at.left > shown.right - 1) {
+      return false;
+    }
+    if (at.bottom <= shown.bottom + 1) return true;
+    return area is RenderPagedColumns && at.left >= area.columnWidth;
+  }
+
+  /// Marks the verse now being sung, and brings it into view.
+  void _singingChanged() {
+    final player = _chant!;
+    final verse = player.score.isEmpty ? null : player.current;
+    final now = verse == null
+        ? null
+        : (player.book - 1, player.chapter, verse.verse);
+    if (now == _sungVerse || !mounted) return;
+    setState(() => _sungVerse = now);
+    if (now == null || !player.settings.follow) return;
+    final (book, chapter, number) = now;
+    for (final section in _sections) {
+      if (section.bookIndex != book || section.chapter != chapter) continue;
+      final index = section.verses.indexWhere((v) => v.verse == number);
+      if (index < 0) return;
+      if (_verseInView(section.verseKeys[number]?.currentContext)) return;
+      _targetVerseKey = section.verseKeys[number];
+      _attemptScrollToVerse(section, index, retriesLeft: 3);
+      return;
+    }
   }
 
   void _requestSyntax(int bookIndex, int chapter) {
@@ -7072,6 +7171,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     ApologeticsStore.instance.removeListener(_apologeticsChanged);
     GamesStore.instance.removeListener(_apologeticsChanged);
     adminModeChanges.removeListener(_apologeticsChanged);
+    _chant?.dispose();
     _scrollController.dispose();
     _paged.dispose();
     _sub?.cancel();
@@ -7261,6 +7361,22 @@ class _ReaderSessionState extends State<_ReaderSession>
               title: Text('Syntax'),
             ),
           ),
+        if (bookIndex < 39) ...[
+          const PopupMenuItem(
+            value: _VerseMenuAction.singVerse,
+            child: ListTile(
+              leading: Icon(Icons.music_note_outlined),
+              title: Text('Sing this verse'),
+            ),
+          ),
+          const PopupMenuItem(
+            value: _VerseMenuAction.singOnward,
+            child: ListTile(
+              leading: Icon(Icons.queue_music),
+              title: Text('Sing from here'),
+            ),
+          ),
+        ],
         const PopupMenuItem(
           value: _VerseMenuAction.memoriseChapter,
           child: ListTile(
@@ -7324,6 +7440,10 @@ class _ReaderSessionState extends State<_ReaderSession>
         );
       case _VerseMenuAction.syntax:
         await _showSyntax(bookIndex, chapter, verse);
+      case _VerseMenuAction.singVerse:
+        _sing(bookIndex, chapter, first: verse, last: verse);
+      case _VerseMenuAction.singOnward:
+        _sing(bookIndex, chapter, first: verse);
       case _VerseMenuAction.memoriseChapter:
         await memoriseChapter(
           context,
@@ -7959,6 +8079,16 @@ class _ReaderSessionState extends State<_ReaderSession>
         centerTitle: true,
         actions: _barActions(width),
       ),
+      bottomNavigationBar: _singingShown
+          ? ChantPanel(
+              player: _chant!,
+              bookName: bookDisplayName(
+                _chant!.book == 0 ? _bookIndex : _chant!.book - 1,
+                useEnglish: _englishBookNames,
+              ),
+              onClose: _closeSinging,
+            )
+          : null,
       // The columns fill the screen; the scrolling text keeps to a readable
       // width.
       body: paged
@@ -8490,6 +8620,7 @@ class _ReaderSessionState extends State<_ReaderSession>
         crossReferenceMinScore: _crossReferenceMinScore,
         fontSize: _fontSize,
         fontFamily: _fontFamily,
+        sungWord: _sungVerse == (b, c, entry.verse) ? _chant?.word : null,
         sourceDirection: _isGreek(b) ? TextDirection.ltr : TextDirection.rtl,
         showCantillation: _showCantillation,
         glossInterlinear: _glossInterlinear,

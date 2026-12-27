@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../app_settings.dart';
@@ -190,6 +191,7 @@ class VerseRow extends StatefulWidget {
     this.commentaryPositions = const {},
     this.translationCommentary,
     this.selectedPositions = const {},
+    this.sungWord,
     this.translationWordSelected,
     this.onSourceWordsSelected,
     this.onTranslationWordsSelected,
@@ -297,6 +299,10 @@ class VerseRow extends StatefulWidget {
   /// The words chosen for a note: their lexical positions in this verse, and
   /// whether an English word renders one of them.
   final Set<int> selectedPositions;
+
+  /// The lexical position of the word being sung, while this verse is the one
+  /// sung; the row follows it by itself.
+  final ValueListenable<int?>? sungWord;
   final bool Function(TranslationWordEntry word)? translationWordSelected;
 
   /// Text selected by dragging (or double-clicking) over the running text,
@@ -392,6 +398,7 @@ class _VerseRowState extends State<VerseRow> {
   @override
   void initState() {
     super.initState();
+    widget.sungWord?.addListener(_sungWordChanged);
     _rebuild();
     _rebuildTranslation();
   }
@@ -399,6 +406,10 @@ class _VerseRowState extends State<VerseRow> {
   @override
   void didUpdateWidget(VerseRow old) {
     super.didUpdateWidget(old);
+    if (!identical(old.sungWord, widget.sungWord)) {
+      old.sungWord?.removeListener(_sungWordChanged);
+      widget.sungWord?.addListener(_sungWordChanged);
+    }
     if (old.entry.text != widget.entry.text ||
         (old.onWordMenu == null) != (widget.onWordMenu == null)) {
       _disposeRecognizers();
@@ -411,6 +422,8 @@ class _VerseRowState extends State<VerseRow> {
       _rebuildTranslation();
     }
   }
+
+  void _sungWordChanged() => setState(() {});
 
   void _rebuildTranslation() {
     final hasMenu = widget.onTranslationWordMenu != null;
@@ -504,6 +517,7 @@ class _VerseRowState extends State<VerseRow> {
 
   @override
   void dispose() {
+    widget.sungWord?.removeListener(_sungWordChanged);
     _disposeRecognizers();
     _disposeTranslationRecognizers();
     super.dispose();
@@ -757,7 +771,13 @@ class _VerseRowState extends State<VerseRow> {
         : const <int>{};
     final idiomColor = theme.colorScheme.tertiary;
     TextStyle styleForWord(String word, int lexicalPosition) {
-      final lexical = lexicalStyleForWord(word, lexicalPosition);
+      var lexical = lexicalStyleForWord(word, lexicalPosition);
+      if (widget.sungWord?.value == lexicalPosition) {
+        lexical = lexical.copyWith(
+          color: theme.colorScheme.onPrimary,
+          backgroundColor: theme.colorScheme.primary,
+        );
+      }
       final style = widget.selectedPositions.contains(lexicalPosition)
           ? lexical.copyWith(backgroundColor: selectionColor)
           : lexical;

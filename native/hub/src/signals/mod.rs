@@ -3231,3 +3231,46 @@ pub struct VerseSearchResults {
     pub matches: Vec<VerseSearchHit>,
     pub failed: bool,
 }
+
+/// Ask for a Tanakh chapter as its accents give it to be sung.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetChant {
+    /// Echoed back so a caller can ignore replies to a superseded request.
+    pub request_id: u32,
+    pub book: u8,
+    pub chapter: u8,
+    /// Take the silluq-shaped marks inside a verse as meteg, and not sing them.
+    pub final_silluq_only: bool,
+}
+
+/// One syllable to sing (see `haqor_core::chant::ChantSyllable`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ChantSyllableEntry {
+    /// The lexical position of its word in the verse.
+    pub word: u32,
+    pub onset: String,
+    pub vowel: String,
+    pub coda: String,
+    /// The signs sung on it in turn, from 0 (darga, the lowest step of
+    /// Haïk-Vantoura's scale) to 7 (mahpakh, the highest).
+    pub signs: Vec<u8>,
+    pub stressed: bool,
+    pub light: bool,
+    /// The break after it, from 0 (none) to 4 (the verse's end).
+    pub pause: u8,
+}
+
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ChantVerseEntry {
+    pub verse: u8,
+    /// Whether it has the accents of Psalms, Proverbs and Job.
+    pub poetic: bool,
+    pub syllables: Vec<ChantSyllableEntry>,
+}
+
+/// The reply to [`GetChant`]; no verses for a chapter without accents.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct Chant {
+    pub request_id: u32,
+    pub verses: Vec<ChantVerseEntry>,
+}
