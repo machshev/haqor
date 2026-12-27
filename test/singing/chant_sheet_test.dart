@@ -206,8 +206,9 @@ void main() {
       ];
       final sheet = SheetVerse(
         number: 1,
-        syllables: written,
-        spelling: Spelling(const ChantSettings(), poetic: false),
+        parts: [
+          SheetPart(written, Spelling(const ChantSettings(), poetic: false)),
+        ],
         ink: ink,
         width: width,
       );
@@ -334,6 +335,41 @@ void main() {
       player.dispose();
     });
 
+    testWidgets('four voices stand on staves together, or one alone', (
+      tester,
+    ) async {
+      Future<void> choose(String part) async {
+        await tester.tap(find.byKey(const ValueKey('sheet-part')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(part).last);
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester, [verse(1), verse(2)]);
+      expect(sheetOf(tester, 1).parts, hasLength(1));
+      await choose('All four voices');
+      expect(player.settings.harmony, isTrue);
+      final sheet = sheetOf(tester, 1);
+      expect([for (final p in sheet.parts) p.label], ['S', 'A', 'T', 'B']);
+      expect([for (final p in sheet.parts) p.own], [false, false, true, false]);
+      for (final line in sheet.lines) {
+        for (var i = 1; i < 4; i++) {
+          final apart = line.staves[i] - line.staves[i - 1];
+          expect(apart, greaterThan(6 * sheet.ink.space));
+        }
+        expect(line.bottom, greaterThan(line.staves.last));
+      }
+      for (var i = 0; i < 8; i++) {
+        expect(sheet.syllableAt(sheet.placeOf(i)!.center), i);
+      }
+      await choose('Tenor');
+      expect(sheetOf(tester, 1).parts, hasLength(1));
+      expect(sheetOf(tester, 1).spelling.clef, StaffClef.treble8);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      player.dispose();
+    });
+
     testWidgets('a lyre part says how to tune, and has the lyre play', (
       tester,
     ) async {
@@ -435,8 +471,16 @@ void main() {
             0,
             Size(901.0 + n, 700),
             const ChantSettings().inHarmony(true).copyWith(voice: part),
-            <String, Object>{},
+            <String, Object>{'chant_sheet_part': 'voice'},
           ),
+        // All four together, prose, a narrow screen and a psalm.
+        for (final (i, size) in [
+          (0, const Size(905, 1200)),
+          (0, const Size(391, 900)),
+          (1, const Size(906, 1200)),
+          (3, const Size(907, 1200)),
+        ])
+          (i, size, const ChantSettings().inHarmony(true), <String, Object>{}),
       ]) {
         await pump(
           tester,

@@ -207,6 +207,7 @@ class WrittenSyllable {
     required this.stressed,
     required this.endsWord,
     required this.notes,
+    this.places,
     required this.value,
     required this.rest,
     required this.pause,
@@ -221,6 +222,9 @@ class WrittenSyllable {
   /// Sung one after another, each for [value].
   final List<StaffNote> notes;
   final NoteValue value;
+
+  /// Where each of [notes] falls among the melody's, of a part under it.
+  final List<int>? places;
 
   /// The rest after it, if long enough to write.
   final NoteValue? rest;
@@ -242,10 +246,10 @@ const kPlainNote = '♩';
 /// paseq and sof pasuq.
 final _punctuation = RegExp('[\u05BE\u05C0\u05C3]');
 
-/// [notes] with those that only go on sounding left out.
-List<StaffNote> _held(List<StaffNote> notes) => [
-  for (final (n, note) in notes.indexed)
-    if (n == 0 || note != notes[n - 1]) note,
+/// Where [steps] change; one that only goes on sounding is not written again.
+List<int> _changes(List<int> steps) => [
+  for (final (n, step) in steps.indexed)
+    if (n == 0 || step != steps[n - 1]) n,
 ];
 
 /// Writes a verse's syllables as notes. The slowing at breaks and the steady
@@ -281,11 +285,12 @@ List<WrittenSyllable> writeVerse(
     final many = settings.manyVoices && s.refrain;
     if (many != answering) directions.add(many ? 'all' : 'one');
     answering = many;
+    final places = chords == null
+        ? null
+        : _changes([for (final chord in chords[i]) chord[part]!]);
     final notes = [
-      if (chords != null)
-        ..._held([
-          for (final chord in chords[i]) spelling.writeAt(2 * chord[part]!),
-        ])
+      if (places != null)
+        for (final n in places) spelling.writeAt(2 * chords![i][n][part]!)
       else if (settings.ornaments)
         for (final n in s.ornate) spelling.write(n.sign, offset: n.offset)
       else
@@ -305,6 +310,7 @@ List<WrittenSyllable> writeVerse(
         stressed: s.stressed,
         endsWord: ends,
         notes: notes,
+        places: places,
         value: NoteValue.nearest(plainLength(s, settings) / notes.length),
         rest: hold
             ? NoteValue.whole

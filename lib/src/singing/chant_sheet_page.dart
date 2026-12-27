@@ -17,8 +17,10 @@ const _wordsKey = 'chant_sheet_words';
 const _sizeKey = 'chant_sheet_size';
 const _partKey = 'chant_sheet_part';
 
-/// Whose music is shown: the voice's, or an instrument's.
+/// Whose music is shown: the four voices' together, one voice's, or an
+/// instrument's.
 enum _Part {
+  all('All four voices', null),
   voice('Voice', null),
   lyre('Lyre', ChantInstrument.lyre),
   flute('Flute', ChantInstrument.flute);
@@ -49,7 +51,11 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
 
   final _scroll = ScrollController();
   SheetWords _words = SheetWords.both;
-  _Part _part = _Part.voice;
+  _Part _chosen = _Part.all;
+
+  /// The part shown: without harmony there is but one voice.
+  _Part get _part =>
+      _chosen == _Part.all && !_player.settings.harmony ? _Part.voice : _chosen;
 
   /// The distance between two staff lines.
   double _size = 7;
@@ -93,7 +99,8 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       final size = double.tryParse(prefs.readString(_sizeKey) ?? '');
       if (size != null && size >= _minSize && size <= _maxSize) _size = size;
       final part = prefs.readString(_partKey);
-      _part = _Part.values.where((p) => p.name == part).firstOrNull ?? _part;
+      _chosen =
+          _Part.values.where((p) => p.name == part).firstOrNull ?? _chosen;
       final font = prefs.readString('font_family');
       if (kFontFamilies.contains(font)) _hebrewFont = font!;
     });
@@ -114,11 +121,14 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       ? _player.settings.voice.label
       : part.label;
 
-  /// Shows a part, and has its instrument play.
+  /// Shows a part, and has its instrument play or the four voices sing.
   void _choose(_Part part) {
-    setState(() => _part = part);
+    setState(() => _chosen = part);
     _save(_partKey, part.name);
     final settings = _player.settings;
+    if (part == _Part.all && !settings.harmony) {
+      _player.update(settings.inHarmony(true));
+    }
     final instrument = part.instrument;
     if (instrument == null) return;
     _player.update(
@@ -130,19 +140,28 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
   }
 
   /// Writes the music out again if anything it shows has changed.
-  void _write(double width, Color color, Color missing, String? font) {
+  void _write(
+    double width,
+    Color color,
+    Color missing,
+    Color own,
+    String? font,
+  ) {
     final instrument = _part.instrument;
     final placed = _player.settings.placed;
     final s = instrument == null ? placed : settingsFor(instrument, placed);
     // The voice's part in harmony; an instrument has the melody.
-    final part = instrument == null && s.harmony ? s.voice : ChantVoice.soprano;
+    final mine = instrument == null && s.harmony ? s.voice : ChantVoice.soprano;
+    final voices = _part == _Part.all
+        ? ChantVoice.values.reversed.toList()
+        : [mine];
     final marks = _player.marks;
     final made = (
       (_player.verses, _player.first, _player.last),
-      (_part, width, color, missing, font, _size, _words, _hebrewFont),
+      (_part, width, color, missing, own, font, _size, _words, _hebrewFont),
       (s.tempo, s.stress, s.pauses, s.flourish, s.ornaments),
       (s.instrument, s.tonic, s.key, s.shuffle, s.scale, s.selah, s.manyVoices),
-      (s.harmony, part),
+      (s.harmony, mine),
       marks.map((m) => '${m.toJson()}').join(),
     );
     if (made == _made) return;
@@ -153,6 +172,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
         ink.space != _size ||
         ink.color != color ||
         ink.missing != missing ||
+        ink.own != own ||
         ink.font != font ||
         ink.words != _words ||
         ink.hebrewFont != _hebrewFont) {
@@ -161,6 +181,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
         space: _size,
         color: color,
         missing: missing,
+        own: own,
         font: font,
         hebrewFont: _hebrewFont,
         words: _words,
@@ -168,11 +189,16 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
     }
     final spellings = {
       for (final poetic in [true, false])
-        poetic: Spelling(
-          s,
-          poetic: poetic,
-          clef: instrument == null && s.harmony ? StaffClef.of(part) : null,
-        ),
+        poetic: [
+          for (final voice in voices)
+            Spelling(
+              s,
+              poetic: poetic,
+              clef: instrument == null && s.harmony
+                  ? StaffClef.of(voice)
+                  : null,
+            ),
+        ],
     };
     final tunings = {
       for (final poetic in [true, false])
@@ -191,21 +217,28 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       for (final ChantVerseEntry verse in _player.verses)
         if (verse.verse >= _player.first && verse.verse <= _player.last)
           () {
-            final written = writeVerse(
-              verse,
-              s,
-              spellings[verse.poetic]!,
-              tempoOf: (word) => tempoAt(verse.verse, word),
-              tempoBefore: tempo,
-              answeringBefore: answering,
-              part: part,
-            );
+            final parts = [
+              for (final (i, voice) in voices.indexed)
+                SheetPart(
+                  writeVerse(
+                    verse,
+                    s,
+                    spellings[verse.poetic]![i],
+                    tempoOf: (word) => tempoAt(verse.verse, word),
+                    tempoBefore: tempo,
+                    answeringBefore: answering,
+                    part: voice,
+                  ),
+                  spellings[verse.poetic]![i],
+                  label: voice.label[0],
+                  own: voices.length > 1 && voice == mine,
+                ),
+            ];
             tempo = tempoAt(verse.verse, verse.syllables.last.word);
             answering = s.manyVoices && verse.syllables.last.refrain;
             return SheetVerse(
               number: verse.verse,
-              syllables: written,
-              spelling: spellings[verse.poetic]!,
+              parts: parts,
               ink: ink!,
               width: width,
               has: (note) => has(note, verse.poetic),
@@ -389,6 +422,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       width,
       colors.onSurface,
       colors.error,
+      colors.primary,
       Theme.of(context).textTheme.bodyMedium?.fontFamily,
     );
     if (_made != fresh) {
@@ -399,7 +433,7 @@ class _ChantSheetPageState extends State<ChantSheetPage> {
       controller: _scroll,
       slivers: [
         const SliverPadding(padding: EdgeInsets.only(top: _listPadding)),
-        if (_part != _Part.voice)
+        if (_part.instrument != null)
           SliverToBoxAdapter(
             child: Center(
               child: SizedBox(

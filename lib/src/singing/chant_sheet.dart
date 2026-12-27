@@ -49,6 +49,7 @@ class SheetInk {
     required this.space,
     required this.color,
     required this.missing,
+    this.own,
     this.font,
     required this.hebrewFont,
     required this.words,
@@ -59,6 +60,9 @@ class SheetInk {
 
   /// Marks the notes an instrument does not have.
   final Color missing;
+
+  /// Marks the singer's own part among several.
+  final Color? own;
 
   /// The font of all but the Hebrew and the music.
   final String? font;
@@ -76,14 +80,10 @@ class SheetInk {
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       )..layout();
 
-  TextPainter sign(String text, {bool amiss = false}) => _text(
-    amiss ? 'amiss' : 'sign',
+  TextPainter sign(String text, Color color) => _text(
+    'sign ${color.toARGB32()}',
     text,
-    TextStyle(
-      fontFamily: 'Haqor Music',
-      fontSize: 4 * space,
-      color: amiss ? missing : color,
-    ),
+    TextStyle(fontFamily: 'Haqor Music', fontSize: 4 * space, color: color),
     false,
   );
   TextPainter hebrew(String text) => _text(
@@ -166,22 +166,51 @@ typedef _Head = ({
   bool amiss,
 });
 
+/// One part of a verse, on a staff of its own.
+class SheetPart {
+  const SheetPart(
+    this.syllables,
+    this.spelling, {
+    this.label = '',
+    this.own = false,
+  });
+
+  final List<WrittenSyllable> syllables;
+  final Spelling spelling;
+
+  /// Stands before its staff, where there are several.
+  final String label;
+
+  /// Whether it is the singer's own among several.
+  final bool own;
+}
+
+/// A syllable's notes in one part.
+class _Notes {
+  _Notes(this.written, this.heads);
+  final WrittenSyllable written;
+  final List<_Head> heads;
+
+  bool get up => heads.fold(0, (sum, h) => sum + h.position) < 4 * heads.length;
+}
+
 /// A syllable placed on its line of music.
 class PlacedSyllable {
-  PlacedSyllable._(this.index, this.written, this._heads, this._ink) {
+  PlacedSyllable._(this.index, this._parts, this._ink) {
     final space = _ink.space;
-    final last = _heads.last;
-    _notesEnd =
-        last.dx +
-        (written.value == NoteValue.whole ? 1.7 : 1.2) * space +
-        (written.value.dotted ? 0.7 * space : 0);
+    _notesEnd = [
+      for (final p in _parts)
+        p.heads.last.dx +
+            (p.written.value == NoteValue.whole ? 1.7 : 1.2) * space +
+            (p.written.value.dotted ? 0.7 * space : 0),
+    ].reduce(math.max);
     _lyric = [
       if (_ink.words != SheetWords.sounds) _ink.hebrew(written.hebrew).width,
       if (_ink.words != SheetWords.hebrew)
         _ink.sounds(written.sounds, bold: written.stressed).width,
     ].fold(0.0, math.max);
     // One note stands over the middle of its syllable, several start with it.
-    _lyricStart = _heads.length > 1 ? 0 : 0.6 * space - _lyric / 2;
+    _lyricStart = _several ? 0 : 0.6 * space - _lyric / 2;
     var after = _notesEnd + 0.4 * space;
     if (written.rest != null) {
       _restAt = after + 0.8 * space;
@@ -199,16 +228,23 @@ class PlacedSyllable {
 
   /// Its place among the verse's syllables.
   final int index;
-  final WrittenSyllable written;
-  final List<_Head> _heads;
+
+  /// Its notes in each part, from the top.
+  final List<_Notes> _parts;
   final SheetInk _ink;
+
+  /// As the highest part has it: the words and breaks are the same in all.
+  WrittenSyllable get written => _parts.first.written;
+  bool get _several => _parts.any((p) => p.heads.length > 1);
 
   /// Where its first note head stands on the line; the rest are from there.
   double x = 0;
   late final double _notesEnd, _lyric, _lyricStart, _after;
   double? _restAt, _breathAt, _barAt;
 
-  double get _before => _heads.first.accidental == null ? 0 : 1.2 * _ink.space;
+  double get _before => _parts.any((p) => p.heads.first.accidental != null)
+      ? 1.2 * _ink.space
+      : 0;
   double get _left => math.min(-_before, _lyricStart);
   double get _right => math.max(_after, _lyricStart + _lyric);
 
@@ -230,7 +266,7 @@ class PlacedSyllable {
       x + math.max(_notesEnd, _lyricStart + _lyric) + 0.3 * _ink.space;
 }
 
-/// One line of music: a staff with its syllables.
+/// One line of music: its syllables on a staff for each part.
 class SheetLine {
   SheetLine._(this.syllables, this.first);
 
@@ -239,11 +275,13 @@ class SheetLine {
   /// Whether it opens its verse.
   final bool first;
 
-  /// From the top of the verse to the line's own, to its staff's highest line
-  /// and to the end of its words.
-  late final double top, staff, bottom;
+  /// From the top of the verse to the line's own and to the end of its words.
+  late final double top, bottom;
 
-  /// Where its staff ends: at the last bar line if the verse ends short.
+  /// From the top of the verse to the highest line of each staff.
+  final List<double> staves = [];
+
+  /// Where its staves end: at the last bar line if the verse ends short.
   late final double end;
   late final double _hebrewBase, _soundsBase, _directionBase;
 }
@@ -252,17 +290,19 @@ class SheetLine {
 class SheetVerse {
   SheetVerse({
     required this.number,
-    required List<WrittenSyllable> syllables,
-    required this.spelling,
+    required this.parts,
     required this.ink,
     required this.width,
     this.has,
   }) {
-    _place(syllables);
+    _place();
   }
 
   final int number;
-  final Spelling spelling;
+
+  /// From the highest to the lowest, with the same syllables.
+  final List<SheetPart> parts;
+  Spelling get spelling => parts.first.spelling;
   final SheetInk ink;
   final double width;
 
@@ -277,13 +317,18 @@ class SheetVerse {
   double get _space => ink.space;
 
   /// Room for the clef and key signature.
-  double get _heading => (4.4 + spelling.signature.abs()) * _space;
+  double get _heading => _indent + (4.4 + spelling.signature.abs()) * _space;
 
-  void _place(List<WrittenSyllable> syllables) {
-    final placed = <PlacedSyllable>[];
+  /// Room for the names of several parts.
+  double get _indent => parts.length > 1 ? 2.2 * _space : 0;
+
+  /// The notes of a part, each under the note of the [melody] it falls with.
+  List<_Notes> _notesOf(SheetPart part, List<_Notes>? melody) {
+    final spelling = part.spelling;
+    final out = <_Notes>[];
     // The sharps and flats in force since the last bar line.
     final inForce = <int, int>{};
-    for (final (i, s) in syllables.indexed) {
+    for (final (i, s) in part.syllables.indexed) {
       final heads = <_Head>[];
       var dx = 0.0;
       for (final (n, note) in s.notes.indexed) {
@@ -297,6 +342,11 @@ class SheetVerse {
                   (s.value.dotted ? 0.5 : 0) +
                   (accidental == null ? 0 : 1.1)) *
               _space;
+          final over = melody?[i].heads;
+          final at = s.places?[n];
+          if (over != null && at != null && at < over.length) {
+            dx = math.max(dx, over[at].dx);
+          }
         }
         final position = note.step - spelling.clef.bottom;
         final missed = !(has?.call(note) ?? true);
@@ -309,9 +359,22 @@ class SheetVerse {
           amiss: missed,
         ));
       }
-      placed.add(PlacedSyllable._(i, s, heads, ink));
+      out.add(_Notes(s, heads));
       if (s.pause >= 3) inForce.clear();
     }
+    return out;
+  }
+
+  void _place() {
+    final melody = _notesOf(parts.first, null);
+    final notes = [
+      melody,
+      for (final part in parts.skip(1)) _notesOf(part, melody),
+    ];
+    final placed = [
+      for (var i = 0; i < melody.length; i++)
+        PlacedSyllable._(i, [for (final n in notes) n[i]], ink),
+    ];
     var from = 0;
     var top = 0.0;
     while (from < placed.length) {
@@ -363,27 +426,34 @@ class SheetVerse {
 
   /// Gives a line its height, and returns where the next begins.
   double _stack(SheetLine line, double top) {
-    // From the staff's top line, up being less.
-    var high = -1.5 * _space, low = 5.5 * _space;
-    var directions = false;
-    for (final s in line.syllables) {
-      final up = _stemUp(s);
-      final many = s._heads.length > 1;
-      for (final h in s._heads) {
-        high = math.min(high, h.y - (up ? 3.8 : (many ? 1.8 : 0.8)) * _space);
-        low = math.max(low, h.y + (up ? (many ? 1.8 : 0.8) : 3.8) * _space);
-      }
-      // The fermata of a held rest stands under the directions.
-      if (s.written.hold) high = math.min(high, -2.4 * _space);
-      directions |= s.written.above != null || s.written.hold;
-    }
     line.top = top;
-    if (directions) high -= 2 * _space;
-    // The verse's number stands over the clef.
-    if (line.first) high = math.min(high, -3.4 * _space);
-    line.staff = top - high + 0.5 * _space;
     line._directionBase = top + 2 * _space;
-    var base = line.staff + low;
+    var base = top;
+    for (var p = 0; p < parts.length; p++) {
+      // From the staff's top line, up being less.
+      var high = -1.5 * _space, low = 5.5 * _space;
+      var directions = false;
+      for (final s in line.syllables) {
+        final notes = s._parts[p];
+        final up = notes.up;
+        final many = notes.heads.length > 1;
+        for (final h in notes.heads) {
+          high = math.min(high, h.y - (up ? 3.8 : (many ? 1.8 : 0.8)) * _space);
+          low = math.max(low, h.y + (up ? (many ? 1.8 : 0.8) : 3.8) * _space);
+        }
+        // The fermata of a held rest stands under the directions.
+        if (s.written.hold) high = math.min(high, -2.4 * _space);
+        directions |= s.written.above != null || s.written.hold;
+      }
+      if (p == 0) {
+        if (directions) high -= 2 * _space;
+        // The verse's number stands over the clef.
+        if (line.first) high = math.min(high, -3.4 * _space);
+      }
+      final staff = base - high + 0.5 * _space;
+      line.staves.add(staff);
+      base = staff + low;
+    }
     if (ink.words != SheetWords.sounds) base += 2.8 * _space;
     line._hebrewBase = base;
     if (ink.words == SheetWords.both) base += 1.2 * _space;
@@ -392,9 +462,6 @@ class SheetVerse {
     line.bottom = base + (ink.words == SheetWords.hebrew ? 1.4 : 0.8) * _space;
     return line.bottom + 1.2 * _space;
   }
-
-  static bool _stemUp(PlacedSyllable s) =>
-      s._heads.fold(0, (sum, h) => sum + h.position) < 4 * s._heads.length;
 
   /// The syllable at a point of the verse, or null off its lines.
   int? syllableAt(Offset at) {
@@ -429,20 +496,66 @@ class SheetVerse {
   }
 
   void _paintLine(Canvas canvas, SheetLine line) {
-    final thin = Paint()
-      ..color = ink.color
-      ..strokeWidth = math.max(0.8, 0.13 * _space);
-    for (var i = 0; i < 5; i++) {
-      final y = line.staff + i * _space;
-      canvas.drawLine(Offset(0, y), Offset(line.end, y), thin);
+    if (line.first) {
+      final text = ink.sounds('$number', bold: true);
+      ink.draw(canvas, text, Offset(0, line._directionBase));
     }
-    void sign(String glyph, double x, double y, {bool amiss = false}) => ink
-        .draw(canvas, ink.sign(glyph, amiss: amiss), Offset(x, line.staff + y));
+    for (var p = 0; p < parts.length; p++) {
+      _paintStaff(canvas, line, p);
+    }
+    final rule = _rule(ink.color);
+    if (parts.length > 1) _across(canvas, line, _indent, rule);
+    for (final (i, s) in line.syllables.indexed) {
+      if (s._barAt case final bar?) {
+        _across(canvas, line, s.x + bar, rule);
+        if (s.written.pause > 3) {
+          _across(canvas, line, s.x + bar + 0.5 * _space, rule);
+        }
+      }
+      _paintWords(canvas, line, s, line.syllables.elementAtOrNull(i + 1));
+    }
+  }
 
+  Paint _rule(Color color) => Paint()
+    ..color = color
+    ..strokeWidth = math.max(0.8, 0.13 * _space);
+
+  /// A line down through every staff.
+  void _across(Canvas canvas, SheetLine line, double x, Paint rule) {
+    final half = rule.strokeWidth / 2;
+    canvas.drawLine(
+      Offset(x, line.staves.first - half),
+      Offset(x, line.staves.last + 4 * _space + half),
+      rule,
+    );
+  }
+
+  void _paintStaff(Canvas canvas, SheetLine line, int p) {
+    final part = parts[p];
+    final spelling = part.spelling;
+    final staff = line.staves[p];
+    final rule = _rule(ink.color);
+    for (var i = 0; i < 5; i++) {
+      final y = staff + i * _space;
+      canvas.drawLine(Offset(_indent, y), Offset(line.end, y), rule);
+    }
+    final color = part.own ? ink.own ?? ink.color : ink.color;
+    final thin = _rule(color);
+    void sign(String glyph, double x, double y, {bool amiss = false}) =>
+        ink.draw(
+          canvas,
+          ink.sign(glyph, amiss ? ink.missing : color),
+          Offset(x, staff + y),
+        );
+
+    if (parts.length > 1) {
+      final label = ink.sounds(part.label, bold: part.own);
+      ink.draw(canvas, label, Offset(0, staff + 2.6 * _space));
+    }
     final clef = spelling.clef;
     sign(
       _Sign.clefs[clef]!,
-      0.4 * _space,
+      _indent + 0.4 * _space,
       (clef == StaffClef.bass ? 1 : 3) * _space,
     );
     // Where each sharp or flat of a signature stands on a treble staff.
@@ -454,32 +567,28 @@ class SheetVerse {
       final position = places[i] - (clef == StaffClef.bass ? 2 : 0);
       sign(
         _Sign.accidentals[sharp ? 1 : -1]!,
-        (3.5 + i) * _space,
+        _indent + (3.5 + i) * _space,
         (8 - position) * _space / 2,
       );
     }
-    if (line.first) {
-      final text = ink.sounds('$number', bold: true);
-      ink.draw(canvas, text, Offset(0, line._directionBase));
-    }
-    for (final (i, s) in line.syllables.indexed) {
-      _paintNotes(canvas, line, s, thin, sign);
-      _paintWords(canvas, line, s, line.syllables.elementAtOrNull(i + 1));
+    for (final s in line.syllables) {
+      _paintNotes(canvas, staff, s, s._parts[p], thin, sign);
     }
   }
 
   void _paintNotes(
     Canvas canvas,
-    SheetLine line,
+    double staff,
     PlacedSyllable s,
+    _Notes notes,
     Paint thin,
     void Function(String glyph, double x, double y, {bool amiss}) sign,
   ) {
-    final value = s.written.value;
-    final heads = s._heads;
+    final value = notes.written.value;
+    final heads = notes.heads;
     final whole = value == NoteValue.whole;
     final headWidth = (whole ? 1.69 : 1.18) * _space;
-    final up = _stemUp(s);
+    final up = notes.up;
     final ys = heads.map((h) => h.y);
     // Notes of one syllable share a beam, level with the furthest stem.
     final beamed = heads.length > 1 && value.flags > 0;
@@ -498,10 +607,10 @@ class SheetVerse {
         );
       }
       for (var p = -2; p >= h.position; p -= 2) {
-        _ledger(canvas, line, x, headWidth, p, thin);
+        _ledger(canvas, staff, x, headWidth, p);
       }
       for (var p = 10; p <= h.position; p += 2) {
-        _ledger(canvas, line, x, headWidth, p, thin);
+        _ledger(canvas, staff, x, headWidth, p);
       }
       sign(
         whole
@@ -521,8 +630,8 @@ class SheetVerse {
       if (whole) continue;
       final tip = beamed ? beam : h.y + (up ? -3.5 : 3.5) * _space;
       canvas.drawLine(
-        Offset(x + stemX, line.staff + h.y + (up ? -0.17 : 0.17) * _space),
-        Offset(x + stemX, line.staff + tip),
+        Offset(x + stemX, staff + h.y + (up ? -0.17 : 0.17) * _space),
+        Offset(x + stemX, staff + tip),
         thin,
       );
       if (value.flags > 0 && !beamed) {
@@ -536,7 +645,7 @@ class SheetVerse {
     if (beamed) {
       final half = thin.strokeWidth / 2;
       for (var b = 0; b < value.flags; b++) {
-        final y = line.staff + beam + (up ? b : -b - 0.67) * 0.75 * _space;
+        final y = staff + beam + (up ? b : -b - 0.67) * 0.75 * _space;
         canvas.drawRect(
           Rect.fromLTWH(
             s.x + stemX - half,
@@ -544,13 +653,15 @@ class SheetVerse {
             heads.last.dx + 2 * half,
             0.5 * _space,
           ),
-          Paint()..color = ink.color,
+          Paint()..color = thin.color,
         );
       }
     }
-    if (heads.length > 1) _slur(canvas, line, s, headWidth, above: !up);
+    if (heads.length > 1) {
+      _slur(canvas, staff, s, heads, headWidth, thin.color, above: !up);
+    }
 
-    final (rest, breath, bar) = (s._restAt, s._breathAt, s._barAt);
+    final (rest, breath) = (s._restAt, s._breathAt);
     if (rest != null) {
       final written = s.written.rest!;
       // A whole rest hangs from the second line; the others stand on the third.
@@ -564,55 +675,40 @@ class SheetVerse {
       }
     }
     if (breath != null) sign(_Sign.breath, s.x + breath, -0.3 * _space);
-    if (bar != null) {
-      final x = s.x + bar;
-      final from = line.staff - thin.strokeWidth / 2;
-      final to = line.staff + 4 * _space + thin.strokeWidth / 2;
-      canvas.drawLine(Offset(x, from), Offset(x, to), thin);
-      if (s.written.pause > 3) {
-        canvas.drawLine(
-          Offset(x + 0.5 * _space, from),
-          Offset(x + 0.5 * _space, to),
-          thin,
-        );
-      }
-    }
   }
 
   void _ledger(
     Canvas canvas,
-    SheetLine line,
+    double staff,
     double x,
     double headWidth,
     int position,
-    Paint thin,
   ) {
-    final y = line.staff + (8 - position) * _space / 2;
+    final y = staff + (8 - position) * _space / 2;
     canvas.drawLine(
       Offset(x - 0.35 * _space, y),
       Offset(x + headWidth + 0.35 * _space, y),
-      thin,
+      _rule(ink.color),
     );
   }
 
   /// The slur over a syllable of several notes, on the side away from the stems.
   void _slur(
     Canvas canvas,
-    SheetLine line,
+    double staff,
     PlacedSyllable s,
-    double headWidth, {
+    List<_Head> heads,
+    double headWidth,
+    Color color, {
     required bool above,
   }) {
     final side = above ? -1 : 1;
-    final heads = s._heads;
-    Offset end(_Head h) => Offset(
-      s.x + h.dx + headWidth / 2,
-      line.staff + h.y + side * 0.8 * _space,
-    );
+    Offset end(_Head h) =>
+        Offset(s.x + h.dx + headWidth / 2, staff + h.y + side * 0.8 * _space);
     final (a, b) = (end(heads.first), end(heads.last));
     // Clear of the notes between.
     final far = heads
-        .map((h) => line.staff + h.y + side * 0.8 * _space)
+        .map((h) => staff + h.y + side * 0.8 * _space)
         .reduce(above ? math.min : math.max);
     double bend(double thickness) => far + side * (1.1 * _space + thickness);
     final dx = (b.dx - a.dx) / 4;
@@ -628,7 +724,7 @@ class SheetVerse {
           a.dx,
           a.dy,
         ),
-      Paint()..color = ink.color,
+      Paint()..color = color,
     );
   }
 
@@ -639,7 +735,7 @@ class SheetVerse {
     PlacedSyllable? next,
   ) {
     final left = s.x + s._lyricStart;
-    final several = s._heads.length > 1;
+    final several = s._several;
     void put(TextPainter text, double base) => ink.draw(
       canvas,
       text,
