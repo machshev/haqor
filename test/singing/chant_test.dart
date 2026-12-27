@@ -314,6 +314,7 @@ void main() {
         shuffle: 5,
         scale: ChantScale.major,
         sound: ChantSound.harp,
+        harp: 0.7,
         ornaments: false,
         flourish: 0.5,
         selah: ChantSelah.harp,
@@ -340,6 +341,7 @@ void main() {
           score: score,
           sound: sound,
           drum: false,
+          harp: 0.4,
         ), voice);
         expect(
           wav.length,
@@ -383,6 +385,7 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
+          harp: 0.4,
         ), voice);
         final from = score[i].start + 0.3, to = from + 0.5;
         final note = score[i].notes.single;
@@ -415,6 +418,7 @@ void main() {
           score: score,
           sound: ChantSound.voice,
           drum: false,
+          harp: 0.4,
         ), voice);
         final from = score.last.start + score.last.length + 0.05;
         return strength(wav, f(note), from, from + 0.8);
@@ -435,6 +439,7 @@ void main() {
         score: score.sublist(4),
         sound: ChantSound.voice,
         drum: true,
+        harp: 0.4,
       ), voice);
       expect(
         wav.length,
@@ -461,6 +466,7 @@ void main() {
             score: score,
             sound: ChantSound.voice,
             drum: false,
+            harp: 0.4,
           ), voice),
         );
         return [
@@ -503,6 +509,7 @@ void main() {
             score: scoreVerse(entry, const ChantSettings(tempo: 400)),
             sound: ChantSound.voice,
             drum: false,
+            harp: 0.4,
           ), voice);
           expect(wav.length, greaterThan(1000), reason: '$c$v');
         }
@@ -514,9 +521,57 @@ void main() {
         score: scoreVerse(verse(1), const ChantSettings()),
         sound: ChantSound.voice,
         drum: false,
+        harp: 0.4,
       );
       final wav = await tester.runAsync(() => renderAside(job));
       expect(wav, renderChant(job, voice));
+    });
+
+    test('the harp stays under the voice, and joins do not rumble', () {
+      final entry = ChantVerseEntry(
+        verse: 1,
+        poetic: false,
+        syllables: [
+          syl(0, 'm', 'a', [2], coda: 'l', stressed: true),
+          syl(1, 'y', 'o', [3], coda: 'r', stressed: true),
+          syl(2, "'", 'e', [4], stressed: true),
+          syl(3, 'd', 'a', [2], coda: 'n', stressed: true, pause: 4),
+        ],
+      );
+      final score = scoreVerse(entry, const ChantSettings());
+      List<double> sung(double harp) {
+        final wav = ByteData.sublistView(
+          renderChant((
+            score: score,
+            sound: ChantSound.both,
+            drum: false,
+            harp: harp,
+          ), voice),
+        );
+        return [
+          for (var i = 44; i < wav.lengthInBytes; i += 2)
+            wav.getInt16(i, Endian.little) / 32768,
+        ];
+      }
+
+      double power(Iterable<double> x) =>
+          x.fold(0.0, (a, b) => a + b * b) / x.length;
+      final alone = sung(0), both = sung(const ChantSettings().harp);
+      final harp = [for (final (i, x) in both.indexed) x - alone[i]];
+      expect(power(harp), greaterThan(0));
+      expect(power(harp), lessThan(power(alone) / 15));
+
+      // What is left once everything above about 60 Hz is averaged away.
+      const span = kChantSampleRate ~/ 100;
+      for (final s in score.skip(1)) {
+        final from = ((s.start - 0.1) * kChantSampleRate).round();
+        final low = [
+          for (var n = from; n < from + 2000; n += 40)
+            alone.sublist(n - span, n + span).reduce((a, b) => a + b) /
+                (2 * span),
+        ];
+        expect(power(low), lessThan(power(alone) / 150), reason: s.text);
+      }
     });
 
     test('splits romanized consonants into sounds', () {

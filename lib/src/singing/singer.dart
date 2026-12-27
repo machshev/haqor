@@ -39,7 +39,12 @@ class SingerVoice {
           (c, v): () {
             final count = bytes[at], from = bytes[at + 1], to = bytes[at + 2];
             at += 3;
-            return (frames: frames(count), from: from, to: to);
+            final read = frames(count);
+            return (
+              frames: _voiced.contains(c) ? _steady(_steady(read)) : read,
+              from: from,
+              to: to,
+            );
           }(),
     };
     return SingerVoice._(bins, bands, held, units(), units());
@@ -50,6 +55,8 @@ class SingerVoice {
     "'", 'b', 'v', 'g', 'd', 'h', 'z', 'kh', 't', 'y', //
     'k', 'l', 'm', 'n', 's', 'p', 'f', 'ts', 'r', 'sh',
   ];
+
+  static const _voiced = {'v', 'h', 'z', 'y', 'l', 'm', 'n', 'r'};
 
   final int bins, bands;
   final Map<String, Float32List> _held;
@@ -119,7 +126,8 @@ _Join _join(SingerVoice voice, List<String> sounds, String? v1, String? v2) {
           : i + 1 == sounds.length && last == null
           ? after(c, near)
           : between(c, near);
-      middle.addAll(
+      _blend(
+        middle,
         i + 1 == sounds.length && last == null
             ? unit.frames.sublist(unit.from)
             : itself(unit),
@@ -132,6 +140,31 @@ _Join _join(SingerVoice voice, List<String> sounds, String? v1, String? v2) {
     out: last == null ? const [] : last.frames.sublist(last.to),
   );
 }
+
+/// Adds [next] to [frames], the end of the one passing into the other: a cut
+/// from consonant to consonant is heard as a rasp.
+void _blend(List<Float32List> frames, List<Float32List> next) {
+  final over = math.min(6, math.min(frames.length, next.length) ~/ 2);
+  final from = frames.length - over;
+  for (var n = 0; n < over; n++) {
+    frames[from + n] = _mix(
+      frames[from + n],
+      next[n],
+      _smooth((n + 1) / (over + 1)),
+    );
+  }
+  frames.addAll(next.skip(over));
+}
+
+/// The frames of a voiced consonant without the speaker's own unevenness.
+List<Float32List> _steady(List<Float32List> frames) => [
+  for (var n = 0; n < frames.length; n++)
+    () {
+      final before = frames[math.max(0, n - 1)];
+      final after = frames[math.min(frames.length - 1, n + 1)];
+      return _mix(_mix(before, after, 0.5), frames[n], 0.5);
+    }(),
+];
 
 double _smooth(double t) {
   final x = t.clamp(0.0, 1.0);
@@ -213,7 +246,11 @@ void _singBreath(
         voice,
         [
           if (i > 0) ...consonantSounds(score[i - 1].coda),
-          if (i < count) ...consonantSounds(score[i].onset),
+          // Alef and ayin creak in speech; they are sung as a dip in the
+          // voice, below.
+          if (i < count)
+            for (final c in consonantSounds(score[i].onset))
+              if (c != "'") c,
         ],
         i == 0 ? null : score[i - 1].vowel,
         i == count ? null : score[i].vowel,
@@ -276,9 +313,9 @@ void _singBreath(
           held,
           _smooth(t * 1.6 - 0.6),
         );
-      } else if (before != null && n < 14) {
+      } else if (before != null && n < 8) {
         // Two vowels with nothing between them pass one into the other.
-        frame = _mix(before, held, _smooth(n / 14));
+        frame = _mix(before, held, _smooth((n + 1) / 9));
       }
       frames[from + n] = frame;
     }
@@ -301,6 +338,12 @@ void _singBreath(
           was +
           (s.level - was) *
               _smooth(middle <= last ? 1 : (n - last) / (middle - last));
+    }
+    if (i > 0 && s.onset == "'" && joins[i].sounds.isEmpty) {
+      for (var n = math.max(0, from - 8); n < math.min(total, from + 8); n++) {
+        final t = math.cos(math.pi * (n - from) / 16);
+        levels[n] -= 9 * t * t;
+      }
     }
     if (length > 80) {
       for (var n = from; n < to && n < total; n++) {
@@ -373,12 +416,20 @@ class _Vocoder {
             0.0,
             1.0,
           );
+      // Nothing is sung below the lowest note: falling away there in the
+      // shape itself leaves no step where a pulse is cut off.
+      _under[k] = 40 * math.pow(1 - math.min(hz / 110, 1), 2).toDouble();
+      // Breath has no rumble in it.
+      _hiss[k] = _smooth((hz - 150) / 350);
       // Louder singing is brighter, not only louder.
       _bright[k] = hz <= 500 ? 0 : math.min(math.log(hz / 500) / math.ln2, 3);
     }
   }
 
-  static const _size = 512, _half = _size ~/ 2;
+  /// The first level above the speaker's own note, about 210 Hz, and the
+  /// loudest level, in dB, of a mouth beginning to shut.
+  static const _low = 3, _quiet = -22.0;
+  static const _size = 1024, _half = _size ~/ 2;
   static const _middles = [500.0, 2000.0, 4500.0, 8500.0];
   static double _ear(double hz) => math.log(1 + hz / 700);
 
@@ -388,7 +439,8 @@ class _Vocoder {
   final _fft = _Fft(_size);
   final _bin = Int32List(_half + 1), _band = Int32List(_half + 1);
   final _part = Float64List(_half + 1), _bandPart = Float64List(_half + 1);
-  final _bright = Float64List(_half + 1);
+  final _under = Float64List(_half + 1);
+  final _bright = Float64List(_half + 1), _hiss = Float64List(_half + 1);
   final _re = Float64List(_size), _im = Float64List(_size);
   final _noiseRe = Float64List(_size), _noiseIm = Float64List(_size);
 
@@ -426,12 +478,20 @@ class _Vocoder {
   void _pulse(Float32List frame, double level, double period, double late) {
     // The least-delayed sound with this spectrum, by way of its cepstrum.
     const toLog = math.ln10 / 20;
+    // The measured spectra swell below the speaker's own note, which under a
+    // consonant is heard as a low buzz: hold them there to the level above.
+    var above = -200.0, loudest = -200.0;
+    for (var i = 0; i < voice.bins; i++) {
+      loudest = math.max(loudest, frame[i]);
+      if (i >= _low && i < _low + 3) above = math.max(above, frame[i]);
+    }
+    // The folds stop while the mouth is shut; the measuring did not notice.
+    final shut = _smooth((_quiet - loudest) / 12);
     for (var k = 0; k <= _half; k++) {
       final i = _bin[k];
-      final db =
-          frame[i] +
-          (frame[i + 1] - frame[i]) * _part[k] +
-          level * (1 + 0.3 * _bright[k]);
+      var shape = frame[i] + (frame[i + 1] - frame[i]) * _part[k];
+      if (i < _low) shape = math.min(shape, above + 3);
+      final db = shape - _under[k] + level * (1 + 0.3 * _bright[k]);
       _re[k] = db * toLog;
       if (k > 0 && k < _half) _re[_size - k] = _re[k];
     }
@@ -470,7 +530,7 @@ class _Vocoder {
     heard *= _size / period;
     final even = heard > 0 ? math.pow(whole / heard, 0.25).toDouble() : 1.0;
 
-    final strength = even * math.sqrt(period);
+    final strength = even * math.sqrt(period) * (1 - shut);
     for (var k = 0; k <= _half; k++) {
       final size = math.exp(_re[k]);
       final hRe = size * math.cos(_im[k]), hIm = size * math.sin(_im[k]);
@@ -481,13 +541,14 @@ class _Vocoder {
       );
       final tone = strength * math.sqrt(1 - noisy * noisy);
       final turn = -2 * math.pi * k * late / _size;
-      final eRe = tone * math.cos(turn) + noisy * _noiseRe[k];
-      final eIm = tone * math.sin(turn) + noisy * _noiseIm[k];
+      final hiss = noisy * _hiss[k];
+      final eRe = tone * math.cos(turn) + hiss * _noiseRe[k];
+      final eIm = tone * math.sin(turn) + hiss * _noiseIm[k];
       // Conjugated, so that the forward transform goes back.
       _re[k] = (hRe * eRe - hIm * eIm) / _size;
       _im[k] = -(hRe * eIm + hIm * eRe) / _size;
     }
-    _re[0] = _im[0] = _im[_half] = 0;
+    _im[0] = _im[_half] = 0;
     for (var k = 1; k < _half; k++) {
       _re[_size - k] = _re[k];
       _im[_size - k] = -_im[k];

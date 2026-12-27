@@ -193,8 +193,12 @@ class ChantPlayer extends ChangeNotifier {
     );
   }
 
-  Future<Uint8List> _sound(List<SungSyllable> score) =>
-      _render((score: score, sound: _settings.sound, drum: _settings.drum));
+  Future<Uint8List> _sound(List<SungSyllable> score) => _render((
+    score: score,
+    sound: _settings.sound,
+    drum: _settings.drum,
+    harp: _settings.harp,
+  ));
 
   /// Sings the verse at [index] from [syllable] on. What is already sounding
   /// goes on until the new sound is ready, if it is the same verse.

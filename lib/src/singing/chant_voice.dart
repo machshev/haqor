@@ -7,9 +7,18 @@ import 'singer.dart';
 
 const kChantSampleRate = 22050;
 
-typedef ChantRender = ({List<SungSyllable> score, ChantSound sound, bool drum});
+/// [harp] is how loud the harp goes with a voice, from 0 to 1.
+typedef ChantRender = ({
+  List<SungSyllable> score,
+  ChantSound sound,
+  bool drum,
+  double harp,
+});
 
 double _frequency(num midi) => 440 * math.pow(2, (midi - 69) / 12).toDouble();
+
+/// The harp at its loudest beside a voice, and alone at selah.
+const _harpBeside = 0.5, _harpAtSelah = 0.4;
 
 /// The people answering: men about the note and women an octave above, none
 /// quite together or quite in tune. One melody, for Scripture says nothing of
@@ -50,7 +59,7 @@ Uint8List renderChant(ChantRender job, SingerVoice voice) {
   // Without a harp to the singing, it still plays at selah.
   _pluck(score, out, sample, switch (job.sound) {
     ChantSound.voice => 0,
-    ChantSound.both => 0.5,
+    ChantSound.both => _harpBeside * job.harp,
     ChantSound.harp => 0.9,
   });
   if (job.drum) _drum(score, out, sample);
@@ -110,7 +119,7 @@ void _pluck(
         note,
         sample(sung + step * i),
         sample(sung + step * (i + 1)),
-        0.8,
+        _harpAtSelah,
         ringOut: i + 1 == s.interlude.length && index + 1 == score.length,
       );
     }
@@ -130,7 +139,7 @@ void _drum(
     for (var n = from; n < to; n++) {
       final t = (n - from) / rate;
       phase += 2 * math.pi * (70 + 90 * math.exp(-t * 40)) / rate;
-      out[n] += 0.6 * math.exp(-t * 18) * math.sin(phase);
+      out[n] += 0.35 * math.exp(-t * 18) * math.sin(phase);
     }
   }
 }

@@ -163,6 +163,7 @@ class ChantSettings {
     this.shuffle = 1,
     this.scale = ChantScale.automatic,
     this.sound = ChantSound.voice,
+    this.harp = 0.35,
     this.ornaments = true,
     this.flourish = 0,
     this.selah = ChantSelah.singOn,
@@ -204,6 +205,9 @@ class ChantSettings {
   final int shuffle;
   final ChantScale scale;
   final ChantSound sound;
+
+  /// How loud the harp goes with a voice.
+  final double harp;
 
   /// Whether the signs above the words are sung, and how much longer each
   /// added note makes its syllable, in plain syllables; Haïk-Vantoura gives
@@ -265,6 +269,7 @@ class ChantSettings {
     int? shuffle,
     ChantScale? scale,
     ChantSound? sound,
+    double? harp,
     bool? ornaments,
     double? flourish,
     ChantSelah? selah,
@@ -284,6 +289,7 @@ class ChantSettings {
     shuffle: shuffle ?? this.shuffle,
     scale: scale ?? this.scale,
     sound: sound ?? this.sound,
+    harp: harp ?? this.harp,
     ornaments: ornaments ?? this.ornaments,
     flourish: flourish ?? this.flourish,
     selah: selah ?? this.selah,
@@ -305,6 +311,7 @@ class ChantSettings {
     'shuffle': shuffle,
     'scale': scale.name,
     'sound': sound.name,
+    'harp': harp,
     'ornaments': ornaments,
     'flourish': flourish,
     'selah': selah.name,
@@ -343,6 +350,7 @@ class ChantSettings {
       shuffle: number('shuffle', 1, 1e9, 1).round(),
       scale: choice('scale', ChantScale.values, d.scale),
       sound: choice('sound', ChantSound.values, d.sound),
+      harp: number('harp', 0, 1, d.harp),
       ornaments: flag('ornaments', d.ornaments),
       flourish: number('flourish', 0, 1, d.flourish),
       selah: choice('selah', ChantSelah.values, d.selah),
