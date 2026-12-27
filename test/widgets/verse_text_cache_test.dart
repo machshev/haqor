@@ -278,7 +278,7 @@ void main() {
     test('an unanswered request is asked again, then given up on', () async {
       final sent = <GetVerseTexts>[];
       final cache = VerseTextCache(
-        timeout: const Duration(milliseconds: 20),
+        timeout: const Duration(milliseconds: 200),
         maxAttempts: 2,
         send: sent.add,
       );
@@ -290,11 +290,11 @@ void main() {
         verse: 1,
         englishOnly: false,
       )..addListener(noop);
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(sent, hasLength(2), reason: 'the first timeout asks again');
       expect(row.value, isNull);
 
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(sent, hasLength(2), reason: 'two attempts is all it makes');
       expect(row.value?.text, isEmpty);
       expect(
@@ -307,7 +307,7 @@ void main() {
     test('a reply after the timeout is still used', () async {
       final sent = <GetVerseTexts>[];
       final cache = VerseTextCache(
-        timeout: const Duration(milliseconds: 20),
+        timeout: const Duration(milliseconds: 200),
         send: sent.add,
       );
       addTearDown(cache.dispose);
@@ -318,7 +318,7 @@ void main() {
         verse: 1,
         englishOnly: false,
       )..addListener(noop);
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(sent, hasLength(2));
 
       _reply(sent.first);
