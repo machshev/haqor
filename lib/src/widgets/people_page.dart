@@ -231,7 +231,7 @@ class _PeoplePageState extends State<PeoplePage> {
     /// How often a person is named: the Hebrew's words and the New
     /// Testament's verses, not all of which are tagged word by word.
     int mentions(PersonListEntry p) =>
-        p.person.occurrences + p.newTestamentVerses;
+        p.person.occurrences + p.person.newTestamentVerses;
 
     final ordered = [for (final (i, p) in shown.indexed) (i, rank(p), p)];
     ordered.sort((a, b) {
@@ -276,12 +276,8 @@ class _PeoplePageState extends State<PeoplePage> {
     final facts = [
       if (p.person.origin.isNotEmpty) p.person.origin,
       if (_firstLabel(p) case final first?) 'First named in $first',
-      if (p.person.occurrences > 0) mentionsLabel(p.person.occurrences),
-      if (p.newTestamentVerses > 0)
-        newTestamentLabel(
-          p.newTestamentVerses,
-          alone: p.person.occurrences == 0,
-        ),
+      if (p.person.occurrences > 0 || p.person.newTestamentVerses > 0)
+        namedLabel(p.person.occurrences, p.person.newTestamentVerses),
     ].join(' · ');
     return [if (description.isNotEmpty) description, facts].join('\n');
   }

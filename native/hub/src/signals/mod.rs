@@ -1129,6 +1129,9 @@ pub struct NameSummaryEntry {
     pub origin: String,
     /// Words of the Hebrew text naming it.
     pub occurrences: u32,
+    /// New Testament verses naming it, which `occurrences` leaves out: not
+    /// all its words are tagged, so it is counted by verse.
+    pub new_testament_verses: u32,
 }
 
 /// Ask for everything known of a person, place or other named thing, by its
@@ -1372,9 +1375,6 @@ pub struct PersonListEntry {
     pub other_names: Vec<String>,
     /// How many parents, partners, siblings and children their record links.
     pub family: u32,
-    /// How many New Testament verses name them, which `person.occurrences`
-    /// (the Hebrew alone) leaves out.
-    pub new_testament_verses: u32,
 }
 
 /// Reply to [`GetPeople`]: every person by name. Empty for a database built

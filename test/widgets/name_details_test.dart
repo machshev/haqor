@@ -33,6 +33,7 @@ NameSummaryEntry _summary(
   String description = '',
   String origin = '',
   int occurrences = 1,
+  int newTestamentVerses = 0,
 }) => NameSummaryEntry(
   id: id,
   key: 'k$id@Gen.1.1',
@@ -41,6 +42,7 @@ NameSummaryEntry _summary(
   description: description,
   origin: origin,
   occurrences: occurrences,
+  newTestamentVerses: newTestamentVerses,
 );
 
 void _deliverEntity(
@@ -1317,6 +1319,21 @@ void main() {
       expect(find.textContaining('1 verse'), findsWidgets);
     });
 
+    testWidgets('counts a New Testament name by its verses', (tester) async {
+      await pumpSheet(
+        tester,
+        name: _summary(7, 'Paul', occurrences: 0, newTestamentVerses: 182),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NameCard),
+          matching: find.text('Named in 182 New Testament verses'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Named 0 times'), findsNothing);
+    });
+
     testWidgets('names the person a word means', (tester) async {
       await pumpSheet(
         tester,
@@ -1648,6 +1665,33 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(requests.last.id, 850);
+  });
+
+  test('a name is counted in each Testament that has it', () {
+    expect(namedLabel(3, 0), 'Named 3 times in the Hebrew Bible');
+    expect(namedLabel(0, 182), 'Named in 182 New Testament verses');
+    expect(
+      namedLabel(1, 2),
+      'Named 1 time in the Hebrew Bible · in 2 New Testament verses',
+    );
+  });
+
+  testWidgets('others of the name in the New Testament alone are counted '
+      'there', (tester) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 1, sendRequest: requests.add)),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(1, 'Joseph'),
+      namesakes: [
+        _summary(2, 'Joseph', occurrences: 0, newTestamentVerses: 14),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Named in 14 New Testament verses'), findsOneWidget);
+    expect(find.textContaining('Named 0 times'), findsNothing);
   });
 
   testWidgets('the overview gives the other names one goes by, and finds '

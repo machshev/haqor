@@ -1060,6 +1060,7 @@ fn name_summary_entry(s: haqor_core::names::NameSummary) -> NameSummaryEntry {
         description: s.description,
         origin: s.origin,
         occurrences: s.occurrences,
+        new_testament_verses: s.new_testament_verses,
     }
 }
 
@@ -2523,6 +2524,7 @@ pub async fn get_name_entity(bible: SharedBible) {
                     description: String::new(),
                     origin: String::new(),
                     occurrences: 0,
+                    new_testament_verses: 0,
                 },
                 category: String::new(),
                 text: String::new(),
@@ -2792,7 +2794,6 @@ pub async fn get_people(bible: SharedBible) {
                         first_verse,
                         other_names: p.other_names,
                         family: p.family,
-                        new_testament_verses: p.new_testament_verses,
                     }
                 })
                 .collect(),

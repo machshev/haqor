@@ -25,6 +25,7 @@ PersonListEntry _person(
     description: description,
     origin: origin,
     occurrences: occurrences,
+    newTestamentVerses: newTestamentVerses,
   ),
   sort: sort,
   firstBook: first.$1,
@@ -32,7 +33,6 @@ PersonListEntry _person(
   firstVerse: first.$3,
   otherNames: otherNames,
   family: family,
-  newTestamentVerses: newTestamentVerses,
 );
 
 Future<void> _pumpPeople(WidgetTester tester) async {

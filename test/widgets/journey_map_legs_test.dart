@@ -27,6 +27,7 @@ final voyage = JourneyEntry(
           description: '',
           origin: '',
           occurrences: 0,
+          newTestamentVerses: 0,
         ),
         label: 'Stop ${s['id']}',
         location: PlaceLocationEntry(

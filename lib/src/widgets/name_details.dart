@@ -66,7 +66,7 @@ class NameCard extends StatelessWidget {
         subtitle: Text(
           [
             if (details.isNotEmpty) details,
-            mentionsLabel(name.occurrences),
+            namedLabel(name.occurrences, name.newTestamentVerses),
           ].join('\n'),
         ),
         isThreeLine: details.isNotEmpty,
@@ -79,6 +79,14 @@ class NameCard extends StatelessWidget {
 
 String mentionsLabel(int occurrences) =>
     'Named $occurrences time${occurrences == 1 ? '' : 's'} in the Hebrew Bible';
+
+/// How often a name is given: in the Hebrew Bible by word, in the New
+/// Testament by verse, or both, and never a zero beside the other.
+String namedLabel(int occurrences, int newTestamentVerses) => [
+  if (occurrences > 0 || newTestamentVerses == 0) mentionsLabel(occurrences),
+  if (newTestamentVerses > 0)
+    newTestamentLabel(newTestamentVerses, alone: occurrences == 0),
+].join(' · ');
 
 /// How many New Testament verses name it, following [mentionsLabel] or
 /// [alone]: not all its words are tagged, so it is counted by verse.
@@ -694,7 +702,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           subtitle: Text(
             [
               if (other.origin.isNotEmpty) other.origin,
-              mentionsLabel(other.occurrences),
+              namedLabel(other.occurrences, other.newTestamentVerses),
             ].join(' · '),
           ),
           trailing: const Icon(Icons.chevron_right),
@@ -741,12 +749,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         (
           _SectionKey.verses,
           Icons.format_quote_outlined,
-          [
-            if (summary.occurrences > 0 || newTestament == 0)
-              mentionsLabel(summary.occurrences),
-            if (newTestament > 0)
-              newTestamentLabel(newTestament, alone: summary.occurrences == 0),
-          ].join(' · '),
+          namedLabel(summary.occurrences, newTestament),
         ),
       if (info.events.isNotEmpty)
         (
@@ -1201,13 +1204,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             Expanded(
               child: Text(
                 [
-                  if (summary.occurrences > 0 || newTestament == 0)
-                    mentionsLabel(summary.occurrences),
-                  if (newTestament > 0)
-                    newTestamentLabel(
-                      newTestament,
-                      alone: summary.occurrences == 0,
-                    ),
+                  namedLabel(summary.occurrences, newTestament),
                   if (_books.isNotEmpty)
                     '${verses.length} of ${info.verses.length} verses'
                   else if (newTestament == 0 &&

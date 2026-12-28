@@ -46,6 +46,7 @@ ChapterPlaceEntry _place(int id, String name, int chapter) => ChapterPlaceEntry(
     description: '',
     origin: '',
     occurrences: 1,
+    newTestamentVerses: 0,
   ),
   location: PlaceLocationEntry(
     latitude: 31 + id / 10,

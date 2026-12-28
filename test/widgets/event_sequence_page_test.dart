@@ -28,6 +28,7 @@ NameSummaryEntry _name(int id, String name, String kind) => NameSummaryEntry(
   description: '',
   origin: '',
   occurrences: 0,
+  newTestamentVerses: 0,
 );
 
 final _peter = _name(900, 'Peter', 'person');

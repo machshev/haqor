@@ -18,6 +18,7 @@ SequenceMapStop stop(int id, {bool located = true}) => (
           description: '',
           origin: '',
           occurrences: 0,
+          newTestamentVerses: 0,
         ),
         label: 'Place $id',
         location: PlaceLocationEntry(

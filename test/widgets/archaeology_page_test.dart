@@ -22,6 +22,7 @@ NameSummaryEntry _person(int id, String name) => NameSummaryEntry(
   description: 'King',
   origin: '',
   occurrences: 1,
+  newTestamentVerses: 0,
 );
 
 ArtifactEntry _artifact({

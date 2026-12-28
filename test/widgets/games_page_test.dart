@@ -1305,6 +1305,7 @@ ChapterPlaceEntry _chapterPlace(
     description: '',
     origin: '',
     occurrences: 1,
+    newTestamentVerses: 0,
   ),
   location: PlaceLocationEntry(
     latitude: 31 + id / 10,

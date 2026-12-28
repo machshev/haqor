@@ -19,6 +19,7 @@ NameSummaryEntry person(int id, String name) => NameSummaryEntry(
   description: '',
   origin: '',
   occurrences: 1,
+  newTestamentVerses: 0,
 );
 BibleEventEntry event(
   int id,

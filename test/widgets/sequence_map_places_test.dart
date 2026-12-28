@@ -15,6 +15,7 @@ SequencePlaceEntry place(int id, String label, double lon, double lat) =>
         description: '',
         origin: '',
         occurrences: 0,
+        newTestamentVerses: 0,
       ),
       label: label,
       location: PlaceLocationEntry(

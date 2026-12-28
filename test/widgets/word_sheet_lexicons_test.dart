@@ -396,6 +396,7 @@ void main() {
           description: 'Woman of Dan',
           origin: '',
           occurrences: 1,
+          newTestamentVerses: 0,
         ),
         haqorName: name,
       );

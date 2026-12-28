@@ -14,6 +14,7 @@ NameSummaryEntry _summary(int id, String name, {String description = ''}) =>
       description: description,
       origin: '',
       occurrences: 1,
+      newTestamentVerses: 0,
     );
 
 LinePersonEntry _on(int id, String name, List<int> parents) => LinePersonEntry(

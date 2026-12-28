@@ -21,6 +21,7 @@ fn person(s: NameSummary) -> NameSummaryEntry {
         description: s.description,
         origin: s.origin,
         occurrences: s.occurrences,
+        new_testament_verses: s.new_testament_verses,
     }
 }
 
@@ -33,6 +34,7 @@ fn no_place() -> NameSummaryEntry {
         description: String::new(),
         origin: String::new(),
         occurrences: 0,
+        new_testament_verses: 0,
     }
 }
 

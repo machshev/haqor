@@ -19,7 +19,7 @@ import 'idioms_page.dart' show idiomElement;
 import 'markdown_note.dart' show markdownPlainText;
 import 'prophecy_card.dart' show prophecyElement;
 import 'name_details.dart'
-    show mentionsLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
+    show namedLabel, nameEntityRequest, nameKindIcon, nameRelationLabel;
 import 'timeline_chart.dart' show timelineEntryTime;
 import 'walk_item_page.dart' show walkSummary;
 
@@ -485,11 +485,7 @@ ElementSummary nameSummary(NameEntityInfo info) {
         ('Events', _list(info.events.map((e) => e.title), most: 3)),
       (
         'Named',
-        [
-          if (s.occurrences > 0 || newTestament == 0)
-            mentionsLabel(s.occurrences).replaceFirst('Named ', ''),
-          if (newTestament > 0) _plural(newTestament, 'New Testament verse'),
-        ].join(', '),
+        namedLabel(s.occurrences, newTestament).replaceFirst('Named ', ''),
       ),
     ],
   );

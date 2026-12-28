@@ -20,6 +20,7 @@ NameSummaryEntry _name(int id, String name, String kind) => NameSummaryEntry(
   description: '',
   origin: '',
   occurrences: 1,
+  newTestamentVerses: 0,
 );
 
 BibleEventEntry _event(

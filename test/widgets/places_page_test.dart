@@ -27,6 +27,7 @@ PlaceListEntry _place(
     description: '',
     origin: '',
     occurrences: occurrences,
+    newTestamentVerses: 0,
   ),
   location: PlaceLocationEntry(
     latitude: 31.7,
