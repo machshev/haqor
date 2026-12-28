@@ -13,7 +13,7 @@ import 'tutor/concept_reference.dart';
 import 'tutor/pronunciation_page.dart';
 import 'winter_feasts_page.dart';
 
-/// The reference shelf behind the reader's top-bar button: the tutor's
+/// The reference shelf in the reader's Library menu: the tutor's
 /// explanation cards, the Semitic sound correspondences, the early
 /// alphabet and the histories of feasts and symbols, gathered in one place.
 class ReferencePage extends StatelessWidget {

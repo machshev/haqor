@@ -102,18 +102,13 @@ Future<_FakeRust> _openPlanSheet(
   rust.deliverAll();
   await tester.pump();
 
-  // The overflow menu exists in both layouts — it still holds settings and
-  // about when the reader actions are inline — so the inline button has to be
-  // looked for first. Checking the menu first sent every wide-surface test into
-  // a menu that has no reading-plan item in it.
-  final inline = find.byTooltip('Reading plan');
-  if (inline.evaluate().isNotEmpty) {
-    await tester.tap(inline);
-  } else {
-    await tester.tap(find.byTooltip('Reader options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Reading plan'));
-  }
+  // Under Learn on a wide bar, in the overflow menu on a phone's.
+  final learn = find.byTooltip('Learn');
+  await tester.tap(
+    learn.evaluate().isNotEmpty ? learn : find.byTooltip('Reader options'),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Reading plan'));
   await tester.pumpAndSettle();
   return rust;
 }

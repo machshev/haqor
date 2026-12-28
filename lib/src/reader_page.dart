@@ -322,6 +322,9 @@ enum _ReaderMenuAction {
   about,
 }
 
+/// A heading in one of the workspace bar's menus, and the actions under it.
+typedef _ReaderMenuGroup = (String, List<_ReaderMenuAction>);
+
 enum _ResolvedReaderLayout { focus, split, threePanel }
 
 /// What a verse number's menu offers.
@@ -1602,37 +1605,72 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   _ReaderSessionState? get _activeReader =>
       _readerKeys[_activeTabId]?.currentState;
 
-  /// The workspace bar's actions, grouped, in the order they show: studying
-  /// the text, the Bible's world, learning, then the app itself. The admin
-  /// lexicon review and the settings close the bar, pinned at its right end
-  /// where there is room for them.
-  List<_ReaderMenuAction> get _workspaceActions => [
-    _ReaderMenuAction.studyWorkspace,
-    _ReaderMenuAction.commentary,
-    _ReaderMenuAction.outlines,
-    _ReaderMenuAction.readingPlan,
-    _ReaderMenuAction.places,
-    _ReaderMenuAction.people,
-    _ReaderMenuAction.encyclopedia,
-    _ReaderMenuAction.timeline,
-    _ReaderMenuAction.archaeology,
-    _ReaderMenuAction.walkthroughs,
-    _ReaderMenuAction.prophecy,
-    _ReaderMenuAction.idioms,
-    _ReaderMenuAction.apologetics,
-    _ReaderMenuAction.tutor,
-    _ReaderMenuAction.memorise,
-    _ReaderMenuAction.games,
-    _ReaderMenuAction.presiding,
-    if (adminModeChanges.value) _ReaderMenuAction.reportIssue,
-    _ReaderMenuAction.about,
-    ..._pinnedWorkspaceActions,
+  /// The pages to look things up in, under the bar's Library button.
+  static const List<_ReaderMenuGroup> _libraryGroups = [
+    (
+      'People, places and things',
+      [
+        _ReaderMenuAction.people,
+        _ReaderMenuAction.places,
+        _ReaderMenuAction.encyclopedia,
+      ],
+    ),
+    (
+      'History',
+      [
+        _ReaderMenuAction.timeline,
+        _ReaderMenuAction.archaeology,
+        _ReaderMenuAction.walkthroughs,
+      ],
+    ),
+    (
+      'Understanding the text',
+      [
+        _ReaderMenuAction.outlines,
+        _ReaderMenuAction.idioms,
+        _ReaderMenuAction.prophecy,
+        _ReaderMenuAction.apologetics,
+        _ReaderMenuAction.reference,
+      ],
+    ),
   ];
 
-  List<_ReaderMenuAction> get _pinnedWorkspaceActions => [
-    if (adminModeChanges.value) _ReaderMenuAction.lexiconReview,
-    if (adminModeChanges.value) _ReaderMenuAction.questionReview,
-    _ReaderMenuAction.settings,
+  /// What is done day by day, under the bar's Learn button, or in the
+  /// overflow menu of a bar short of room.
+  static const _ReaderMenuGroup _learnGroup = (
+    'Learn',
+    [
+      _ReaderMenuAction.readingPlan,
+      _ReaderMenuAction.tutor,
+      _ReaderMenuAction.memorise,
+      _ReaderMenuAction.games,
+    ],
+  );
+
+  /// The overflow menu, ending the bar: the app itself, and what a [compact]
+  /// bar has no room for.
+  List<_ReaderMenuGroup> _overflowGroups({
+    required bool mobile,
+    required bool compact,
+  }) => [
+    if (compact) ...[
+      ('Study', const [_ReaderMenuAction.commentary]),
+      _learnGroup,
+    ],
+    ('Meeting', const [_ReaderMenuAction.presiding]),
+    if (adminModeChanges.value)
+      (
+        'Admin',
+        const [
+          _ReaderMenuAction.lexiconReview,
+          _ReaderMenuAction.questionReview,
+          _ReaderMenuAction.reportIssue,
+        ],
+      ),
+    (
+      'Haqor',
+      [if (mobile) _ReaderMenuAction.settings, _ReaderMenuAction.about],
+    ),
   ];
 
   (IconData, String) _workspaceActionPresentation(
@@ -1651,7 +1689,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.places => (Icons.travel_explore, 'Bible places'),
     _ReaderMenuAction.people => (Icons.groups_outlined, 'Bible people'),
     _ReaderMenuAction.encyclopedia => (
-      Icons.local_library_outlined,
+      Icons.sort_by_alpha,
       'Bible encyclopedia',
     ),
     _ReaderMenuAction.timeline => (Icons.timeline, 'Bible timeline'),
@@ -1675,7 +1713,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       Icons.fact_check_outlined,
       'Question review',
     ),
-    _ReaderMenuAction.reference => (Icons.local_library_outlined, 'Reference'),
+    _ReaderMenuAction.reference => (
+      Icons.article_outlined,
+      'Reference articles',
+    ),
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
     _ReaderMenuAction.games => (Icons.extension_outlined, 'Games'),
@@ -1693,6 +1734,51 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     return PopupMenuItem(
       value: action,
       child: ListTile(leading: Icon(icon), title: Text(label)),
+    );
+  }
+
+  /// One of the bar's menus, its actions under their headings; with its name
+  /// beside the icon where [labelled].
+  Widget _workspaceMenuButton({
+    required IconData icon,
+    required String tooltip,
+    required List<_ReaderMenuGroup> groups,
+    bool labelled = false,
+  }) {
+    final theme = Theme.of(context);
+    return PopupMenuButton<_ReaderMenuAction>(
+      icon: labelled ? null : Icon(icon),
+      tooltip: tooltip,
+      style: ButtonStyle(visualDensity: _barDensity),
+      onSelected: _handleWorkspaceMenuAction,
+      itemBuilder: (_) => [
+        for (final (heading, actions) in groups) ...[
+          PopupMenuItem(
+            enabled: false,
+            height: 32,
+            child: Text(
+              heading,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          for (final action in actions) _workspaceMenuItem(action),
+        ],
+      ],
+      child: labelled
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Text(tooltip, style: theme.textTheme.labelLarge),
+                ],
+              ),
+            )
+          : null,
     );
   }
 
@@ -1900,31 +1986,17 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                 child: ClipRect(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      // A phone, short of room, keeps the pinned actions
-                      // last in its menu instead.
-                      final pinned = mobile
-                          ? const <_ReaderMenuAction>[]
-                          : _pinnedWorkspaceActions;
-                      final actions = _workspaceActions
-                          .where((action) => !pinned.contains(action))
-                          .toList();
-                      final tabWidth = math.min(
-                        constraints.maxWidth * 0.7,
-                        _tabs.length * 150.0 +
-                            // The walk tab: its icon, title and close.
-                            (leftWalk.value == null ? 0 : 240),
-                      );
-                      // New tab, tiling, Word info, Find a word, Reference, the
-                      // pinned actions and the overflow menu.
-                      const buttonWidth = 40;
-                      final fixedWidth = 48 + buttonWidth * (5 + pinned.length);
-                      final directActionCount = mobile
-                          ? 1
-                          : ((constraints.maxWidth - tabWidth - fixedWidth) ~/
-                                    buttonWidth)
-                                .clamp(0, actions.length);
-                      final directActions = actions.take(directActionCount);
-                      final overflowActions = actions.skip(directActionCount);
+                      final tabWidth =
+                          _tabs.length * 150.0 +
+                          // The walk tab: its icon, title and close.
+                          (leftWalk.value == null ? 0 : 240);
+                      // The bar's ten buttons as icons, and the names of
+                      // the menus beside theirs where there is room.
+                      final room = constraints.maxWidth - tabWidth;
+                      final labelled = !mobile && room >= 600;
+                      // Short of room for them all, some go in the overflow
+                      // menu, leaving it to the tabs.
+                      final compact = mobile || room < 400;
 
                       return Row(
                         children: [
@@ -1971,8 +2043,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                               _ReaderMenuAction.wordSearch,
                             ),
                           ),
-                          // Always on the bar, however narrow.
-                          _workspaceActionButton(_ReaderMenuAction.reference),
                           if (!mobile || _hasWordPage)
                             IconButton(
                               visualDensity: _barDensity,
@@ -1994,22 +2064,38 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                                     : _crossReferencesPageIndex,
                               ),
                             ),
-                          for (final action in directActions)
-                            _workspaceActionButton(action),
-                          for (final action in pinned)
-                            _workspaceActionButton(action),
-                          // The menu always ends the bar.
-                          if (overflowActions.isNotEmpty)
-                            PopupMenuButton<_ReaderMenuAction>(
-                              icon: const Icon(Icons.more_vert),
-                              tooltip: 'Reader options',
-                              enabled: _activeReader != null,
-                              onSelected: _handleWorkspaceMenuAction,
-                              itemBuilder: (_) => [
-                                for (final action in overflowActions)
-                                  _workspaceMenuItem(action),
-                              ],
+                          _workspaceActionButton(
+                            _ReaderMenuAction.studyWorkspace,
+                          ),
+                          if (!compact)
+                            _workspaceActionButton(
+                              _ReaderMenuAction.commentary,
                             ),
+                          // On the bar however narrow.
+                          _workspaceMenuButton(
+                            icon: Icons.local_library_outlined,
+                            tooltip: 'Library',
+                            groups: _libraryGroups,
+                            labelled: labelled,
+                          ),
+                          if (!compact)
+                            _workspaceMenuButton(
+                              icon: Icons.school_outlined,
+                              tooltip: _learnGroup.$1,
+                              groups: const [_learnGroup],
+                              labelled: labelled,
+                            ),
+                          if (!mobile)
+                            _workspaceActionButton(_ReaderMenuAction.settings),
+                          // The menu always ends the bar.
+                          _workspaceMenuButton(
+                            icon: Icons.more_vert,
+                            tooltip: 'Reader options',
+                            groups: _overflowGroups(
+                              mobile: mobile,
+                              compact: compact,
+                            ),
+                          ),
                         ],
                       );
                     },

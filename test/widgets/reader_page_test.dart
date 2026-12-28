@@ -1224,8 +1224,9 @@ void main() {
     expect(find.byTooltip('Close reader tab'), findsNothing);
     expect(find.byTooltip('Reader options'), findsOneWidget);
     expect(find.byIcon(Icons.view_column_outlined), findsNothing);
-    // The reference shelf stays on the bar even on a phone.
-    expect(find.byTooltip('Reference'), findsOneWidget);
+    // The library stays on the bar even on a phone; the rest is in the menu.
+    expect(find.byTooltip('Library'), findsOneWidget);
+    expect(find.byTooltip('Learn'), findsNothing);
 
     final readerPosition = tester
         .widget<CustomScrollView>(find.byType(CustomScrollView))
@@ -1980,7 +1981,25 @@ void main() {
 
     expect(readerTiles(), findsNWidgets(4));
     expect(find.byTooltip('Settings'), findsOneWidget);
-    expect(find.byTooltip('Reader options'), findsNothing);
+    // The lookup pages are gathered in the library, each with its own icon.
+    await tester.tap(find.byTooltip('Library'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bible people'), findsOneWidget);
+    expect(find.text('Bible encyclopedia'), findsOneWidget);
+    expect(find.text('Reference articles'), findsOneWidget);
+    final icons = [
+      for (final tile in tester.widgetList<ListTile>(
+        find.descendant(
+          of: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+          matching: find.byType(ListTile),
+        ),
+      ))
+        (tile.leading! as Icon).icon,
+    ];
+    expect(icons, hasLength(11));
+    expect(icons.toSet(), hasLength(icons.length));
+    await tester.tapAt(const Offset(5, 795));
+    await tester.pumpAndSettle();
     // Finding a word belongs to the workspace, not to any one reader.
     expect(
       find.descendant(
