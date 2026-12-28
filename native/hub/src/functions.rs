@@ -20,12 +20,12 @@ use crate::signals::{
 };
 use crate::signals::{
     BibleEventEntry, BibleEvents, ChapterPeople, ChapterPersonEntry, ChapterPlaceEntry,
-    ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, GetBibleEvents, GetChapterPeople,
-    GetChapterPlaces, GetJourneys, GetLineOfChrist, GetNameEntity, GetPeople, GetPlaces,
-    JourneyEntry, JourneyStopEntry, Journeys, LineKinEntry, LineOfChrist, LinePersonEntry,
-    NameEntityInfo, NameFormEntry, NameLinkEntry, NameOtherEntry, NameSummaryEntry, NameVerse,
-    People, PersonListEntry, PlaceImageEntry, PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry,
-    Places, WordSenseEntry,
+    ChapterPlaces, ChapterRelationEntry, ChapterVerseEntry, Encyclopedia, EncyclopediaEntry,
+    GetBibleEvents, GetChapterPeople, GetChapterPlaces, GetEncyclopedia, GetJourneys,
+    GetLineOfChrist, GetNameEntity, GetPeople, GetPlaces, JourneyEntry, JourneyStopEntry, Journeys,
+    LineKinEntry, LineOfChrist, LinePersonEntry, NameEntityInfo, NameFormEntry, NameLinkEntry,
+    NameOtherEntry, NameSummaryEntry, NameVerse, People, PersonListEntry, PlaceImageEntry,
+    PlaceListEntry, PlaceLocationEntry, PlaceRegionEntry, Places, WordSenseEntry,
 };
 #[cfg(target_arch = "wasm32")]
 use crate::signals::{FlushProgress, ProgressSnapshot};
@@ -2794,6 +2794,36 @@ pub async fn get_people(bible: SharedBible) {
                         first_verse,
                         other_names: p.other_names,
                         family: p.family,
+                    }
+                })
+                .collect(),
+        }
+        .send_signal_to_dart();
+    }
+}
+
+pub async fn get_encyclopedia(bible: SharedBible) {
+    let receiver = GetEncyclopedia::get_dart_signal_receiver();
+    while let Some(signal_pack) = receiver.recv().await {
+        let req = signal_pack.message;
+        debug_print!("{:?}", req);
+        let entries = lock(&bible).encyclopedia().unwrap_or_else(|e| {
+            debug_print!("get_encyclopedia error: {:?}", e);
+            Vec::new()
+        });
+        Encyclopedia {
+            request_id: req.request_id,
+            entries: entries
+                .into_iter()
+                .map(|e| {
+                    let (first_book, first_chapter, first_verse) = e.first.unwrap_or_default();
+                    EncyclopediaEntry {
+                        name: name_summary_entry(e.name),
+                        category: e.category,
+                        first_book,
+                        first_chapter,
+                        first_verse,
+                        other_names: e.other_names,
                     }
                 })
                 .collect(),

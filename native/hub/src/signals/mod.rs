@@ -1233,7 +1233,7 @@ pub struct NameEntityInfo {
     pub request_id: u32,
     pub found: bool,
     pub summary: NameSummaryEntry,
-    /// Male, Female, Group, Place, Supernatural, Title, …
+    /// Male, Female, Group, Place, God (Yahweh alone), False god, Angel, Title, …
     pub category: String,
     /// What the text says of it, a sentence a line.
     pub text: String,
@@ -1383,6 +1383,34 @@ pub struct PersonListEntry {
 pub struct People {
     pub request_id: u32,
     pub people: Vec<PersonListEntry>,
+}
+
+/// Ask for everything named that is neither a person nor a place, for an
+/// encyclopedia to search.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetEncyclopedia {
+    pub request_id: u32,
+}
+
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct EncyclopediaEntry {
+    pub name: NameSummaryEntry,
+    /// As [`NameEntityInfo::category`].
+    pub category: String,
+    /// The verse first naming it, as [`PersonListEntry::first_book`].
+    pub first_book: u8,
+    pub first_chapter: u8,
+    pub first_verse: u8,
+    /// As [`PersonListEntry::other_names`].
+    pub other_names: Vec<String>,
+}
+
+/// Reply to [`GetEncyclopedia`]: every entry by name. Empty for a database
+/// built before names were.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct Encyclopedia {
+    pub request_id: u32,
+    pub entries: Vec<EncyclopediaEntry>,
 }
 
 /// Ask for the line from Adam to Christ and everyone linked to it, for a
