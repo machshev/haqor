@@ -1197,6 +1197,19 @@ fn selected_root(requested: Option<&str>, options: &[RootChoice], resolved: &str
         .to_string()
 }
 
+/// The name article the review assigned to the word a request points at, in
+/// either testament.
+fn reviewed_name(bible: &Bible, req: &GetWordInfo) -> Option<crate::signals::HaqorLexiconNameText> {
+    let (book, chapter, verse, position) = (req.book?, req.chapter?, req.verse?, req.position?);
+    match bible.haqor_lexicon_name_at(book, chapter, verse, position) {
+        Ok(found) => found.map(|(id, json)| crate::haqor_lexicon::name_text(bible, id, json)),
+        Err(error) => {
+            debug_print!("haqor_lexicon_name_at error: {error:?}");
+            None
+        }
+    }
+}
+
 pub async fn get_word_info(bible: SharedBible) {
     let receiver = GetWordInfo::get_dart_signal_receiver();
     while let Some(signal_pack) = receiver.recv().await {
@@ -1307,12 +1320,16 @@ pub async fn get_word_info(bible: SharedBible) {
                     .map(|entity| name_summary_entry(entity.summary)),
                 _ => None,
             };
-            let haqor_name = name.as_ref().and_then(|entity| {
-                crate::haqor_lexicon::syriac_word_name(
-                    &bible,
-                    entity.id,
-                    &haqor_core::transliterate::syriac_to_hebrew(&lookup),
-                )
+            // The name article the review gave this occurrence comes first: few
+            // of the Peshitta's words are tagged with the person they name.
+            let haqor_name = reviewed_name(&bible, &req).or_else(|| {
+                name.as_ref().and_then(|entity| {
+                    crate::haqor_lexicon::syriac_word_name(
+                        &bible,
+                        entity.id,
+                        &haqor_core::transliterate::syriac_to_hebrew(&lookup),
+                    )
+                })
             });
             let words = bible
                 .sedra_word_info(&haqor_core::transliterate::syriac_to_hebrew(&lookup))
@@ -1390,7 +1407,7 @@ pub async fn get_word_info(bible: SharedBible) {
                     debug_print!("get_word_info: no SEDRA match for {:?}", lookup);
                     WordInfo {
                         request_id: req.request_id,
-                        found: name.is_some(),
+                        found: name.is_some() || haqor_name.is_some(),
                         word: req.word.clone(),
                         root: String::new(),
                         gloss: String::new(),
@@ -1447,15 +1464,7 @@ pub async fn get_word_info(bible: SharedBible) {
                     };
                     // What the name means, where the person it names has a Haqor name
                     // entry.
-                    let reviewed_name = match (req.book, req.chapter, req.verse, req.position) {
-                        (Some(book), Some(chapter), Some(verse), Some(position)) => bible
-                            .haqor_lexicon_name_at(book, chapter, verse, position)
-                            .ok()
-                            .flatten()
-                            .map(|(id, json)| crate::haqor_lexicon::name_text(&bible, id, json)),
-                        _ => None,
-                    };
-                    let haqor_name = reviewed_name.or_else(|| {
+                    let haqor_name = reviewed_name(&bible, &req).or_else(|| {
                         name.as_ref()
                             .and_then(|n| crate::haqor_lexicon::word_name(&bible, n.id, &info.word))
                     });
@@ -3336,6 +3345,34 @@ mod tests {
             word_lexicon(&bible, "דבר", "דַּבֵּר", "", None, tree, Vec::new(), None);
         assert_eq!(article.as_ref().map(|a| a.id.as_str()), Some("dbr"));
         assert!(rows.is_empty());
+        Ok(())
+    }
+
+    /// The word sheet shows a Peshitta name its own article, though the text
+    /// has no person tagged on the word.
+    #[test]
+    fn a_peshitta_name_shows_its_reviewed_article() -> anyhow::Result<()> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
+        if !dir.join("haqor.db").exists() {
+            return Ok(());
+        }
+        let bible = Bible::open(&dir)?;
+        let request = |book, chapter, verse, position| GetWordInfo {
+            request_id: 0,
+            word: String::new(),
+            syriac: true,
+            bdb_id: None,
+            book: Some(book),
+            chapter: Some(chapter),
+            verse: Some(verse),
+            position: Some(position),
+            root: None,
+        };
+        // Balaam (Rev 2:14); the word before him is no name.
+        assert!(bible.word_name(66, 2, 14, 10)?.is_none());
+        let balaam = reviewed_name(&bible, &request(66, 2, 14, 10));
+        assert_eq!(balaam.map(|n| n.id).as_deref(), Some("bbeel3am5"));
+        assert!(reviewed_name(&bible, &request(66, 2, 14, 9)).is_none());
         Ok(())
     }
 
