@@ -591,11 +591,13 @@ pub async fn get_verse_text(bible: SharedBible) {
                 verse: verse_ref.verse,
                 english_only: verse_ref.english_only,
                 greek,
-                // Romanisation reads the Hebrew script alone.
+                // Shown under the Hebrew letters alone, the Peshitta's included.
                 translit: if verse_ref.english_only || greek || syriac {
                     String::new()
                 } else {
-                    haqor_core::romanize::romanize(&text)
+                    bible
+                        .verse_translit(verse_ref.book, verse_ref.chapter, verse_ref.verse)
+                        .unwrap_or_default()
                 },
                 text,
                 gloss_words,
@@ -1910,11 +1912,9 @@ fn to_signal_study_item(bible: &Bible, item: tutor::StudyItem) -> StudyItem {
             // Sent with the card, as `get_verse_text` would answer it, so the
             // verse is on screen with the card rather than a round-trip later.
             let text = bible.get(v.book, v.chapter, v.verse).unwrap_or_default();
-            let translit = if text.is_empty() {
-                String::new()
-            } else {
-                haqor_core::romanize::romanize(&text)
-            };
+            let translit = bible
+                .verse_translit(v.book, v.chapter, v.verse)
+                .unwrap_or_default();
             out.verse = Some(VerseCard {
                 text,
                 translit,

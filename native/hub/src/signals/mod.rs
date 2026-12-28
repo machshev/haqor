@@ -285,7 +285,8 @@ pub struct VerseText {
     /// Testament verse returned in Greek.
     pub greek: bool,
     pub text: String,
-    /// The verse's voiced reading (learner romanization, cantillation ignored).
+    /// The verse's voiced reading (learner romanization, cantillation ignored),
+    /// the Peshitta's by its own rules. Empty in English, Greek or Syriac script.
     pub translit: String,
     /// English-only mode: the gloss of each word of the verse, in order, whose
     /// concatenation is `text`. Empty in Hebrew mode, where `text` carries its
@@ -2194,6 +2195,7 @@ pub struct GetMemoryRun {
 pub struct MemoryWord {
     pub text: String,
     pub gloss: String,
+    /// How the word sounds; empty in the Greek.
     pub translit: String,
 }
 
