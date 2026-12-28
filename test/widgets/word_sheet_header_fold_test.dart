@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:haqor/src/bindings/bindings.dart';
+import 'package:haqor/src/widgets/name_details.dart' show NameCard;
 import 'package:haqor/src/widgets/word_info_sheet.dart';
 
 /// The header's detail rows (the parse chips, the sense line, the commentary
@@ -26,6 +27,9 @@ Future<void> _pumpSheet(
   double? width,
   HaqorLexiconEntryText? haqor,
   WordToolbarActions? toolbar,
+  NameSummaryEntry? name,
+  bool openOccurrences = false,
+  void Function(GetWordOccurrences)? onOccurrences,
 }) async {
   SharedPreferences.setMockInitialValues({
     'occurrence_verse_english_only': false,
@@ -62,7 +66,8 @@ Future<void> _pumpSheet(
                     syriac: false,
                     useEnglishBookNames: true,
                     sendInfoRequest: requests.add,
-                    sendOccurrencesRequest: (_) {},
+                    openOccurrences: openOccurrences,
+                    sendOccurrencesRequest: onOccurrences ?? (_) {},
                     sendVerseTextsRequest: (_) {},
                   ),
                 ),
@@ -103,12 +108,18 @@ Future<void> _pumpSheet(
       roots: const [],
       greekEquivalents: const [],
       haqorLexicon: haqor,
-      name: null,
+      name: name,
       haqorName: null,
     ).bincodeSerialize(),
     Uint8List(0),
   );
-  await tester.pumpAndSettle();
+  if (openOccurrences) {
+    // The tab waits on its occurrences, so it never settles.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  } else {
+    await tester.pumpAndSettle();
+  }
 }
 
 Finder get _chip => find.text('masculine').hitTestable();
@@ -170,6 +181,77 @@ void main() {
       moreOrLessEquals(tester.getRect(header.first).bottom, epsilon: 1),
     );
   });
+
+  for (final opened in [false, true]) {
+    testWidgets('the Occurrences tab takes the room of the name card '
+        '(${opened ? 'opened on it' : 'switched to'})', (tester) async {
+      tester.view.physicalSize = const Size(350, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final requests = <GetWordOccurrences>[];
+      await _pumpSheet(
+        tester,
+        haqor: _haqorEntry(3),
+        openOccurrences: opened,
+        onOccurrences: requests.add,
+        name: NameSummaryEntry(
+          id: 7,
+          key: 'balaam',
+          kind: 'person',
+          name: 'Balaam',
+          description: 'Son of Beor',
+          origin: 'Pethor',
+          occurrences: 60,
+          newTestamentVerses: 3,
+        ),
+      );
+      final card = find.byType(NameCard).hitTestable();
+      if (!opened) {
+        expect(card, findsOneWidget);
+        await tester.tap(find.byIcon(Icons.manage_search));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      assignRustSignal['WordOccurrences']!(
+        WordOccurrences(
+          requestId: requests.last.requestId,
+          found: true,
+          occurrences: [
+            for (var v = 1; v <= 40; v++)
+              WordOccurrence(book: 4, chapter: 22, verse: v),
+          ],
+          tokens: const [],
+        ).bincodeSerialize(),
+        Uint8List(0),
+      );
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      final list = find.byWidgetPredicate(
+        (w) => w is CustomScrollView && w.center != null,
+      );
+      // The list starts right under the pinned tabs, not behind them.
+      expect(
+        tester.getRect(list).top,
+        moreOrLessEquals(
+          tester.getRect(find.byType(TabBar).last).bottom,
+          epsilon: 1,
+        ),
+      );
+      expect(tester.getSize(list).height, greaterThan(300));
+
+      // Pulled past its top, the list brings the card back; scrolled down,
+      // it sends it away again.
+      await tester.drag(list, const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      await tester.dragFrom(
+        tester.getRect(list).topCenter + const Offset(0, 20),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    });
+  }
 
   testWidgets('a docked sheet hands its icons to the panel toolbar', (
     tester,

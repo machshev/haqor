@@ -164,6 +164,7 @@ class NameDetailsPage extends StatefulWidget {
   const NameDetailsPage({
     super.key,
     this.id = 0,
+    this.wordName,
     this.record = '',
     this.title,
     this.useEnglishBookNames = false,
@@ -186,6 +187,10 @@ class NameDetailsPage extends StatefulWidget {
   /// The record's id in this database, for a page opened from another; or 0
   /// where it is opened by [record].
   final int id;
+
+  /// Haqor's entry for the word this was opened from, which its record may
+  /// not list among its names.
+  final HaqorLexiconNameText? wordName;
 
   /// The record's key, as a study, link or note keeps it (or the number a
   /// name kept before keys holds); empty where it is opened by [id].
@@ -223,6 +228,7 @@ class NameDetailsPage extends StatefulWidget {
   static Future<void> open(
     BuildContext context, {
     int id = 0,
+    HaqorLexiconNameText? wordName,
     String record = '',
     String? title,
     bool useEnglishBookNames = false,
@@ -236,6 +242,7 @@ class NameDetailsPage extends StatefulWidget {
       settings: const RouteSettings(name: routeName),
       builder: (_) => NameDetailsPage(
         id: id,
+        wordName: wordName,
         record: record,
         title: title,
         useEnglishBookNames: useEnglishBookNames,
@@ -543,6 +550,8 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           person ? 'Family' : 'Links',
           _links(context, info, linkGroups),
         ),
+      if (_haqorNames(info).isNotEmpty)
+        _Section(_SectionKey.etymology, 'Etymology', _etymology(context, info)),
       if (info.artifacts.isNotEmpty)
         _Section(
           _SectionKey.finds,
@@ -598,6 +607,29 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     }
     return groups;
   }
+
+  /// Haqor's entries for its names (Israel is also Jacob and Jeshurun), and
+  /// for the word the page was opened from where that is not one of them.
+  List<HaqorLexiconNameText> _haqorNames(NameEntityInfo info) => [
+    ...info.haqorNames,
+    if (widget.wordName case final word?
+        when info.haqorNames.every((n) => n.id != word.id))
+      word,
+  ];
+
+  /// What each of its names means, the root it is from, and the evidence.
+  Widget _etymology(BuildContext context, NameEntityInfo info) =>
+      _page(context, [
+        for (final (i, name) in _haqorNames(info).indexed) ...[
+          if (i > 0) const Divider(height: 40),
+          HaqorLexiconEntryView(
+            key: ValueKey('name-etymology-${name.id}'),
+            entry: LexiconEntryDraft.fromName(name),
+            embedded: true,
+            onNavigateToPassage: _navigate,
+          ),
+        ],
+      ]);
 
   /// A tab's page: a list at a readable measure.
   Widget _page(BuildContext context, List<Widget> children) {
@@ -702,6 +734,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       if (i >= 0) DefaultTabController.maybeOf(context)?.animateTo(i + 1);
     }
 
+    final haqorNames = _haqorNames(info);
     final newTestament = info.verses.where((v) => v.book >= 40).length;
     final counts = <(_SectionKey, IconData, String)>[
       if (info.verses.isNotEmpty)
@@ -730,6 +763,18 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           info.artifacts.length == 1
               ? 'Attested by ${info.artifacts.single.name}'
               : 'Attested by ${info.artifacts.length} finds',
+        ),
+      if (haqorNames.isNotEmpty)
+        (
+          _SectionKey.etymology,
+          Icons.account_tree_outlined,
+          [
+            haqorNames.length == 1 ? 'The name: ' : 'The names: ',
+            haqorNames
+                .map((n) => LexiconEntryDraft.fromName(n).data['gloss'] ?? '')
+                .where((gloss) => gloss != '')
+                .join(' · '),
+          ].join(),
         ),
       if (info.forms.isNotEmpty)
         (
@@ -810,25 +855,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         notes: false,
         padding: const EdgeInsets.only(top: 4),
       ),
-      // What each of its names means, from Haqor's lexicon: Israel is also
-      // Jacob and Jeshurun.
-      for (final (i, name) in info.haqorNames.indexed) ...[
-        SizedBox(height: i == 0 ? 12 : 8),
-        Builder(
-          builder: (context) {
-            final draft = LexiconEntryDraft.fromName(name);
-            return HaqorNameCard(
-              name: draft,
-              label: i == 0 ? 'The name' : 'Also called',
-              onOpen: () => HaqorLexiconNamePage.open(
-                context,
-                name: draft,
-                onNavigateToPassage: _navigate,
-              ),
-            );
-          },
-        ),
-      ],
       if (info.locations.isNotEmpty) ...[
         const SizedBox(height: 16),
         _map(info, height: 220),
@@ -2090,6 +2116,7 @@ enum _SectionKey {
   overview,
   where,
   links,
+  etymology,
   finds,
   verses,
   timeline,

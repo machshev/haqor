@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:haqor/src/bindings/bindings.dart';
 import 'package:haqor/src/lexicon/haqor_lexicon_review_page.dart';
 import 'package:haqor/src/widgets/lexicon_source.dart';
+import 'package:haqor/src/widgets/name_details.dart' show NameCard;
 import 'package:haqor/src/widgets/word_info_sheet.dart';
 
 /// The Lexicon tab lists every lexicon's entries for the word's root family —
@@ -398,20 +399,29 @@ void main() {
         ),
         haqorName: name,
       );
-      // The name's meaning, under who it names; the sheet opens on the
-      // root's entry, which lists the names formed from it.
+      // Who it names is shown, and what the name means is left to their page;
+      // the sheet opens on the root's entry, which lists the names from it.
+      expect(find.byType(NameCard), findsOneWidget);
       expect(
         find.byKey(const ValueKey('haqor-name-card-shelomith')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('peaceful'), findsWidgets);
+      expect(
+        tester.widget<NameCard>(find.byType(NameCard)).name.name,
+        'Shelomith',
+      );
+      expect(find.textContaining('peaceful', findRichText: true), findsWidgets);
       expect(find.text('Whole, sound, at peace.'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('haqor-name-row-shelomith')),
         findsOneWidget,
       );
       // Its own page: the name, its meaning, its root and its evidence.
-      await tester.tap(find.byKey(const ValueKey('haqor-name-card-shelomith')));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('haqor-name-row-shelomith')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('haqor-name-row-shelomith')));
       await tester.pumpAndSettle();
       expect(find.text('Shelomith'), findsWidgets);
       expect(

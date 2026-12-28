@@ -227,6 +227,7 @@ class HaqorLexiconEntryView extends StatefulWidget {
     this.showSignOff = false,
     this.onNavigateToPassage,
     this.leading,
+    this.embedded = false,
     this.bottomInset = 0,
     this.occurrences,
     this.initialOccurrences = false,
@@ -251,6 +252,10 @@ class HaqorLexiconEntryView extends StatefulWidget {
 
   /// Shown above the entry: in the word sheet, who or what the word names.
   final Widget? leading;
+
+  /// For a name entry, lay it out in full without a scroll or padding of its
+  /// own, to stand in another page's list.
+  final bool embedded;
 
   /// Room left below each tab's list, for a sheet's bottom inset.
   final double bottomInset;
@@ -302,6 +307,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
   late List<_Tab> _tabs = _tabsFor(widget);
   late TabController _controller;
   bool _showingOccurrences = false;
+  final _scrollKey = GlobalKey<NestedScrollViewState>();
 
   /// The words opened to their detail, by index.
   final Set<int> _expanded = {};
@@ -320,6 +326,42 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     if (visible == _showingOccurrences) return;
     _showingOccurrences = visible;
     widget.onOccurrencesChanged?.call(visible);
+    if (visible) _scrollHeaderAway();
+  }
+
+  /// Give the Occurrences tab the header's room as it opens: its filters stay
+  /// put above its list, and under the header a phone has no height left for
+  /// the verses.
+  void _scrollHeaderAway() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _showingOccurrences) _scrollHeaderBy(double.infinity);
+    });
+  }
+
+  void _scrollHeaderBy(double delta) {
+    final outer = _scrollKey.currentState?.outerController;
+    if (outer == null || !outer.hasClients) return;
+    final position = outer.position;
+    final target = (position.pixels + delta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target != position.pixels) outer.jumpTo(target);
+  }
+
+  /// The occurrence list has a scroll of its own, apart from the entry's, so
+  /// the header is moved for it: away as the list scrolls down, and back as
+  /// it is pulled past its top.
+  bool _onOccurrencesScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is OverscrollNotification && n.overscroll < 0) {
+      _scrollHeaderBy(n.overscroll);
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null) {
+      final delta = n.scrollDelta ?? 0;
+      final pastTop = n.metrics.pixels < n.metrics.minScrollExtent;
+      if (delta > 0 ? !pastTop : pastTop) _scrollHeaderBy(delta);
+    }
+    return false;
   }
 
   TabController _makeController(_Tab selected) => TabController(
@@ -336,6 +378,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
     _controller = _makeController(
       _showingOccurrences ? _Tab.occurrences : _Tab.overview,
     );
+    if (_showingOccurrences) _scrollHeaderAway();
     // A lone word needs no click to open.
     final words = _list(widget.entry.data, 'words').length;
     if (words == 1) _expanded.add(0);
@@ -435,7 +478,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
       return n == 0 ? name : '$name ($n)';
     }
 
-    if (widget.entry.isName) {
+    if (widget.embedded || widget.entry.isName) {
       return _EntryScopeProvider(
         scope: scope,
         child: Theme(
@@ -445,6 +488,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
             showSignOff: widget.showSignOff,
             editing: widget.editing,
             leading: widget.leading,
+            embedded: widget.embedded,
             bottomInset: widget.bottomInset,
             rootLink: _rootLink,
           ),
@@ -456,117 +500,135 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
       scope: scope,
       child: Theme(
         data: withScripts,
-        child: Builder(
+        child: LayoutBuilder(
           // The whole entry scrolls: the header scrolls away with the tab's
           // content, so on a phone the content has the height, and the tab
           // bar stays pinned at the top.
-          builder: (context) => ScrollConfiguration(
-            // TabBarView keeps adjacent lists attached to the nested primary
-            // controller. A desktop auto scrollbar cannot use that controller.
-            behavior: ScrollConfiguration.of(
-              context,
-            ).copyWith(scrollbars: false),
-            child: NestedScrollView(
-              headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth <
+                _tabs.length * MediaQuery.textScalerOf(context).scale(120);
+            final tabBar = _pinnedTabBar(theme, compact, counted);
+            return ScrollConfiguration(
+              // TabBarView keeps adjacent lists attached to the nested primary
+              // controller. A desktop auto scrollbar cannot use that controller.
+              behavior: ScrollConfiguration.of(
+                context,
+              ).copyWith(scrollbars: false),
+              child: NestedScrollView(
+                key: _scrollKey,
+                headerSliverBuilder: (context, _) => [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?widget.leading,
+                        _Header(
+                          entry: widget.entry,
+                          showSignOff: widget.showSignOff,
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Absorbed, so the header scrolls away exactly and the body
+                  // below, inset by the bar, never slides under it.
+                  SliverOverlapAbsorber(
+                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                      context,
+                    ),
+                    sliver: SliverPersistentHeader(
+                      pinned: true,
+                      delegate: tabBar,
+                    ),
+                  ),
+                ],
+                body: Padding(
+                  padding: EdgeInsets.only(top: tabBar.maxExtent),
+                  child: TabBarView(
+                    controller: _controller,
                     children: [
-                      ?widget.leading,
-                      _Header(
-                        entry: widget.entry,
-                        showSignOff: widget.showSignOff,
-                      ),
+                      for (final tab in _tabs)
+                        switch (tab) {
+                          _Tab.overview => _overview(context),
+                          _Tab.occurrences =>
+                            NotificationListener<ScrollNotification>(
+                              onNotification: _onOccurrencesScroll,
+                              child: widget.occurrences!,
+                            ),
+                          _Tab.words => _words(context),
+                          _Tab.cognates => _tabList(
+                            tab,
+                            subtitle:
+                                'The same root in the other Semitic languages',
+                            children: _grouped(
+                              context,
+                              _byOrigin(data, 'cognates'),
+                              keyPrefix: 'haqor-cognate-origin',
+                              other: 'Not tied to one root',
+                              (cognates) => [
+                                for (final (_, c) in cognates)
+                                  _CognateRow(cognate: c),
+                              ],
+                            ),
+                          ),
+                          _Tab.doctrine => _tabList(
+                            tab,
+                            subtitle:
+                                "What scripture's use of the word teaches",
+                            children: [
+                              for (final d in _list(data, 'doctrine'))
+                                _DoctrineItem(item: d),
+                            ],
+                          ),
+                        },
                     ],
                   ),
                 ),
-                SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact =
-                        constraints.crossAxisExtent <
-                        _tabs.length *
-                            MediaQuery.textScalerOf(context).scale(120);
-                    final height = compact ? 34.0 : _tabHeight;
-                    Tab buildTab(_Tab tab) {
-                      final label = switch (tab) {
-                        _Tab.overview => 'Overview',
-                        _Tab.occurrences => 'Occurrences',
-                        _Tab.words => counted('Words', 'words'),
-                        _Tab.cognates => counted('Cognates', 'cognates'),
-                        _Tab.doctrine => counted('Doctrine', 'doctrine'),
-                      };
-                      if (!compact) return Tab(height: height, text: label);
-                      final icon = switch (tab) {
-                        _Tab.overview => Icons.dashboard_outlined,
-                        _Tab.words => Icons.menu_book_outlined,
-                        _Tab.cognates => Icons.language,
-                        _Tab.doctrine => Icons.lightbulb_outline,
-                        _Tab.occurrences => Icons.manage_search,
-                      };
-                      return Tab(
-                        height: height,
-                        child: Tooltip(message: label, child: Icon(icon)),
-                      );
-                    }
-
-                    return SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _PinnedTabBar(
-                        height: height,
-                        color: theme.colorScheme.surface,
-                        tabBar: TabBar(
-                          controller: _controller,
-                          isScrollable: !compact,
-                          tabAlignment: compact
-                              ? TabAlignment.fill
-                              : TabAlignment.start,
-                          labelPadding: compact ? EdgeInsets.zero : null,
-                          tabs: [for (final tab in _tabs) buildTab(tab)],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-              body: Builder(
-                builder: (context) => TabBarView(
-                  controller: _controller,
-                  children: [
-                    for (final tab in _tabs)
-                      switch (tab) {
-                        _Tab.overview => _overview(context),
-                        _Tab.occurrences => widget.occurrences!,
-                        _Tab.words => _words(context),
-                        _Tab.cognates => _tabList(
-                          tab,
-                          subtitle:
-                              'The same root in the other Semitic languages',
-                          children: _grouped(
-                            context,
-                            _byOrigin(data, 'cognates'),
-                            keyPrefix: 'haqor-cognate-origin',
-                            other: 'Not tied to one root',
-                            (cognates) => [
-                              for (final (_, c) in cognates)
-                                _CognateRow(cognate: c),
-                            ],
-                          ),
-                        ),
-                        _Tab.doctrine => _tabList(
-                          tab,
-                          subtitle: "What scripture's use of the word teaches",
-                          children: [
-                            for (final d in _list(data, 'doctrine'))
-                              _DoctrineItem(item: d),
-                          ],
-                        ),
-                      },
-                  ],
-                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
+      ),
+    );
+  }
+
+  _PinnedTabBar _pinnedTabBar(
+    ThemeData theme,
+    bool compact,
+    String Function(String name, String key) counted,
+  ) {
+    final height = compact ? 34.0 : _tabHeight;
+    Tab buildTab(_Tab tab) {
+      final label = switch (tab) {
+        _Tab.overview => 'Overview',
+        _Tab.occurrences => 'Occurrences',
+        _Tab.words => counted('Words', 'words'),
+        _Tab.cognates => counted('Cognates', 'cognates'),
+        _Tab.doctrine => counted('Doctrine', 'doctrine'),
+      };
+      if (!compact) return Tab(height: height, text: label);
+      final icon = switch (tab) {
+        _Tab.overview => Icons.dashboard_outlined,
+        _Tab.words => Icons.menu_book_outlined,
+        _Tab.cognates => Icons.language,
+        _Tab.doctrine => Icons.lightbulb_outline,
+        _Tab.occurrences => Icons.manage_search,
+      };
+      return Tab(
+        height: height,
+        child: Tooltip(message: label, child: Icon(icon)),
+      );
+    }
+
+    return _PinnedTabBar(
+      height: height,
+      color: theme.colorScheme.surface,
+      tabBar: TabBar(
+        controller: _controller,
+        isScrollable: !compact,
+        tabAlignment: compact ? TabAlignment.fill : TabAlignment.start,
+        labelPadding: compact ? EdgeInsets.zero : null,
+        tabs: [for (final tab in _tabs) buildTab(tab)],
       ),
     );
   }
@@ -2824,6 +2886,7 @@ class _NameEntryBody extends StatelessWidget {
     required this.editing,
     required this.bottomInset,
     this.leading,
+    this.embedded = false,
     required this.rootLink,
   });
 
@@ -2832,6 +2895,7 @@ class _NameEntryBody extends StatelessWidget {
   final bool editing;
   final double bottomInset;
   final Widget? leading;
+  final bool embedded;
 
   /// What tapping the root at an index does; null shows it without a link.
   final VoidCallback? Function(int index, HaqorLexiconNameRoot root) rootLink;
@@ -2896,99 +2960,106 @@ class _NameEntryBody extends StatelessWidget {
     final name = _str(data, 'name');
     final root = _str(data, 'root');
     final hasEtymology = root.isNotEmpty && _str(data, 'entry').isNotEmpty;
+    final children = [
+      ?leading,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            name,
+            textDirection: TextDirection.rtl,
+            style: foreignStyle(name, size: 30),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _str(data, 'english'),
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+          if (showSignOff) _SignOffChip(entry: entry),
+        ],
+      ),
+      if (!showSignOff && entry.signOff.toReview) ...[
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: LexiconUnreviewedMark(entry: entry),
+        ),
+      ],
+      const SizedBox(height: 4),
+      _EditableText(
+        node: data,
+        field: 'gloss',
+        label: 'gloss',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 4),
+      if (!hasEtymology)
+        Text(
+          'Etymology not established',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontStyle: FontStyle.italic,
+          ),
+        )
+      else
+        _roots(theme, entry.formedFrom),
+      const SizedBox(height: 12),
+      _EditableText(
+        node: data,
+        field: 'summary',
+        label: 'summary',
+        multiline: true,
+        markdown: true,
+        style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
+      ),
+      const SizedBox(height: 16),
+      Text('Evidence', style: theme.textTheme.titleSmall),
+      _Citations(evidence: _list(data, 'evidence')),
+      if (editing) ...[
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.tertiaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Editor's note (not shown to readers)",
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+              ),
+              const SizedBox(height: 4),
+              _EditableText(
+                node: data,
+                field: 'note',
+                label: "Editor's note",
+                multiline: true,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+    if (embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
     return ListView(
       key: PageStorageKey('${entry.id}/name'),
       padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + bottomInset),
-      children: [
-        ?leading,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              name,
-              textDirection: TextDirection.rtl,
-              style: foreignStyle(name, size: 30),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                _str(data, 'english'),
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
-            if (showSignOff) _SignOffChip(entry: entry),
-          ],
-        ),
-        if (!showSignOff && entry.signOff.toReview) ...[
-          const SizedBox(height: 4),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: LexiconUnreviewedMark(entry: entry),
-          ),
-        ],
-        const SizedBox(height: 4),
-        _EditableText(
-          node: data,
-          field: 'gloss',
-          label: 'gloss',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (!hasEtymology)
-          Text(
-            'Etymology not established',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontStyle: FontStyle.italic,
-            ),
-          )
-        else
-          _roots(theme, entry.formedFrom),
-        const SizedBox(height: 12),
-        _EditableText(
-          node: data,
-          field: 'summary',
-          label: 'summary',
-          multiline: true,
-          markdown: true,
-          style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-        ),
-        const SizedBox(height: 16),
-        Text('Evidence', style: theme.textTheme.titleSmall),
-        _Citations(evidence: _list(data, 'evidence')),
-        if (editing) ...[
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.tertiaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Editor's note (not shown to readers)",
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                _EditableText(
-                  node: data,
-                  field: 'note',
-                  label: "Editor's note",
-                  multiline: true,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
+      children: children,
     );
   }
 }
@@ -3251,21 +3322,14 @@ class _HaqorLexiconRootPageState extends State<HaqorLexiconRootPage> {
 /// label a root with.
 String _firstGloss(String gloss) => gloss.split(';').first.trim();
 
-/// What a person's name means, in brief, from Haqor's name entry: shown on
-/// the word sheet and the person's page; a tap opens the entry.
+/// What a name means, in brief, from Haqor's name entry: shown on the word
+/// sheet of a name with no person or place record, whose page would hold it;
+/// a tap opens the entry.
 class HaqorNameCard extends StatelessWidget {
-  const HaqorNameCard({
-    super.key,
-    required this.name,
-    required this.onOpen,
-    this.label = 'The name',
-  });
+  const HaqorNameCard({super.key, required this.name, required this.onOpen});
 
   final LexiconEntryDraft name;
 
-  /// What the card calls the name: `Also called` for a person's other
-  /// names after the first.
-  final String label;
   final VoidCallback onOpen;
 
   @override
@@ -3291,7 +3355,7 @@ class HaqorNameCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    label,
+                    'The name',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

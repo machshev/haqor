@@ -585,12 +585,55 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
+    // The overview sums them up, and leads to them in full on their own tab.
+    await tester.tap(
+      find.text(
+        'The names: God strives · he follows at the heel · upright one',
+      ),
+    );
+    await tester.pumpAndSettle();
     for (final id in ['yiceraa2eel', 'ya3eaqob', 'yexurwwn']) {
-      expect(find.byKey(ValueKey('haqor-name-card-$id')), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('name-etymology-$id'), skipOffstage: false),
+        findsOneWidget,
+      );
     }
-    expect(find.text('The name'), findsOneWidget);
-    expect(find.text('Also called'), findsNWidgets(2));
-    expect(find.text('upright one'), findsOneWidget);
+    expect(find.text('God strives'), findsOneWidget);
+  });
+
+  testWidgets('a page opened from a word shows what that word means', (
+    tester,
+  ) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NameDetailsPage(
+          id: 6,
+          title: 'Balaam',
+          wordName: const HaqorLexiconNameText(
+            id: 'bil3aam',
+            json:
+                '{"id":"bil3aam","name":"בִּלְעָם","gloss":"devourer",'
+                '"summary":"From the root to swallow."}',
+            verses: [],
+            uses: 0,
+            roots: [],
+          ),
+          sendRequest: requests.add,
+          sendVerseTextsRequest: (_) {},
+        ),
+      ),
+    );
+    _deliverEntity(requests.single, _summary(6, 'Balaam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Etymology'));
+    await tester.pumpAndSettle();
+    expect(find.text('devourer'), findsOneWidget);
+    expect(
+      find.textContaining('From the root to swallow.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a place page maps its likeliest location and the others', (

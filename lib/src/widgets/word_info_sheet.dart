@@ -1431,8 +1431,10 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     WordInfo info,
     double bottomPad,
   ) {
-    // What the name means, where Haqor has an entry for the person's name.
-    final haqorName = info.haqorName == null
+    // What the name means, where Haqor has an entry for it. The page of the
+    // person or place it names has that on its Etymology tab, so only a name
+    // with no such page shows it here.
+    final haqorName = info.haqorName == null || info.name != null
         ? null
         : _haqorNameEntry(info.haqorName!);
     if (info.haqorLexicon case final entry?) {
@@ -1452,8 +1454,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                   children: [
                     if (name != null)
                       NameCard(name: name, onOpen: () => _openName(name)),
-                    if (haqorName != null) ...[
-                      const SizedBox(height: 8),
+                    if (haqorName != null)
                       HaqorNameCard(
                         name: haqorName,
                         // The root's entry is the sheet below it.
@@ -1464,7 +1465,6 @@ class _WordInfoSheetState extends State<WordInfoSheet>
                           onNavigateToPassage: widget.onNavigateToPassage,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -1788,6 +1788,7 @@ class _WordInfoSheetState extends State<WordInfoSheet>
     context,
     id: name.id,
     title: name.name,
+    wordName: _info?.haqorName,
     useEnglishBookNames: widget.useEnglishBookNames,
     ntSyriac: widget.ntSyriac,
     ntGreek: widget.ntGreek,
