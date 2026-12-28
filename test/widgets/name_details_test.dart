@@ -56,6 +56,7 @@ void _deliverEntity(
   List<NameSummaryEntry> namesakes = const [],
   List<NameOtherEntry> otherNames = const [],
   List<HaqorLexiconNameText> haqorNames = const [],
+  String text = 'A king of Northern Israel\na son of Jeroboam.',
 }) {
   assignRustSignal['NameEntityInfo']!(
     NameEntityInfo(
@@ -63,7 +64,7 @@ void _deliverEntity(
       found: true,
       summary: summary,
       category: summary.kind == 'place' ? 'Place' : 'Male',
-      text: 'A king of Northern Israel\na son of Jeroboam.',
+      text: text,
       otherNames: otherNames,
       forms: [
         NameFormEntry(
@@ -143,9 +144,10 @@ void main() {
       find.text('King living at the time of Divided Monarchy'),
       findsOneWidget,
     );
-    // The dataset's prose about them is left out, on the overview and as a tab.
-    expect(find.text('a son of Jeroboam.'), findsNothing);
-    expect(find.text('In the text'), findsNothing);
+    // A short summary is shown whole, with nothing to expand.
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.textContaining('a son of Jeroboam.'), findsOneWidget);
+    expect(find.text('Show more'), findsNothing);
     // The overview names the family in brief; the family has its tab.
     expect(
       find.textContaining('Father  Jeroboam', findRichText: true),
@@ -304,6 +306,36 @@ void main() {
       expect(greek(), [false, false]);
     },
   );
+
+  testWidgets('a long summary shows three lines until it is expanded', (
+    tester,
+  ) async {
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NameDetailsPage(
+          id: 4,
+          title: 'Hezekiah',
+          sendRequest: requests.add,
+          sendVerseTextsRequest: (_) {},
+        ),
+      ),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(4, 'Hezekiah'),
+      text: 'One.\nTwo.\nThree.\nFour.\nFive.',
+    );
+    await tester.pumpAndSettle();
+    final summary = find.byKey(const ValueKey('name-summary'));
+    final short = tester.getSize(summary).height;
+    await tester.tap(find.text('Show more'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(summary).height, closeTo(short * 5 / 3, 1));
+    await tester.tap(find.text('Show less'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(summary).height, short);
+  });
 
   testWidgets('one named only in the New Testament says so', (tester) async {
     final requests = <GetNameEntity>[];

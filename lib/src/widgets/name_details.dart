@@ -258,6 +258,9 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   /// Whether the overview lists every other record of the name, not only
   /// the first few.
   bool _allNamesakes = false;
+
+  /// Whether the overview shows the whole of a long summary.
+  bool _wholeSummary = false;
   StreamSubscription<RustSignalPack<NameEntityInfo>>? _sub;
   int? _requestId;
   NameEntityInfo? _info;
@@ -762,6 +765,14 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
         const SizedBox(height: 8),
         Text(summary.description, style: theme.textTheme.titleMedium),
       ],
+      if (info.text.trim().isNotEmpty)
+        _section(context, 'Summary', [
+          _Summary(
+            text: info.text.trim(),
+            expanded: _wholeSummary,
+            onToggle: () => setState(() => _wholeSummary = !_wholeSummary),
+          ),
+        ]),
       // The other names it goes by, and where the text gives each.
       if (info.otherNames.isNotEmpty) ...[
         const SizedBox(height: 8),
@@ -1068,6 +1079,9 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       [
         "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0), "
             'amended by Haqor where the text says more or otherwise',
+        // Nearly every person's is written for Haqor; few places' are.
+        if (info.summary.kind == 'person' && info.text.trim().isNotEmpty)
+          "Most people's summaries are Haqor's own",
         if (info.locations.any((l) => l.confidence >= 0))
           'Locations from OpenBible.info (CC BY 4.0)',
         // Haqor's own identifications carry a label but no confidence;
@@ -1998,6 +2012,72 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
       isThreeLine: lines.length > 1,
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _open(person),
+    );
+  }
+}
+
+/// What the text says of a person or place: its first lines, and where there
+/// is more, the whole of it on asking.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.text,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String text;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  static const _few = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Measured as [Text] lays it out, bold text and scaling included.
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style
+                .merge(style)
+                .merge(
+                  MediaQuery.boldTextOf(context)
+                      ? const TextStyle(fontWeight: FontWeight.bold)
+                      : null,
+                ),
+          ),
+          maxLines: _few,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final long = painter.didExceedMaxLines;
+        painter.dispose();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              alignment: Alignment.topCenter,
+              child: Text(
+                text,
+                key: const ValueKey('name-summary'),
+                style: style,
+                maxLines: expanded ? null : _few,
+                overflow: expanded ? null : TextOverflow.ellipsis,
+              ),
+            ),
+            if (long)
+              TextButton.icon(
+                key: const ValueKey('name-summary-toggle'),
+                onPressed: onToggle,
+                icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                label: Text(expanded ? 'Show less' : 'Show more'),
+              ),
+          ],
+        );
+      },
     );
   }
 }
