@@ -1774,7 +1774,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                 children: [
                   Icon(icon, color: theme.colorScheme.onSurfaceVariant),
                   const SizedBox(width: 6),
-                  Text(tooltip, style: theme.textTheme.labelLarge),
+                  // The tooltip names it to a screen reader already.
+                  ExcludeSemantics(
+                    child: Text(tooltip, style: theme.textTheme.labelLarge),
+                  ),
                 ],
               ),
             )

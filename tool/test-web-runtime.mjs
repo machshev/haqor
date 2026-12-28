@@ -151,13 +151,13 @@ try {
     assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/main.dart.js'))"), true, 'JavaScript fallback was not loaded');
   }
   await evaluate("document.querySelector('flt-semantics-placeholder')?.click()");
-  // A button by its label, or with `prefix`, by how its label starts: a card
+  // A button or menu entry by its label, or with `prefix`, by how its label starts: a card
   // reads its title and description as one.
   const click = async (label, {prefix = false} = {}) => {
     for (let i = 0; i < 100; i++) {
       if (await evaluate(`(() => {
         const matches = text => text != null && (${prefix} ? text.startsWith(${JSON.stringify(label)}) : text === ${JSON.stringify(label)});
-        const button = [...document.querySelectorAll('[role="button"]')].find(element =>
+        const button = [...document.querySelectorAll('[role="button"], [role="menuitem"]')].find(element =>
           matches(element.getAttribute('aria-label')) || matches(element.textContent));
         if (!button) return false;
         button.click(); return true;
@@ -176,9 +176,11 @@ try {
   // A fresh install opens on the welcome question; keep the defaults.
   await waitForText('How familiar are you with Hebrew and Greek?');
   await click('Reading Hebrew', {prefix: true});
+  await click('Learn');
   await click('Memorise');
   await waitForText('Choose a passage');
   await click('Back');
+  await click('Learn');
   await click('Tutor');
   await waitForText('Before you start');
   await click("No, I'm starting from scratch");
