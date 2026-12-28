@@ -411,14 +411,15 @@ class _PlacesPageState extends State<PlacesPage> {
       return keys.any((k) => k.startsWith(query)) ? 1 : 2;
     }
 
+    int mentions(PlaceListEntry p) =>
+        p.place.occurrences + p.place.newTestamentVerses;
+
     final ordered = [for (final (i, p) in shown.indexed) (i, rank(p), p)];
     ordered.sort((a, b) {
       final byRank = a.$2.compareTo(b.$2);
       if (byRank != 0) return byRank;
       if (_order == PlaceOrder.mentions) {
-        final byMentions = b.$3.place.occurrences.compareTo(
-          a.$3.place.occurrences,
-        );
+        final byMentions = mentions(b.$3).compareTo(mentions(a.$3));
         if (byMentions != 0) return byMentions;
       }
       return a.$1.compareTo(b.$1);
@@ -492,7 +493,8 @@ class _PlacesPageState extends State<PlacesPage> {
       for (final id in p.regions) ?_regionNames[id],
       if (label.isNotEmpty && label != p.place.name) label,
       if (p.location.estimated) 'low certainty',
-      if (p.place.occurrences > 0) mentionsLabel(p.place.occurrences),
+      if (p.place.occurrences > 0 || p.place.newTestamentVerses > 0)
+        namedLabel(p.place.occurrences, p.place.newTestamentVerses),
       ?_onJourneys(p.place.id),
     ].join(' · ');
   }

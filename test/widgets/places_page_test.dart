@@ -16,6 +16,7 @@ PlaceListEntry _place(
   List<String> otherNames = const [],
   List<int> regions = const [],
   int occurrences = 1,
+  int newTestamentVerses = 0,
   List<List<double>> area = const [],
   bool estimated = false,
 }) => PlaceListEntry(
@@ -27,7 +28,7 @@ PlaceListEntry _place(
     description: '',
     origin: '',
     occurrences: occurrences,
-    newTestamentVerses: 0,
+    newTestamentVerses: newTestamentVerses,
   ),
   location: PlaceLocationEntry(
     latitude: 31.7,
@@ -347,6 +348,51 @@ void main() {
     final settlements = tester.widget<PlaceMap>(find.byType(PlaceMap));
     expect(settlements.pins.last.area, isNotEmpty);
     expect(find.textContaining('Named 41 times'), findsOneWidget);
+  });
+
+  testWidgets('New Testament mentions count in the order and on the row', (
+    tester,
+  ) async {
+    await _pumpPlaces(
+      tester,
+      more: [
+        _place(21, 'Sidon', occurrences: 2, newTestamentVerses: 4),
+        _place(22, 'Zoar', occurrences: 3),
+        _place(20, 'Rome', occurrences: 0, newTestamentVerses: 8),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('places-kinds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Settlements'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('places-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<PlaceOrder>, 'Most named first'),
+    );
+    await tester.pumpAndSettle();
+    expect(_listed(tester), [
+      'Bethlehem',
+      'Rome',
+      'Sidon',
+      'Zoar',
+      'Capernaum',
+    ]);
+
+    final subtitles = {
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+        (tile.title as Text).data!: (tile.subtitle as Text).data!,
+    };
+    expect(subtitles['Rome'], 'settlement · Named in 8 New Testament verses');
+    expect(
+      subtitles['Sidon'],
+      'settlement · Named 2 times in the Hebrew Bible · '
+      'in 4 New Testament verses',
+    );
+    // Named in neither, it is not given a zero.
+    expect(subtitles['Capernaum'], 'settlement · Galilee');
   });
 
   _journeyTests();
