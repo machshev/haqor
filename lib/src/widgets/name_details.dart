@@ -532,8 +532,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     final places = [
       if (info.locations.isNotEmpty)
         _Section(_SectionKey.where, 'Where', _where(context, info)),
-      if (info.text.isNotEmpty)
-        _Section(_SectionKey.text, 'In the text', _text(context, info)),
       if (linkGroups.isNotEmpty)
         _Section(
           _SectionKey.links,
@@ -678,8 +676,8 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   }
 
   /// Who or what it is at a glance: its kind and description, what its name
-  /// means, a map of a place, the first of what the text says, its nearest
-  /// links, and how much each tab holds, each going to its tab.
+  /// means, a map of a place, its nearest links, and how much each tab holds,
+  /// each going to its tab.
   Widget _overview(
     BuildContext context,
     NameEntityInfo info,
@@ -694,11 +692,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
       if (info.category.isNotEmpty) info.category,
       if (summary.origin.isNotEmpty) summary.origin,
     ].join(' · ');
-    final textLines = info.text
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
     void go(_SectionKey key) {
       final i = tabs.indexOf(key);
       if (i >= 0) DefaultTabController.maybeOf(context)?.animateTo(i + 1);
@@ -848,22 +841,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             ),
           ),
       ],
-      if (textLines.isNotEmpty)
-        _section(context, 'In the text', [
-          for (final line in textLines.take(2))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(line, style: theme.textTheme.bodyMedium),
-            ),
-          if (textLines.length > 2)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => go(_SectionKey.text),
-                child: Text('Read all ${textLines.length} lines'),
-              ),
-            ),
-        ]),
       if (linkGroups.isNotEmpty)
         _section(context, summary.kind == 'person' ? 'Family' : 'Links', [
           for (final MapEntry(key: relation, value: links)
@@ -962,23 +939,6 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           ),
       ]),
       _credits(context, info),
-    ]);
-  }
-
-  /// What the text says of it.
-  Widget _text(BuildContext context, NameEntityInfo info) {
-    final theme = Theme.of(context);
-    return _page(context, [
-      for (final line in info.text.split('\n'))
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
-          child: Text(line, style: theme.textTheme.bodyMedium),
-        ),
-      _footnote(
-        context,
-        "From STEP Bible's TIPNR (Tyndale House Cambridge, CC BY 4.0), "
-        'amended by Haqor where the text says more or otherwise',
-      ),
     ]);
   }
 
@@ -2046,7 +2006,6 @@ class _ChapterPeopleSheetState extends State<ChapterPeopleSheet> {
 enum _SectionKey {
   overview,
   where,
-  text,
   links,
   finds,
   verses,

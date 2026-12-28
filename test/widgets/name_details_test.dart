@@ -143,7 +143,9 @@ void main() {
       find.text('King living at the time of Divided Monarchy'),
       findsOneWidget,
     );
-    expect(find.text('a son of Jeroboam.'), findsOneWidget);
+    // The dataset's prose about them is left out, on the overview and as a tab.
+    expect(find.text('a son of Jeroboam.'), findsNothing);
+    expect(find.text('In the text'), findsNothing);
     // The overview names the family in brief; the family has its tab.
     expect(
       find.textContaining('Father  Jeroboam', findRichText: true),
