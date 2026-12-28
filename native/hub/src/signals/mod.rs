@@ -1266,8 +1266,8 @@ pub struct NameVerse {
     pub chapter: u8,
     pub verse: u8,
     /// Lexical indexes of the naming words within the verse, as
-    /// [`Occurrence::position`]. Empty in the New Testament, which names it
-    /// by verse alone.
+    /// [`Occurrence::position`]. Empty for a New Testament verse known to name
+    /// it, but not by which word.
     pub positions: Vec<u32>,
 }
 

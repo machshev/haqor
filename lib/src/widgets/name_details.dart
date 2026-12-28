@@ -81,7 +81,7 @@ String mentionsLabel(int occurrences) =>
     'Named $occurrences time${occurrences == 1 ? '' : 's'} in the Hebrew Bible';
 
 /// How many New Testament verses name it, following [mentionsLabel] or
-/// [alone]: its words are not tagged, so it is counted by verse.
+/// [alone]: not all its words are tagged, so it is counted by verse.
 String newTestamentLabel(int verses, {bool alone = false}) =>
     '${alone ? 'Named in' : 'in'} $verses New Testament '
     'verse${verses == 1 ? '' : 's'}';
@@ -1148,12 +1148,13 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     final summary = info.summary;
     // How often each book names it, for the book filter, and the verses in
     // the books chosen.
-    // A New Testament verse names it by verse alone, and counts once.
+    // A New Testament verse counts once: not all its words are tagged.
     final countsByBook = <int, int>{};
     var newTestament = 0;
     for (final verse in info.verses) {
       countsByBook[verse.book] =
-          (countsByBook[verse.book] ?? 0) + math.max(verse.positions.length, 1);
+          (countsByBook[verse.book] ?? 0) +
+          (verse.book >= 40 ? 1 : math.max(verse.positions.length, 1));
       if (verse.book >= 40) newTestament++;
     }
     final verses = _books.isEmpty

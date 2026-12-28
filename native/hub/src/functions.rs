@@ -3348,8 +3348,8 @@ mod tests {
         Ok(())
     }
 
-    /// The word sheet shows a Peshitta name its own article, though the text
-    /// has no person tagged on the word.
+    /// The word sheet shows a Peshitta name its own article, whether or not a
+    /// person is tagged on the word.
     #[test]
     fn a_peshitta_name_shows_its_reviewed_article() -> anyhow::Result<()> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
@@ -3369,10 +3369,41 @@ mod tests {
             root: None,
         };
         // Balaam (Rev 2:14); the word before him is no name.
-        assert!(bible.word_name(66, 2, 14, 10)?.is_none());
         let balaam = reviewed_name(&bible, &request(66, 2, 14, 10));
         assert_eq!(balaam.map(|n| n.id).as_deref(), Some("bbeel3am5"));
         assert!(reviewed_name(&bible, &request(66, 2, 14, 9)).is_none());
+        Ok(())
+    }
+
+    /// Each word of Kiriath-huzoth (Num 22:39) opens its own root's article,
+    /// under the one name.
+    #[test]
+    fn the_words_of_a_compound_name_open_their_own_roots() -> anyhow::Result<()> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
+        if !dir.join("haqor.db").exists() {
+            return Ok(());
+        }
+        let bible = Bible::open(&dir)?;
+        for (position, word, article) in [(5, "קִרְיַת", "qrh"), (6, "חֻצוֹת", "7w9")]
+        {
+            let at = Some((4, 22, 39, position));
+            let info =
+                hebrew_word_in_context(&bible, word, Some(4), Some(22), Some(39), Some(position))
+                    .ok_or_else(|| anyhow::anyhow!("no reading of {word}"))?;
+            let (_, entry, _) = word_lexicon(
+                &bible,
+                &info.root,
+                word,
+                "",
+                None,
+                Vec::new(),
+                Vec::new(),
+                at,
+            );
+            assert_eq!(entry.map(|e| e.id).as_deref(), Some(article));
+            let name = bible.haqor_lexicon_name_at(4, 22, 39, position)?;
+            assert_eq!(name.map(|(id, _)| id).as_deref(), Some("qireyat-7u9wot"));
+        }
         Ok(())
     }
 

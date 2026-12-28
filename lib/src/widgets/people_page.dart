@@ -229,7 +229,7 @@ class _PeoplePageState extends State<PeoplePage> {
         : (p.firstBook << 16) | (p.firstChapter << 8) | p.firstVerse;
 
     /// How often a person is named: the Hebrew's words and the New
-    /// Testament's verses, which are not tagged word by word.
+    /// Testament's verses, not all of which are tagged word by word.
     int mentions(PersonListEntry p) =>
         p.person.occurrences + p.newTestamentVerses;
 
