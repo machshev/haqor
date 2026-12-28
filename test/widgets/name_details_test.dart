@@ -134,8 +134,20 @@ void main() {
         ),
       ],
       verses: [
-        NameVerse(book: 11, chapter: 14, verse: 29, positions: [8]),
-        NameVerse(book: 11, chapter: 15, verse: 8, positions: [3, 9]),
+        NameVerse(
+          book: 11,
+          chapter: 14,
+          verse: 29,
+          positions: [8],
+          greekPositions: const [],
+        ),
+        NameVerse(
+          book: 11,
+          chapter: 15,
+          verse: 8,
+          positions: [3, 9],
+          greekPositions: const [],
+        ),
       ],
     );
     await tester.pumpAndSettle();
@@ -238,9 +250,27 @@ void main() {
       requests.single,
       _summary(3, 'Jerusalem', kind: 'place', occurrences: 2),
       verses: [
-        NameVerse(book: 6, chapter: 10, verse: 1, positions: [4, 12]),
-        NameVerse(book: 40, chapter: 2, verse: 1, positions: const []),
-        NameVerse(book: 40, chapter: 2, verse: 3, positions: const []),
+        NameVerse(
+          book: 6,
+          chapter: 10,
+          verse: 1,
+          positions: [4, 12],
+          greekPositions: const [],
+        ),
+        NameVerse(
+          book: 40,
+          chapter: 2,
+          verse: 1,
+          positions: const [],
+          greekPositions: const [],
+        ),
+        NameVerse(
+          book: 40,
+          chapter: 2,
+          verse: 3,
+          positions: const [],
+          greekPositions: const [],
+        ),
       ],
     );
     await tester.pumpAndSettle();
@@ -285,8 +315,20 @@ void main() {
         requests.single,
         _summary(3, 'Jerusalem', kind: 'place', occurrences: 2),
         verses: [
-          NameVerse(book: 6, chapter: 10, verse: 1, positions: [4, 12]),
-          NameVerse(book: 40, chapter: 2, verse: 1, positions: const []),
+          NameVerse(
+            book: 6,
+            chapter: 10,
+            verse: 1,
+            positions: [4, 12],
+            greekPositions: const [],
+          ),
+          NameVerse(
+            book: 40,
+            chapter: 2,
+            verse: 1,
+            positions: const [],
+            greekPositions: const [],
+          ),
         ],
       );
       await tester.pumpAndSettle();
@@ -306,6 +348,149 @@ void main() {
       expect(greek(), [false, false]);
     },
   );
+
+  testWidgets('its words are highlighted in the Greek, and in its English', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final requests = <GetNameEntity>[];
+    final verseRequests = <GetVerseTexts>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NameDetailsPage(
+          id: 3,
+          title: 'John',
+          ntGreek: true,
+          sendRequest: requests.add,
+          sendVerseTextsRequest: verseRequests.add,
+        ),
+      ),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(3, 'John', occurrences: 0),
+      verses: [
+        // The Peshitta's word is another than the Greek's.
+        NameVerse(
+          book: 66,
+          chapter: 22,
+          verse: 8,
+          positions: const [2],
+          greekPositions: const [1],
+        ),
+        // Glossed word by word, with no translation.
+        NameVerse(
+          book: 66,
+          chapter: 22,
+          verse: 9,
+          positions: const [0],
+          greekPositions: const [2],
+        ),
+        // Tagged in the Peshitta alone.
+        NameVerse(
+          book: 66,
+          chapter: 22,
+          verse: 10,
+          positions: const [0],
+          greekPositions: const [],
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Verses (3)'));
+    await tester.pumpAndSettle();
+
+    Future<void> deliver() async {
+      final pending = List.of(verseRequests);
+      verseRequests.clear();
+      expect(pending, isNotEmpty);
+      for (final request in pending) {
+        expect(request.greek, isTrue);
+        assignRustSignal['VerseTexts']!(
+          VerseTexts(
+            requestId: request.requestId,
+            englishOnly: request.englishOnly,
+            verses: [
+              for (final ref in request.refs)
+                VerseTextEntry(
+                  book: ref.book,
+                  chapter: ref.chapter,
+                  verse: ref.verse,
+                  // Two words tagged as one are joined by a no-break space.
+                  text: request.englishOnly
+                      ? 'And I John saw'
+                      : ref.verse == 8
+                      ? 'καὶ\u00a0ἐγὼ Ἰωάννης βλέπων'
+                      : 'ὁ δὲ Ἰωάννης.',
+                  glossWords: request.englishOnly
+                      ? const ['the', 'and', 'Johannes']
+                      : const [],
+                  sourceWords: request.englishOnly
+                      ? const ['ὁ', 'δὲ', 'Ἰωάννης.']
+                      : const [],
+                  translation: request.englishOnly && ref.verse == 8
+                      ? [
+                          for (final (i, text) in [
+                            'And I, ',
+                            'John',
+                            ', saw',
+                          ].indexed)
+                            TranslationSpanEntry(
+                              text: text,
+                              supplied: false,
+                              words: [
+                                TranslationWordEntry(
+                                  chapter: 22,
+                                  verse: 8,
+                                  position: i,
+                                ),
+                              ],
+                            ),
+                        ]
+                      : const [],
+                ),
+            ],
+          ).bincodeSerialize(),
+          Uint8List(0),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    List<List<String>> highlighted() => [
+      for (final row in find.byType(OccurrenceVerseRow).evaluate())
+        [
+          for (final span
+              in tester
+                  .widget<SelectableText>(
+                    find.descendant(
+                      of: find.byWidget(row.widget),
+                      matching: find.byType(SelectableText),
+                    ),
+                  )
+                  .textSpan!
+                  .children!
+                  .cast<TextSpan>())
+            if (span.style?.backgroundColor != null) span.text!,
+        ],
+    ];
+
+    await deliver();
+    expect(highlighted(), [
+      ['Ἰωάννης'],
+      ['Ἰωάννης.'],
+      <String>[],
+    ]);
+
+    await tester.tap(find.byTooltip('Show English-only verse text'));
+    await tester.pumpAndSettle();
+    await deliver();
+    expect(highlighted(), [
+      ['John'],
+      ['Johannes'],
+      <String>[],
+    ]);
+  });
 
   testWidgets('a long summary shows three lines until it is expanded', (
     tester,
@@ -352,7 +537,15 @@ void main() {
     _deliverEntity(
       requests.single,
       _summary(4, 'Peter', occurrences: 0),
-      verses: [NameVerse(book: 40, chapter: 4, verse: 18, positions: const [])],
+      verses: [
+        NameVerse(
+          book: 40,
+          chapter: 4,
+          verse: 18,
+          positions: const [],
+          greekPositions: const [],
+        ),
+      ],
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Verses (1)'));

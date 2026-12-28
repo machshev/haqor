@@ -1266,9 +1266,13 @@ pub struct NameVerse {
     pub chapter: u8,
     pub verse: u8,
     /// Lexical indexes of the naming words within the verse, as
-    /// [`Occurrence::position`]. Empty for a New Testament verse known to name
-    /// it, but not by which word.
+    /// [`Occurrence::position`]: of the Peshitta in the New Testament. Empty
+    /// for a New Testament verse known to name it, but not by which word.
     pub positions: Vec<u32>,
+    /// The naming words of a New Testament verse in the Greek, by their
+    /// positions there. Empty for the Old Testament, and where no Greek word
+    /// is tagged with it.
+    pub greek_positions: Vec<u32>,
 }
 
 /// Ask for the places a run of chapters names, for a map of them.

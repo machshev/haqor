@@ -455,7 +455,9 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
     chapter: verse.chapter,
     verse: verse.verse,
     highlightWords: const [],
-    positions: _ntGreek && verse.book >= 40 ? const [] : verse.positions,
+    positions: _ntGreek && verse.book >= 40
+        ? verse.greekPositions
+        : verse.positions,
     englishOnly: _englishOnly,
     syriac: widget.ntSyriac && verse.book >= 40,
     greek: _ntGreek && verse.book >= 40,

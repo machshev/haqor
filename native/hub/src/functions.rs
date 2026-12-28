@@ -2441,6 +2441,54 @@ pub async fn get_thematic_overview(bible: SharedBible) {
     }
 }
 
+/// The verses naming the record `id`, in order, with the words that do: in
+/// the Hebrew or the Peshitta, and in the Greek. A verse known only by its
+/// Greek tags is not added, so the count stays that of the verses naming it.
+fn name_verse_entries(bible: &Bible, id: u32) -> Vec<NameVerse> {
+    let mut verses: Vec<NameVerse> = Vec::new();
+    for at in bible.name_occurrences(id).unwrap_or_default() {
+        match verses.last_mut() {
+            Some(v) if (v.book, v.chapter, v.verse) == (at.book, at.chapter, at.verse) => {
+                v.positions.push(at.position);
+            }
+            _ => verses.push(NameVerse {
+                book: at.book,
+                chapter: at.chapter,
+                verse: at.verse,
+                positions: vec![at.position],
+                greek_positions: Vec::new(),
+            }),
+        }
+    }
+    // Preserve exact reviewed positions wherever the Peshitta has them.
+    let positioned: HashSet<_> = verses
+        .iter()
+        .map(|v| (v.book, v.chapter, v.verse))
+        .collect();
+    verses.extend(
+        bible
+            .name_verses(id)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|v| !positioned.contains(&(v.book, v.chapter, v.verse)))
+            .map(|v| NameVerse {
+                book: v.book,
+                chapter: v.chapter,
+                verse: v.verse,
+                positions: Vec::new(),
+                greek_positions: Vec::new(),
+            }),
+    );
+    verses.sort_by_key(|v| (v.book, v.chapter, v.verse));
+    for at in bible.greek_name_occurrences(id).unwrap_or_default() {
+        let key = (at.book, at.chapter, at.verse);
+        if let Ok(i) = verses.binary_search_by_key(&key, |v| (v.book, v.chapter, v.verse)) {
+            verses[i].greek_positions.push(at.position);
+        }
+    }
+    verses
+}
+
 pub async fn get_name_entity(bible: SharedBible) {
     let receiver = GetNameEntity::get_dart_signal_receiver();
     while let Some(signal_pack) = receiver.recv().await {
@@ -2509,39 +2557,7 @@ pub async fn get_name_entity(bible: SharedBible) {
         } else {
             bible.artifacts().map(|a| a.sources).unwrap_or_default()
         };
-        let mut verses: Vec<NameVerse> = Vec::new();
-        for at in bible.name_occurrences(id).unwrap_or_default() {
-            match verses.last_mut() {
-                Some(v) if (v.book, v.chapter, v.verse) == (at.book, at.chapter, at.verse) => {
-                    v.positions.push(at.position);
-                }
-                _ => verses.push(NameVerse {
-                    book: at.book,
-                    chapter: at.chapter,
-                    verse: at.verse,
-                    positions: vec![at.position],
-                }),
-            }
-        }
-        // Preserve exact reviewed positions wherever the Peshitta has them.
-        let positioned: HashSet<_> = verses
-            .iter()
-            .map(|v| (v.book, v.chapter, v.verse))
-            .collect();
-        verses.extend(
-            bible
-                .name_verses(id)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|v| !positioned.contains(&(v.book, v.chapter, v.verse)))
-                .map(|v| NameVerse {
-                    book: v.book,
-                    chapter: v.chapter,
-                    verse: v.verse,
-                    positions: Vec::new(),
-                }),
-        );
-        verses.sort_by_key(|v| (v.book, v.chapter, v.verse));
+        let verses = name_verse_entries(&bible, id);
         NameEntityInfo {
             request_id: req.request_id,
             found: true,
@@ -3295,6 +3311,52 @@ pub async fn get_chapter_translation(bible: SharedBible) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_has_its_greek_words_beside_the_peshittas() -> anyhow::Result<()> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/db");
+        if !dir.join("haqor.db").exists() {
+            return Ok(());
+        }
+        let bible = Bible::open(&dir)?;
+        let words = bible.greek_verse_words(40, 1, 2)?;
+        let Some(isaac) = words.iter().find_map(|w| {
+            (w.text.starts_with("Ἰσαάκ") || w.text.starts_with("Ἰσαὰκ"))
+                .then_some(w.name)
+                .flatten()
+        }) else {
+            return Ok(());
+        };
+        let verses = name_verse_entries(&bible, isaac);
+        let at = |book, chapter, verse| {
+            verses
+                .iter()
+                .find(|v| (v.book, v.chapter, v.verse) == (book, chapter, verse))
+        };
+        assert_eq!(
+            at(40, 1, 2).map(|v| v.greek_positions.as_slice()),
+            Some([3, 4].as_slice())
+        );
+        // The Greek adds no verse, and the Hebrew Bible has none of it.
+        let mut known: HashSet<_> = bible
+            .name_occurrences(isaac)?
+            .into_iter()
+            .map(|w| (w.book, w.chapter, w.verse))
+            .collect();
+        known.extend(
+            bible
+                .name_verses(isaac)?
+                .into_iter()
+                .map(|v| (v.book, v.chapter, v.verse)),
+        );
+        assert_eq!(verses.len(), known.len());
+        assert!(
+            verses
+                .iter()
+                .all(|v| v.book >= 40 || v.greek_positions.is_empty())
+        );
+        Ok(())
+    }
 
     #[test]
     fn occurrence_lexemes_span_both_testaments() -> anyhow::Result<()> {
