@@ -81,6 +81,7 @@ const _haqorText = HaqorLexiconEntryText(
   ],
   support: '',
   uses: 0,
+  proseRoots: [],
   names: [],
 );
 
@@ -226,6 +227,7 @@ void main() {
           '{"id":"ya3eaqob","name":"יַעֲקֹב","english":"Jacob","root":"עקב","entry":"3qb","gloss":"Jacob"}',
       verses: [],
       uses: 0,
+      proseRoots: [],
       roots: [],
     );
     for (final root in [null, _haqorText]) {
@@ -372,6 +374,7 @@ void main() {
         json: nameJson,
         verses: [verse],
         uses: 0,
+        proseRoots: [],
         roots: [
           HaqorLexiconNameRoot(root: "שלם", entryId: "shalam", gloss: "whole"),
           HaqorLexiconNameRoot(root: "בית", entryId: "byt", gloss: "house"),
@@ -386,6 +389,7 @@ void main() {
           verses: _haqorText.verses,
           support: '',
           uses: 0,
+          proseRoots: const [],
           names: const [name],
         ),
         name: const NameSummaryEntry(

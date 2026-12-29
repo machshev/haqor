@@ -2873,6 +2873,9 @@ pub struct HaqorLexiconEntryText {
     pub uses: u32,
     /// The name entries formed from the root, which link back to this entry.
     pub names: Vec<HaqorLexiconNameText>,
+    /// The other roots its prose names, as written there, each with the root
+    /// entry it links to; empty in the review list.
+    pub prose_roots: Vec<HaqorLexiconNameRoot>,
 }
 
 /// A name entry (haqor-core `data/lexicon/names`): its JSON as written, with
@@ -2885,6 +2888,9 @@ pub struct HaqorLexiconNameText {
     /// Every root the name is formed from, in order: its own, then a compound
     /// name's other elements, each with the root entry it leads to.
     pub roots: Vec<HaqorLexiconNameRoot>,
+    /// The roots its prose names, as in [`HaqorLexiconEntryText`]; empty where
+    /// the name is only listed.
+    pub prose_roots: Vec<HaqorLexiconNameRoot>,
     /// How often the name is used in the Hebrew Bible, for sorting the
     /// review list.
     pub uses: u32,

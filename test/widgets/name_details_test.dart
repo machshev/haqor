@@ -575,6 +575,7 @@ void main() {
           json: '{"id":"$id","name":"$hebrew","gloss":"$gloss"}',
           verses: const [],
           uses: 0,
+          proseRoots: const [],
           roots: const [],
         );
     _deliverEntity(
@@ -619,6 +620,7 @@ void main() {
                 '"summary":"From the root to swallow."}',
             verses: [],
             uses: 0,
+            proseRoots: [],
             roots: [],
           ),
           sendRequest: requests.add,

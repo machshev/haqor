@@ -121,12 +121,14 @@ pub(crate) fn name_text(bible: &Bible, id: String, json: String) -> HaqorLexicon
     let verses = cited_verses(bible, &json);
     let uses = uses(bible, &json);
     let roots = name_roots(bible, &json);
+    let prose_roots = prose_roots(bible, None, &json);
     HaqorLexiconNameText {
         id,
         json,
         verses,
         uses,
         roots,
+        prose_roots,
     }
 }
 
@@ -140,11 +142,29 @@ pub(crate) fn name_roots(bible: &Bible, json: &str) -> Vec<HaqorLexiconNameRoot>
             Vec::new()
         })
         .into_iter()
-        .map(|r| HaqorLexiconNameRoot {
-            root: r.root,
-            entry_id: r.entry,
-            gloss: r.gloss,
+        .map(name_root)
+        .collect()
+}
+
+fn name_root(root: haqor_core::bible::NameRoot) -> HaqorLexiconNameRoot {
+    HaqorLexiconNameRoot {
+        root: root.root,
+        entry_id: root.entry,
+        gloss: root.gloss,
+    }
+}
+
+/// The other roots the prose of the entry written as `json` names, for it to
+/// link; `id` is a root entry's own.
+fn prose_roots(bible: &Bible, id: Option<&str>, json: &str) -> Vec<HaqorLexiconNameRoot> {
+    bible
+        .haqor_lexicon_prose_roots(id, json)
+        .unwrap_or_else(|error| {
+            debug_print!("haqor_lexicon_prose_roots error: {error:?}");
+            Vec::new()
         })
+        .into_iter()
+        .map(name_root)
         .collect()
 }
 
@@ -242,7 +262,9 @@ pub(crate) fn entry_text(
     // `WordSupport`); empty when the entry does not parse.
     let support = haqor_lexicon::entry_support_json(bible, &json).unwrap_or_default();
     let uses = uses(bible, &json);
+    let prose_roots = prose_roots(bible, Some(&id), &json);
     HaqorLexiconEntryText {
+        prose_roots,
         id,
         json,
         verses,
@@ -259,6 +281,7 @@ pub(crate) fn entry_text(
                 verses: Vec::new(),
                 uses: 0,
                 roots: Vec::new(),
+                prose_roots: Vec::new(),
             })
             .collect(),
     }
@@ -335,6 +358,7 @@ fn index(
             json,
             verses: Vec::new(),
             names: Vec::new(),
+            prose_roots: Vec::new(),
         })
         .collect();
     let names = haqor_lexicon::read_name_texts(dir)?
@@ -345,6 +369,7 @@ fn index(
             json,
             verses: Vec::new(),
             roots: Vec::new(),
+            prose_roots: Vec::new(),
         })
         .collect();
     Ok((entries, names))
@@ -598,6 +623,7 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
                                 json: decorated,
                                 verses: Vec::new(),
                                 names: Vec::new(),
+                                prose_roots: Vec::new(),
                             }
                         } else {
                             let names = bible.haqor_lexicon_names_of(&id).unwrap_or_default();
@@ -615,6 +641,7 @@ pub async fn get_haqor_lexicon(bible: SharedBible) {
                             HaqorLexiconNameText {
                                 uses: uses(&bible, &json),
                                 roots: Vec::new(),
+                                prose_roots: Vec::new(),
                                 id,
                                 json: decorated,
                                 verses: Vec::new(),

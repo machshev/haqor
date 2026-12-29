@@ -240,6 +240,30 @@ String linkProseReferences(String markdown) {
   return linked;
 }
 
+/// A run of Hebrew, points and all.
+final _hebrewRun = RegExp('[\u0591-\u05BD\u05BF-\u05F4]+');
+
+/// [markdown] with each of [roots] (`כון`), where it stands as a word of its
+/// own, made a link to what [href] gives for it. A pointed word is a longer
+/// run than its bare letters, so it is never taken for a root.
+String linkProseRoots(
+  String markdown,
+  Set<String> roots,
+  String Function(String root) href,
+) {
+  if (roots.isEmpty) return markdown;
+  final taken = _linkedOrCode.allMatches(markdown).toList();
+  return markdown.replaceAllMapped(_hebrewRun, (m) {
+    final root = m[0]!;
+    if (!roots.contains(root) ||
+        markdown.substring(0, m.start).endsWith('written ') ||
+        taken.any((t) => t.start < m.end && m.start < t.end)) {
+      return root;
+    }
+    return '[$root](${href(root)})';
+  });
+}
+
 // --- a note's links -----------------------------------------------------------
 
 /// A link's destination in Markdown.

@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haqor/src/app_settings.dart' show adminModeChanges;
 import 'package:haqor/src/bindings/bindings.dart' show HaqorLexiconNameRoot;
+import 'package:haqor/src/commentary_links.dart' show linkProseRoots;
 import 'package:haqor/src/lexicon/haqor_lexicon_store.dart';
 import 'package:haqor/src/lexicon/haqor_lexicon_view.dart';
+import 'package:haqor/src/widgets/markdown_note.dart';
 
 const _entry = '''
 {
@@ -110,6 +112,53 @@ Future<void> _openTab(WidgetTester tester, String name) async {
 }
 
 void main() {
+  testWidgets('a sister root in the summary opens its entry', (tester) async {
+    final opened = <String>[];
+    final entry = LexiconEntryDraft(
+      id: 'knn',
+      data: {
+        'root': 'כננ',
+        'gloss': 'base',
+        'summary':
+            'כּוֹנֵן is from the sister root כון, as in Gen 1:3. כננ has no verb.',
+        'words': <dynamic>[],
+      },
+      verses: const {},
+      proseRoots: const [
+        HaqorLexiconNameRoot(root: 'כון', entryId: 'kwn', gloss: 'be firm'),
+      ],
+    );
+    Widget view({bool editing = false}) => _host(
+      HaqorLexiconEntryView(
+        entry: entry,
+        editing: editing,
+        onEdit: editing ? (_, _, {required label, multiline = false}) {} : null,
+        onOpenRootEntry: opened.add,
+      ),
+    );
+    await tester.pumpWidget(view());
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('כון'));
+    expect(opened, ['kwn']);
+    final note = tester.widget<MarkdownNote>(find.byType(MarkdownNote).first);
+    expect('haqor-root:'.allMatches(note.data), hasLength(1));
+
+    // While editing, a tap is for the text.
+    await tester.pumpWidget(view(editing: true));
+    await tester.pumpAndSettle();
+    final edited = tester.widget<MarkdownNote>(find.byType(MarkdownNote).first);
+    expect(edited.data, isNot(contains('haqor-root:')));
+  });
+
+  test('links a root only where it stands unpointed on its own', () {
+    String link(String text) =>
+        linkProseRoots(text, {'כון'}, (root) => 'x:$root');
+    expect(link('see כון.'), 'see [כון](x:כון).');
+    for (final text in ['כּוּן', 'כונן', 'written כון', '[כון](y)', '`כון`']) {
+      expect(link(text), text);
+    }
+  });
+
   testWidgets(
     'all five phone tabs are reachable without horizontal scrolling',
     (tester) async {

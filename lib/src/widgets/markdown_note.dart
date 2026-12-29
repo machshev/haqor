@@ -24,11 +24,16 @@ class MarkdownNote extends StatelessWidget {
     this.onOpenElement,
     this.openElements = true,
     this.elements = const [],
+    this.onTapHref,
   });
 
   final String data;
   final TextStyle? style;
   final ValueChanged<ElementRef>? onOpenElement;
+
+  /// Offered each tapped link first; true when it was the caller's own to
+  /// follow.
+  final bool Function(String href)? onTapHref;
 
   /// What the note is on: a link to one of them previews it as the note
   /// holds it, with all it knows (a word's pointed form and root), rather
@@ -50,6 +55,7 @@ class MarkdownNote extends StatelessWidget {
       data: data,
       softLineBreak: true,
       onTapLink: (text, href, _) {
+        if (href != null && (onTapHref?.call(href) ?? false)) return;
         final linked =
             elementFromHref(href) ??
             switch (href == null ? null : Uri.tryParse(href)) {

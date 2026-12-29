@@ -305,5 +305,6 @@ HaqorLexiconEntryText _haqorEntry(int words) => HaqorLexiconEntryText(
   verses: const [],
   support: '',
   uses: 0,
+  proseRoots: const [],
   names: const [],
 );

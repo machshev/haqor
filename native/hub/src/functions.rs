@@ -3572,6 +3572,7 @@ mod tests {
             gloss: gloss.into(),
         };
         let name = crate::signals::HaqorLexiconNameText {
+            prose_roots: Vec::new(),
             id: "2ea7iyraam".into(),
             json: String::new(),
             verses: Vec::new(),

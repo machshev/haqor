@@ -51,6 +51,7 @@ class LexiconEntryDraft {
     this.uses = 0,
     this.names = const [],
     this.nameRoots = const [],
+    this.proseRoots = const [],
   }) : mobileNotes = List.of(mobileNotes);
 
   factory LexiconEntryDraft.fromSignal(HaqorLexiconEntryText entry) {
@@ -66,6 +67,7 @@ class LexiconEntryDraft {
       support: _support(entry.support),
       uses: entry.uses,
       names: entry.names.map(LexiconEntryDraft.fromName).toList(),
+      proseRoots: entry.proseRoots,
     );
   }
 
@@ -82,6 +84,7 @@ class LexiconEntryDraft {
       mobileNotes: mobile.$3,
       uses: name.uses,
       nameRoots: name.roots,
+      proseRoots: name.proseRoots,
     );
   }
 
@@ -112,6 +115,10 @@ class LexiconEntryDraft {
   /// leads to, as the hub resolved them; empty where it only listed the name
   /// (see [needsDetail]).
   final List<HaqorLexiconNameRoot> nameRoots;
+
+  /// The other roots its prose names, as written there, each with the root
+  /// entry it links to, as the hub resolved them when the entry was read.
+  final List<HaqorLexiconNameRoot> proseRoots;
 
   /// For a name entry, its roots in order (`root`, then `additional_roots`):
   /// [nameRoots] where the hub sent them, else read from the JSON, with only

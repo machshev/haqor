@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_settings.dart';
 import '../bible_data.dart';
 import '../bindings/bindings.dart' show HaqorLexiconNameRoot;
-import '../commentary_links.dart' show linkProseReferences;
+import '../commentary_links.dart' show linkProseReferences, linkProseRoots;
 import '../element_ref.dart';
 import '../tutor/pronunciation_data.dart' show semiticSoundFor;
 import '../tutor/sound_popout.dart';
@@ -454,6 +454,7 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
       onEdit: widget.onEdit,
       onReviewNote: widget.onReviewNote,
       onNavigateToPassage: widget.onNavigateToPassage,
+      onOpenRoot: _openRoot,
     );
     // English text quotes Hebrew and the cognates' scripts inline, which the
     // app's body font lacks.
@@ -661,16 +662,18 @@ class _HaqorLexiconEntryViewState extends State<HaqorLexiconEntryView>
   /// What tapping the name entry's root at [index] does: the root leading to
   /// the entry behind the page goes where [HaqorLexiconEntryView.onOpenRoot]
   /// says, and any other root with an entry opens that entry. Null for a root with no entry yet.
-  VoidCallback? _rootLink(int index, HaqorLexiconNameRoot root) {
-    if (widget.onOpenRoot != null &&
-        root.entryId.isNotEmpty &&
-        root.entryId == widget.rootBehind) {
-      return widget.onOpenRoot;
+  VoidCallback? _rootLink(int index, HaqorLexiconNameRoot root) =>
+      root.entryId.isEmpty ? null : () => _openRoot(root);
+
+  /// Open the entry [root] leads to, from a name's roots or a root named in
+  /// the prose.
+  void _openRoot(HaqorLexiconNameRoot root) {
+    if (widget.onOpenRoot != null && root.entryId == widget.rootBehind) {
+      return widget.onOpenRoot!();
     }
-    if (root.entryId.isEmpty) return null;
     final onOpenRootEntry = widget.onOpenRootEntry;
-    if (onOpenRootEntry != null) return () => onOpenRootEntry(root.entryId);
-    return () => unawaited(
+    if (onOpenRootEntry != null) return onOpenRootEntry(root.entryId);
+    unawaited(
       HaqorLexiconRootPage.open(
         context,
         entryId: root.entryId,
@@ -937,6 +940,7 @@ class _EntryScope {
     required this.onEdit,
     required this.onReviewNote,
     required this.onNavigateToPassage,
+    required this.onOpenRoot,
   });
 
   final LexiconEntryDraft entry;
@@ -948,7 +952,13 @@ class _EntryScope {
   final LexiconEdit? onEdit;
   final LexiconReviewNote? onReviewNote;
   final LexiconNavigate? onNavigateToPassage;
+
+  /// Open the entry of a root the prose names.
+  final ValueChanged<HaqorLexiconNameRoot> onOpenRoot;
 }
+
+/// The link the prose gives a root it names: `haqor-root:kwn`.
+const _rootScheme = 'haqor-root:';
 
 class _EntryScopeProvider extends InheritedWidget {
   const _EntryScopeProvider({required this.scope, required super.child});
@@ -995,11 +1005,29 @@ class _EditableText extends StatelessWidget {
     // word, so they always run left to right; the forms themselves are
     // shown by their own widgets.
     const direction = TextDirection.ltr;
+    final roots = {for (final r in scope.entry.proseRoots) r.root: r};
     Widget shown(String text, {bool open = true}) => markdown
         ? Directionality(
             textDirection: direction,
             child: MarkdownNote(
-              linkProseReferences(text),
+              // While editing, a tap edits the text.
+              open
+                  ? linkProseRoots(
+                      linkProseReferences(text),
+                      roots.keys.toSet(),
+                      (root) => '$_rootScheme${roots[root]!.entryId}',
+                    )
+                  : linkProseReferences(text),
+              onTapHref: (href) {
+                if (!href.startsWith(_rootScheme)) return false;
+                final id = href.substring(_rootScheme.length);
+                for (final root in scope.entry.proseRoots) {
+                  if (root.entryId != id) continue;
+                  scope.onOpenRoot(root);
+                  break;
+                }
+                return true;
+              },
               style: style,
               openElements: open,
             ),
