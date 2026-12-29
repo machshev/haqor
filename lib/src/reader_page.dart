@@ -45,6 +45,7 @@ import 'tutor/progress_sync.dart' show scheduleProgressSync;
 import 'widgets/book_selector.dart';
 import 'widgets/chapter_selector.dart';
 import 'widgets/chapter_context_sheet.dart';
+import 'widgets/chapter_words_sheet.dart';
 import 'widgets/paged_columns.dart';
 import 'widgets/commentary_view.dart';
 import 'widgets/cross_references_sheet.dart';
@@ -5422,6 +5423,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// next.
   ChapterContextTab _chapterContextTab = ChapterContextTab.crossReferences;
   ChapterContextScope _chapterContextScope = ChapterContextScope.chapter;
+  ChapterWordsView _chapterWordsView = const ChapterWordsView();
 
   /// The places, people and archaeological finds of the chapter at the top
   /// of the reader, a tab each: docked beside the reader where there is
@@ -6276,6 +6278,20 @@ class _ReaderSessionState extends State<_ReaderSession>
     onTabChanged: (tab) => _chapterContextTab = tab,
     initialScope: _chapterContextScope,
     onScopeChanged: (scope) => _chapterContextScope = scope,
+    initialWordsView: _chapterWordsView,
+    onWordsViewChanged: (view) => _chapterWordsView = view,
+    // A word opens in its own pane, in place of a sheet.
+    onOpenWord: (word) {
+      if (onClose == null) Navigator.of(context).maybePop();
+      _showWordInfo(
+        word.surface,
+        _bookIndex,
+        word.chapter,
+        word.verse,
+        position: word.position,
+        root: word.root,
+      );
+    },
     onClose: onClose,
     useEnglishBookNames: _englishBookNames,
     ntSyriac: _ntSyriac,

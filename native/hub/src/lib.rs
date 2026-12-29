@@ -4,6 +4,7 @@
 mod apologetics;
 mod archaeology;
 mod chant;
+mod chapter_words;
 mod commentary;
 mod functions;
 mod games;
@@ -258,6 +259,7 @@ async fn main() {
         outlines::get_outlines,
         archaeology::get_artifacts,
         archaeology::get_chapter_artifacts,
+        chapter_words::get_chapter_words,
         get_syntax_trees,
         get_name_entity,
         get_chapter_places,

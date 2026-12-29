@@ -2494,6 +2494,51 @@ pub struct Artifacts {
     pub sources: Vec<ArtifactSourceEntry>,
 }
 
+/// Ask for the words of a run of chapters, counted by root.
+#[derive(Debug, Deserialize, DartSignal)]
+pub struct GetChapterWords {
+    pub request_id: u32,
+    pub book: u8,
+    /// The first chapter, and the last (the same for one chapter alone).
+    pub chapter: u8,
+    pub last_chapter: u8,
+    /// Whether to count the New Testament in the Greek, not the Peshitta.
+    pub greek: bool,
+}
+
+/// Reply to [`GetChapterWords`], the commonest first.
+#[derive(Debug, Serialize, RustSignal)]
+pub struct ChapterWords {
+    pub request_id: u32,
+    pub words: Vec<ChapterWordEntry>,
+}
+
+/// A root, name or small word (`haqor_core::chapter_words::ChapterWord`).
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ChapterWordEntry {
+    /// `root`, `name` or `small`.
+    pub kind: String,
+    /// As it is shown, and the root key it is filed under.
+    pub label: String,
+    pub root: String,
+    pub count: u32,
+    /// Its dictionary words in the chapters, the commonest first.
+    pub lemmas: Vec<ChapterLemmaEntry>,
+    /// Where the first of its words stands and how it is written there.
+    pub chapter: u8,
+    pub verse: u8,
+    pub position: u32,
+    pub surface: String,
+}
+
+/// A dictionary word, with how many times the chapters use it.
+#[derive(Debug, Serialize, SignalPiece)]
+pub struct ChapterLemmaEntry {
+    pub lemma: String,
+    pub gloss: String,
+    pub count: u32,
+}
+
 /// Ask for the finds bearing on a run of chapters.
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct GetChapterArtifacts {

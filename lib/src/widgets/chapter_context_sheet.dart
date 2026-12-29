@@ -11,6 +11,7 @@ import '../outlines.dart';
 import 'apologetics_page.dart';
 import 'archaeology_page.dart';
 import 'chapter_span.dart';
+import 'chapter_words_sheet.dart';
 import 'name_details.dart';
 import 'outlines_page.dart';
 
@@ -19,6 +20,7 @@ enum ChapterContextTab {
   crossReferences('Cross refs', Icons.link),
   commentary('Commentary', Icons.comment_outlined),
   structure('Structure', Icons.toc),
+  words('Words', Icons.bubble_chart_outlined),
   places('Places', Icons.map_outlined),
   people('People', Icons.people_outline),
   archaeology('Archaeology', Icons.account_balance_outlined),
@@ -56,7 +58,7 @@ enum ChapterContextScope {
 }
 
 /// What surrounds a chapter, one tab each: its cross references, where it
-/// stands in the book outlines, the places it names on a map, the people it names and how they are related, the
+/// stands in the book outlines, its commonest words, the places it names on a map, the people it names and how they are related, the
 /// finds bearing on it, and the apologetics on its passages. It can widen to the chapters nearby or the book.
 class ChapterContextSheet extends StatefulWidget {
   const ChapterContextSheet({
@@ -76,6 +78,10 @@ class ChapterContextSheet extends StatefulWidget {
     this.sendPlacesRequest,
     this.sendPeopleRequest,
     this.sendArtifactsRequest,
+    this.sendWordsRequest,
+    this.initialWordsView = const ChapterWordsView(),
+    this.onWordsViewChanged,
+    this.onOpenWord,
     this.crossReferencesBuilder,
     this.commentaryStore,
     this.commentaryBuilder,
@@ -108,6 +114,13 @@ class ChapterContextSheet extends StatefulWidget {
   final void Function(GetChapterPlaces)? sendPlacesRequest;
   final void Function(GetChapterPeople)? sendPeopleRequest;
   final void Function(GetChapterArtifacts)? sendArtifactsRequest;
+  final void Function(GetChapterWords)? sendWordsRequest;
+
+  /// How the words tab first shows its words, and where a change is reported,
+  /// as for the tab and scope; and what opens a word tapped there.
+  final ChapterWordsView initialWordsView;
+  final ValueChanged<ChapterWordsView>? onWordsViewChanged;
+  final ValueChanged<ChapterWordEntry>? onOpenWord;
 
   /// The cross references of the chapters [first] to [last], which the
   /// reader builds with its own bookmarks and strength filter. Without it
@@ -153,6 +166,7 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
   )..addListener(_tabChanged);
 
   late ChapterContextScope _scope = widget.initialScope;
+  late ChapterWordsView _wordsView = widget.initialWordsView;
 
   /// The chapters [scope] takes in.
   (int, int) _span(ChapterContextScope scope) =>
@@ -268,7 +282,8 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
     final (first, last) = _span(_scope);
     final book = widget.bookIndex + 1;
     return switch (tab) {
-      ChapterContextTab.crossReferences => false,
+      // Every chapter has words.
+      ChapterContextTab.crossReferences || ChapterContextTab.words => false,
       ChapterContextTab.commentary => switch (widget.commentaryStore) {
         final store? =>
           store.loaded &&
@@ -340,6 +355,21 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
         lastChapter: last,
         useEnglishBookNames: widget.useEnglishBookNames,
         onNavigateToPassage: widget.onNavigateToPassage,
+      ),
+      ChapterContextTab.words => ChapterWordsSheet(
+        // The other text of the New Testament has other words.
+        key: ValueKey((key.value, widget.bookIndex >= 39 && widget.ntGreek)),
+        bookIndex: widget.bookIndex,
+        chapter: first,
+        lastChapter: last,
+        ntGreek: widget.ntGreek,
+        view: _wordsView,
+        onViewChanged: (view) {
+          setState(() => _wordsView = view);
+          widget.onWordsViewChanged?.call(view);
+        },
+        onOpenWord: widget.onOpenWord,
+        sendRequest: widget.sendWordsRequest,
       ),
       ChapterContextTab.places => ChapterPlacesSheet(
         bookIndex: widget.bookIndex,
