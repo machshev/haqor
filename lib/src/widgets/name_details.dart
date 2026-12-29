@@ -536,7 +536,22 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
             tabAlignment: TabAlignment.start,
           ),
         ),
-        body: TabBarView(children: [for (final s in sections) s.view]),
+        // A tab that pans keeps its drags: a sideways one would otherwise be
+        // taken as a swipe to the next tab, as that claims the finger first.
+        body: Builder(
+          builder: (context) {
+            final tabs = DefaultTabController.of(context);
+            return ListenableBuilder(
+              listenable: tabs,
+              builder: (context, _) => TabBarView(
+                physics: sections[tabs.index.clamp(0, sections.length - 1)].pans
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                children: [for (final s in sections) s.view],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -557,6 +572,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
           _SectionKey.links,
           person ? 'Family' : 'Links',
           _links(context, info, linkGroups),
+          pans: _hasTree(info),
         ),
       if (_haqorNames(info).isNotEmpty)
         _Section(_SectionKey.etymology, 'Etymology', _etymology(context, info)),
@@ -992,9 +1008,7 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   ) {
     // A person's family as a tree, opened a generation at a time; what
     // else links to it (or all of a place's links) as chips.
-    final tree =
-        info.summary.kind == 'person' &&
-        info.links.any((l) => _treeRelations.contains(l.relation));
+    final tree = _hasTree(info);
     final others = [
       for (final MapEntry(key: relation, value: links) in linkGroups.entries)
         if (!tree || !FamilyTree.shows.contains(relation))
@@ -1033,6 +1047,11 @@ class _NameDetailsPageState extends State<NameDetailsPage> {
   }
 
   static const _treeRelations = {'father', 'mother', 'child'};
+
+  /// Whether [info]'s links are drawn as a family tree.
+  static bool _hasTree(NameEntityInfo info) =>
+      info.summary.kind == 'person' &&
+      info.links.any((l) => _treeRelations.contains(l.relation));
 
   /// The people of a person's family the tree draws, fetched as their
   /// branches open: the page's own record's links straight away.
@@ -2122,9 +2141,12 @@ enum _SectionKey {
 }
 
 class _Section {
-  const _Section(this.key, this.label, this.view);
+  const _Section(this.key, this.label, this.view, {this.pans = false});
 
   final _SectionKey key;
   final String label;
   final Widget view;
+
+  /// Whether [view] is panned by dragging, so a swipe does not change tab.
+  final bool pans;
 }

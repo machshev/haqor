@@ -1565,6 +1565,72 @@ void main() {
     expect(find.byKey(const ValueKey('family-open-21')), findsOneWidget);
   });
 
+  testWidgets('a sideways drag on a phone pans the family tree, not the '
+      'tabs', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final requests = <GetNameEntity>[];
+    await tester.pumpWidget(
+      MaterialApp(home: NameDetailsPage(id: 20, sendRequest: requests.add)),
+    );
+    _deliverEntity(
+      requests.single,
+      _summary(20, 'Isaac'),
+      links: [
+        NameLinkEntry(
+          relation: 'father',
+          flag: '',
+          other: _summary(10, 'Abraham'),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final tabs = DefaultTabController.of(
+      tester.element(find.byType(TabBarView)),
+    );
+    // Swiping still leads from the overview to the tree.
+    expect(tabs.index, 0);
+    await tester.timedDrag(
+      find.byType(TabBarView),
+      const Offset(-300, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    final tree = find.byKey(const ValueKey('family-tree'));
+    expect(tree, findsOneWidget);
+    final family = tabs.index;
+    expect(family, 1);
+    // His father's links, as the tree asks for them.
+    for (final r in requests.skip(1).toList()) {
+      _deliverEntity(r, _summary(r.id, 'Abraham'));
+    }
+    await tester.pumpAndSettle();
+
+    final person = find.byKey(const ValueKey('family-person'));
+    for (final dx in [-150.0, 150.0]) {
+      final before = tester.getCenter(person);
+      // In small steps, as a finger moves.
+      await tester.timedDrag(
+        tree,
+        Offset(dx, 0),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+      expect(tabs.index, family);
+      expect(
+        (tester.getCenter(person).dx - before.dx) * dx.sign,
+        greaterThan(50),
+      );
+    }
+
+    // The tab bar still leaves it.
+    await tester.tap(find.widgetWithText(Tab, 'Overview'));
+    await tester.pumpAndSettle();
+    expect(tabs.index, 0);
+    expect(tree, findsNothing);
+  });
+
   testWidgets("a man of several wives has each one's children under her", (
     tester,
   ) async {
