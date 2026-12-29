@@ -2665,6 +2665,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   KetivDisplay _ketivDisplay = KetivDisplay.superscript;
   ReaderLayoutMode _readerLayoutMode = ReaderLayoutMode.automatic;
   double _columnWidth = kDefaultColumnWidth;
+  SideBySideColumns _sideBySideColumns = SideBySideColumns.left;
   List<_ReadingPlan> _readingPlans = [];
   List<StudyWorkspace> get _studyWorkspaces => widget.studyStore.workspaces;
   String? get _activeStudyWorkspaceId => widget.studyStore.activeId;
@@ -3337,7 +3338,10 @@ class _ReaderSessionState extends State<_ReaderSession>
       return false;
     }
     if (at.bottom <= shown.bottom + 1) return true;
-    return area is RenderPagedColumns && at.left >= area.columnWidth;
+    if (area is! RenderPagedColumns) return false;
+    return _pagedRtl
+        ? at.left >= area.columnWidth
+        : at.right <= shown.right - area.columnWidth;
   }
 
   /// Marks the verse now being sung, and brings it into view.
@@ -3826,6 +3830,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     _fontFamily = settings.fontFamily;
     _readerLayoutMode = settings.readerLayoutMode;
     _columnWidth = settings.columnWidth;
+    _sideBySideColumns = settings.sideBySideColumns;
   }
 
   AppReadingSettings get _readingSettings => AppReadingSettings(
@@ -3849,6 +3854,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     rapidReading: _rapidReading,
     showInterlinear: _showInterlinear,
     columnWidth: _columnWidth,
+    sideBySideColumns: _sideBySideColumns,
   );
 
   /// Whether the interlinear shows beneath every word: on, and not hidden
@@ -8295,8 +8301,8 @@ class _ReaderSessionState extends State<_ReaderSession>
       pagedColumnCount(width, _readingSettings) >= 2;
 
   /// The text laid out down columns that fill the screen, turned a column at
-  /// a time like the pages of a book. The columns run the way the text is
-  /// read: right to left but for the Greek.
+  /// a time like the pages of a book. The columns run the way the text
+  /// shown is read ([pagedColumnDirection]).
   ///
   /// The columns are filled from one place in the text, the start of the
   /// first ([_paged]), and only what they show is built. The chapters run on
@@ -8305,14 +8311,17 @@ class _ReaderSessionState extends State<_ReaderSession>
     builder: (context, constraints) {
       final columns = pagedColumnCount(constraints.maxWidth, _readingSettings);
       final start = _paged.place;
-      final rtl = !_isGreek(
+      final greek = _isGreek(
         (start == null ? null : _pagedItem(start.id))?.section.bookIndex ??
             _bookIndex,
       );
+      final direction = pagedColumnDirection(
+        _readingSettings,
+        greek ? TextDirection.ltr : TextDirection.rtl,
+      );
       _pagedColumnsShown = columns;
-      _pagedRtl = rtl;
+      _pagedRtl = direction == TextDirection.rtl;
       _pagedVerseBuilders.clear();
-      final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
       return ColumnSwipeListener(
         textDirection: direction,
         onTurn: _turnColumns,
@@ -8443,7 +8452,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   }
 
   /// Turns a column towards the left of the screen, or towards the right:
-  /// on for right-to-left text, back for left-to-right.
+  /// on where the columns run right to left, back where left to right.
   void _turnTowardsLeft() => _turnColumns(_pagedRtl ? 1 : -1);
   void _turnTowardsRight() => _turnColumns(_pagedRtl ? -1 : 1);
 

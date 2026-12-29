@@ -123,6 +123,56 @@ void main() {
     expect(applied.last.readerText, ReaderText.source);
     expect(applied.last.englishBookNames, isTrue);
   });
+
+  testWidgets('the side-by-side column direction is set and saved', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final applied = <AppReadingSettings>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppSettings(
+              context,
+              readingSettings: kDefaultReadingSettings,
+              onReadingSettingsChanged: applied.add,
+              sendRequest: (_) {},
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-tab-app')));
+    // Not settled: a spinner here waits on Rust, which never answers.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final rightwards = find.text('Rightwards');
+    await tester.ensureVisible(rightwards);
+    await tester.pump();
+    await tester.tap(rightwards);
+    await tester.pump();
+    expect(applied.single.sideBySideColumns, SideBySideColumns.right);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      readReadingSettings(prefs).sideBySideColumns,
+      SideBySideColumns.left,
+    );
+    await writeReadingSettings(prefs, applied.single);
+    expect(
+      readReadingSettings(prefs).sideBySideColumns,
+      SideBySideColumns.right,
+    );
+  });
+
   testWidgets('settings fill the screen; the font size slides, shown in a '
       'sample', (tester) async {
     SharedPreferences.setMockInitialValues({});

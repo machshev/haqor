@@ -1141,6 +1141,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('paged columns run the way the text shown is read', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const rtl = TextDirection.rtl;
+    const ltr = TextDirection.ltr;
+    for (final (book, greek, text, sideBySide, direction) in [
+      (1, false, 'source', 'right', rtl),
+      (1, false, 'english', 'left', ltr),
+      (1, false, 'parallel', null, rtl),
+      (1, false, 'parallel', 'right', ltr),
+      (40, false, 'source', 'right', rtl),
+      (40, false, 'parallel', 'right', ltr),
+      (40, true, 'source', 'left', ltr),
+      (40, true, 'parallel', 'left', ltr),
+    ]) {
+      final reason = '$book greek:$greek $text $sideBySide';
+      final rust = await _pumpReader(
+        tester,
+        book: book,
+        chapter: 5,
+        prefs: {
+          'reader_layout_mode': 'focus',
+          'reader_paged_columns': true,
+          'nt_greek': greek,
+          'reader_text': text,
+          'side_by_side_columns': ?sideBySide,
+        },
+      );
+      rust.deliverAll();
+      await tester.pumpAndSettle();
+      final columns = tester.widget<PagedColumns>(find.byType(PagedColumns));
+      expect(columns.textDirection, direction, reason: reason);
+
+      // The arrow towards where the columns run on turns on.
+      final next = columns.controller.starts[1];
+      await tester.sendKeyEvent(
+        direction == rtl
+            ? LogicalKeyboardKey.arrowLeft
+            : LogicalKeyboardKey.arrowRight,
+      );
+      await tester.pump();
+      expect(columns.controller.place, next, reason: reason);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the paged column width setting sets how many columns fit', (
     tester,
   ) async {

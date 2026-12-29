@@ -141,6 +141,21 @@ enum ReaderText {
   ReaderText get next => values[(index + 1) % values.length];
 }
 
+/// Which way the paged columns run on where a right-to-left original has its
+/// left-to-right English beside it.
+enum SideBySideColumns {
+  left('Leftwards', 'The first column at the right, as a Hebrew book opens.'),
+  right(
+    'Rightwards',
+    'The first column at the left, as an English book opens.',
+  );
+
+  const SideBySideColumns(this.label, this.description);
+
+  final String label;
+  final String description;
+}
+
 /// How much of the interlinear a tap reveals in [ReaderView.rapid].
 enum RapidReveal {
   verse('Verse', 'A tap shows the interlinear for the whole verse.'),
@@ -187,6 +202,7 @@ class AppReadingSettings {
     this.showInterlinear = true,
     this.ntGreek = false,
     this.columnWidth = kDefaultColumnWidth,
+    this.sideBySideColumns = SideBySideColumns.left,
   });
 
   /// Whether the Peshitta is set in Syriac script rather than Hebrew.
@@ -225,6 +241,10 @@ class AppReadingSettings {
   /// the text grows or shrinks.
   final double columnWidth;
 
+  /// Which way the paged columns run with Hebrew or Aramaic and English side
+  /// by side. Any other text's columns run the way it is read.
+  final SideBySideColumns sideBySideColumns;
+
   /// Whether the reader shows the Hebrew, the English, or both.
   final ReaderText readerText;
 
@@ -258,6 +278,7 @@ class AppReadingSettings {
     bool? showInterlinear,
     bool? ntGreek,
     double? columnWidth,
+    SideBySideColumns? sideBySideColumns,
   }) => AppReadingSettings(
     ntSyriac: ntSyriac ?? this.ntSyriac,
     englishBookNames: englishBookNames ?? this.englishBookNames,
@@ -279,6 +300,7 @@ class AppReadingSettings {
     showInterlinear: showInterlinear ?? this.showInterlinear,
     ntGreek: ntGreek ?? this.ntGreek,
     columnWidth: columnWidth ?? this.columnWidth,
+    sideBySideColumns: sideBySideColumns ?? this.sideBySideColumns,
   );
 }
 
@@ -325,6 +347,7 @@ const _readerTextKey = 'reader_text';
 const _ketivDisplayKey = 'ketiv_display';
 const _readerLayoutModeKey = 'reader_layout_mode';
 const _columnWidthKey = 'column_width';
+const _sideBySideColumnsKey = 'side_by_side_columns';
 
 /// The paged columns' width, in multiples of the text size: the default, and
 /// the narrowest and widest allowed.
@@ -342,6 +365,22 @@ double pagedColumnMinWidth(AppReadingSettings settings) =>
 /// How many paged columns fit [width].
 int pagedColumnCount(double width, AppReadingSettings settings) =>
     math.max(1, (width / pagedColumnMinWidth(settings)).floor());
+
+/// Which way the paged columns run: the way the text shown is read, and as
+/// [AppReadingSettings.sideBySideColumns] says where one that reads leftwards
+/// is beside one that reads rightwards. [sourceDirection] is the original's.
+TextDirection pagedColumnDirection(
+  AppReadingSettings settings,
+  TextDirection sourceDirection,
+) => switch (settings.readerText) {
+  ReaderText.source => sourceDirection,
+  ReaderText.english => TextDirection.ltr,
+  ReaderText.parallel =>
+    sourceDirection == TextDirection.rtl &&
+            settings.sideBySideColumns == SideBySideColumns.left
+        ? TextDirection.rtl
+        : TextDirection.ltr,
+};
 
 /// The saved reading settings, each one missing or unreadable falling back to
 /// [kDefaultReadingSettings].
@@ -397,6 +436,11 @@ AppReadingSettings readReadingSettings(SharedPreferences prefs) {
         (legacyView == null ? defaults.showInterlinear : legacyView != 'plain'),
     columnWidth: (prefs.readDouble(_columnWidthKey) ?? kDefaultColumnWidth)
         .clamp(kMinColumnWidth, kMaxColumnWidth),
+    sideBySideColumns: named(
+      SideBySideColumns.values,
+      _sideBySideColumnsKey,
+      defaults.sideBySideColumns,
+    ),
   );
 }
 
@@ -425,6 +469,7 @@ Future<void> writeReadingSettings(
   prefs.setString(_ketivDisplayKey, settings.ketivDisplay.name),
   prefs.setString(_readerLayoutModeKey, settings.readerLayoutMode.name),
   prefs.setDouble(_columnWidthKey, settings.columnWidth),
+  prefs.setString(_sideBySideColumnsKey, settings.sideBySideColumns.name),
 ]);
 
 Future<void> showAppSettings(
@@ -961,6 +1006,26 @@ class _AppSettingsPageState extends State<_AppSettingsPage> {
         label: _readingSettings.columnWidth.round().toString(),
         onChanged: (value) => _updateReadingSettings(
           _readingSettings.copyWith(columnWidth: value),
+        ),
+      ),
+    ),
+    _LabelledSetting(
+      label: 'Side-by-side column direction',
+      description:
+          'Which way paged columns run on when Hebrew or Aramaic has the '
+          'English beside it. Otherwise they follow the text: leftwards for '
+          'Hebrew and Aramaic, rightwards for English and Greek.',
+      footnote: _readingSettings.sideBySideColumns.description,
+      child: SegmentedButton<SideBySideColumns>(
+        key: const ValueKey('side-by-side-columns-setting'),
+        showSelectedIcon: false,
+        segments: [
+          for (final option in SideBySideColumns.values)
+            ButtonSegment(value: option, label: Text(option.label)),
+        ],
+        selected: {_readingSettings.sideBySideColumns},
+        onSelectionChanged: (selection) => _updateReadingSettings(
+          _readingSettings.copyWith(sideBySideColumns: selection.single),
         ),
       ),
     ),
