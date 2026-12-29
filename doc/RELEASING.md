@@ -5,6 +5,25 @@ binaries for Android, Windows, macOS, Linux, iOS, and a WebAssembly PWA. It
 attaches all of them to a GitHub Release. Both repos are public, so all runners
 (including macOS and Windows) are free.
 
+## Before you start
+
+Commit and push all work in progress in **both** repositories, this one and
+`haqor-core`, before bumping or tagging either. A release is built from the
+tagged commit, so anything left in a working tree misses it. Lexicon sign-offs
+made in the app's review page are easily missed: they are written straight into
+`haqor-core/data/lexicon` and stay uncommitted until someone commits them.
+
+1. Run `git status -sb` in both repositories. Look through every change, test
+   it and commit it. If something is unfinished, or belongs to someone else's
+   session, settle whether it goes in this release before continuing.
+2. Leave the `Cargo.lock` change made by a local `haqor-core` patch
+   uncommitted (see `doc/LOCAL_CORE_DEVELOPMENT.md`). It is the only expected
+   exception.
+3. Push `main` in both repositories, then check that `git status -sb` shows
+   neither one ahead of `origin/main`.
+4. If `haqor-core` has commits since its last tag, release it first and wait
+   for its Publish workflow to succeed.
+
 ## Cutting a release
 
 1. Bump `pubspec.yaml` with `./tool/bump-version.sh patch` (or `minor`,
