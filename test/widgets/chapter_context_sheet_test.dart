@@ -114,6 +114,83 @@ void main() {
     expect(scopes, [ChapterContextScope.nearby, ChapterContextScope.book]);
   });
 
+  testWidgets('the sheet looks at an exact range of chapters', (tester) async {
+    // Not pumpAndSettle: an unanswered tab's spinner never settles.
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    final people = <GetChapterPeople>[];
+    ChapterContextRange? kept;
+    Widget host({int bookIndex = 0, int chapter = 12}) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 340,
+          child: ChapterContextSheet(
+            bookIndex: bookIndex,
+            chapter: chapter,
+            useEnglishBookNames: true,
+            initialTab: ChapterContextTab.people,
+            onRangeChanged: (range) => kept = range,
+            sendPlacesRequest: (_) {},
+            sendArtifactsRequest: (_) {},
+            sendPeopleRequest: people.add,
+          ),
+        ),
+      ),
+    );
+    (int, int) asked() => (people.last.chapter, people.last.lastChapter);
+    Future<void> pick(String end, int chapter) async {
+      await tester.tap(find.byKey(ValueKey('chapter-range-$end')));
+      await settle();
+      await tester.tap(find.text('$chapter').last);
+      await settle();
+    }
+
+    await tester.pumpWidget(host());
+    // Cancelled, nothing changes.
+    await tester.tap(find.text('Range'));
+    await settle();
+    await tester.tap(find.text('Cancel'));
+    await settle();
+    expect(asked(), (12, 12));
+
+    await tester.tap(find.text('Range'));
+    await settle();
+    await pick('to', 13);
+    await tester.tap(find.text('Show'));
+    await settle();
+    expect(find.text('Genesis 12–13'), findsOneWidget);
+    expect(asked(), (12, 13));
+    expect(kept, (bookIndex: 0, first: 12, last: 13));
+
+    // It stays as the reader moves about the book.
+    await tester.pumpWidget(host(chapter: 40));
+    expect(find.text('Genesis 12–13'), findsOneWidget);
+
+    // Tapped again it can be changed, one end carrying the other along.
+    await tester.tap(find.text('Range'));
+    await settle();
+    await pick('to', 11);
+    await tester.tap(find.text('Show'));
+    await settle();
+    expect(asked(), (11, 11));
+
+    // Another book has its own chapters; back in this one it is as it was.
+    await tester.pumpWidget(host(bookIndex: 1, chapter: 3));
+    expect(find.text('Exodus 3'), findsOneWidget);
+    await tester.pumpWidget(host(chapter: 40));
+    expect(find.text('Genesis 11'), findsOneWidget);
+    // Tapping the scope already in force leaves it.
+    await tester.tap(find.text('Chapter'));
+    await settle();
+    await tester.tap(find.text('Chapter'));
+    await settle();
+    expect(asked(), (40, 40));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a one-chapter book offers no wider scope', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

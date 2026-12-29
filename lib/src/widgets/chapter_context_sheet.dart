@@ -36,7 +36,10 @@ enum ChapterContextTab {
 enum ChapterContextScope {
   chapter('Chapter'),
   nearby('Nearby'),
-  book('Book');
+  book('Book'),
+
+  /// The chapters picked, a [ChapterContextRange].
+  range('Range');
 
   const ChapterContextScope(this.label);
 
@@ -46,9 +49,9 @@ enum ChapterContextScope {
   static const nearbyReach = 2;
 
   /// The first and last chapter it takes in around chapter [at] of a book of
-  /// [chapters].
+  /// [chapters]. A [range] is not told by the chapter: it is only [at] here.
   (int, int) span(int at, int chapters) => switch (this) {
-    chapter => (at, at),
+    chapter || range => (at, at),
     nearby => (
       math.max(1, at - nearbyReach),
       math.min(chapters, at + nearbyReach),
@@ -57,9 +60,13 @@ enum ChapterContextScope {
   };
 }
 
+/// The chapters picked for [ChapterContextScope.range], of the one book they
+/// were picked in (zero-based).
+typedef ChapterContextRange = ({int bookIndex, int first, int last});
+
 /// What surrounds a chapter, one tab each: its cross references, where it
 /// stands in the book outlines, its commonest words, the places it names on a map, the people it names and how they are related, the
-/// finds bearing on it, and the apologetics on its passages. It can widen to the chapters nearby or the book.
+/// finds bearing on it, and the apologetics on its passages. It can widen to the chapters nearby, the book, or a range picked.
 class ChapterContextSheet extends StatefulWidget {
   const ChapterContextSheet({
     super.key,
@@ -69,6 +76,8 @@ class ChapterContextSheet extends StatefulWidget {
     this.onTabChanged,
     this.initialScope = ChapterContextScope.chapter,
     this.onScopeChanged,
+    this.initialRange,
+    this.onRangeChanged,
     this.useEnglishBookNames = false,
     this.ntSyriac = false,
     this.ntGreek = false,
@@ -101,6 +110,12 @@ class ChapterContextSheet extends StatefulWidget {
   /// reported, likewise.
   final ChapterContextScope initialScope;
   final ValueChanged<ChapterContextScope>? onScopeChanged;
+
+  /// The range last picked, and where another is reported, likewise. It is
+  /// kept while the reader is in its book; in any other the sheet looks at
+  /// the chapter.
+  final ChapterContextRange? initialRange;
+  final ValueChanged<ChapterContextRange>? onRangeChanged;
 
   final bool useEnglishBookNames;
   final bool ntSyriac;
@@ -165,18 +180,39 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
     vsync: this,
   )..addListener(_tabChanged);
 
-  late ChapterContextScope _scope = widget.initialScope;
+  late ChapterContextScope _picked = widget.initialScope;
+  late ChapterContextRange? _range = widget.initialRange;
+
+  /// The range picked, where it is of this book.
+  ChapterContextRange? get _rangeHere =>
+      _range?.bookIndex == widget.bookIndex ? _range : null;
+
+  /// The scope in force: the one picked, but for a range of another book.
+  ChapterContextScope get _scope =>
+      _picked == ChapterContextScope.range && _rangeHere == null
+      ? ChapterContextScope.chapter
+      : _picked;
   late ChapterWordsView _wordsView = widget.initialWordsView;
 
   /// The chapters [scope] takes in.
-  (int, int) _span(ChapterContextScope scope) =>
-      scope.span(widget.chapter, kBooks[widget.bookIndex].chapters);
+  (int, int) _span(ChapterContextScope scope) => switch (_rangeHere) {
+    final range? when scope == ChapterContextScope.range => (
+      range.first,
+      range.last,
+    ),
+    _ => scope.span(widget.chapter, kBooks[widget.bookIndex].chapters),
+  };
 
   /// The scopes worth offering: of those taking in the same chapters (all
-  /// of a short book is nearby), the broadest.
+  /// of a short book is nearby), the broadest. A range is offered in any book
+  /// with more than two chapters, where it can say something the others do not.
   List<ChapterContextScope> get _scopes {
     final scopes = <ChapterContextScope>[];
     for (final scope in ChapterContextScope.values) {
+      if (scope == ChapterContextScope.range) {
+        if (kBooks[widget.bookIndex].chapters > 2) scopes.add(scope);
+        continue;
+      }
       if (scopes.isNotEmpty && _span(scope) == _span(scopes.last)) {
         scopes.removeLast();
       }
@@ -186,9 +222,30 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
   }
 
   void _setScope(ChapterContextScope scope) {
-    setState(() => _scope = scope);
+    setState(() => _picked = scope);
     widget.onScopeChanged?.call(scope);
     _probe();
+  }
+
+  /// Asks which chapters to look at, starting from those looked at now.
+  Future<void> _pickRange() async {
+    final book = widget.bookIndex;
+    final (first, last) = _span(_scope);
+    final picked = await showDialog<(int, int)>(
+      context: context,
+      builder: (_) => _ChapterRangeDialog(
+        book: bookDisplayName(book, useEnglish: widget.useEnglishBookNames),
+        chapters: kBooks[book].chapters,
+        first: first,
+        last: last,
+      ),
+    );
+    // Docked, the reader may have gone to another book meanwhile.
+    if (picked == null || !mounted || book != widget.bookIndex) return;
+    final range = (bookIndex: book, first: picked.$1, last: picked.$2);
+    _range = range;
+    widget.onRangeChanged?.call(range);
+    _setScope(ChapterContextScope.range);
   }
 
   void _tabChanged() {
@@ -445,6 +502,8 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
                   ? SegmentedButton<ChapterContextScope>(
                       key: const ValueKey('chapter-context-scope'),
                       showSelectedIcon: false,
+                      // For a range to be tapped again, to change it.
+                      emptySelectionAllowed: true,
                       style: const ButtonStyle(
                         visualDensity: VisualDensity.compact,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -454,23 +513,38 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
                           ButtonSegment(
                             value: scope,
                             label: Text(scope.label),
-                            tooltip: chapterSpanName(
-                              widget.bookIndex,
-                              _span(scope).$1,
-                              _span(scope).$2,
-                              useEnglish: widget.useEnglishBookNames,
-                            ),
+                            tooltip:
+                                scope == ChapterContextScope.range &&
+                                    _rangeHere == null
+                                ? 'Choose the chapters'
+                                : chapterSpanName(
+                                    widget.bookIndex,
+                                    _span(scope).$1,
+                                    _span(scope).$2,
+                                    useEnglish: widget.useEnglishBookNames,
+                                  ),
                           ),
                       ],
                       selected: {
-                        scopes.firstWhere((s) => _span(s) == _span(_scope)),
+                        _scope == ChapterContextScope.range
+                            ? _scope
+                            : scopes.firstWhere(
+                                (s) => _span(s) == _span(_scope),
+                              ),
                       },
-                      onSelectionChanged: (picked) => _setScope(picked.single),
+                      onSelectionChanged: (picked) {
+                        final scope = picked.firstOrNull ?? _scope;
+                        if (scope == ChapterContextScope.range) {
+                          _pickRange();
+                        } else if (picked.isNotEmpty) {
+                          _setScope(scope);
+                        }
+                      },
                     )
                   : null;
               // Docked in a narrow side panel, the scope goes under the
               // title.
-              final narrow = constraints.maxWidth < 480;
+              final narrow = constraints.maxWidth < 560;
               return Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
                 child: Column(
@@ -497,7 +571,11 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
                     if (scope != null && narrow)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: scope,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: scope,
+                        ),
                       ),
                   ],
                 ),
@@ -576,6 +654,79 @@ class _ChapterContextSheetState extends State<ChapterContextSheet>
       ),
     );
   }
+}
+
+/// Picks a first and last chapter of a book; pops them, or null.
+class _ChapterRangeDialog extends StatefulWidget {
+  const _ChapterRangeDialog({
+    required this.book,
+    required this.chapters,
+    required this.first,
+    required this.last,
+  });
+
+  final String book;
+  final int chapters;
+  final int first;
+  final int last;
+
+  @override
+  State<_ChapterRangeDialog> createState() => _ChapterRangeDialogState();
+}
+
+class _ChapterRangeDialogState extends State<_ChapterRangeDialog> {
+  late int _first = widget.first;
+  late int _last = widget.last;
+
+  Widget _chapter(String name, int value, ValueChanged<int> onChanged) =>
+      Expanded(
+        child: InputDecorator(
+          decoration: InputDecoration(labelText: name),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<int>(
+              key: ValueKey('chapter-range-${name.toLowerCase()}'),
+              value: value,
+              isDense: true,
+              isExpanded: true,
+              menuMaxHeight: 320,
+              items: [
+                for (var c = 1; c <= widget.chapters; c++)
+                  DropdownMenuItem(value: c, child: Text('$c')),
+              ],
+              onChanged: (c) => setState(() => onChanged(c!)),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Chapters of ${widget.book}'),
+    content: Row(
+      children: [
+        // Either end carries the other along rather than pass it.
+        _chapter('From', _first, (c) {
+          _first = c;
+          _last = math.max(_last, c);
+        }),
+        const SizedBox(width: 16),
+        _chapter('To', _last, (c) {
+          _last = c;
+          _first = math.min(_first, c);
+        }),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, (_first, _last)),
+        child: const Text('Show'),
+      ),
+    ],
+  );
 }
 
 /// Keeps a tab's reply from Rust while another tab is shown, so switching

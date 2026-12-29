@@ -5423,6 +5423,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   /// next.
   ChapterContextTab _chapterContextTab = ChapterContextTab.crossReferences;
   ChapterContextScope _chapterContextScope = ChapterContextScope.chapter;
+  ChapterContextRange? _chapterContextRange;
   ChapterWordsView _chapterWordsView = const ChapterWordsView();
 
   /// The places, people and archaeological finds of the chapter at the top
@@ -6278,6 +6279,8 @@ class _ReaderSessionState extends State<_ReaderSession>
     onTabChanged: (tab) => _chapterContextTab = tab,
     initialScope: _chapterContextScope,
     onScopeChanged: (scope) => _chapterContextScope = scope,
+    initialRange: _chapterContextRange,
+    onRangeChanged: (range) => _chapterContextRange = range,
     initialWordsView: _chapterWordsView,
     onWordsViewChanged: (view) => _chapterWordsView = view,
     // A word opens in its own pane, in place of a sheet.
