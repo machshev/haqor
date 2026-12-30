@@ -257,14 +257,20 @@ final heavensAndEarthsTimeline = StandardTimeline(
     ),
     _event(
       'lamb-garden',
-      'Coats of skins: the lamb implied in the garden',
+      'Coats of skins: the lamb slain in the garden',
       -4004,
       _lamb,
       '"Yahweh Elohim made coats of skins, and clothed them" (Genesis '
-          '3:21); Abel then brings of the firstlings of his flock (4:4), '
-          'and his blood is counted "from the foundation of the world" '
-          '(Luke 11:50-51).',
-      [_ref(_genesis, 3, 21), _ref(_genesis, 4, 4), _ref(_luke, 11, 50, 51)],
+          '3:21): the skin of the Lamb slain "from the foundation of the '
+          'world" (Revelation 13:8). Abel then brings of the firstlings of '
+          'his flock (4:4), and his blood too is counted "from the '
+          'foundation of the world" (Luke 11:50-51).',
+      [
+        _ref(_genesis, 3, 21),
+        _ref(_revelation, 13, 8),
+        _ref(_genesis, 4, 4),
+        _ref(_luke, 11, 50, 51),
+      ],
       short: 'Coats of skins',
     ),
     _event(
