@@ -6,6 +6,7 @@ import 'lexicon/haqor_lexicon_view.dart';
 import 'lexicon/semitic_sounds_page.dart';
 import 'mary_history.dart';
 import 'remphan_star_history.dart';
+import 'statement_of_faith_page.dart';
 import 'sun_history.dart';
 import 'symbol_history_page.dart';
 import 'trinity_history.dart';
@@ -15,7 +16,7 @@ import 'winter_feasts_page.dart';
 
 /// The reference shelf in the reader's Library menu: the tutor's
 /// explanation cards, the Semitic sound correspondences, the early
-/// alphabet and the histories of feasts and symbols, gathered in one place.
+/// alphabet, the statement of faith and the histories of feasts and symbols, gathered in one place.
 class ReferencePage extends StatelessWidget {
   const ReferencePage({super.key, this.onNavigateToPassage});
 
@@ -109,6 +110,15 @@ class ReferencePage extends StatelessWidget {
                     'Douglas Petrovich’s reconstruction, with the Egyptian '
                     'hieroglyphs behind each letter',
                 page: (_) => const EarlyAlphabetPage(),
+              ),
+              section('The faith'),
+              entry(
+                icon: Icons.menu_book_outlined,
+                title: StatementOfFaithPage.label,
+                subtitle:
+                    'What Christadelphians believe the Bible teaches, clause by '
+                    'clause, with the passages each rests on',
+                page: (_) => const StatementOfFaithPage(),
               ),
               section('Feasts and history'),
               entry(

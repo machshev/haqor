@@ -11,6 +11,8 @@ import '../element_hub.dart';
 import '../lexicon/early_alphabet_page.dart' show petrovichLetters;
 import '../lexicon/haqor_lexicon_view.dart' show cognateLanguages;
 import '../request_failure.dart' show requestTimeout;
+import '../statement_of_faith.dart';
+import '../statement_of_faith_page.dart' show StatementOfFaithPage;
 import '../study_workspace.dart';
 import '../symbol_histories.dart';
 import '../tutor/pronunciation_data.dart' show soundSignFor;
@@ -904,6 +906,11 @@ Future<ElementSummary?> _reference(ElementRef element) async {
             'Arabic, Ugaritic and Akkadian: the letters Hebrew merged (ע for '
             'both ʿ and ġ, ח for ḥ and ḫ, ש for š and ṯ, and so on), so a '
             'cognate can be matched to its Hebrew root.',
+      );
+    case StatementOfFaithPage.page:
+      return const ElementSummary(
+        kind: 'Reference',
+        body: statementOfFaithSummary,
       );
     case 'winter-feasts':
       return const ElementSummary(

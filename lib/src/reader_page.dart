@@ -37,6 +37,7 @@ import 'singing/chant_player.dart';
 import 'singing/chant_sheet_page.dart';
 import 'surface.dart';
 import 'standard_studies.dart';
+import 'statement_of_faith_page.dart';
 import 'study_workspace.dart';
 import 'study_workspace_store.dart';
 import 'syntax_tree.dart';
@@ -6091,6 +6092,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           'sounds' => SemiticSoundsPage(onNavigateToPassage: verse),
           'alphabet' => const EarlyAlphabetPage(),
           WinterFeastsPage.page => const WinterFeastsPage(),
+          StatementOfFaithPage.page => const StatementOfFaithPage(),
           'pronunciation' => PronunciationPage(
             initialGlyph: element.data['card'] as String?,
           ),
