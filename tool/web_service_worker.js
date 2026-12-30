@@ -123,7 +123,16 @@ self.addEventListener('fetch', (event) => {
   if (key.indexOf('?v=') != -1) {
     key = key.split('?v=')[0];
   }
-  // Pages, whatever their query, are the index.html.
+  // A folder with a page of its own (wordcloud/) is that page, not the app.
+  // Without its closing slash the server redirects to it.
+  if (event.request.mode === 'navigate') {
+    const page = key.split('?')[0].replace(/(^|\/)index\.html$/, '$1');
+    if (page.endsWith('/') && RESOURCES[`${page}index.html`]) {
+      return onlineFirst(event);
+    }
+    if (RESOURCES[`${page}/index.html`]) return;
+  }
+  // Any other page, whatever its query, is the index.html.
   if (event.request.mode === 'navigate' || key == '') {
     key = '/';
   }

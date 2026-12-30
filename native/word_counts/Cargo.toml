@@ -1,0 +1,10 @@
+[package]
+name = "word_counts"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1.0"
+haqor-core = { version = "=0.9.53", default-features = false }
+serde_json = "1.0"

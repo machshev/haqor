@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Word clouds of the Bible's own words, by book and chapter.">
+  <title>Haqor word clouds</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <!--
+    The app's chapter words panel (lib/src/widgets/chapter_words_sheet.dart) as
+    a page of its own, which needs neither the app nor its database: only the
+    counts tool/build-word-counts.sh writes into data/, a book at a time.
+  -->
+  <style>
+    @font-face { font-family: 'Noto Serif Hebrew'; src: url(../assets/fonts/NotoSerifHebrew.ttf); }
+    @font-face { font-family: Cardo; src: url(../assets/fonts/Cardo-Regular.ttf); }
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#fbfdf7, #10140f);
+      --ink: light-dark(#191d17, #e1e4dc);
+      --muted: light-dark(#43483f, #c2c8bc);
+      --line: light-dark(#c3c8bc, #43483f);
+      --chosen: light-dark(#d5e8ce, #2f4a2a);
+      --root: light-dark(#2d5a27, #9ccb8f);
+      --name: light-dark(#1f6668, #a0cfd1);
+      --small: var(--muted);
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; flex-direction: column;
+      background: var(--surface); color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header { padding: 12px 16px 4px; }
+    h1 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 500; }
+    h1 a { color: var(--root); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+    .row label { display: flex; align-items: center; gap: 6px; }
+    select, button {
+      min-height: 40px; padding: 4px 12px; font: inherit; color: inherit;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+    }
+    button[aria-pressed=true] { background: var(--chosen); border-color: var(--root); }
+    :focus-visible { outline: 2px solid var(--root); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    main { flex: 1; min-height: 260px; padding: 4px 12px; overflow: auto; }
+    #cloud { display: block; width: 100%; height: 100%; }
+    #cloud text { cursor: pointer; }
+    .words { font-family: 'Noto Serif Hebrew', Cardo, serif; }
+    .root { fill: var(--root); color: var(--root); }
+    .name { fill: var(--name); color: var(--name); }
+    .small { fill: var(--small); color: var(--small); }
+    #list { max-width: 720px; margin: 0 auto; padding: 0; list-style: none; }
+    #list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 6px 4px; }
+    #list .words { font-size: 22px; }
+    #list small, #list i { grid-column: 1 / -1; }
+    #list small { color: var(--muted); }
+    #list i { height: 3px; border-radius: 2px; background: currentColor; opacity: .6; }
+    #note { min-height: 2.5em; margin: 0; padding: 6px 16px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><a href="../">Haqor</a> word clouds</h1>
+    <div class="row">
+      <label>Book <select id="book"></select></label>
+      <label>Chapter <select id="from"></select></label>
+      <label>to <select id="to"></select></label>
+      <button id="whole">Whole book</button>
+      <label id="text-label">Text
+        <select id="text"><option value="peshitta">Peshitta</option><option value="greek">Greek</option></select>
+      </label>
+    </div>
+    <div class="row">
+      <button id="show-cloud">Cloud</button>
+      <button id="show-list">List</button>
+      <button id="names">Names</button>
+      <button id="small" title="Prepositions, pronouns, particles and adverbs">Small words</button>
+      <button id="english">English</button>
+    </div>
+  </header>
+  <main>
+    <svg id="cloud" class="words" role="group" aria-label="Word cloud"></svg>
+    <ol id="list" hidden></ol>
+  </main>
+  <p id="note" role="status"></p>
+  <script src="wordcloud.js"></script>
+</body>
+</html>

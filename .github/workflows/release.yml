@@ -250,9 +250,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test web bootstrap failure handling
+      - name: Test web bootstrap and word cloud page
         working-directory: haqor
-        run: node --test tool/test-web-bootstrap.mjs
+        run: node --test tool/test-web-bootstrap.mjs tool/test-word-cloud.mjs
       - name: Build offline WASM PWA
         working-directory: haqor
         run: |

@@ -188,6 +188,16 @@ try {
   await waitForText('Continue');
   await waitForText('Before we start');
   console.log('Memorise and Tutor screens rendered.');
+  // The word cloud page is its own, though the app's offline worker serves it.
+  await send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}${base}wordcloud/#book=John&from=1&to=3`});
+  let clouded = 0;
+  for (let i = 0; i < 100 && !clouded; i++) {
+    await pause(100);
+    clouded = await evaluate("document.querySelectorAll('#cloud text').length");
+  }
+  assert.ok(clouded > 10, `Word cloud drew ${clouded} words`);
+  assert.equal(await evaluate('navigator.serviceWorker.controller !== null'), true);
+  console.log('Word cloud page drawn.');
   assert.deepEqual(exceptions, [], 'Uncaught WASM/browser exceptions');
   assert.ok(!consoleMessages.some(message => /Unsupported operation|Another exception was thrown|EXCEPTION CAUGHT/.test(message)), consoleMessages.join('\n'));
   console.log('Release web startup, references, passages and tutor passed.');

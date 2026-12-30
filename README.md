@@ -60,6 +60,15 @@ with the flake.
 Android users can also let [Obtainium](https://obtainium.imranr.dev/) track
 `https://github.com/machshev/haqor` for background updates.
 
+## Word clouds
+
+The chapter words panel is also a web page of its own, at
+<https://machshev.github.io/haqor/wordcloud/>: choose a book and a chapter, a
+run of chapters or the whole book. The address keeps the choice, so a cloud can
+be bookmarked or shared. To try it from a checkout, run
+`tool/build-word-counts.sh` and then `flutter run -d chrome`, and open
+`wordcloud/index.html` beside the app.
+
 See [doc/RELEASING.md](doc/RELEASING.md) for how releases are built and signed.
 
 # Why the name Haqor?
