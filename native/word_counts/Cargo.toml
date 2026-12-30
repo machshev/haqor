@@ -6,5 +6,6 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 anyhow = "1.0"
-haqor-core = { version = "=0.9.53", default-features = false }
+# Whichever version native/hub pins: the lockfile holds only the one.
+haqor-core = { version = ">=0.9.53", default-features = false }
 serde_json = "1.0"
