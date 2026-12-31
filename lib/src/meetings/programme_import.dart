@@ -22,6 +22,7 @@ enum ColumnField {
   host('Host', Duty.host),
   table('Table', Duty.table),
   cleaning('Cleaning', Duty.cleaning),
+  collection('Collection'),
   note('Note');
 
   const ColumnField(this.label, [this.duty]);
@@ -109,6 +110,7 @@ class ImportPlan {
     ColumnField.host ||
     ColumnField.cleaning ||
     ColumnField.time ||
+    ColumnField.collection ||
     ColumnField.note => MeetingKind.memorial,
     _ => null,
   };
@@ -362,7 +364,8 @@ ColumnField? fieldNamed(String text) {
     (ColumnField.table, r'^table$|emblems'),
     (ColumnField.cleaning, r'\bclean'),
     (ColumnField.opening, r'^open(ing|er|ed by|s)?$'),
-    (ColumnField.note, r'note|remark|comment|\bcol(lection)?s?\b|event'),
+    (ColumnField.collection, r'\bcol(lection)?s?\b'),
+    (ColumnField.note, r'note|remark|comment|event'),
     (ColumnField.meeting, r'^(type|meeting|service|type of meeting)$'),
   ];
   for (final (field, pattern) in names) {
@@ -575,6 +578,7 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     final note = <MeetingKind?, String>{};
     final from = <MeetingKind?, String>{};
     final lessons = <MeetingKind?, Map<String, String>>{};
+    final collections = <MeetingKind?, List<String>>{};
     // Any month column first: "January | 3 | …".
     for (final (x, use) in plan.columns.indexed) {
       if (use.field != ColumnField.date) continue;
@@ -623,12 +627,14 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
             cell.replaceAll('\n', ' '),
           ].join(' · ');
         case ColumnField.note:
-          // One of several is told by its heading: "1st collection: Building".
+          // One of several is told by its heading: "Visitors: from Bedford".
           final over = notes > 1 ? heading(x) : '';
           note[use.kind] = [
             ?note[use.kind],
             over.isEmpty ? cell : '$over: $cell',
           ].join(' · ');
+        case ColumnField.collection:
+          (collections[use.kind] ??= []).addAll(Meeting.collectionsIn(cell));
         case ColumnField.lesson:
           (lessons[use.kind] ??= {})[_classNamed(heading(x))] = cell.replaceAll(
             '\n',
@@ -686,6 +692,7 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
         note: note[kind] ?? (columnKind == null ? note[null] ?? '' : ''),
         people: who,
         lessons: taught,
+        collections: collections[columnKind] ?? const [],
       );
       final before = meetings[meeting.id];
       meetings[meeting.id] = before?.updatedBy(meeting) ?? meeting;

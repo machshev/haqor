@@ -66,7 +66,19 @@ void _fill(Service service, MeetingsStore store, Engagement duty) {
       if (item.details.trim().isEmpty) item.details = details;
     }
 
-    if (item.kind == Kind.lectureAnnouncements && next != null) {
+    final causes = meeting?.collections ?? const [];
+    if (item.kind == Kind.collection &&
+        causes.isNotEmpty &&
+        item.collections.every((c) => c.cause.trim().isEmpty)) {
+      while (item.collections.length < causes.length) {
+        item.collections.add(CollectionCause());
+      }
+      // Those the programme does not list are not taken that day.
+      for (final (i, c) in item.collections.indexed) {
+        c.enabled = i < causes.length;
+        if (c.enabled) c.cause = causes[i];
+      }
+    } else if (item.kind == Kind.lectureAnnouncements && next != null) {
       blank(person: next.person(Duty.speaker), details: next.subject);
     } else if (item.kind == Kind.other &&
         const {

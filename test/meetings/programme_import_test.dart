@@ -216,9 +216,9 @@ void main() {
   });
 
   const rota =
-      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tDoor\tCol 1\tCol 2\tCleaning\n'
-      'Jan 03\tXY\tA Brown\tOldtown\tHope\tQQ\tVX\tYV\tRed\tBlue\tXQ/ZQ\n'
-      'Jan 10\tPMc\tP McKay\tNewtown\tFaith ... and love\t\tQV\tXY\tRed\tGreen\tQQ\n';
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tDoor\t1st col\t2nd col\t3rd col\tVisitors note\tOther note\tCleaning\n'
+      'Jan 03\tXY\tA Brown\tOldtown\tHope\tQQ\tVX\tYV\tP\tb\tWelfare\tOne\tTwo\tXQ/ZQ\n'
+      'Jan 10\tPMc\tP McKay\tNewtown\tFaith ... and love\t\tQV\tXY\tB\tG\t\tOne\tTwo\tQQ\n';
   // Pasted through something that makes each tab four spaces.
   for (final (how, text) in [
     ('tabs', rota),
@@ -242,7 +242,11 @@ void main() {
         'door': 'XY',
         'cleaning': 'QQ',
       });
-      expect(morning.note, 'Col 1: Red · Col 2: Green');
+      expect(first.collections, ['Preaching', 'Building', 'Welfare']);
+      expect(morning.collections, ['Building', 'General']);
+      expect(evening.collections, isEmpty);
+      expect(Meeting.fromJson(morning.toJson())!.toJson(), morning.toJson());
+      expect(morning.note, 'Visitors note: One · Other note: Two');
       expect(evening.people.keys, ['presiding', 'speaker', 'door']);
       expect(evening.note, '');
     });

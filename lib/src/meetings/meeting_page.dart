@@ -33,6 +33,9 @@ class _MeetingEditPageState extends State<MeetingEditPage> {
   late final _time = TextEditingController(text: _was?.time);
   late final _subject = TextEditingController(text: _was?.subject);
   late final _note = TextEditingController(text: _was?.note);
+  late final _collections = TextEditingController(
+    text: _was?.collections.join(', '),
+  );
   late final _people = {
     for (final duty in Duty.values)
       if (duty != Duty.other && duty != Duty.teacher)
@@ -61,6 +64,7 @@ class _MeetingEditPageState extends State<MeetingEditPage> {
       _time,
       _subject,
       _note,
+      _collections,
       ..._people.values,
       ..._classes.expand((c) => c),
     ]) {
@@ -101,6 +105,7 @@ class _MeetingEditPageState extends State<MeetingEditPage> {
       time: time,
       subject: _subject.text.trim(),
       note: _note.text.trim(),
+      collections: Meeting.collectionsIn(_collections.text),
       people: {
         for (final e in (_was?.people ?? const <String, String>{}).entries)
           if (!e.key.startsWith('teacher/')) e.key: e.value,
@@ -175,6 +180,10 @@ class _MeetingEditPageState extends State<MeetingEditPage> {
           ),
         ],
         TextField(controller: _subject, decoration: fieldLabel('Subject')),
+        TextField(
+          controller: _collections,
+          decoration: fieldLabel('Collections', hint: 'General, Building'),
+        ),
         TextField(
           controller: _time,
           decoration: fieldLabel(

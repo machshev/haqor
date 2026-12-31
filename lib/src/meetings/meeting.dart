@@ -128,6 +128,7 @@ class Meeting {
     this.note = '',
     this.people = const {},
     this.lessons = const {},
+    this.collections = const [],
   });
 
   final DateTime date;
@@ -147,6 +148,19 @@ class Meeting {
 
   /// What each class is taught, by `Class 4`.
   final Map<String, String> lessons;
+
+  /// What each collection is for, the first of them first.
+  final List<String> collections;
+
+  /// The causes written in [text], with the initials ecclesias commonly use
+  /// spelt out: "G", "G/B", "General, Building".
+  static List<String> collectionsIn(String text) => [
+    for (final part in text.split(RegExp(r'[,/&+\n]')))
+      if (part.trim() case final cause when cause.isNotEmpty)
+        const {'g': 'General', 'b': 'Building', 'p': 'Preaching'}[cause
+                .toLowerCase()] ??
+            cause,
+  ];
 
   /// The same meeting has the same id on every device, so that two people
   /// importing one programme do not make two of it.
@@ -172,7 +186,8 @@ class Meeting {
     ...lessons.keys,
   }.toList()..sort();
 
-  /// Who does what, a line each, with what the classes are taught.
+  /// Who does what, a line each, with what the classes are taught and what
+  /// the collections are for.
   List<String> get duties => [
     for (final e in people.entries)
       if (e.key != Duty.speaker.name &&
@@ -181,6 +196,7 @@ class Meeting {
         '${Duty.labelOf(e.key)}: ${e.value}',
     for (final c in classes)
       '$c: ${[people['teacher/$c'], lessons[c]].where((s) => s != null && s.isNotEmpty).join(', ')}',
+    if (collections.isNotEmpty) 'Collections: ${collections.join(', ')}',
   ];
 
   Meeting copyWith({
@@ -192,6 +208,7 @@ class Meeting {
     String? note,
     Map<String, String>? people,
     Map<String, String>? lessons,
+    List<String>? collections,
   }) => Meeting(
     date: date ?? this.date,
     kind: kind ?? this.kind,
@@ -201,6 +218,7 @@ class Meeting {
     note: note ?? this.note,
     people: people ?? this.people,
     lessons: lessons ?? this.lessons,
+    collections: collections ?? this.collections,
   );
 
   /// This meeting with what [newer] says written over it, and what it leaves
@@ -214,6 +232,7 @@ class Meeting {
       for (final e in newer.people.entries)
         if (e.value.isNotEmpty) e.key: e.value,
     },
+    collections: newer.collections.isEmpty ? null : newer.collections,
     lessons: {
       ...lessons,
       for (final e in newer.lessons.entries)
@@ -238,6 +257,13 @@ class Meeting {
       note: _text(data['note']),
       people: texts(data['people']),
       lessons: texts(data['lessons']),
+      collections: [
+        for (final cause
+            in data['collections'] is List
+                ? data['collections'] as List
+                : const [])
+          if (cause is String && cause.isNotEmpty) cause,
+      ],
     );
   }
 
@@ -257,6 +283,7 @@ class Meeting {
       if (note.isNotEmpty) 'note': note,
       'people': ordered(people),
       if (taught.isNotEmpty) 'lessons': taught,
+      if (collections.isNotEmpty) 'collections': collections,
     };
   }
 }

@@ -391,6 +391,31 @@ void main() {
     expect(next.details, 'The life to come');
   });
 
+  testWidgets('the programme says what the collections are for', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    final p = await bedford(store);
+    await store.saveMeetings(p, [
+      p.meetings[1].copyWith(collections: ['General', 'Preaching']),
+    ]);
+    final duty = store.engagements.singleWhere((e) => e.date.day == 10);
+    await selectOrderOfService(store, duty);
+    final presiding = await PresidingStore.load();
+    final item = presiding.services[presiding.selected].items.singleWhere(
+      (i) => i.kind == Kind.collection,
+    );
+    expect(
+      [for (final c in item.collections) (c.cause, c.enabled)],
+      [('General', true), ('Preaching', true), ('', false)],
+    );
+
+    // Changed by the user, they are left alone.
+    item.collections.first.cause = 'Welfare';
+    await selectOrderOfService(store, duty);
+    expect(item.collections.first.cause, 'Welfare');
+  });
+
   testWidgets('notes on a talk are kept as they are typed', (tester) async {
     final store = await start(tester);
     final p = await bedford(store);
