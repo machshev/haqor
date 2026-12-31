@@ -110,7 +110,7 @@ class Programme {
     return found..sort((a, b) {
       final day = a.date.compareTo(b.date);
       if (day != 0) return day;
-      final time = timeOf(a).compareTo(timeOf(b));
+      final time = clockOf(timeOf(a)).compareTo(clockOf(timeOf(b)));
       return time != 0 ? time : a.kind.index.compareTo(b.kind.index);
     });
   }
@@ -120,7 +120,8 @@ class Programme {
     return document == null ? null : Meeting.fromJson(document);
   }
 
-  /// When each kind of meeting usually begins, by [MeetingKind.name].
+  /// When each kind of meeting usually begins, by [MeetingKind.name], with
+  /// `.am` or `.pm` for one that is sometimes in the morning.
   Map<String, String> get times => {
     for (final e in (book[_timesId] ?? const {}).entries)
       if (e.value is String) e.key: e.value as String,
@@ -131,8 +132,11 @@ class Programme {
       if (e.value.isNotEmpty) e.key: e.value,
   });
 
-  String timeOf(Meeting meeting) =>
-      meeting.time.isNotEmpty ? meeting.time : times[meeting.kind.name] ?? '';
+  String timeOf(Meeting meeting) => switch (meeting.time) {
+    '' => times[meeting.kind.name] ?? '',
+    final half && ('am' || 'pm') => times['${meeting.kind.name}.$half'] ?? half,
+    final time => time,
+  };
 
   /// A name as the short id a server allows: `st-albans`.
   static String slugOf(String name) {
@@ -373,11 +377,14 @@ class MeetingsStore extends ChangeNotifier {
               date: meeting.date,
               kind: meeting.kind,
               duty: duty,
-              dutyLabel: duty.name == role ? '' : role,
+              dutyLabel: duty.name == role ? '' : Duty.labelOf(role),
+              others: othersNamed(cell, names),
               title: meeting.title,
               time: programme.timeOf(meeting),
               place: programme.name,
-              subject: meeting.subject,
+              subject: duty == Duty.teacher
+                  ? meeting.lessons[role.split('/').skip(1).join('/')] ?? ''
+                  : meeting.subject,
               note: meeting.note,
               programme: programme.slug,
               meeting: meeting,
@@ -406,6 +413,8 @@ class MeetingsStore extends ChangeNotifier {
           date: e.date,
           kind: e.kind,
           duty: e.duty,
+          dutyLabel: e.dutyLabel,
+          others: e.others,
           title: e.title,
           time: e.time.isEmpty ? a.time : e.time,
           place: e.place,
@@ -437,7 +446,7 @@ class MeetingsStore extends ChangeNotifier {
     return found..sort((a, b) {
       final day = a.date.compareTo(b.date);
       if (day != 0) return day;
-      final time = a.time.compareTo(b.time);
+      final time = clockOf(a.time).compareTo(clockOf(b.time));
       if (time != 0) return time;
       final kind = a.kind.index.compareTo(b.kind.index);
       return kind != 0 ? kind : a.duty.index.compareTo(b.duty.index);

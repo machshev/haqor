@@ -9,6 +9,9 @@ enum ColumnField {
   meeting('Which meeting'),
   speaker('Speaker', Duty.speaker),
   from('Speaker’s ecclesia'),
+  teacher('Class teacher', Duty.teacher),
+  lesson('Class lesson'),
+  opening('Opening', Duty.opening),
   subject('Subject'),
   presiding('Presiding', Duty.presiding),
   reading('Reading', Duty.reading),
@@ -132,7 +135,9 @@ class ImportPlan {
   );
 
   static bool _content(ColumnUse c) =>
-      c.field.duty != null || c.field == ColumnField.subject;
+      c.field.duty != null ||
+      c.field == ColumnField.subject ||
+      c.field == ColumnField.lesson;
 
   /// Whether some column or row does not say which meeting it is for.
   bool get needsKind => columns.any((c) => c.kind == null && _content(c));
@@ -154,6 +159,13 @@ class ImportPlan {
         if (!heads.contains(row)) ...row,
     ].join(' ');
 
+    // A Sunday school has classes of its own, each with its teacher.
+    bool headed(ColumnField field) =>
+        heads.any((row) => row.any((c) => _schoolField(c) == field));
+    final school =
+        kindNamed(said) == MeetingKind.sundaySchool ||
+        (headed(ColumnField.teacher) && headed(ColumnField.lesson));
+
     final columns = <ColumnUse>[];
     for (var x = 0; x < width; x++) {
       final own = heads.isEmpty ? '' : _at(heads.last, x);
@@ -166,9 +178,11 @@ class ImportPlan {
           ).firstWhere((c) => c.isNotEmpty, orElse: () => ''),
       ];
       final ownDated = rows.skip(headers).any((r) => _isDate(_at(r, x)));
-      final kind =
-          kindNamed(own) ?? over.reversed.map(kindNamed).nonNulls.firstOrNull;
+      final kind = school
+          ? null
+          : kindNamed(own) ?? over.reversed.map(kindNamed).nonNulls.firstOrNull;
       var field =
+          (school ? _schoolField(own) : null) ??
           fieldNamed(own) ??
           // The heading above says what a column with none of its own is.
           (own.isEmpty
@@ -176,7 +190,7 @@ class ImportPlan {
               : null);
       if (field == null && ownDated) field = ColumnField.date;
       // "Exhortation" or "Bible class" alone is who gives it.
-      field ??= own.isNotEmpty && kindNamed(own) != null
+      field ??= !school && own.isNotEmpty && kindNamed(own) != null
           ? ColumnField.speaker
           : ColumnField.ignore;
       columns.add(ColumnUse(field, kind));
@@ -239,11 +253,12 @@ class ImportPlan {
       columns: columns,
       year: year == null ? now.year : int.parse(year.group(1)!),
       // Lectures are given titles, and exhortations seldom are.
-      kind:
-          kindNamed(said) ??
-          (columns.any((c) => c.field == ColumnField.subject)
-              ? MeetingKind.lecture
-              : MeetingKind.memorial),
+      kind: school
+          ? MeetingKind.sundaySchool
+          : kindNamed(said) ??
+                (columns.any((c) => c.field == ColumnField.subject)
+                    ? MeetingKind.lecture
+                    : MeetingKind.memorial),
     );
     if (plan.classByWeek) plan = plan.copyWith(classWeekday: () => 3);
     if (year == null) {
@@ -267,7 +282,7 @@ class ImportPlan {
       });
       plan = plan.copyWith(year: years.first);
     }
-    if (plan.needsKind && !byRow && kindNamed(said) == null) {
+    if (plan.needsKind && !byRow && !school && kindNamed(said) == null) {
       final days = readProgramme(
         rows,
         plan,
@@ -298,6 +313,7 @@ bool _has(String text, String pattern) =>
 
 /// The kind of meeting [text] names, if it names one.
 MeetingKind? kindNamed(String text) {
+  if (_has(text, r'sunday[ -]?school')) return MeetingKind.sundaySchool;
   if (_has(text, r'\bclass|midweek|mid-week|\b(tues|wednes|thurs)day')) {
     return MeetingKind.bibleClass;
   }
@@ -309,6 +325,24 @@ MeetingKind? kindNamed(String text) {
   }
   return null;
 }
+
+/// What a column of a Sunday school's table holds for one of its classes.
+ColumnField? _schoolField(String text) => _has(text, r'\bteach')
+    ? ColumnField.teacher
+    : _has(text, r'\blesson')
+    ? ColumnField.lesson
+    : null;
+
+/// The class a column is headed with: "Class 4" of "Class 4 lesson (…)". The
+/// children, often named there, are not kept.
+String _classNamed(String heading) => heading
+    .replaceAll(RegExp(r'\([^)]*\)?'), ' ')
+    .replaceAll(
+      RegExp(r'\b(teachers?|lessons?|taught by)\b', caseSensitive: false),
+      ' ',
+    )
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceAll(RegExp(r'^[ :–-]+|[ :–-]+$'), '');
 
 /// What a column headed [text] holds, if its heading says.
 ColumnField? fieldNamed(String text) {
@@ -327,6 +361,7 @@ ColumnField? fieldNamed(String text) {
     (ColumnField.host, r'\bhost|hospitality'),
     (ColumnField.table, r'^table$|emblems'),
     (ColumnField.cleaning, r'\bclean'),
+    (ColumnField.opening, r'^open(ing|er|ed by|s)?$'),
     (ColumnField.note, r'note|remark|comment|\bcol(lection)?s?\b|event'),
     (ColumnField.meeting, r'^(type|meeting|service|type of meeting)$'),
   ];
@@ -351,6 +386,9 @@ final _weekday = RegExp(
 );
 const _weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
+/// "am" or "pm" after a date: "3 Jan pm".
+final _half = RegExp(r'(?<=[\d\s.])([ap])\.?m\.?\s*$', caseSensitive: false);
+
 /// A date as written, which may leave out its month or year.
 class WrittenDate {
   const WrittenDate({this.day, this.month, this.year, this.weekday});
@@ -364,6 +402,7 @@ class WrittenDate {
   static WrittenDate? parse(String text) {
     final weekday = _weekday.firstMatch(text)?.group(1)?.toLowerCase();
     final plain = text
+        .replaceFirst(_half, '')
         .replaceAll(_weekday, ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim()
@@ -535,6 +574,7 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     final time = <MeetingKind, String>{};
     final note = <MeetingKind?, String>{};
     final from = <MeetingKind?, String>{};
+    final lessons = <MeetingKind?, Map<String, String>>{};
     // Any month column first: "January | 3 | …".
     for (final (x, use) in plan.columns.indexed) {
       if (use.field != ColumnField.date) continue;
@@ -552,6 +592,10 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
           if (written == null) {
             warnings.add('“${cell.replaceAll('\n', ' ')}” is not a date');
           } else if (written.day != null) {
+            final half = _half.firstMatch(cell)?.group(1)?.toLowerCase();
+            if (use.kind == null && half != null && rowTime.isEmpty) {
+              rowTime = '${half}m';
+            }
             final date = resolve(written, cell);
             if (use.kind == null) {
               rowDate = date;
@@ -585,6 +629,11 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
             ?note[use.kind],
             over.isEmpty ? cell : '$over: $cell',
           ].join(' · ');
+        case ColumnField.lesson:
+          (lessons[use.kind] ??= {})[_classNamed(heading(x))] = cell.replaceAll(
+            '\n',
+            ' ',
+          );
         case ColumnField.from:
           from[use.kind] = cell.replaceAll('\n', ' ');
         default:
@@ -598,10 +647,12 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
             name = lines.first;
             subject[use.kind] = lines.skip(1).join(' ');
           }
-          (people[use.kind] ??= {})[use.field.duty!.name] = name.replaceAll(
-            '\n',
-            ' / ',
-          );
+          final group = use.field == ColumnField.teacher
+              ? _classNamed(heading(x))
+              : '';
+          final role = use.field.duty!.name;
+          (people[use.kind] ??= {})[group.isEmpty ? role : '$role/$group'] =
+              name.replaceAll(RegExp(r'\s*/?\s*\n\s*/?\s*'), ' / ');
       }
     }
     for (final columnKind in contentKinds) {
@@ -612,7 +663,8 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
         who[Duty.speaker.name] = '$speaker ($home)';
       }
       final about = subject[columnKind] ?? '';
-      if (who.isEmpty && about.isEmpty) continue;
+      final taught = lessons[columnKind] ?? const <String, String>{};
+      if (who.isEmpty && about.isEmpty && taught.isEmpty) continue;
       final kind = columnKind ?? rowKind ?? plan.kind;
       var date = ownDates[kind] ?? rowDate;
       if (date == null) {
@@ -633,6 +685,7 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
         subject: about,
         note: note[kind] ?? (columnKind == null ? note[null] ?? '' : ''),
         people: who,
+        lessons: taught,
       );
       final before = meetings[meeting.id];
       meetings[meeting.id] = before?.updatedBy(meeting) ?? meeting;

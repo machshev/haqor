@@ -42,7 +42,7 @@ Service _template(PresidingStore presiding, Engagement duty) {
       !s.memorial && s.name.toLowerCase().contains('lecture'),
     MeetingKind.bibleClass =>
       !s.memorial && s.name.toLowerCase().contains('class'),
-    MeetingKind.other => false,
+    MeetingKind.sundaySchool || MeetingKind.other => false,
   };
   final fitting = presiding.services.where((s) => s.template && fits(s));
   final place = duty.place.toLowerCase();

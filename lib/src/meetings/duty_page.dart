@@ -107,6 +107,7 @@ class DutyPage extends StatelessWidget {
               if (duty.subject.isNotEmpty) duty.subject,
             ].join(' · '),
           ),
+          if (duty.others.isNotEmpty) Text('Listed with ${duty.others}'),
           if (duty.note.isNotEmpty) Text(duty.note),
           if (duty.tentative && appointment != null)
             Card.outlined(
@@ -138,6 +139,8 @@ class DutyPage extends StatelessWidget {
               Text(
                 'Also given: ${others.map((e) => '${e.place.isEmpty ? e.label : e.place} ${dayLabel(e.date, now: now)}').join('; ')}',
               ),
+          ],
+          if (duty.studied)
             if (studies != null)
               FilledButton.icon(
                 icon: const Icon(Icons.account_tree_outlined),
@@ -155,7 +158,6 @@ class DutyPage extends StatelessWidget {
                   }
                 },
               ),
-          ],
           if (duty.duty == Duty.presiding)
             FilledButton.icon(
               icon: const Icon(Icons.format_list_numbered),

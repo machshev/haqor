@@ -72,10 +72,16 @@ void main() {
     expect(namesPerson('XZ', 'Xander Zed'), isFalse);
     expect(namesPerson('Peter McKay (Newtown)', 'Peter McKay'), isTrue);
     const listed = ['PM', 'PMc', 'XY'];
-    expect(likelyInitials(['Peter McKay'], listed), 'PMc');
-    expect(likelyInitials(['Paul Mount'], listed), 'PM');
-    expect(likelyInitials(['Peter McKay'], ['PM', 'XY']), 'PM');
-    expect(likelyInitials(['Quentin Hill'], listed), '');
+    expect(likelyShortName(['Peter McKay'], listed), 'PMc');
+    expect(likelyShortName(['Paul Mount'], listed), 'PM');
+    expect(likelyShortName(['Peter McKay'], ['PM', 'XY']), 'PM');
+    expect(likelyShortName(['Quentin Hill'], listed), '');
+
+    // Forenames alone, as a Sunday school may list its teachers.
+    expect(likelyShortName(['Peter McKay'], ['Olga', 'Peter']), 'Peter');
+    expect(namesPerson('Olga/ Peter', 'Peter'), isTrue);
+    expect(namesPerson('A Peter', 'Peter'), isFalse);
+    expect(namesPerson('Peter McKay', 'Peter'), isFalse);
   });
 
   test('times as typed', () {

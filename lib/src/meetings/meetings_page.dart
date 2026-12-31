@@ -83,8 +83,8 @@ class _MeetingsPageState extends State<MeetingsPage>
     if (slug == null || !mounted) return;
     setState(() => _slug = slug);
     _tabs.animateTo(1);
-    // Initials are not how a visiting speaker is listed.
-    if (store.myNames.every((n) => initialsOf(n) != null)) await _askWho();
+    // A short name is not how a visiting speaker is listed.
+    if (store.myNames.every((n) => shortNameOf(n) != null)) await _askWho();
   }
 
   Future<void> _addMeeting() async {
@@ -150,7 +150,7 @@ class _MeetingsPageState extends State<MeetingsPage>
                 helper:
                     'As programmes write it, in full: “D Smith” is '
                     'found from “David Smith”. Where a programme has only '
-                    'initials, add yours too. One a line.',
+                    'initials or first names, add yours too. One a line.',
               ),
               onChanged: (v) => names = v,
             ),
@@ -190,11 +190,23 @@ class _MeetingsPageState extends State<MeetingsPage>
 
   Future<void> _askTimes(Programme programme) async {
     final times = {...programme.times};
-    const kinds = [
-      MeetingKind.memorial,
-      MeetingKind.lecture,
-      MeetingKind.bibleClass,
-    ];
+    final school = programme.meetings.where(
+      (m) => m.kind == MeetingKind.sundaySchool,
+    );
+    final kinds = {
+      for (final kind in [
+        MeetingKind.memorial,
+        MeetingKind.lecture,
+        MeetingKind.bibleClass,
+        if (school.any((m) => !const {'am', 'pm'}.contains(m.time)))
+          MeetingKind.sundaySchool,
+      ])
+        kind.name: kind.label,
+      if (school.any((m) => m.time == 'am'))
+        'sundaySchool.am': 'Sunday school in the morning',
+      if (school.any((m) => m.time == 'pm'))
+        'sundaySchool.pm': 'Sunday school in the afternoon',
+    };
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -203,11 +215,11 @@ class _MeetingsPageState extends State<MeetingsPage>
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final kind in kinds) ...[
+            for (final MapEntry(key: kind, value: label) in kinds.entries) ...[
               TextFormField(
-                initialValue: times[kind.name],
-                decoration: fieldLabel(kind.label, hint: 'e.g. 10:30'),
-                onChanged: (v) => times[kind.name] = v,
+                initialValue: times[kind],
+                decoration: fieldLabel(label, hint: 'e.g. 10:30'),
+                onChanged: (v) => times[kind] = v,
               ),
               const SizedBox(height: 12),
             ],
@@ -455,6 +467,8 @@ class _MeetingsPageState extends State<MeetingsPage>
 
   static IconData _icon(Duty duty) => switch (duty) {
     Duty.speaker => Icons.record_voice_over_outlined,
+    Duty.teacher => Icons.school_outlined,
+    Duty.opening => Icons.wb_sunny_outlined,
     Duty.presiding => Icons.format_list_numbered,
     Duty.reading => Icons.menu_book_outlined,
     Duty.prayer => Icons.volunteer_activism_outlined,
@@ -478,6 +492,7 @@ class _MeetingsPageState extends State<MeetingsPage>
           if (e.time.isNotEmpty) e.time,
           if (e.place.isNotEmpty) e.place,
           if (e.subject.isNotEmpty) e.subject,
+          if (e.others.isNotEmpty) 'listed with ${e.others}',
           if (talk != null && talk.title != e.subject) '“${talk.title}”',
           if (talk != null && e.link.reuse != Reuse.fresh)
             e.link.reuse.label.toLowerCase(),
@@ -570,9 +585,7 @@ class _MeetingsPageState extends State<MeetingsPage>
         [
           if (time.isNotEmpty) time,
           if (m.subject.isNotEmpty) m.subject,
-          for (final e in m.people.entries)
-            if (e.key != Duty.speaker.name && e.value.isNotEmpty)
-              '${Duty.values.asNameMap()[e.key]?.label ?? e.key}: ${e.value}',
+          ...m.duties,
           if (m.note.isNotEmpty) m.note,
         ].join(' · '),
       ),

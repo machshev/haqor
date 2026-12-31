@@ -38,20 +38,20 @@ String calendarFile(List<Engagement> duties, {required DateTime now}) {
       'UID:${base64Url.encode(utf8.encode(e.key))}@haqor',
       'DTSTAMP:$stamp',
       // No time zone: the hour is the hour wherever the meeting is.
-      if (e.time.isEmpty) ...[
+      if (!e.time.contains(':')) ...[
         'DTSTART;VALUE=DATE:${day(e.date)}',
         'DTEND;VALUE=DATE:${day(addDays(e.date, 1))}',
       ] else ...[
         'DTSTART:${day(e.date)}T${e.time.replaceAll(':', '')}00',
         'DURATION:PT1H30M',
       ],
-      'SUMMARY:${text('${e.tentative ? 'Asked: ' : ''}${e.label}')}',
+      'SUMMARY:${text('${e.tentative ? 'Asked: ' : ''}${e.label}${const {'am', 'pm'}.contains(e.time) ? ' (${e.time})' : ''}')}',
       if (e.place.isNotEmpty) 'LOCATION:${text(e.place)}',
       if (e.subject.isNotEmpty || e.note.isNotEmpty)
         'DESCRIPTION:${text([e.subject, e.note].where((s) => s.isNotEmpty).join('\n'))}',
       if (e.tentative) 'STATUS:TENTATIVE',
       ...alarm(1, e.label),
-      if (e.speaking) ...alarm(7, 'Prepare: ${e.label}'),
+      if (e.studied) ...alarm(7, 'Prepare: ${e.label}'),
       'END:VEVENT',
     ],
     'END:VCALENDAR',

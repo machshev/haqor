@@ -42,8 +42,8 @@ class _ImportPageState extends State<ImportPage> {
   String? _problem;
   bool _saving = false;
 
-  /// The user's own initials in the table, once chosen: empty for none.
-  String? _initials;
+  /// The user's own initials or first name in the table, once chosen: empty for none.
+  String? _shortName;
   late final List<Programme> _editable = [
     for (final p in widget.store.programmes)
       if (p.editor) p,
@@ -66,7 +66,7 @@ class _ImportPageState extends State<ImportPage> {
     ];
     _table = 0;
     _problem = null;
-    _initials = null;
+    _shortName = null;
     _guess();
   });
 
@@ -109,21 +109,23 @@ class _ImportPageState extends State<ImportPage> {
     ],
   );
 
-  /// The initials to ask which are the user's: none where they are known.
-  List<String> _unknownInitials(List<Meeting> meetings) {
-    final listed = initialsIn(meetings);
-    final known = widget.store.myNames.map(initialsOf).nonNulls.toSet();
-    return listed.any((i) => known.contains(initialsOf(i))) ? const [] : listed;
+  /// The short names to ask which is the user's: none where they are known.
+  List<String> _unknownShortNames(List<Meeting> meetings) {
+    final listed = shortNamesIn(meetings);
+    final known = widget.store.myNames.map(shortNameOf).nonNulls.toSet();
+    return listed.any((i) => known.contains(shortNameOf(i)))
+        ? const []
+        : listed;
   }
 
-  String _mine(List<String> listed) => listed.contains(_initials)
-      ? _initials!
-      : _initials == null
-      ? likelyInitials(widget.store.myNames, listed)
+  String _mine(List<String> listed) => listed.contains(_shortName)
+      ? _shortName!
+      : _shortName == null
+      ? likelyShortName(widget.store.myNames, listed)
       : '';
 
   Future<void> _import(List<Meeting> meetings) async {
-    final mine = _mine(_unknownInitials(meetings));
+    final mine = _mine(_unknownShortNames(meetings));
     setState(() => _saving = true);
     final saved = await saving(context, () async {
       final programme =
@@ -197,7 +199,7 @@ class _ImportPageState extends State<ImportPage> {
         changed++;
       }
     }
-    final initials = _unknownInitials(read.meetings);
+    final shortNames = _unknownShortNames(read.meetings);
     final named = _into.isNotEmpty || _name.text.trim().isNotEmpty;
     void set(ImportPlan next) => setState(() => _plan = next);
     return [
@@ -212,7 +214,7 @@ class _ImportPageState extends State<ImportPage> {
               : _tables[i].title.replaceAll('\n', ' '),
           onChanged: (i) => setState(() {
             _table = i;
-            _initials = null;
+            _shortName = null;
             _guess();
           }),
         ),
@@ -289,13 +291,13 @@ class _ImportPageState extends State<ImportPage> {
                 ][d - 1],
           onChanged: (d) => set(plan.copyWith(classWeekday: () => d)),
         ),
-      if (initials.isNotEmpty)
+      if (shortNames.isNotEmpty)
         ChoiceField<String>(
-          name: 'My initials in this programme',
-          value: _mine(initials),
-          values: ['', ...initials],
+          name: 'My name in this programme',
+          value: _mine(shortNames),
+          values: ['', ...shortNames],
           label: (i) => i.isEmpty ? 'Not chosen' : i,
-          onChanged: (i) => setState(() => _initials = i),
+          onChanged: (i) => setState(() => _shortName = i),
         ),
       for (final warning in read.warnings.take(8))
         Row(
@@ -326,8 +328,9 @@ class _ImportPageState extends State<ImportPage> {
           title: Text('${dayLabel(m.date, now: widget.now)} · ${m.label}'),
           subtitle: Text(
             [
-              for (final e in m.people.entries)
-                '${Duty.of(e.key).label}: ${e.value}',
+              if (m.person(Duty.speaker) case final who when who.isNotEmpty)
+                'Speaking: $who',
+              ...m.duties,
               if (m.subject.isNotEmpty) m.subject,
               if (m.note.isNotEmpty) m.note,
             ].join(' · '),

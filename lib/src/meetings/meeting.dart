@@ -3,6 +3,7 @@ enum MeetingKind {
   memorial('Memorial meeting', 'Exhortation'),
   lecture('Lecture', 'Lecture'),
   bibleClass('Bible class', 'Bible class'),
+  sundaySchool('Sunday school', 'Sunday school'),
   other('Other meeting', 'Talk');
 
   const MeetingKind(this.label, this.talk);
@@ -17,6 +18,8 @@ enum MeetingKind {
 /// What a brother or sister may be asked to do at a meeting.
 enum Duty {
   speaker('Speaking'),
+  teacher('Teaching'),
+  opening('Opening'),
   presiding('Presiding'),
   reading('Reading'),
   prayer('Prayer'),
@@ -31,7 +34,17 @@ enum Duty {
   const Duty(this.label);
   final String label;
 
-  static Duty of(Object? name) => values.asNameMap()[name] ?? other;
+  /// The duty of a [Meeting.people] key.
+  static Duty of(Object? role) =>
+      values.asNameMap()[role is String && role.startsWith('teacher/')
+          ? 'teacher'
+          : role] ??
+      other;
+
+  /// What a [Meeting.people] key is called: "On the door", "Teaching Class 4".
+  static String labelOf(String role) => role.startsWith('teacher/')
+      ? '${teacher.label} ${role.substring(8)}'
+      : values.asNameMap()[role]?.label ?? role;
 }
 
 /// How much of an earlier talk an appointment uses.
@@ -98,6 +111,10 @@ String normaliseTime(String text) {
   return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
+/// The [clock] a time sorts by: "am" and "pm" may stand for one not known.
+String clockOf(String time) =>
+    const {'am': '09:00', 'pm': '14:00'}[time] ?? time;
+
 String _text(Object? value) => value is String ? value : '';
 
 /// One meeting of an ecclesia's programme.
@@ -110,6 +127,7 @@ class Meeting {
     this.subject = '',
     this.note = '',
     this.people = const {},
+    this.lessons = const {},
   });
 
   final DateTime date;
@@ -118,13 +136,17 @@ class Meeting {
   /// The name of a meeting of [MeetingKind.other].
   final String title;
 
-  /// `19:30`, or empty for the ecclesia's usual time.
+  /// `19:30`, `am` or `pm`, or empty for the ecclesia's usual time.
   final String time;
   final String subject;
   final String note;
 
-  /// Who does each duty, by [Duty.name]. A duty a newer version adds is kept.
+  /// Who does each duty, by [Duty.name], and who teaches each class of a
+  /// Sunday school, by `teacher/Class 4`. A duty a newer version adds is kept.
   final Map<String, String> people;
+
+  /// What each class is taught, by `Class 4`.
+  final Map<String, String> lessons;
 
   /// The same meeting has the same id on every device, so that two people
   /// importing one programme do not make two of it.
@@ -143,6 +165,24 @@ class Meeting {
 
   String person(Duty duty) => people[duty.name] ?? '';
 
+  /// The classes with a teacher or a lesson, in order.
+  List<String> get classes => {
+    for (final role in people.keys)
+      if (role.startsWith('teacher/')) role.substring(8),
+    ...lessons.keys,
+  }.toList()..sort();
+
+  /// Who does what, a line each, with what the classes are taught.
+  List<String> get duties => [
+    for (final e in people.entries)
+      if (e.key != Duty.speaker.name &&
+          e.value.isNotEmpty &&
+          !e.key.startsWith('teacher/'))
+        '${Duty.labelOf(e.key)}: ${e.value}',
+    for (final c in classes)
+      '$c: ${[people['teacher/$c'], lessons[c]].where((s) => s != null && s.isNotEmpty).join(', ')}',
+  ];
+
   Meeting copyWith({
     DateTime? date,
     MeetingKind? kind,
@@ -151,6 +191,7 @@ class Meeting {
     String? subject,
     String? note,
     Map<String, String>? people,
+    Map<String, String>? lessons,
   }) => Meeting(
     date: date ?? this.date,
     kind: kind ?? this.kind,
@@ -159,6 +200,7 @@ class Meeting {
     subject: subject ?? this.subject,
     note: note ?? this.note,
     people: people ?? this.people,
+    lessons: lessons ?? this.lessons,
   );
 
   /// This meeting with what [newer] says written over it, and what it leaves
@@ -172,12 +214,21 @@ class Meeting {
       for (final e in newer.people.entries)
         if (e.value.isNotEmpty) e.key: e.value,
     },
+    lessons: {
+      ...lessons,
+      for (final e in newer.lessons.entries)
+        if (e.value.isNotEmpty) e.key: e.value,
+    },
   );
 
   static Meeting? fromJson(Map<String, dynamic> data) {
     final date = parseDay(data['date']);
     if (date == null) return null;
-    final people = data['people'];
+    Map<String, String> texts(Object? map) => {
+      if (map is Map)
+        for (final e in map.entries)
+          if (e.value is String && e.value != '') '${e.key}': e.value as String,
+    };
     return Meeting(
       date: date,
       kind: MeetingKind.of(data['kind']),
@@ -185,28 +236,29 @@ class Meeting {
       time: _text(data['time']),
       subject: _text(data['subject']),
       note: _text(data['note']),
-      people: {
-        if (people is Map)
-          for (final e in people.entries)
-            if (e.value is String && e.value != '')
-              '${e.key}': e.value as String,
-      },
+      people: texts(data['people']),
+      lessons: texts(data['lessons']),
     );
   }
 
-  Map<String, dynamic> toJson() => {
-    'date': dayKey(date),
-    'kind': kind.name,
-    if (title.isNotEmpty) 'title': title,
-    if (time.isNotEmpty) 'time': time,
-    if (subject.isNotEmpty) 'subject': subject,
-    if (note.isNotEmpty) 'note': note,
-    'people': {
-      // In one order, so that the same meeting is always the same text.
-      for (final key in people.keys.toList()..sort())
-        if (people[key]!.isNotEmpty) key: people[key],
-    },
-  };
+  Map<String, dynamic> toJson() {
+    // In one order, so that the same meeting is always the same text.
+    Map<String, String> ordered(Map<String, String> map) => {
+      for (final key in map.keys.toList()..sort())
+        if (map[key]!.isNotEmpty) key: map[key]!,
+    };
+    final taught = ordered(lessons);
+    return {
+      'date': dayKey(date),
+      'kind': kind.name,
+      if (title.isNotEmpty) 'title': title,
+      if (time.isNotEmpty) 'time': time,
+      if (subject.isNotEmpty) 'subject': subject,
+      if (note.isNotEmpty) 'note': note,
+      'people': ordered(people),
+      if (taught.isNotEmpty) 'lessons': taught,
+    };
+  }
 }
 
 /// A duty of the user's own that no programme here lists: at an ecclesia
@@ -417,6 +469,7 @@ class Engagement {
     required this.kind,
     required this.duty,
     this.dutyLabel = '',
+    this.others = '',
     this.title = '',
     this.time = '',
     this.place = '',
@@ -435,8 +488,11 @@ class Engagement {
   final MeetingKind kind;
   final Duty duty;
 
-  /// The duty's own name where it is [Duty.other].
+  /// The duty's own name where [duty] does not say it all.
   final String dutyLabel;
+
+  /// Who else the programme lists for it, to do it with or instead.
+  final String others;
   final String title;
   final String time;
   final String place;
@@ -452,6 +508,9 @@ class Engagement {
   final DutyLink link;
 
   bool get speaking => duty == Duty.speaker;
+
+  /// Whether there is something to study for it.
+  bool get studied => speaking || duty == Duty.teacher;
 
   String get meetingLabel =>
       kind == MeetingKind.other && title.isNotEmpty ? title : kind.label;
@@ -526,14 +585,21 @@ String? initialsOf(String text) {
 
 final _between = RegExp(r'[/&;+\n]|\band\b', caseSensitive: false);
 
-/// The initials people are listed by in [meetings], each once.
-List<String> initialsIn(Iterable<Meeting> meetings) {
+/// [text] in lower case where it is a short name, initials or a forename
+/// alone, that stands only for itself; null for a fuller one.
+String? shortNameOf(String text) {
+  final words = _nameWords(text);
+  return initialsOf(text) ?? (words.length == 1 ? words.single : null);
+}
+
+/// The short names people are listed by in [meetings], each once.
+List<String> shortNamesIn(Iterable<Meeting> meetings) {
   final found = <String, String>{};
   for (final meeting in meetings) {
     for (final cell in meeting.people.values) {
       for (final part in cell.split(_between).expand((p) => p.split(','))) {
-        final initials = initialsOf(part);
-        if (initials != null) found[initials] ??= part.trim();
+        final name = shortNameOf(part);
+        if (name != null) found[name] ??= part.trim();
       }
     }
   }
@@ -542,7 +608,7 @@ List<String> initialsIn(Iterable<Meeting> meetings) {
 
 /// Which of [listed] are likely those of someone called one of [names]; empty
 /// when none are.
-String likelyInitials(List<String> names, List<String> listed) {
+String likelyShortName(List<String> names, List<String> listed) {
   final marksMc = listed.any((i) => i.contains('Mc'));
   for (final name in names) {
     final words = [
@@ -550,6 +616,7 @@ String likelyInitials(List<String> names, List<String> listed) {
         if (w.isNotEmpty && !_titles.contains(w.toLowerCase())) w,
     ];
     if (words.length < 2 || initialsOf(name) != null) continue;
+    final found = <String>[];
     // Where some are written "XMc", "XM" is somebody else.
     final mc = marksMc && words.last.startsWith('Mc');
     final last = mc ? 'mc' : words.last[0].toLowerCase();
@@ -561,16 +628,35 @@ String likelyInitials(List<String> names, List<String> listed) {
       '${first(forenames.take(1))}$last',
     }) {
       for (final initials in listed) {
-        if (initialsOf(initials) == wanted) return initials;
+        if (initialsOf(initials) == wanted) found.add(initials);
       }
     }
+    // Else by a forename alone, the first before a middle one.
+    for (final forename in forenames) {
+      for (final short in listed) {
+        if (initialsOf(short) == null &&
+            shortNameOf(short) == forename.toLowerCase()) {
+          found.add(short);
+        }
+      }
+    }
+    if (found.isNotEmpty) return found.first;
   }
   return '';
 }
 
+/// Those a [cell] names beside the person called any of [names]: "A Brown" of
+/// "D Smith / A Brown".
+String othersNamed(String cell, List<String> names) => [
+  for (final part in cell.split(_between))
+    if (part.trim().isNotEmpty && !names.any((n) => namesPerson(part, n)))
+      part.trim(),
+].join(', ');
+
 /// Whether a programme's [cell] names the person called [name], however it
 /// shortens it: "Bro. D. Smith (Bedford)", "D J Smith / A Brown", "Smith".
-/// Initials alone are only ever the same initials: "XZ" is not "XYZ".
+/// Initials alone are only ever the same initials: "XZ" is not "XYZ"; and a
+/// [name] of one word only that word, so that "Peter" is not "A Peter".
 bool namesPerson(String cell, String name) {
   final me = _nameWords(name);
   if (me.isEmpty) return false;
@@ -588,6 +674,7 @@ bool namesPerson(String cell, String name) {
   return parts.any((part) {
     final initials = initialsOf(part);
     if (initials != null || myInitials != null) return initials == myInitials;
+    if (me.length == 1) return shortNameOf(part) == me.single;
     final words = _nameWords(part);
     if (words.isEmpty || words.last != me.last) return false;
     final theirs = words.sublist(0, words.length - 1);

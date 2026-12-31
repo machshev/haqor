@@ -136,7 +136,7 @@ void main() {
       'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\tXY\tPMc/VM\n',
     );
     await tester.pumpAndSettle();
-    expect(find.text('My initials in this programme'), findsOne);
+    expect(find.text('My name in this programme'), findsOne);
     expect(find.text('Sunday: exhortation and lecture'), findsOne);
     await tester.enterText(
       find.widgetWithText(TextField, 'Name of the ecclesia'),
@@ -159,6 +159,70 @@ void main() {
         '17 Lecture Faith',
       ],
     );
+  });
+
+  testWidgets('a Sunday school gives each teacher their class and lesson', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await store.saveMe(names: ['Peter McKay']);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ImportPage(store: store, now: now),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Or paste the table'),
+      'Date\tOpening\tClass 2 teacher\tClass 2 lesson (Una)\tClass 1 (Vic) Teacher\n'
+      '10.01.27 am\tPeter\tOlga\t1. Jonah\tPeter/ Rhoda\n'
+      '17.01.27pm\tHugo\tPeter\t2. Amos\t----\n'
+      '24.01.27 am\t----\t----\t-----\t----\n',
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name of the ecclesia'),
+      'Newtown',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 2 meetings'));
+    await tester.pumpAndSettle();
+    expect(store.myNames, ['Peter McKay', 'Peter']);
+    final programme = store.programmes.single;
+    await store.saveTimes(programme, {'sundaySchool.pm': '15:00'});
+    expect(
+      [
+        for (final e in store.engagements)
+          '${e.date.day} ${e.time} ${e.label} ${e.subject}'.trim(),
+      ],
+      [
+        '10 am Teaching Class 1 · Sunday school',
+        '10 am Opening · Sunday school',
+        '17 15:00 Teaching Class 2 · Sunday school 2. Amos',
+      ],
+    );
+    expect([for (final e in store.engagements) e.others], ['Rhoda', '', '']);
+    // The children in the headings are not kept.
+    expect(store.programmesUpload, isNot(matches('Una|Vic')));
+    expect(
+      calendarFile(store.engagements, now: now),
+      allOf(contains('DTSTART;VALUE=DATE:20270110'), contains('T150000')),
+    );
+
+    // A class may be corrected by hand.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await tester.tap(find.text('Programme'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Class 2: Peter, 2. Amos'), findsOne);
+    await tester.tap(find.textContaining('Class 2: Peter, 2. Amos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit meeting'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '2. Amos'), 'Hosea');
+    await tester.tap(find.text('Save').first);
+    await tester.pumpAndSettle();
+    expect(store.engagements.last.subject, 'Hosea');
+    expect(store.engagements.last.time, '15:00');
   });
 
   testWidgets('importing again says what is new and keeps what it leaves out', (
