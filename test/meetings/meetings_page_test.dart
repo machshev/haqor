@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     // Not knowing who they are, it asks.
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'My name'),
+      find.widgetWithText(TextFormField, 'My full name'),
       'David Smith',
     );
     await tester.tap(find.text('Save'));
@@ -117,6 +117,67 @@ void main() {
     expect(find.text('Sun 17 Jan · Presiding · Lecture'), findsOne);
     expect(find.text('Today: Exhortation, J Jones'), findsOne);
     expect(store.upcoming(now), hasLength(4));
+  });
+
+  testWidgets('a full name and initials are kept side by side', (tester) async {
+    final store = await start(tester);
+    final programme = await store.addProgramme('Newtown');
+    await store.saveMeetings(programme, [
+      for (final (day, people) in [
+        ('2027-01-10', {'speaker': 'A Brown', 'presiding': 'PMc'}),
+        ('2027-01-17', {'speaker': 'Peter McKay', 'presiding': 'XY'}),
+      ])
+        Meeting(
+          date: parseDay(day)!,
+          kind: MeetingKind.memorial,
+          people: people,
+        ),
+    ]);
+    await open(tester);
+    await tester.tap(find.text('About me').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'My full name'),
+      'Peter McKay',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'My initials and short names'),
+      'PMc, Peter',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.myNames, ['Peter McKay', 'PMc', 'Peter']);
+    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
+    expect(find.text('Sun 17 Jan · Exhortation'), findsOne);
+  });
+
+  testWidgets('initials are asked for where only a forename is known', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    tester.view.physicalSize = const Size(420, 3200);
+    await store.saveMe(names: ['Peter McKay', 'Peter']);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ImportPage(store: store, now: now),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Or paste the table'),
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tDoor\tCleaning\n'
+      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tXY\tQM\tPeter\tQM\n'
+      'Jan 17\tXY\tPeter McKay\tNewtown\tFaith\t\tXY\tQM\tXY\n',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('My name in this programme'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name of the ecclesia'),
+      'Newtown',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 4 meetings'));
+    await tester.pumpAndSettle();
+    expect(store.myNames, ['Peter McKay', 'Peter', 'PMc']);
   });
 
   testWidgets('the user is found by name and by initials, all Sunday', (

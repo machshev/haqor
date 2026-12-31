@@ -130,7 +130,9 @@ class _MeetingsPageState extends State<MeetingsPage>
   }
 
   Future<void> _askWho() async {
-    var names = store.myNames.join('\n');
+    bool short(String name) => shortNameOf(name) != null;
+    var full = store.myNames.where((n) => !short(n)).join(' / ');
+    var shorter = store.myNames.where(short).join(', ');
     var days = '${store.preparationDays}';
     final save = await showDialog<bool>(
       context: context,
@@ -141,18 +143,25 @@ class _MeetingsPageState extends State<MeetingsPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(
-              initialValue: names,
-              minLines: 1,
-              maxLines: 4,
+              initialValue: full,
               textCapitalization: TextCapitalization.words,
               decoration: fieldLabel(
-                'My name',
-                helper:
-                    'As programmes write it, in full: “D Smith” is '
-                    'found from “David Smith”. Where a programme has only '
-                    'initials or first names, add yours too. One a line.',
+                'My full name',
+                helper: 'Finds “D Smith” from “David Smith” too.',
               ),
-              onChanged: (v) => names = v,
+              onChanged: (v) => full = v,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              initialValue: shorter,
+              decoration: fieldLabel(
+                'My initials and short names',
+                hint: 'DS, David',
+                helper:
+                    'As programmes list you, with commas between. Duties '
+                    'under any of your names are found.',
+              ),
+              onChanged: (v) => shorter = v,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -179,10 +188,7 @@ class _MeetingsPageState extends State<MeetingsPage>
     await saving(
       context,
       store.saveMe(
-        names: [
-          for (final line in names.split('\n'))
-            if (line.trim().isNotEmpty) line.trim(),
-        ],
+        names: namesFrom('$full\n$shorter'),
         preparationDays: int.tryParse(days.trim())?.clamp(0, 365),
       ),
     );

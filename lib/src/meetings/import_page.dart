@@ -112,13 +112,20 @@ class _ImportPageState extends State<ImportPage> {
     ],
   );
 
-  /// The short names to ask which is the user's: none where they are known.
+  /// The short names to ask which is the user's: none where they are known. A
+  /// forename known from elsewhere, as from a Sunday school, does not stand for
+  /// initials that are likely theirs too.
   List<String> _unknownShortNames(List<Meeting> meetings) {
     final listed = shortNamesIn(meetings);
-    final known = widget.store.myNames.map(shortNameOf).nonNulls.toSet();
-    return listed.any((i) => known.contains(shortNameOf(i)))
+    final names = widget.store.myNames;
+    final known = names.map(shortNameOf).nonNulls.toSet();
+    final mine = listed.where((i) => known.contains(shortNameOf(i))).toList();
+    if (mine.isEmpty) return listed;
+    if (mine.any((i) => initialsOf(i) != null)) return const [];
+    final others = listed.where((i) => !mine.contains(i)).toList();
+    return initialsOf(likelyShortName(names, others)) == null
         ? const []
-        : listed;
+        : others;
   }
 
   String _mine(List<String> listed) => listed.contains(_shortName)

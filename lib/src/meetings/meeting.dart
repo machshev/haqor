@@ -628,6 +628,21 @@ String? shortNameOf(String text) {
   return initialsOf(text) ?? (words.length == 1 ? words.single : null);
 }
 
+/// The names in [text], as someone writes their own: one a line, or with
+/// commas or slashes between them. "Smith, David" is one name.
+List<String> namesFrom(String text) => {
+  for (final line in text.split(RegExp(r'[\n/;]')))
+    if (line.split(',').map((p) => p.trim()).toList() case final parts)
+      if (parts.length == 2 &&
+          parts.every(
+            (p) => _nameWords(p).length == 1 && initialsOf(p) == null,
+          ))
+        line.trim()
+      else
+        for (final part in parts)
+          if (part.isNotEmpty) part,
+}.toList();
+
 /// The short names people are listed by in [meetings], each once.
 List<String> shortNamesIn(Iterable<Meeting> meetings) {
   final found = <String, String>{};
@@ -709,8 +724,9 @@ bool namesPerson(String cell, String name) {
   final myInitials = initialsOf(name);
   return parts.any((part) {
     final initials = initialsOf(part);
-    if (initials != null || myInitials != null) return initials == myInitials;
+    if (myInitials != null) return initials == myInitials;
     if (me.length == 1) return shortNameOf(part) == me.single;
+    if (initials != null) return false;
     final words = _nameWords(part);
     if (words.isEmpty || words.last != me.last) return false;
     final theirs = words.sublist(0, words.length - 1);

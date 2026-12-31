@@ -84,6 +84,21 @@ void main() {
     expect(namesPerson('Peter McKay', 'Peter'), isFalse);
   });
 
+  test('several names, however they are set out', () {
+    for (final text in [
+      'Peter McKay\nPMc\nPeter',
+      'Peter McKay, PMc, Peter',
+      'Peter McKay / PMc; Peter, PMc',
+    ]) {
+      expect(namesFrom(text), ['Peter McKay', 'PMc', 'Peter'], reason: text);
+    }
+    expect(namesFrom('PMc, Peter'), ['PMc', 'Peter']);
+    expect(namesFrom('Smith, David'), ['Smith, David']);
+    expect(namesFrom(' \n,'), isEmpty);
+    expect(namesPerson('XY/PMc', 'pmc'), isTrue);
+    expect(namesPerson('PM', 'pmc'), isFalse);
+  });
+
   test('times as typed', () {
     expect(normaliseTime('7.30pm'), '19:30');
     expect(normaliseTime('10:30'), '10:30');

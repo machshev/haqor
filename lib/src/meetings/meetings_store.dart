@@ -278,7 +278,7 @@ class MeetingsStore extends ChangeNotifier {
   /// The names programmes know the user by.
   List<String> get myNames => [
     for (final name in (diary[_meId]?['names'] as List?) ?? const [])
-      if (name is String) name,
+      if (name is String) ...namesFrom(name),
   ];
 
   /// How many days the user likes to have for a new talk.
