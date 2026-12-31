@@ -199,6 +199,45 @@ void main() {
     expect(MeetingsStore(store.prefs).programmes.single.weekDuties, isTrue);
   });
 
+  test('each rota has its own short names for the user', () async {
+    final store = await device();
+    final p = await store.addProgramme('Bedford');
+    Meeting on(String day, MeetingKind kind, Map<String, String> people) =>
+        Meeting(date: parseDay(day)!, kind: kind, people: people);
+    await store.saveMeetings(p, [
+      on('2027-01-03', MeetingKind.memorial, {
+        'door': 'DS',
+        'reading': 'David',
+      }),
+      on('2027-01-03', MeetingKind.sundaySchool, {'opening': 'David'}),
+      on('2027-01-06', MeetingKind.bibleClass, {'speaker': 'D Smith'}),
+      on('2027-01-13', MeetingKind.bibleClass, {'door': 'DS'}),
+    ]);
+    await store.saveTimes(p, p.times, weekDuties: true);
+    await store.saveMe(
+      listed: {
+        (p.slug, Rota.sunday): ['DS'],
+        (p.slug, Rota.sundaySchool): ['David'],
+      },
+    );
+    List<String> mine() => [
+      for (final e in store.engagements) '${e.date.day} ${e.label}',
+    ];
+    // The Sunday's DS has the door at the class too; the class's own is
+    // whoever its rota means by it.
+    final short = [
+      '3 On the door · Memorial meeting',
+      '3 Opening · Sunday school',
+      '6 On the door · Bible class',
+    ];
+    expect(mine(), short);
+    await store.saveMe(names: ['David Smith']);
+    expect(mine(), unorderedEquals([...short, '6 Bible class']));
+    // They are the user's own, and not for the others of the ecclesia.
+    expect(store.programmesUpload, isNot(contains('listed')));
+    expect(MeetingsStore(store.prefs).listedAs(p.slug, Rota.sunday), ['DS']);
+  });
+
   test('a date is weighed against the talks around it', () async {
     final store = await device();
     await store.saveAppointment(talkOn('2027-02-07'));

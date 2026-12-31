@@ -130,68 +130,12 @@ class _MeetingsPageState extends State<MeetingsPage>
   }
 
   Future<void> _askWho() async {
-    bool short(String name) => shortNameOf(name) != null;
-    var full = store.myNames.where((n) => !short(n)).join(' / ');
-    var shorter = store.myNames.where(short).join(', ');
-    var days = '${store.preparationDays}';
-    final save = await showDialog<bool>(
+    final save = await showDialog<Future<void> Function()>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('About me'),
-        scrollable: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              initialValue: full,
-              textCapitalization: TextCapitalization.words,
-              decoration: fieldLabel(
-                'My full name',
-                helper: 'Finds “D Smith” from “David Smith” too.',
-              ),
-              onChanged: (v) => full = v,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              initialValue: shorter,
-              decoration: fieldLabel(
-                'My initials and short names',
-                hint: 'DS, David',
-                helper:
-                    'As programmes list you, with commas between. Duties '
-                    'under any of your names are found.',
-              ),
-              onChanged: (v) => shorter = v,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              initialValue: days,
-              keyboardType: TextInputType.number,
-              decoration: fieldLabel('Days I like to prepare a new talk'),
-              onChanged: (v) => days = v,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => _AboutMe(store),
     );
-    if (save != true || !mounted) return;
-    await saving(
-      context,
-      store.saveMe(
-        names: namesFrom('$full\n$shorter'),
-        preparationDays: int.tryParse(days.trim())?.clamp(0, 365),
-      ),
-    );
+    if (save == null || !mounted) return;
+    await saving(context, save());
   }
 
   Future<void> _askTimes(Programme programme) async {
@@ -433,9 +377,7 @@ class _MeetingsPageState extends State<MeetingsPage>
           if (prepared &&
               m.date == today &&
               m.person(Duty.speaker).isNotEmpty &&
-              !store.myNames.any(
-                (name) => namesPerson(m.person(Duty.speaker), name),
-              ))
+              !store.isMine(p, m, Duty.speaker.name))
             (p, m),
     ];
     return _list([
@@ -457,7 +399,7 @@ class _MeetingsPageState extends State<MeetingsPage>
             onTap: () => TalkNotePage.openFor(context, store, p, m),
           ),
         ),
-      if (store.programmes.isNotEmpty && store.myNames.isEmpty)
+      if (store.programmes.isNotEmpty && !store.knowsMe)
         _empty(
           'Say who you are, and your duties are found in the programme.',
           action: 'About me',
@@ -608,9 +550,7 @@ class _MeetingsPageState extends State<MeetingsPage>
   Widget _meetingTile(Programme programme, Meeting m) {
     final speaker = m.person(Duty.speaker);
     final time = programme.timeOf(m);
-    final mine = m.people.values.any(
-      (cell) => store.myNames.any((name) => namesPerson(cell, name)),
-    );
+    final mine = m.people.keys.any((role) => store.isMine(programme, m, role));
     return ListTile(
       selected: mine,
       title: Text([m.label, if (speaker.isNotEmpty) speaker].join(' · ')),
@@ -754,5 +694,159 @@ class _MeetingsPageState extends State<MeetingsPage>
           onTap: () => TalkNotePage.open(context, store, n),
         ),
     ]);
+  }
+}
+
+/// Who the user is: their full name, and what each rota calls them.
+class _AboutMe extends StatefulWidget {
+  const _AboutMe(this.store);
+
+  final MeetingsStore store;
+
+  @override
+  State<_AboutMe> createState() => _AboutMeState();
+}
+
+class _AboutMeState extends State<_AboutMe> {
+  MeetingsStore get store => widget.store;
+  static bool _short(String name) => shortNameOf(name) != null;
+
+  late final _everywhere = store.myNames.where(_short).toList();
+  late final _name = TextEditingController(
+    text: store.myNames.where((n) => !_short(n)).join(' / '),
+  );
+  late final _days = TextEditingController(text: '${store.preparationDays}');
+
+  /// The rotas that list people by short names, with their meetings.
+  late final _rotas = {
+    for (final p in store.programmes)
+      for (final rota in Rota.values)
+        if (p.meetings.where((m) => m.kind.rota == rota).toList()
+            case final meetings
+            when shortNamesIn(meetings).isNotEmpty ||
+                store.listedAs(p.slug, rota).isNotEmpty)
+          (p, rota): meetings,
+  };
+  late final _listed = {
+    for (final MapEntry(key: (p, rota), value: meetings) in _rotas.entries)
+      (p, rota): TextEditingController(
+        text: {
+          ...store.listedAs(p.slug, rota),
+          ..._foundIn(meetings),
+        }.join(', '),
+      ),
+  };
+
+  /// The short names once kept for every programme that [meetings] use: the
+  /// initials where there are some, as "Peter" may there be another Peter.
+  Iterable<String> _foundIn(List<Meeting> meetings) {
+    final used = shortNamesIn(meetings).map(shortNameOf).toSet();
+    final mine = _everywhere.where((n) => used.contains(shortNameOf(n)));
+    final initials = mine.where((n) => initialsOf(n) != null);
+    return initials.isEmpty ? mine : initials;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_name, _days, ..._listed.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() => store.saveMe(
+    names: {
+      ...namesFrom(_name.text),
+      // With no rota to put them to, they are kept as they were.
+      if (_rotas.isEmpty) ..._everywhere,
+    }.toList(),
+    listed: {
+      for (final MapEntry(key: (p, rota), value: text) in _listed.entries)
+        (p.slug, rota): namesFrom(text.text),
+    },
+    preparationDays: int.tryParse(_days.text.trim())?.clamp(0, 365),
+  );
+
+  Widget _rota(Programme programme, Rota rota) {
+    final meetings = _rotas[(programme, rota)]!;
+    final text = _listed[(programme, rota)]!;
+    final names = namesFrom(text.text);
+    final count = meetings
+        .where(
+          (m) => m.people.values.any(
+            (cell) => names.any((name) => namesPerson(cell, name)),
+          ),
+        )
+        .length;
+    final likely = likelyShortName(
+      namesFrom(_name.text),
+      shortNamesIn(meetings),
+    );
+    return TextField(
+      controller: text,
+      decoration: fieldLabel(
+        store.programmes.length == 1
+            ? rota.label
+            : '${programme.name}, ${rota.label}',
+        hint: likely.isEmpty ? null : 'Perhaps $likely',
+        helper: names.isEmpty
+            ? 'Found by full name only'
+            : count == 0
+            ? 'Not listed there'
+            : 'Listed at $count ${count == 1 ? 'meeting' : 'meetings'}',
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: 16);
+    return AlertDialog(
+      title: const Text('About me'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: fieldLabel(
+              'My full name',
+              helper: 'Looked for in every programme, and as “D Smith” too.',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_rotas.isNotEmpty) ...[
+            gap,
+            const Text(
+              'The initials or short name each programme lists me by, with a '
+              'comma between if there are several:',
+            ),
+          ],
+          for (final (programme, rota) in _rotas.keys) ...[
+            gap,
+            _rota(programme, rota),
+          ],
+          gap,
+          TextField(
+            controller: _days,
+            keyboardType: TextInputType.number,
+            decoration: fieldLabel('Days I like to prepare a new talk'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _save),
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }

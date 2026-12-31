@@ -13,6 +13,25 @@ enum MeetingKind {
   final String talk;
 
   static MeetingKind of(Object? name) => values.asNameMap()[name] ?? other;
+
+  /// The rota it is listed in: each is drawn up by someone of its own, who has
+  /// their own way of writing names.
+  Rota get rota => switch (this) {
+    memorial || lecture => Rota.sunday,
+    bibleClass => Rota.bibleClass,
+    sundaySchool => Rota.sundaySchool,
+    other => Rota.other,
+  };
+}
+
+enum Rota {
+  sunday('Sunday meetings'),
+  bibleClass('Bible class'),
+  sundaySchool('Sunday school'),
+  other('Other meetings');
+
+  const Rota(this.label);
+  final String label;
 }
 
 /// What a brother or sister may be asked to do at a meeting.

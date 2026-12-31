@@ -112,12 +112,27 @@ class _ImportPageState extends State<ImportPage> {
     ],
   );
 
+  Set<Rota> _rotas(List<Meeting> meetings) => {
+    for (final m in meetings) m.kind.rota,
+  };
+
+  /// The names the user is known by in all the rotas of [meetings].
+  List<String> _namesIn(List<Meeting> meetings) {
+    final slug = _into.isEmpty ? Programme.slugOf(_name.text) : _into;
+    final each = [
+      for (final rota in _rotas(meetings)) widget.store.namesFor(slug, rota),
+    ];
+    return each.isEmpty
+        ? const []
+        : each.first.where((n) => each.every((e) => e.contains(n))).toList();
+  }
+
   /// The short names to ask which is the user's: none where they are known. A
   /// forename known from elsewhere, as from a Sunday school, does not stand for
   /// initials that are likely theirs too.
   List<String> _unknownShortNames(List<Meeting> meetings) {
     final listed = shortNamesIn(meetings);
-    final names = widget.store.myNames;
+    final names = _namesIn(meetings);
     final known = names.map(shortNameOf).nonNulls.toSet();
     final mine = listed.where((i) => known.contains(shortNameOf(i))).toList();
     if (mine.isEmpty) return listed;
@@ -152,7 +167,15 @@ class _ImportPageState extends State<ImportPage> {
         );
       }
       if (mine.isNotEmpty) {
-        await widget.store.saveMe(names: [...widget.store.myNames, mine]);
+        await widget.store.saveMe(
+          listed: {
+            for (final rota in _rotas(meetings))
+              (programme.slug, rota): {
+                ...widget.store.listedAs(programme.slug, rota),
+                mine,
+              }.toList(),
+          },
+        );
       }
     }());
     if (!mounted) return;

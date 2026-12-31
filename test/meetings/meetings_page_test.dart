@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     // Not knowing who they are, it asks.
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'My full name'),
+      find.widgetWithText(TextField, 'My full name'),
       'David Smith',
     );
     await tester.tap(find.text('Save'));
@@ -148,16 +148,19 @@ void main() {
     await tester.tap(find.text('About me').first);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'My full name'),
+      find.widgetWithText(TextField, 'My full name'),
       'Peter McKay',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'My initials and short names'),
-      'PMc, Peter',
+      find.widgetWithText(TextField, 'Sunday meetings'),
+      'PMc',
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Listed at 1 meeting'), findsOne);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(store.myNames, ['Peter McKay', 'PMc', 'Peter']);
+    expect(store.myNames, ['Peter McKay']);
+    expect(store.listedAs('newtown', Rota.sunday), ['PMc']);
     expect(find.text('Sun 17 Jan · Exhortation'), findsOne);
     await openTab(tester, 'Duties');
     expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
@@ -166,6 +169,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(InputDecorator, 'Talk'), findsNothing);
     expect(find.widgetWithText(TextField, 'Subject'), findsOne);
+  });
+
+  testWidgets('names once kept for all are put to the programmes using them', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    final programme = await store.addProgramme('Newtown');
+    await store.saveMeetings(programme, [
+      Meeting(
+        date: DateTime(2027, 1, 10),
+        kind: MeetingKind.memorial,
+        people: {'presiding': 'PMc', 'door': 'Peter'},
+      ),
+      Meeting(
+        date: DateTime(2027, 1, 17),
+        kind: MeetingKind.sundaySchool,
+        people: {'teacher/Class 1': 'Peter / Olga'},
+      ),
+    ]);
+    await store.saveMe(names: ['Peter McKay', 'PMc', 'Peter']);
+    expect(store.engagements, hasLength(3));
+    await open(tester);
+    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.myNames, ['Peter McKay']);
+    expect(store.listedAs('newtown', Rota.sunday), ['PMc']);
+    expect(store.listedAs('newtown', Rota.sundaySchool), ['Peter']);
+    // The Peter on the door is another.
+    expect(
+      [for (final e in store.engagements) e.label],
+      ['Presiding · Memorial meeting', 'Teaching Class 1 · Sunday school'],
+    );
   });
 
   testWidgets('initials are asked for where only a forename is known', (
@@ -194,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import 4 meetings'));
     await tester.pumpAndSettle();
-    expect(store.myNames, ['Peter McKay', 'Peter', 'PMc']);
+    expect(store.listedAs('newtown', Rota.sunday), ['PMc']);
   });
 
   testWidgets('the user is found by name and by initials, all Sunday', (
@@ -224,7 +263,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import 4 meetings'));
     await tester.pumpAndSettle();
-    expect(store.myNames, ['Peter McKay', 'PMc']);
+    expect(store.myNames, ['Peter McKay']);
+    expect(store.listedAs('newtown', Rota.sunday), ['PMc']);
     expect(store.programmes.single.weekDuties, isTrue);
     expect(
       [
@@ -267,7 +307,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Import 2 meetings'));
     await tester.pumpAndSettle();
-    expect(store.myNames, ['Peter McKay', 'Peter']);
+    expect(store.myNames, ['Peter McKay']);
+    expect(store.listedAs('newtown', Rota.sundaySchool), ['Peter']);
     final programme = store.programmes.single;
     await store.saveTimes(programme, {'sundaySchool.pm': '15:00'});
     expect(

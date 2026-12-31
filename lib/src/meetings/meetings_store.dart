@@ -176,6 +176,16 @@ class Programme {
     ];
   }
 
+  /// The rota that [role] at [meeting], of the [staffed], was written in: the
+  /// Sunday's where it is for the whole week.
+  Rota rotaOf(Meeting meeting, String role) =>
+      weekDuties &&
+          meeting.kind == MeetingKind.bibleClass &&
+          _weekly.contains(Duty.of(role)) &&
+          (this.meeting(meeting.id)?.people[role] ?? '').isEmpty
+      ? Rota.sunday
+      : meeting.kind.rota;
+
   /// Whether [duty] at [meeting] is for a Bible class not among [all].
   bool _coversClass(Duty duty, Meeting meeting, List<Meeting> all) =>
       weekDuties &&
@@ -275,11 +285,41 @@ class MeetingsStore extends ChangeNotifier {
 
   static const _meId = 'me';
 
-  /// The names programmes know the user by.
+  /// The names every programme may know the user by: their full name.
   List<String> get myNames => [
     for (final name in (diary[_meId]?['names'] as List?) ?? const [])
       if (name is String) ...namesFrom(name),
   ];
+
+  static String _rotaKey(String slug, Rota rota) => '$slug/${rota.name}';
+
+  /// The short names the user goes by in one rota of the programme [slug], as
+  /// whoever draws it up writes them. The user's own, so not in the programme.
+  List<String> listedAs(String slug, Rota rota) =>
+      switch (diary[_meId]?['listed']) {
+        final Map listed => [
+          for (final name
+              in (listed[_rotaKey(slug, rota)] as List?) ?? const [])
+            if (name is String) name,
+        ],
+        _ => const [],
+      };
+
+  List<String> namesFor(String slug, Rota rota) =>
+      {...myNames, ...listedAs(slug, rota)}.toList();
+
+  /// Whether [role] at [meeting] is the user's.
+  bool isMine(Programme programme, Meeting meeting, String role) => namesFor(
+    programme.slug,
+    programme.rotaOf(meeting, role),
+  ).any((name) => namesPerson(meeting.people[role] ?? '', name));
+
+  /// Whether there is any name to find the user by.
+  bool get knowsMe =>
+      myNames.isNotEmpty ||
+      ((diary[_meId]?['listed'] as Map?)?.values ?? const []).any(
+        (names) => names is List && names.isNotEmpty,
+      );
 
   /// How many days the user likes to have for a new talk.
   int get preparationDays => switch (diary[_meId]?['preparationDays']) {
@@ -287,10 +327,20 @@ class MeetingsStore extends ChangeNotifier {
     _ => 14,
   };
 
-  Future<void> saveMe({List<String>? names, int? preparationDays}) => _edit(
+  /// [listed] has the short names for each rota it changes.
+  Future<void> saveMe({
+    List<String>? names,
+    int? preparationDays,
+    Map<(String, Rota), List<String>> listed = const {},
+  }) => _edit(
     () => diary.put(_meId, {
       'type': 'me',
       'names': names ?? myNames,
+      'listed': {
+        ...?(diary[_meId]?['listed'] as Map?)?.cast<String, dynamic>(),
+        for (final MapEntry(key: (slug, rota), value: names) in listed.entries)
+          _rotaKey(slug, rota): names,
+      },
       'preparationDays': preparationDays ?? this.preparationDays,
     }),
   );
@@ -453,13 +503,16 @@ class MeetingsStore extends ChangeNotifier {
 
   /// All the user's duties, past and to come, in order of time.
   List<Engagement> get engagements {
-    final names = myNames;
     final found = <Engagement>[];
+    if (!knowsMe) return _withAppointments(found);
     for (final programme in programmes) {
-      if (names.isEmpty) break;
+      final known = {
+        for (final rota in Rota.values) rota: namesFor(programme.slug, rota),
+      };
       final meetings = programme.staffed;
       for (final meeting in meetings) {
         for (final MapEntry(key: role, value: cell) in meeting.people.entries) {
+          final names = known[programme.rotaOf(meeting, role)]!;
           if (!names.any((name) => namesPerson(cell, name))) continue;
           final duty = Duty.of(role);
           final key = '${programme.slug}/${meeting.id}/$role';
@@ -490,6 +543,11 @@ class MeetingsStore extends ChangeNotifier {
         }
       }
     }
+    return _withAppointments(found);
+  }
+
+  /// The duties [found] in programmes and those entered by hand, in order.
+  List<Engagement> _withAppointments(List<Engagement> found) {
     for (final a in appointments) {
       // Entered by hand before the programme came: the same duty once, with
       // what was tied to it.
