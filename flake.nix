@@ -149,6 +149,9 @@
             export LD_LIBRARY_PATH="/run/opengl-driver/lib:$LD_LIBRARY_PATH"
             export __EGL_VENDOR_LIBRARY_DIRS="/run/opengl-driver/share/glvnd/egl_vendor.d"
             export GDK_BACKEND=x11
+            # GTK aborts the app when its file chooser opens without its settings
+            # schemas. The packaged app gets them from wrapGAppsHook3.
+            export XDG_DATA_DIRS="${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}:${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:$XDG_DATA_DIRS"
 
             # Write the SDK path so Gradle finds it without trying to install.
             # NDK is configured directly from ANDROID_NDK_ROOT in android/app/build.gradle.kts.
