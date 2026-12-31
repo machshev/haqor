@@ -312,6 +312,42 @@ void main() {
     );
   });
 
+  test('the clear times between duties', () {
+    Engagement on(String date, {bool classToo = false}) => Engagement(
+      key: date,
+      date: parseDay(date)!,
+      kind: MeetingKind.memorial,
+      duty: Duty.door,
+      classToo: classToo,
+    );
+    final today = parseDay('2027-01-01')!;
+    List<String> clear(List<Engagement> coming) => [
+      for (var i = 0; i < coming.length; i++)
+        if (clearBefore(coming, i, today) case (final from, final to)?)
+          '${dayKey(from)} ${dayKey(to)}',
+    ];
+    // From one Sunday to the next is not clear, nor is a missed one's week
+    // lost across the end of a month or the change of the clocks.
+    expect(
+      clear([
+        on('2027-01-03'),
+        on('2027-01-10'),
+        on('2027-01-10'),
+        on('2027-01-24'),
+        on('2027-04-04'),
+      ]),
+      ['2027-01-11 2027-01-23', '2027-01-25 2027-04-03'],
+    );
+    expect(clear([on('2027-01-08')]), ['2027-01-01 2027-01-07']);
+    expect(
+      clear([on('2027-01-03', classToo: true), on('2027-01-16')]),
+      isEmpty,
+    );
+    expect(clear([on('2027-01-03', classToo: true), on('2027-01-17')]), [
+      '2027-01-10 2027-01-16',
+    ]);
+  });
+
   test('two devices converge, deletions and all', () async {
     final phone = await device();
     await phone.saveAppointment(talkOn('2027-02-07', id: 'x'));

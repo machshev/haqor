@@ -31,7 +31,7 @@ class MeetingsPage extends StatefulWidget {
 
 class _MeetingsPageState extends State<MeetingsPage>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 4, vsync: this)
+  late final _tabs = TabController(length: 3, vsync: this)
     ..addListener(() => setState(() {}));
   MeetingsStore? _loaded;
   MeetingsStore get store => _loaded!;
@@ -40,6 +40,9 @@ class _MeetingsPageState extends State<MeetingsPage>
   bool _showPast = false;
   bool _showPastDuties = false;
   String _search = '';
+
+  /// The duties to see alone; empty for them all.
+  final _only = <Duty>{};
 
   /// Whose duties are left out for now: companions, or empty for the user.
   final _hidden = <String>{};
@@ -85,7 +88,7 @@ class _MeetingsPageState extends State<MeetingsPage>
     );
     if (slug == null || !mounted) return;
     setState(() => _slug = slug);
-    _tabs.animateTo(2);
+    _tabs.animateTo(1);
     // A short name is not how a visiting speaker is listed.
     if (store.myNames.every((n) => shortNameOf(n) != null)) await _askWho();
   }
@@ -332,12 +335,11 @@ class _MeetingsPageState extends State<MeetingsPage>
         ],
         bottom: TabBar(
           controller: _tabs,
-          // Four do not fit a narrow phone at a large text size.
+          // They may not fit a narrow phone at a large text size.
           isScrollable: true,
           tabAlignment: TabAlignment.center,
           labelPadding: const EdgeInsets.symmetric(horizontal: 12),
           tabs: const [
-            Tab(text: 'Speaking'),
             Tab(text: 'Duties'),
             Tab(text: 'Programme'),
             Tab(text: 'Notes'),
@@ -345,24 +347,24 @@ class _MeetingsPageState extends State<MeetingsPage>
         ),
       ),
       floatingActionButton: switch (_tabs.index) {
-        0 || 1 => FloatingActionButton.extended(
+        0 => FloatingActionButton.extended(
           onPressed: () => _push<bool>(
             AppointmentPage(
               store: store,
               now: now,
-              duty: _tabs.index == 0 ? Duty.speaker : Duty.presiding,
+              duty: _only.length == 1 ? _only.single : Duty.speaker,
             ),
           ),
           icon: const Icon(Icons.add),
           label: const Text('Appointment'),
         ),
-        2 when programme == null || programme.editor =>
+        1 when programme == null || programme.editor =>
           FloatingActionButton.extended(
             onPressed: _addMeeting,
             icon: const Icon(Icons.add),
             label: const Text('Meeting'),
           ),
-        3 => FloatingActionButton.extended(
+        2 => FloatingActionButton.extended(
           onPressed: _newNote,
           icon: const Icon(Icons.edit_note),
           label: const Text('Notes'),
@@ -371,12 +373,7 @@ class _MeetingsPageState extends State<MeetingsPage>
       },
       body: TabBarView(
         controller: _tabs,
-        children: [
-          _duties(prepared: true),
-          _duties(prepared: false),
-          _programmeTab(),
-          _notes(),
-        ],
+        children: [_duties(), _programmeTab(), _notes()],
       ),
     );
   }
@@ -410,19 +407,40 @@ class _MeetingsPageState extends State<MeetingsPage>
 
   // --- duties -----------------------------------------------------------------
 
-  /// The duties that want a talk or a lesson [prepared], or the others, which
-  /// can be done at short notice.
-  Widget _duties({required bool prepared}) {
+  /// A choice of what to see, in [colour] where it is someone's.
+  Widget _filter(
+    String label,
+    bool selected,
+    void Function(bool) onSelected, [
+    Color? colour,
+  ]) => FilterChip(
+    label: Text(label),
+    labelStyle: colour == null ? null : TextStyle(color: colour),
+    checkmarkColor: colour,
+    side: colour == null ? null : BorderSide(color: colour),
+    selected: selected,
+    onSelected: (on) => setState(() => onSelected(on)),
+  );
+
+  Widget _filters(List<Widget> chips) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Wrap(spacing: 8, children: chips),
+  );
+
+  /// Every duty, with the clear times between them, to plan all else by; or
+  /// some alone, as the talks to plan their preparation.
+  Widget _duties() {
     final companions = {for (final c in store.companions) c.id: c};
     final colours = {
       for (final c in companions.values)
         c.id: companionColour(context, c.colour),
     };
-    final all = store.household.where(
-      (e) =>
-          e.studied == prepared &&
-          (companions.isEmpty || !_hidden.contains(e.who)),
-    );
+    final theirs = store.household
+        .where((e) => companions.isEmpty || !_hidden.contains(e.who))
+        .toList();
+    final kinds = {..._only, for (final e in theirs) e.duty}.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final all = theirs.where((e) => _only.isEmpty || _only.contains(e.duty));
     Widget tile(Engagement e) =>
         _dutyTile(e, companions[e.who]?.name, colours[e.who]);
     final today = dayOf(now);
@@ -432,7 +450,7 @@ class _MeetingsPageState extends State<MeetingsPage>
     final heard = [
       for (final p in store.programmes)
         for (final m in p.meetings)
-          if (prepared &&
+          if ((_only.isEmpty || _only.contains(Duty.speaker)) &&
               m.date == today &&
               m.person(Duty.speaker).isNotEmpty &&
               !store.isMine(p, m, Duty.speaker.name))
@@ -441,29 +459,28 @@ class _MeetingsPageState extends State<MeetingsPage>
     return _list([
       // Whose is which colour, and whose to see.
       if (companions.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Wrap(
-            spacing: 8,
-            children: [
-              for (final (id, name, colour) in [
-                ('', 'Me', Theme.of(context).colorScheme.primary),
-                for (final c in companions.values)
-                  (c.id, c.name, colours[c.id]!),
-              ])
-                FilterChip(
-                  label: Text(name),
-                  labelStyle: TextStyle(color: colour),
-                  checkmarkColor: colour,
-                  side: BorderSide(color: colour),
-                  selected: !_hidden.contains(id),
-                  onSelected: (show) => setState(
-                    () => show ? _hidden.remove(id) : _hidden.add(id),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        _filters([
+          for (final (id, name, colour) in [
+            ('', 'Me', Theme.of(context).colorScheme.primary),
+            for (final c in companions.values) (c.id, c.name, colours[c.id]!),
+          ])
+            _filter(
+              name,
+              !_hidden.contains(id),
+              (show) => show ? _hidden.remove(id) : _hidden.add(id),
+              colour,
+            ),
+        ]),
+      if (kinds.length > 1 || _only.isNotEmpty)
+        _filters([
+          _filter('Everything', _only.isEmpty, (_) => _only.clear()),
+          for (final duty in kinds)
+            _filter(
+              duty.label,
+              _only.contains(duty),
+              (on) => on ? _only.add(duty) : _only.remove(duty),
+            ),
+        ]),
       for (final (p, m) in heard)
         Card(
           child: ListTile(
@@ -490,12 +507,15 @@ class _MeetingsPageState extends State<MeetingsPage>
         ),
       if (coming.isEmpty)
         _empty(
-          '${prepared ? 'No talks or lessons' : 'No other duties'} coming up. '
+          '${_only.isEmpty ? 'Nothing' : 'None of these'} coming up. '
           'Add an appointment, or import your ecclesia’s programme.',
           action: store.programmes.isEmpty ? 'Import a programme' : null,
           onPressed: _import,
         ),
       for (final (i, e) in coming.indexed) ...[
+        if (_only.isEmpty)
+          if (clearBefore(coming, i, today) case (final from, final to)?)
+            _clear(from, to),
         if (i == 0 ||
             coming[i - 1].date.month != e.date.month ||
             coming[i - 1].date.year != e.date.year)
@@ -510,6 +530,20 @@ class _MeetingsPageState extends State<MeetingsPage>
       if (_showPastDuties)
         for (final e in past) tile(e),
     ]);
+  }
+
+  Widget _clear(DateTime from, DateTime to) {
+    final colour = Theme.of(context).colorScheme.outline;
+    return ListTile(
+      dense: true,
+      iconColor: colour,
+      textColor: colour,
+      leading: const Icon(Icons.event_available_outlined),
+      title: Text(
+        'Clear ${dayLabel(from, now: now)} to ${dayLabel(to, now: now)} · '
+        '${daysBetween(from, to) + 1} days',
+      ),
+    );
   }
 
   Widget _month(DateTime date) => Padding(

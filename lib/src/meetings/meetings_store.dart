@@ -208,6 +208,24 @@ class Programme {
   }
 }
 
+/// The first and last days of the clear time before the [i]th of [coming],
+/// which are in order: since the duties before it, or from [today]. Null where
+/// it is under a week, as between one Sunday and the next.
+(DateTime, DateTime)? clearBefore(
+  List<Engagement> coming,
+  int i,
+  DateTime today,
+) {
+  var from = today;
+  for (final e in coming.take(i)) {
+    // The night of that week's class is not known, so none of it is clear.
+    final next = addDays(e.date, e.classToo ? 7 : 1);
+    if (next.isAfter(from)) from = next;
+  }
+  final to = addDays(coming[i].date, -1);
+  return daysBetween(from, to) >= 6 ? (from, to) : null;
+}
+
 /// How a date stands with the user's other appointments.
 class Availability {
   const Availability({

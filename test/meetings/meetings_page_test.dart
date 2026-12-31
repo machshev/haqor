@@ -73,6 +73,11 @@ Future<void> openTab(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> filter(WidgetTester tester, String name) async {
+  await tester.tap(find.widgetWithText(FilterChip, name));
+  await tester.pumpAndSettle();
+}
+
 Future<void> choose(WidgetTester tester, String field, String option) async {
   await tester.tap(
     find.descendant(
@@ -119,15 +124,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lecture · D Smith'), findsOne);
 
-    await openTab(tester, 'Speaking');
+    await openTab(tester, 'Duties');
+    expect(find.text('Sun 3 Jan · Lecture'), findsOne);
+    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
+    await filter(tester, 'Speaking');
     expect(find.text('Sun 3 Jan · Lecture'), findsOne);
     expect(find.text('Today: Exhortation, J Jones'), findsOne);
-    expect(find.textContaining('Presiding'), findsNothing);
-    await openTab(tester, 'Duties');
+    expect(find.textContaining('· Presiding'), findsNothing);
+    // Several may be seen together, or one alone.
+    await filter(tester, 'Presiding');
+    expect(find.text('Sun 3 Jan · Lecture'), findsOne);
+    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
+    await filter(tester, 'Speaking');
     expect(find.text('Sun 3 Jan · Lecture'), findsNothing);
     expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
     expect(find.text('Sun 17 Jan · Presiding · Lecture'), findsOne);
     expect(find.textContaining('Today:'), findsNothing);
+    await filter(tester, 'Everything');
+    expect(find.text('Sun 3 Jan · Lecture'), findsOne);
     expect(store.upcoming(now), hasLength(4));
   });
 
@@ -163,9 +177,9 @@ void main() {
     expect(store.myNames, ['Peter McKay']);
     expect(store.listedAs('newtown', Rota.sunday), ['PMc']);
     expect(find.text('Sun 17 Jan · Exhortation'), findsOne);
-    await openTab(tester, 'Duties');
     expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
-    // One added here is not a talk.
+    // One added while seeing another duty is of that duty.
+    await filter(tester, 'Presiding');
     await tester.tap(find.text('Appointment'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(InputDecorator, 'Talk'), findsNothing);
@@ -736,7 +750,7 @@ void main() {
     }
 
     await open(tester);
-    expect(find.byType(FilterChip), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Me'), findsNothing);
     await menu('Show someone else’s duties');
     await tester.enterText(
       find.widgetWithText(TextField, 'What I call them'),
@@ -751,7 +765,6 @@ void main() {
     await tap(find.text('Save'));
     expect(store.companions.single.colour, 2);
 
-    await openTab(tester, 'Duties');
     final hers = find.text('Sun 10 Jan · Ruthie · Music · Memorial meeting');
     final mine = find.text('Sun 10 Jan · Presiding · Memorial meeting');
     expect(mine, findsOne);
@@ -769,6 +782,7 @@ void main() {
     await tap(find.widgetWithText(FilterChip, 'Ruthie'));
     expect(hers, findsNothing);
     expect(mine, findsOne);
+    expect(find.widgetWithText(FilterChip, 'Music'), findsNothing);
     await tap(find.widgetWithText(FilterChip, 'Ruthie'));
     expect(store.engagements, hasLength(own));
 
@@ -787,7 +801,9 @@ void main() {
     expect(store.engagements, hasLength(own));
     final entered = store.household.singleWhere((e) => e.appointment != null);
     expect((entered.subject, entered.duty), ('Hannah', Duty.speaker));
-    await openTab(tester, 'Speaking');
+
+    await filter(tester, 'Speaking');
+    expect(hers, findsNothing);
     await tap(find.textContaining('· Ruthie · Exhortation'));
     expect(find.text('Start a new study'), findsNothing);
     await tap(find.text('Agree'));
@@ -810,6 +826,23 @@ void main() {
     await tap(find.text('Remove'));
     expect(store.household, hasLength(own));
     expect(store.diaryUpload, isNot(contains('Hannah')));
+  });
+
+  testWidgets('clear times are shown among all the duties', (tester) async {
+    final store = await start(tester);
+    await bedford(store);
+    await store.saveAppointment(
+      Appointment(
+        id: 'luton',
+        date: DateTime(2027, 2, 7),
+        kind: MeetingKind.memorial,
+        duty: Duty.speaker,
+      ),
+    );
+    await open(tester);
+    expect(find.text('Clear Mon 18 Jan to Sat 6 Feb · 20 days'), findsOne);
+    await filter(tester, 'Speaking');
+    expect(find.textContaining('Clear '), findsNothing);
   });
 
   test('duties near are mentioned once a day', () async {
