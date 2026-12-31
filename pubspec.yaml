@@ -48,6 +48,9 @@ dependencies:
   crypto: ^3.0.6
   share_plus: ^13.3.1
   audioplayers: ^6.8.1
+  file_selector: ^1.1.0
+  archive: ^4.8.3
+  xml: ^7.1.0
 
 dev_dependencies:
   flutter_test:

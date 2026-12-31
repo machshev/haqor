@@ -250,13 +250,23 @@ pub async fn flush_progress(bible: SharedBible) {
     }
 }
 
-/// Merge this device's progress with the server. Returns the address that
-/// answered.
+/// What a sync brought back: the address that answered and the records Dart
+/// keeps. `note` says what this server is too old to keep.
+struct Synced {
+    server_url: String,
+    presiding_json: String,
+    diary_json: String,
+    programmes_json: String,
+    note: String,
+}
+
+/// Merge this device's progress with the server.
 fn sync_progress_blocking(
     bible: &SharedBible,
     data_dir: &Path,
     request: &SyncProgress,
-) -> Result<(String, String), String> {
+) -> Result<Synced, String> {
+    use crate::presiding::{DIARY, PRESIDING, prepare, received};
     if request.token.trim().is_empty() {
         return Err("Enter the sync token, or join with a link from the server.".to_string());
     }
@@ -269,8 +279,10 @@ fn sync_progress_blocking(
         lock(bible)
             .export_progress_snapshot(&upload)
             .map_err(|e| format!("Could not prepare progress for sync: {e}"))?;
-        crate::presiding::prepare(&upload, &request.presiding_json)
+        prepare(&upload, PRESIDING, &request.presiding_json)
             .map_err(|e| format!("Could not prepare Presiding for sync: {e}"))?;
+        prepare(&upload, DIARY, &request.diary_json)
+            .map_err(|e| format!("Could not prepare Meetings for sync: {e}"))?;
         let body =
             fs::read(&upload).map_err(|e| format!("Could not read progress snapshot: {e}"))?;
         debug_print!("progress sync: uploading {} bytes", body.len());
@@ -284,7 +296,8 @@ fn sync_progress_blocking(
             return Err("Sync server returned an invalid progress snapshot.".to_string());
         }
         fs::write(&download, merged).map_err(|e| format!("Could not save synced progress: {e}"))?;
-        let presiding = crate::presiding::received(&download, &request.presiding_json);
+        let presiding = received(&download, PRESIDING, &request.presiding_json);
+        let diary = received(&download, DIARY, &request.diary_json);
         let unmerged_issue_reports =
             haqor_core::progress_sync::unmerged_issue_report_count(&upload, &download)
                 .map_err(|e| format!("Could not verify synced issue reports: {e}"))?;
@@ -298,7 +311,35 @@ fn sync_progress_blocking(
                  this device."
             ));
         }
-        Ok((server_url, presiding.map_err(|e| e.to_string())?))
+        let presiding_json = presiding.map_err(|e| e.to_string())?;
+        // Neither the diary nor the programmes hold up the rest of a sync:
+        // both stay on this device until the server can take them.
+        let mut note = String::new();
+        let diary_json = diary.unwrap_or_else(|error| {
+            debug_print!("progress sync: diary: {error}");
+            note = format!(" {error}");
+            String::new()
+        });
+        let programmes_json = sync_client::post_programmes(
+            &server_url,
+            pin,
+            request.token.trim(),
+            &request.programmes_json,
+        )
+        .unwrap_or_else(|error| {
+            debug_print!("progress sync: programmes: {error}");
+            if note.is_empty() {
+                note = format!(" Ecclesia programmes were not synced: {error}.");
+            }
+            String::new()
+        });
+        Ok(Synced {
+            server_url,
+            presiding_json,
+            diary_json,
+            programmes_json,
+            note,
+        })
     })();
     let _ = fs::remove_file(&upload);
     let _ = fs::remove_file(&download);
@@ -362,17 +403,22 @@ pub async fn sync_progress(bible: SharedBible, data_dir: PathBuf) {
         .await
         .unwrap_or_else(|e| Err(format!("Sync task stopped unexpectedly: {e}")));
         match result {
-            Ok((server_url, presiding_json)) => {
+            Ok(synced) => {
                 debug_print!("progress sync: completed successfully");
                 let bible = lock(&bible);
                 send_study_state(&bible);
                 crate::commentary::send_commentary_notes(&bible);
                 crate::reading_plans::send_reading_plans(&bible);
                 ProgressSyncStatus {
-                    presiding_json,
+                    presiding_json: synced.presiding_json,
+                    diary_json: synced.diary_json,
+                    programmes_json: synced.programmes_json,
                     success: true,
-                    message: format!("Study and progress synced via {server_url}."),
-                    server_url,
+                    message: format!(
+                        "Study and progress synced via {}.{}",
+                        synced.server_url, synced.note
+                    ),
+                    server_url: synced.server_url,
                 }
                 .send_signal_to_dart();
             }
@@ -380,6 +426,8 @@ pub async fn sync_progress(bible: SharedBible, data_dir: PathBuf) {
                 debug_print!("progress sync: failed: {message}");
                 ProgressSyncStatus {
                     presiding_json: String::new(),
+                    diary_json: String::new(),
+                    programmes_json: String::new(),
                     success: false,
                     message,
                     server_url: String::new(),

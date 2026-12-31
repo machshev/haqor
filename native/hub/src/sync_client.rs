@@ -244,14 +244,49 @@ pub fn post_snapshot(
     token: &str,
     body: &[u8],
 ) -> Result<(Vec<u8>, String), String> {
+    post(servers, None, pin, token, body)
+}
+
+/// Exchange the programmes of the learner's ecclesias with the server that
+/// has just answered. A server from before it kept them answers 404.
+pub fn post_programmes(
+    server: &str,
+    pin: Option<&str>,
+    token: &str,
+    json: &str,
+) -> Result<String, String> {
+    let (answer, _) = post(
+        &[server.to_string()],
+        Some("/v1/ecclesias"),
+        pin,
+        token,
+        json.as_bytes(),
+    )?;
+    String::from_utf8(answer).map_err(|_| "Sync server sent unreadable programmes.".to_string())
+}
+
+/// POST `body` to `path`, or to each address's own path.
+fn post(
+    servers: &[String],
+    path: Option<&str>,
+    pin: Option<&str>,
+    token: &str,
+    body: &[u8],
+) -> Result<(Vec<u8>, String), String> {
     if body.len() > MAX_SNAPSHOT_BYTES {
         return Err("Local progress snapshot is unexpectedly large.".to_string());
     }
     let endpoints = servers
         .iter()
         .filter(|s| !s.trim().is_empty())
-        .map(|s| Endpoint::parse(s))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|s| {
+            let mut endpoint = Endpoint::parse(s)?;
+            if let Some(path) = path {
+                endpoint.path = path.to_string();
+            }
+            Ok(endpoint)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     if endpoints.is_empty() {
         return Err("No sync server address is configured.".to_string());
     }
@@ -307,9 +342,14 @@ fn post_one(
     let mut stream = connect(endpoint, pin)?;
     let sent = write!(
         stream,
-        "POST {} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/vnd.sqlite3\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "POST {} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         endpoint.path,
         endpoint.host,
+        if endpoint.path == "/v1/ecclesias" {
+            "application/json"
+        } else {
+            "application/vnd.sqlite3"
+        },
         body.len(),
     )
     .and_then(|()| stream.write_all(body))

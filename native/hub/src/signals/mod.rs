@@ -44,6 +44,10 @@ pub struct FlushProgress {}
 #[derive(Debug, Deserialize, DartSignal)]
 pub struct SyncProgress {
     pub presiding_json: String,
+    /// The learner's own duties, talks and notes on talks.
+    pub diary_json: String,
+    /// Changes to the programmes of the ecclesias they belong to.
+    pub programmes_json: String,
     /// Addresses tried in order until one answers, for example the overlay
     /// network's address and then the home network's.
     pub server_urls: Vec<String>,
@@ -123,6 +127,10 @@ pub struct TutorGlossOverrideStats {
 #[derive(Debug, Serialize, RustSignal)]
 pub struct ProgressSyncStatus {
     pub presiding_json: String,
+    /// Empty when the server does not keep a diary.
+    pub diary_json: String,
+    /// Empty when the server does not share programmes.
+    pub programmes_json: String,
     pub success: bool,
     pub message: String,
     /// The address that answered, so Dart can try it first next time; empty

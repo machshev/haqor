@@ -1,0 +1,568 @@
+import 'meeting.dart';
+import 'table_files.dart';
+
+/// What a column of a programme's table holds.
+enum ColumnField {
+  ignore('Leave out'),
+  date('Date'),
+  time('Time'),
+  meeting('Which meeting'),
+  speaker('Speaker', Duty.speaker),
+  subject('Subject'),
+  presiding('Presiding', Duty.presiding),
+  reading('Reading', Duty.reading),
+  prayer('Prayer', Duty.prayer),
+  door('Door', Duty.door),
+  tech('Tech', Duty.tech),
+  music('Music', Duty.music),
+  note('Note');
+
+  const ColumnField(this.label, [this.duty]);
+  final String label;
+  final Duty? duty;
+}
+
+/// A column's [field], and the [kind] of meeting it is about: null for
+/// whichever meeting the row is.
+class ColumnUse {
+  const ColumnUse(this.field, [this.kind]);
+  final ColumnField field;
+  final MeetingKind? kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ColumnUse && other.field == field && other.kind == kind;
+  @override
+  int get hashCode => Object.hash(field, kind);
+  @override
+  String toString() => '${field.name}/${kind?.name}';
+}
+
+/// How a table is read as a programme: guessed by [guess], and put right by
+/// the user where the guess is wrong.
+class ImportPlan {
+  const ImportPlan({
+    required this.headerRows,
+    required this.columns,
+    required this.year,
+    this.kind = MeetingKind.memorial,
+    this.classWeekday,
+  });
+
+  /// Rows before the first meeting.
+  final int headerRows;
+  final List<ColumnUse> columns;
+
+  /// The year of the first date, where the table does not say.
+  final int year;
+
+  /// The meeting of a column or row that does not say which it is for.
+  final MeetingKind kind;
+
+  /// The weekday of the Bible class where its row gives only the week's
+  /// Sunday; null for the row's own date.
+  final int? classWeekday;
+
+  ImportPlan copyWith({
+    int? headerRows,
+    List<ColumnUse>? columns,
+    int? year,
+    MeetingKind? kind,
+    int? Function()? classWeekday,
+  }) => ImportPlan(
+    headerRows: headerRows ?? this.headerRows,
+    columns: columns ?? this.columns,
+    year: year ?? this.year,
+    kind: kind ?? this.kind,
+    classWeekday: classWeekday == null ? this.classWeekday : classWeekday(),
+  );
+
+  /// Whether the Bible class is dated by its row's date alone.
+  bool get classByWeek =>
+      columns.any((c) => c.kind == MeetingKind.bibleClass) &&
+      columns.any((c) => c.kind != MeetingKind.bibleClass && _content(c)) &&
+      !columns.contains(
+        const ColumnUse(ColumnField.date, MeetingKind.bibleClass),
+      );
+
+  static bool _content(ColumnUse c) =>
+      c.field.duty != null || c.field == ColumnField.subject;
+
+  /// Whether some column or row does not say which meeting it is for.
+  bool get needsKind => columns.any((c) => c.kind == null && _content(c));
+
+  /// The likeliest reading of [table].
+  static ImportPlan guess(TextTable table, {required DateTime now}) {
+    final rows = table.rows;
+    final width = rows.fold(0, (w, r) => r.length > w ? r.length : w);
+    // The first row that gives a date begins the meetings.
+    var headers = rows.indexWhere((row) => row.any(_isDate));
+    if (headers < 0) headers = rows.isEmpty ? 0 : 1;
+    final heads = [
+      for (final row in rows.take(headers))
+        if (row.where((c) => c.isNotEmpty).length > 1) row,
+    ];
+    final said = [
+      table.title,
+      for (final row in rows.take(headers))
+        if (!heads.contains(row)) ...row,
+    ].join(' ');
+
+    final columns = <ColumnUse>[];
+    for (var x = 0; x < width; x++) {
+      final own = heads.isEmpty ? '' : _at(heads.last, x);
+      // A heading over several columns is written in the first of them.
+      final over = [
+        for (final row in heads.take(heads.isEmpty ? 0 : heads.length - 1))
+          Iterable.generate(
+            x + 1,
+            (i) => _at(row, x - i),
+          ).firstWhere((c) => c.isNotEmpty, orElse: () => ''),
+      ];
+      final ownDated = rows.skip(headers).any((r) => _isDate(_at(r, x)));
+      final kind =
+          kindNamed(own) ?? over.reversed.map(kindNamed).nonNulls.firstOrNull;
+      var field =
+          fieldNamed(own) ??
+          // The heading above says what a column with none of its own is.
+          (own.isEmpty
+              ? over.reversed.map(fieldNamed).nonNulls.firstOrNull
+              : null);
+      if (field == null && ownDated) field = ColumnField.date;
+      // "Exhortation" or "Bible class" alone is who gives it.
+      field ??= own.isNotEmpty && kindNamed(own) != null
+          ? ColumnField.speaker
+          : ColumnField.ignore;
+      columns.add(ColumnUse(field, kind));
+    }
+    if (!columns.any((c) => c.field == ColumnField.date)) {
+      final dated = Iterable<int>.generate(
+        width,
+      ).where((x) => rows.skip(headers).any((r) => _isDate(_at(r, x))));
+      if (dated.isNotEmpty) {
+        columns[dated.first] = const ColumnUse(ColumnField.date);
+      }
+    }
+
+    // With no column to say which meeting a row is, a column that does not
+    // say belongs with its neighbour: "Presiding | Exhortation | Presiding |
+    // Lecture | Subject".
+    final byRow = columns.any((c) => c.field == ColumnField.meeting);
+    if (byRow) {
+      for (final (x, c) in columns.indexed) {
+        columns[x] = ColumnUse(c.field);
+      }
+    } else if (columns.any((c) => _content(c) && c.kind != null)) {
+      for (final (x, c) in columns.indexed) {
+        if (c.kind != null ||
+            c.field == ColumnField.date ||
+            c.field == ColumnField.ignore) {
+          continue;
+        }
+        final after = columns
+            .skip(x + 1)
+            .where((n) => n.kind != null)
+            .firstOrNull;
+        final before = columns.take(x).where((n) => n.kind != null).lastOrNull;
+        final near = c.field == ColumnField.presiding
+            ? after ?? before
+            : before ?? after;
+        columns[x] = ColumnUse(c.field, near?.kind);
+      }
+    }
+    // The first date column is every meeting's; a second is its own.
+    var dates = 0;
+    for (final (x, c) in columns.indexed) {
+      if (c.field != ColumnField.date) continue;
+      if (dates++ == 0 && c.kind != MeetingKind.bibleClass) {
+        columns[x] = const ColumnUse(ColumnField.date);
+      } else if (c.kind == null) {
+        final after = columns
+            .skip(x + 1)
+            .where((n) => n.kind != null)
+            .firstOrNull;
+        columns[x] = ColumnUse(ColumnField.date, after?.kind);
+      }
+    }
+
+    final year = RegExp(
+      r'\b(20\d\d)\b',
+    ).firstMatch([said, ...heads.expand((r) => r)].join(' '));
+    var plan = ImportPlan(
+      headerRows: headers,
+      columns: columns,
+      year: year == null ? now.year : int.parse(year.group(1)!),
+      kind: kindNamed(said) ?? MeetingKind.memorial,
+    );
+    if (plan.classByWeek) plan = plan.copyWith(classWeekday: () => 3);
+    if (year == null) {
+      // The nearest year whose days of the week are those written.
+      final years = [now.year, now.year + 1, now.year - 1];
+      int distance(int y) {
+        final first = readProgramme(
+          rows,
+          plan.copyWith(year: y),
+        ).meetings.firstOrNull;
+        return first == null ? 0 : daysBetween(now, first.date).abs();
+      }
+
+      int wrong(int y) => readProgramme(
+        rows,
+        plan.copyWith(year: y),
+      ).warnings.where((w) => w.contains('is written as')).length;
+      years.sort((a, b) {
+        final days = wrong(a).compareTo(wrong(b));
+        return days != 0 ? days : distance(a).compareTo(distance(b));
+      });
+      plan = plan.copyWith(year: years.first);
+    }
+    return plan;
+  }
+}
+
+String _at(List<String> row, int x) => x < row.length ? row[x] : '';
+
+bool _has(String text, String pattern) =>
+    RegExp(pattern, caseSensitive: false).hasMatch(text);
+
+/// The kind of meeting [text] names, if it names one.
+MeetingKind? kindNamed(String text) {
+  if (_has(text, r'\bclass|midweek|mid-week|\b(tues|wednes|thurs)day')) {
+    return MeetingKind.bibleClass;
+  }
+  if (_has(text, r'lectur|evening|gospel|public|\bp\.?m\b')) {
+    return MeetingKind.lecture;
+  }
+  if (_has(text, r'memorial|exhort|morning|breaking|emblems|\ba\.?m\b')) {
+    return MeetingKind.memorial;
+  }
+  return null;
+}
+
+/// What a column headed [text] holds, if its heading says.
+ColumnField? fieldNamed(String text) {
+  const names = [
+    (ColumnField.subject, r'subject|title|topic|theme|study'),
+    (ColumnField.presiding, r'presid|chair|\bpres\b'),
+    (ColumnField.door, r'\bdoor|steward|usher|welcom'),
+    (ColumnField.tech, r'\btech|sound|\ba\.?v\b|zoom|stream|record|\bp\.?a\b'),
+    (ColumnField.reading, r'\bread(er|ing)'),
+    (ColumnField.prayer, r'prayer'),
+    (ColumnField.music, r'organ|music|pian|keyboard'),
+    (ColumnField.speaker, r'speak|exhorter|lecturer|\bleader|led by'),
+    (ColumnField.date, r'\bdate|week (beginning|commencing)|\bw/[bc]\b|^day$'),
+    (ColumnField.time, r'\btime\b'),
+    (ColumnField.note, r'note|remark|comment|collection|event'),
+    (ColumnField.meeting, r'^(type|meeting|service|type of meeting)$'),
+  ];
+  for (final (field, pattern) in names) {
+    if (_has(text.trim(), pattern)) return field;
+  }
+  return null;
+}
+
+// --- dates ---------------------------------------------------------------------
+
+const _months = [
+  'jan', 'feb', 'mar', 'apr', 'may', 'jun', //
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+];
+const _monthName =
+    r'(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|'
+    r'aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+final _weekday = RegExp(
+  r'\b(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur|urs)?(?:day)?\b\.?,?',
+  caseSensitive: false,
+);
+const _weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/// A date as written, which may leave out its month or year.
+class WrittenDate {
+  const WrittenDate({this.day, this.month, this.year, this.weekday});
+  final int? day, month, year;
+
+  /// 1 for Monday, where the day of the week is written too.
+  final int? weekday;
+
+  /// The date [text] is, reading 3/1 as 3 January; null for anything else.
+  /// A month alone, over the dates in it, has no [day].
+  static WrittenDate? parse(String text) {
+    final weekday = _weekday.firstMatch(text)?.group(1)?.toLowerCase();
+    final plain = text
+        .replaceAll(_weekday, ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'^[,.]|[,.]$'), '')
+        .trim();
+    RegExpMatch? match(String pattern) =>
+        RegExp('^$pattern\$', caseSensitive: false).firstMatch(plain);
+    int? year(String? written) => switch (written) {
+      null => null,
+      final y when y.length == 2 => 2000 + int.parse(y),
+      final y => int.parse(y),
+    };
+    int month(String name) =>
+        _months.indexOf(name.substring(0, 3).toLowerCase()) + 1;
+    WrittenDate? made(int? day, int? month, int? year) =>
+        (day != null && (day < 1 || day > 31)) ||
+            (month != null && (month < 1 || month > 12))
+        ? null
+        : WrittenDate(
+            day: day,
+            month: month,
+            year: year,
+            weekday: weekday == null ? null : _weekdays.indexOf(weekday) + 1,
+          );
+    const yearly = r"(?:,? ?'?(\d{4}|\d\d))?";
+    if (match(r'(\d{4})-(\d\d?)-(\d\d?)') case final m?) {
+      return made(
+        int.parse(m.group(3)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(1)!),
+      );
+    }
+    if (match(r'(\d\d?)[/.-](\d\d?)(?:[/.-](\d{4}|\d\d))?') case final m?) {
+      return made(
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        year(m.group(3)),
+      );
+    }
+    if (match(
+          r'(\d\d?)(?: ?(?:st|nd|rd|th))?(?: of)?[ -]?'
+          '$_monthName\\.?[ -]?$yearly',
+        )
+        case final m?) {
+      return made(int.parse(m.group(1)!), month(m.group(2)!), year(m.group(3)));
+    }
+    if (match('$_monthName\\.? (\\d\\d?)(?: ?(?:st|nd|rd|th))?(?:,? (\\d{4}))?')
+        case final m?) {
+      return made(int.parse(m.group(2)!), month(m.group(1)!), year(m.group(3)));
+    }
+    if (match('$_monthName\\.?(?:,? (\\d{4}))?') case final m?) {
+      return made(null, month(m.group(1)!), year(m.group(2)));
+    }
+    if (match(r'(\d\d?) ?(?:st|nd|rd|th)?') case final m?) {
+      return made(int.parse(m.group(1)!), null, null);
+    }
+    return null;
+  }
+}
+
+/// Whether [cell] is plainly a day: a number alone may be anything.
+bool _isDate(String cell) {
+  final written = WrittenDate.parse(cell);
+  return written?.day != null &&
+      (written!.month != null ||
+          written.weekday != null ||
+          _has(cell, r'\d(st|nd|rd|th)$'));
+}
+
+DateTime? _valid(int year, int month, int day) {
+  final date = DateTime(year, month, day);
+  return date.month == month && date.day == day ? date : null;
+}
+
+// --- reading -------------------------------------------------------------------
+
+/// What was read from a table, and what there was to doubt in it.
+typedef ProgrammeRead = ({List<Meeting> meetings, List<String> warnings});
+
+/// The meetings of [rows] as [plan] reads them.
+ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
+  final meetings = <String, Meeting>{};
+  final warnings = <String>[];
+  DateTime? last;
+  int? month;
+  int? year;
+  // A month over the dates may stand among the headings.
+  void setMonth(WrittenDate written) {
+    month = written.month;
+    year = written.year;
+  }
+
+  DateTime? resolve(WrittenDate written, String cell) {
+    final m = written.month ?? month;
+    if (m == null) {
+      warnings.add('“$cell” does not say its month');
+      return null;
+    }
+    // The year nearest the row before, so that January follows December.
+    final said = written.year ?? (written.month == null ? year : null);
+    final candidates = said != null
+        ? [said]
+        : last == null
+        ? [plan.year]
+        : [last!.year, last!.year + 1, last!.year - 1];
+    final dates = [for (final y in candidates) ?_valid(y, m, written.day!)];
+    if (dates.isEmpty) {
+      warnings.add('“$cell” is not a date');
+      return null;
+    }
+    if (last != null) {
+      dates.sort(
+        (a, b) =>
+            daysBetween(last!, a).abs().compareTo(daysBetween(last!, b).abs()),
+      );
+    }
+    final date = dates.first;
+    if (written.weekday != null && written.weekday != date.weekday) {
+      warnings.add(
+        '${dayKey(date)} is written as a ${_dayNames[written.weekday! - 1]} '
+        'but is a ${_dayNames[date.weekday - 1]}: is the year right?',
+      );
+    }
+    month = m;
+    return last = date;
+  }
+
+  final contentKinds = {
+    for (final c in plan.columns)
+      if (ImportPlan._content(c)) c.kind,
+  };
+  final subjects = {
+    for (final c in plan.columns)
+      if (c.field == ColumnField.subject) c.kind,
+  };
+  DateTime? rowDate;
+  final ownDates = <MeetingKind, DateTime>{};
+  for (final (y, row) in rows.indexed) {
+    final filled = row.where((c) => c.isNotEmpty).toList();
+    if (filled.length == 1) {
+      final written = WrittenDate.parse(filled.single);
+      if (written != null && written.day == null) {
+        setMonth(written);
+        continue;
+      }
+    }
+    if (y < plan.headerRows) continue;
+    // A table's headings may be repeated for each month or page.
+    if (y > 0 && plan.headerRows > 0 && _same(row, rows[plan.headerRows - 1])) {
+      continue;
+    }
+    MeetingKind? rowKind;
+    var rowTitle = '';
+    var rowTime = '';
+    var rowNote = '';
+    final people = <MeetingKind?, Map<String, String>>{};
+    final subject = <MeetingKind?, String>{};
+    final time = <MeetingKind, String>{};
+    final note = <MeetingKind, String>{};
+    // Any month column first: "January | 3 | …".
+    for (final (x, use) in plan.columns.indexed) {
+      if (use.field != ColumnField.date) continue;
+      final written = WrittenDate.parse(_at(row, x));
+      if (written != null && written.day == null) setMonth(written);
+    }
+    for (final (x, use) in plan.columns.indexed) {
+      final cell = _at(row, x);
+      if (cell.isEmpty || RegExp(r'^[-–—.]+$').hasMatch(cell)) continue;
+      switch (use.field) {
+        case ColumnField.ignore:
+          break;
+        case ColumnField.date:
+          final written = WrittenDate.parse(cell.replaceAll('\n', ' '));
+          if (written == null) {
+            warnings.add('“${cell.replaceAll('\n', ' ')}” is not a date');
+          } else if (written.day != null) {
+            final date = resolve(written, cell);
+            if (use.kind == null) {
+              rowDate = date;
+            } else if (date != null) {
+              ownDates[use.kind!] = date;
+            } else {
+              ownDates.remove(use.kind);
+            }
+          }
+        case ColumnField.time:
+          final at = normaliseTime(cell);
+          if (use.kind == null) {
+            rowTime = at;
+          } else {
+            time[use.kind!] = at;
+          }
+        case ColumnField.meeting:
+          rowKind = kindNamed(cell) ?? MeetingKind.other;
+          rowTitle = rowKind == MeetingKind.other
+              ? cell.replaceAll('\n', ' ')
+              : '';
+        case ColumnField.subject:
+          subject[use.kind] = [
+            ?subject[use.kind],
+            cell.replaceAll('\n', ' '),
+          ].join(' · ');
+        case ColumnField.note:
+          if (use.kind == null) {
+            rowNote = cell;
+          } else {
+            note[use.kind!] = cell;
+          }
+        default:
+          var name = cell;
+          // A speaker with the subject written beneath, where no column
+          // holds the subject.
+          if (use.field == ColumnField.speaker &&
+              cell.contains('\n') &&
+              !subjects.contains(use.kind)) {
+            final lines = cell.split('\n');
+            name = lines.first;
+            subject[use.kind] = lines.skip(1).join(' ');
+          }
+          (people[use.kind] ??= {})[use.field.duty!.name] = name.replaceAll(
+            '\n',
+            ' / ',
+          );
+      }
+    }
+    for (final columnKind in contentKinds) {
+      final who = people[columnKind] ?? const <String, String>{};
+      final about = subject[columnKind] ?? '';
+      if (who.isEmpty && about.isEmpty) continue;
+      final kind = columnKind ?? rowKind ?? plan.kind;
+      var date = ownDates[kind] ?? rowDate;
+      if (date == null) {
+        warnings.add('Row ${y + 1} has no date, and was left out');
+        continue;
+      }
+      if (kind == MeetingKind.bibleClass &&
+          !ownDates.containsKey(kind) &&
+          plan.classByWeek &&
+          plan.classWeekday != null) {
+        date = addDays(date, (plan.classWeekday! - date.weekday) % 7);
+      }
+      final meeting = Meeting(
+        date: date,
+        kind: kind,
+        title: columnKind == null ? rowTitle : '',
+        time: time[kind] ?? (columnKind == null ? rowTime : ''),
+        subject: about,
+        note: note[kind] ?? (columnKind == null ? rowNote : ''),
+        people: who,
+      );
+      final before = meetings[meeting.id];
+      meetings[meeting.id] = before?.updatedBy(meeting) ?? meeting;
+    }
+  }
+  return (
+    meetings: meetings.values.toList()
+      ..sort((a, b) {
+        final day = a.date.compareTo(b.date);
+        return day != 0 ? day : a.kind.index.compareTo(b.kind.index);
+      }),
+    warnings: warnings.toSet().toList(),
+  );
+}
+
+const _dayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+bool _same(List<String> a, List<String> b) =>
+    a.where((c) => c.isNotEmpty).join('\t') ==
+    b.where((c) => c.isNotEmpty).join('\t');

@@ -8,6 +8,7 @@ import 'package:rinf/rinf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bindings/bindings.dart';
+import '../meetings/meetings_store.dart';
 import '../prefs_read.dart';
 import '../presiding/presiding_store.dart';
 import 'sync_join.dart';
@@ -166,6 +167,20 @@ Future<void> _sendSync(
               'Progress synced, but Presiding could not be saved on this device.',
         );
       }
+      try {
+        final meetings = await MeetingsStore.load();
+        await meetings.receive(
+          diaryJson: result.diaryJson,
+          programmesJson: result.programmesJson,
+        );
+      } catch (error) {
+        debugPrint('Could not save synced meetings: $error');
+        result = result.copyWith(
+          success: false,
+          message:
+              'Progress synced, but Meetings could not be saved on this device.',
+        );
+      }
     }
     _results.add(result);
   });
@@ -176,6 +191,14 @@ Future<void> _sendSync(
     // A corrupt preference must not block unrelated tutor progress.
     debugPrint('Could not load Presiding for sync.');
   }
+  var diary = '{}', programmes = '{}';
+  try {
+    final meetings = await MeetingsStore.load();
+    diary = meetings.diaryUpload;
+    programmes = meetings.programmesUpload;
+  } catch (_) {
+    debugPrint('Could not load Meetings for sync.');
+  }
   onRequest?.call();
   _syncsInFlight++;
   SyncProgress(
@@ -183,6 +206,8 @@ Future<void> _sendSync(
     certPin: config.pin,
     token: config.token,
     presidingJson: presiding,
+    diaryJson: diary,
+    programmesJson: programmes,
   ).sendSignalToRust();
 }
 
@@ -460,7 +485,7 @@ class _ProgressSyncSheetState extends State<_ProgressSyncSheet> {
             ),
             const SizedBox(height: 12),
             Text(
-              '${_saved.user.isEmpty ? "" : "Syncing as ${_saved.user}. "}Haqor syncs on launch and after changes. This includes Presiding meetings, templates, names and progress.',
+              '${_saved.user.isEmpty ? "" : "Syncing as ${_saved.user}. "}Haqor syncs on launch and after changes. This includes Presiding meetings, templates, names and progress, and your own meetings, talks and notes. Your ecclesia’s programme is shared with its other members; nothing else is.',
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
