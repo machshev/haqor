@@ -311,13 +311,19 @@ fn sync_progress_blocking(
                  this device."
             ));
         }
-        let presiding_json = presiding.map_err(|e| e.to_string())?;
-        // Neither the diary nor the programmes hold up the rest of a sync:
-        // both stay on this device until the server can take them.
+        // None of these holds up the rest of a sync: each stays on this device
+        // until the server can take it.
         let mut note = String::new();
+        let presiding_json = presiding.unwrap_or_else(|error| {
+            debug_print!("progress sync: presiding: {error}");
+            note = format!(" {error}");
+            "{}".to_string()
+        });
         let diary_json = diary.unwrap_or_else(|error| {
             debug_print!("progress sync: diary: {error}");
-            note = format!(" {error}");
+            if note.is_empty() {
+                note = format!(" {error}");
+            }
             String::new()
         });
         let programmes_json = sync_client::post_programmes(

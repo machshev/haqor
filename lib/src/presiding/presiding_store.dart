@@ -221,7 +221,9 @@ class PresidingStore extends ChangeNotifier {
     for (final e in incoming.entries) {
       final revision = e.value[0] as String;
       // Compare with the live revision, not the one sent at request time.
-      if (revision.compareTo(_records[e.key]?.revision ?? '') <= 0) continue;
+      final kept = _records[e.key];
+      final newer = revision.compareTo(kept?.revision ?? '');
+      if (newer < 0) continue;
       final doc = e.value[1] as String;
       final s = doc.isEmpty ? null : Service.fromJson(jsonDecode(doc));
       if (s != null &&
@@ -233,10 +235,11 @@ class PresidingStore extends ChangeNotifier {
       s?.groupSundayReadings();
       s?.splitWelfare();
       if (s != null) _upgradeAnnouncements(s);
-      changes[e.key] = (
-        (revision: revision, document: s == null ? '' : jsonEncode(s)),
-        s,
-      );
+      final document = s == null ? '' : jsonEncode(s);
+      // At the same revision an older app may have kept less of it than there
+      // was: every device takes the server's copy, and so they agree.
+      if (newer == 0 && document == kept?.document) continue;
+      changes[e.key] = ((revision: revision, document: document), s);
     }
     if (changes.isEmpty) return;
     for (final e in changes.entries) {

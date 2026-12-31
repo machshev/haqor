@@ -42,13 +42,18 @@ pub fn received(path: &Path, table: &str, sent: &str) -> anyhow::Result<String> 
         }
     }
     // Old servers can return a successful snapshot while ignoring this table.
-    for (id, (revision, document)) in uploaded {
-        let stored = merged
-            .get(&id)
-            .is_some_and(|(rev, doc)| rev > &revision || (rev == &revision && doc == &document));
+    // The same revision with another document is stored: an app from another
+    // version wrote the record its own way, which is no edit.
+    for (id, (revision, _)) in uploaded {
+        let stored = merged.get(&id).is_some_and(|(rev, _)| rev >= &revision);
         anyhow::ensure!(
             stored,
-            "Meeting changes remain on this device. Update and restart haqor-sync-server to sync them."
+            "{} remain on this device. Update and restart haqor-sync-server to sync them.",
+            if table == PRESIDING {
+                "Orders of service"
+            } else {
+                "Your duties and talk notes"
+            }
         );
     }
     Ok(serde_json::to_string(&merged)?)
@@ -66,6 +71,12 @@ mod tests {
         assert!(received(&path, PRESIDING, sent).is_err());
         prepare(&path, PRESIDING, sent)?;
         assert_eq!(received(&path, PRESIDING, sent)?, sent);
+        // Another version of the app wrote the same revision its own way.
+        let kept = r#"{"meeting":["100-a","{}"],"removed":["200-b",""]}"#;
+        prepare(&path, PRESIDING, kept)?;
+        assert_eq!(received(&path, PRESIDING, sent)?, kept);
+        prepare(&path, PRESIDING, r#"{"meeting":["099-a","{}"]}"#)?;
+        assert!(received(&path, PRESIDING, sent).is_err());
         prepare(&path, PRESIDING, "{}")?;
         assert!(received(&path, PRESIDING, sent).is_err());
         std::fs::remove_file(path)?;

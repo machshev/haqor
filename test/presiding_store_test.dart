@@ -503,4 +503,38 @@ void main() {
       expect(c.services, hasLength(2));
     },
   );
+
+  test('an order kept short by an older app is made whole by a sync', () async {
+    SharedPreferences.setMockInitialValues({});
+    final laptop = PresidingStore(await SharedPreferences.getInstance());
+    final order = Service.templates()
+        .singleWhere((s) => s.name == 'Lecture')
+        .fresh('Lecture, Newtown', date: DateTime(2027, 1, 17));
+    laptop.services.add(order);
+    laptop.capture();
+    final id = laptop.idOf(order)!;
+    final sent = jsonDecode(laptop.upload) as Map<String, dynamic>;
+    final [revision as String, document as String] = sent[id] as List;
+
+    // The phone has the same revision, less what its old version did not know.
+    final less = jsonDecode(document) as Map<String, dynamic>;
+    (less['items'] as List).removeLast();
+    SharedPreferences.setMockInitialValues({});
+    final phone = PresidingStore(await SharedPreferences.getInstance());
+    await phone.receive(
+      jsonEncode({
+        id: [revision, jsonEncode(less)],
+      }),
+    );
+    expect(phone.upload, isNot(laptop.upload));
+    await phone.receive(laptop.upload);
+    expect(phone.upload, laptop.upload);
+    expect(phone.serviceOf(id)!.items, hasLength(order.items.length));
+
+    // What is changed on the phone since is not put back.
+    phone.serviceOf(id)!.items.first.details = 'Changed';
+    phone.capture();
+    await phone.receive(laptop.upload);
+    expect(phone.serviceOf(id)!.items.first.details, 'Changed');
+  });
 }
