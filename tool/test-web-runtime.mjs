@@ -153,18 +153,30 @@ try {
   await evaluate("document.querySelector('flt-semantics-placeholder')?.click()");
   // A button or menu entry by its label, or with `prefix`, by how its label starts: a card
   // reads its title and description as one.
-  const click = async (label, {prefix = false} = {}) => {
-    for (let i = 0; i < 100; i++) {
+  const tryClick = async (label, {prefix = false, tries = 100} = {}) => {
+    for (let i = 0; i < tries; i++) {
       if (await evaluate(`(() => {
         const matches = text => text != null && (${prefix} ? text.startsWith(${JSON.stringify(label)}) : text === ${JSON.stringify(label)});
         const button = [...document.querySelectorAll('[role="button"], [role="menuitem"]')].find(element =>
           matches(element.getAttribute('aria-label')) || matches(element.textContent));
         if (!button) return false;
         button.click(); return true;
-      })()`)) return;
+      })()`)) return true;
       await pause(100);
     }
-    throw new Error(`Button not found: ${label}`);
+    return false;
+  };
+  const click = async (label, options) => {
+    if (!await tryClick(label, options)) throw new Error(`Button not found: ${label}`);
+  };
+  // A click on the bar while the page before is still closing opens no menu, so open it again.
+  const choose = async (menu, item) => {
+    for (let i = 0; i < 5; i++) {
+      await click(menu);
+      if (await tryClick(item, {tries: 30})) return;
+      console.log(`${menu} did not open; trying again.`);
+    }
+    throw new Error(`Menu item not found: ${menu} > ${item}`);
   };
   const waitForText = async text => {
     for (let i = 0; i < 300; i++) {
@@ -176,12 +188,10 @@ try {
   // A fresh install opens on the welcome question; keep the defaults.
   await waitForText('How familiar are you with Hebrew and Greek?');
   await click('Reading Hebrew', {prefix: true});
-  await click('Learn');
-  await click('Memorise');
+  await choose('Learn', 'Memorise');
   await waitForText('Choose a passage');
   await click('Back');
-  await click('Learn');
-  await click('Tutor');
+  await choose('Learn', 'Tutor');
   await waitForText('Before you start');
   await click("No, I'm starting from scratch");
   await waitForText('Learn to read');
