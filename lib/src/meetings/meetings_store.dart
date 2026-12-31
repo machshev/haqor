@@ -382,9 +382,12 @@ class MeetingsStore extends ChangeNotifier {
               title: meeting.title,
               time: programme.timeOf(meeting),
               place: programme.name,
-              subject: duty == Duty.teacher
-                  ? meeting.lessons[role.split('/').skip(1).join('/')] ?? ''
-                  : meeting.subject,
+              subject: switch (duty) {
+                Duty.teacher =>
+                  meeting.lessons[role.split('/').skip(1).join('/')] ?? '',
+                Duty.host => meeting.person(Duty.speaker),
+                _ => meeting.subject,
+              },
               note: meeting.note,
               programme: programme.slug,
               meeting: meeting,

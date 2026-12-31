@@ -26,7 +26,10 @@ enum Duty {
   door('On the door'),
   tech('Tech'),
   music('Music'),
-  host('Hosting'),
+
+  /// Having the speaker to lunch between the meetings, or bringing enough for
+  /// them and their family where lunch is at the hall.
+  host('Hosting the speaker'),
   table('Table'),
   cleaning('Cleaning'),
   other('Other duty');
@@ -545,8 +548,8 @@ class Engagement {
   /// "Exhortation", "Presiding · Lecture".
   String get label => speaking
       ? (kind == MeetingKind.other && title.isNotEmpty ? title : kind.talk)
-      // Done in the week, and not at the meeting it is listed with.
-      : duty == Duty.cleaning
+      // Not done at the meeting it is listed with.
+      : duty == Duty.cleaning || duty == Duty.host
       ? duty.label
       : '${dutyLabel.isEmpty ? duty.label : dutyLabel} · $meetingLabel';
 }

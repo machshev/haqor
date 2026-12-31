@@ -131,9 +131,9 @@ void main() {
     );
     await tester.enterText(
       find.widgetWithText(TextField, 'Or paste the table'),
-      'Date\tPres\tSpeaker\tEcclesia\tTitle\tTable\tCleaning\n'
-      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tXY\tPM/QM\n'
-      'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\tXY\tPMc/VM\n',
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tCleaning\n'
+      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tPMc\tXY\tPM/QM\n'
+      'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\t\tXY\tPMc/VM\n',
     );
     await tester.pumpAndSettle();
     expect(find.text('My name in this programme'), findsOne);
@@ -153,6 +153,7 @@ void main() {
       ],
       [
         '10 Presiding · Memorial meeting',
+        '10 Hosting the speaker A Brown (Oldtown)',
         '10 Presiding · Lecture Hope',
         '17 Exhortation',
         '17 Cleaning',
