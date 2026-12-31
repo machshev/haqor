@@ -44,6 +44,9 @@ class _ImportPageState extends State<ImportPage> {
 
   /// The user's own initials or first name in the table, once chosen: empty for none.
   String? _shortName;
+
+  /// Whether the door and tech are for the week, once chosen.
+  bool? _week;
   late final List<Programme> _editable = [
     for (final p in widget.store.programmes)
       if (p.editor) p,
@@ -124,7 +127,7 @@ class _ImportPageState extends State<ImportPage> {
       ? likelyShortName(widget.store.myNames, listed)
       : '';
 
-  Future<void> _import(List<Meeting> meetings) async {
+  Future<void> _import(List<Meeting> meetings, {bool? week}) async {
     final mine = _mine(_unknownShortNames(meetings));
     setState(() => _saving = true);
     final saved = await saving(context, () async {
@@ -134,6 +137,13 @@ class _ImportPageState extends State<ImportPage> {
       await widget.store.saveMeetings(programme, [
         for (final m in meetings) programme.meeting(m.id)?.updatedBy(m) ?? m,
       ]);
+      if (week != null && week != programme.weekDuties) {
+        await widget.store.saveTimes(
+          programme,
+          programme.times,
+          weekDuties: week,
+        );
+      }
       if (mine.isNotEmpty) {
         await widget.store.saveMe(names: [...widget.store.myNames, mine]);
       }
@@ -200,6 +210,14 @@ class _ImportPageState extends State<ImportPage> {
       }
     }
     final shortNames = _unknownShortNames(read.meetings);
+    // Asked of a Sunday's table with either; a Bible class's says nothing of it.
+    final week =
+        plan.sunday &&
+            plan.columns.any(
+              (c) => c.field == ColumnField.door || c.field == ColumnField.tech,
+            )
+        ? _week ?? true
+        : null;
     final named = _into.isNotEmpty || _name.text.trim().isNotEmpty;
     void set(ImportPlan next) => setState(() => _plan = next);
     return [
@@ -291,6 +309,11 @@ class _ImportPageState extends State<ImportPage> {
                 ][d - 1],
           onChanged: (d) => set(plan.copyWith(classWeekday: () => d)),
         ),
+      if (week != null)
+        WeekDutiesSwitch(
+          value: week,
+          onChanged: (v) => setState(() => _week = v),
+        ),
       if (shortNames.isNotEmpty)
         ChoiceField<String>(
           name: 'My name in this programme',
@@ -339,7 +362,7 @@ class _ImportPageState extends State<ImportPage> {
       FilledButton(
         onPressed: _saving || !named || read.meetings.isEmpty
             ? null
-            : () => _import(read.meetings),
+            : () => _import(read.meetings, week: week),
         child: Text(
           named
               ? 'Import ${read.meetings.length} meetings'

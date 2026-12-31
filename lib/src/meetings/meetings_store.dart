@@ -138,6 +138,54 @@ class Programme {
     final time => time,
   };
 
+  static const _weekId = 'week';
+
+  /// Whether those on the door and tech on a Sunday are so for the whole week,
+  /// at the Bible class too.
+  bool get weekDuties => book[_weekId]?['duties'] == true;
+  set weekDuties(bool value) => book.put(_weekId, {'duties': value});
+
+  static const _weekly = {Duty.door, Duty.tech};
+
+  static bool _inWeekOf(Meeting sunday, Meeting other) {
+    final days = daysBetween(sunday.date, other.date);
+    return sunday.date.weekday == DateTime.sunday && days >= 0 && days < 7;
+  }
+
+  /// The [meetings], each Bible class with the week's duties where it does not
+  /// say who has them.
+  List<Meeting> get staffed {
+    final all = meetings;
+    if (!weekDuties) return all;
+    final sundays = all.where((m) => m.kind != MeetingKind.bibleClass).toList();
+    return [
+      for (final m in all)
+        if (m.kind != MeetingKind.bibleClass)
+          m
+        else
+          m.copyWith(
+            people: {
+              for (final duty in _weekly)
+                for (final s in sundays)
+                  if (_inWeekOf(s, m) && s.person(duty).isNotEmpty)
+                    duty.name: s.person(duty),
+              for (final e in m.people.entries)
+                if (e.value.isNotEmpty) e.key: e.value,
+            },
+          ),
+    ];
+  }
+
+  /// Whether [duty] at [meeting] is for a Bible class not among [all].
+  bool _coversClass(Duty duty, Meeting meeting, List<Meeting> all) =>
+      weekDuties &&
+      _weekly.contains(duty) &&
+      meeting.kind != MeetingKind.bibleClass &&
+      meeting.date.weekday == DateTime.sunday &&
+      !all.any(
+        (m) => m.kind == MeetingKind.bibleClass && _inWeekOf(meeting, m),
+      );
+
   /// A name as the short id a server allows: `st-albans`.
   static String slugOf(String name) {
     var slug = name
@@ -332,11 +380,17 @@ class MeetingsStore extends ChangeNotifier {
   Future<void> removeProgramme(String slug) =>
       _edit(() => _programmes.remove(slug) != null);
 
-  Future<void> saveTimes(Programme programme, Map<String, String> times) =>
-      _edit(() {
-        programme.times = times;
-        return true;
-      });
+  Future<void> saveTimes(
+    Programme programme,
+    Map<String, String> times, {
+    bool? weekDuties,
+  }) => _edit(() {
+    programme.times = times;
+    if (weekDuties != null && weekDuties != programme.weekDuties) {
+      programme.weekDuties = weekDuties;
+    }
+    return true;
+  });
 
   /// Keep [meetings] in [programme]; [replacing] is the meeting one was before
   /// it was edited, which may have been on another day.
@@ -366,7 +420,8 @@ class MeetingsStore extends ChangeNotifier {
     final found = <Engagement>[];
     for (final programme in programmes) {
       if (names.isEmpty) break;
-      for (final meeting in programme.meetings) {
+      final meetings = programme.staffed;
+      for (final meeting in meetings) {
         for (final MapEntry(key: role, value: cell) in meeting.people.entries) {
           if (!names.any((name) => namesPerson(cell, name))) continue;
           final duty = Duty.of(role);
@@ -379,6 +434,7 @@ class MeetingsStore extends ChangeNotifier {
               duty: duty,
               dutyLabel: duty.name == role ? '' : Duty.labelOf(role),
               others: othersNamed(cell, names),
+              classToo: programme._coversClass(duty, meeting, meetings),
               title: meeting.title,
               time: programme.timeOf(meeting),
               place: programme.name,
@@ -418,6 +474,7 @@ class MeetingsStore extends ChangeNotifier {
           duty: e.duty,
           dutyLabel: e.dutyLabel,
           others: e.others,
+          classToo: e.classToo,
           title: e.title,
           time: e.time.isEmpty ? a.time : e.time,
           place: e.place,

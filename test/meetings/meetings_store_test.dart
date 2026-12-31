@@ -144,6 +144,46 @@ void main() {
     },
   );
 
+  test('the door on Sunday may be for the whole week', () async {
+    final store = await device();
+    await store.saveMe(names: ['David Smith']);
+    final p = await store.addProgramme('Bedford');
+    Meeting on(String day, MeetingKind kind, Map<String, String> people) =>
+        Meeting(date: parseDay(day)!, kind: kind, people: people);
+    await store.saveMeetings(p, [
+      on('2027-01-03', MeetingKind.memorial, {'door': 'D Smith'}),
+      on('2027-01-10', MeetingKind.memorial, {'tech': 'D Smith'}),
+      on('2027-01-17', MeetingKind.memorial, {'door': 'A Brown'}),
+    ]);
+    List<String> mine() => [
+      for (final e in store.engagements)
+        '${dayKey(e.date)} ${e.label}${e.classToo ? ' +class' : ''}',
+    ];
+    expect(mine(), [
+      '2027-01-03 On the door · Memorial meeting',
+      '2027-01-10 Tech · Memorial meeting',
+    ]);
+    await store.saveTimes(p, p.times, weekDuties: true);
+    expect(mine(), [
+      '2027-01-03 On the door · Memorial meeting +class',
+      '2027-01-10 Tech · Memorial meeting +class',
+    ]);
+    // Once the classes are known they are duties of their own, but for one
+    // that says who else is on.
+    await store.saveMeetings(p, [
+      on('2027-01-06', MeetingKind.bibleClass, {'speaker': 'E Black'}),
+      on('2027-01-13', MeetingKind.bibleClass, {'tech': 'E Black'}),
+      on('2027-01-20', MeetingKind.bibleClass, {'speaker': 'E Black'}),
+    ]);
+    expect(mine(), [
+      '2027-01-03 On the door · Memorial meeting',
+      '2027-01-06 On the door · Bible class',
+      '2027-01-10 Tech · Memorial meeting',
+    ]);
+    expect(p.meetings[1].person(Duty.door), '', reason: 'not written in');
+    expect(MeetingsStore(store.prefs).programmes.single.weekDuties, isTrue);
+  });
+
   test('a date is weighed against the talks around it', () async {
     final store = await device();
     await store.saveAppointment(talkOn('2027-02-07'));

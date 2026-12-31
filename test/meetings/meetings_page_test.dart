@@ -123,6 +123,7 @@ void main() {
     tester,
   ) async {
     final store = await start(tester);
+    tester.view.physicalSize = const Size(420, 3200);
     await store.saveMe(names: ['Peter McKay']);
     await tester.pumpWidget(
       MaterialApp(
@@ -131,9 +132,9 @@ void main() {
     );
     await tester.enterText(
       find.widgetWithText(TextField, 'Or paste the table'),
-      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tCleaning\n'
-      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tPMc\tXY\tPM/QM\n'
-      'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\t\tXY\tPMc/VM\n',
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tDoor\tCleaning\n'
+      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tPMc\tXY\tQM\tPM/QM\n'
+      'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\t\tXY\tQM\tPMc/VM\n',
     );
     await tester.pumpAndSettle();
     expect(find.text('My name in this programme'), findsOne);
@@ -146,6 +147,7 @@ void main() {
     await tester.tap(find.text('Import 4 meetings'));
     await tester.pumpAndSettle();
     expect(store.myNames, ['Peter McKay', 'PMc']);
+    expect(store.programmes.single.weekDuties, isTrue);
     expect(
       [
         for (final e in store.engagements)

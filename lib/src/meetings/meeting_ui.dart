@@ -161,3 +161,24 @@ class ChoiceField<T> extends StatelessWidget {
     ),
   );
 }
+
+/// Whether an ecclesia's Sunday door and tech rota is for the whole week.
+class WeekDutiesSwitch extends StatelessWidget {
+  const WeekDutiesSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: const Text('Door and tech are for the whole week'),
+    subtitle: const Text('Sunday’s are on for that week’s Bible class too'),
+    value: value,
+    onChanged: onChanged,
+  );
+}

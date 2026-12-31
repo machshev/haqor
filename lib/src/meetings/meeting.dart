@@ -500,6 +500,7 @@ class Engagement {
     required this.duty,
     this.dutyLabel = '',
     this.others = '',
+    this.classToo = false,
     this.title = '',
     this.time = '',
     this.place = '',
@@ -523,6 +524,11 @@ class Engagement {
 
   /// Who else the programme lists for it, to do it with or instead.
   final String others;
+
+  /// Whether it is also for that week's Bible class, whose night the
+  /// programme does not give.
+  final bool classToo;
+  static const classTooLabel = 'and the Bible class that week';
   final String title;
   final String time;
   final String place;

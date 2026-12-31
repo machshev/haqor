@@ -107,6 +107,8 @@ class DutyPage extends StatelessWidget {
               if (duty.subject.isNotEmpty) duty.subject,
             ].join(' · '),
           ),
+          if (duty.classToo)
+            const Text('For the whole week: the Bible class too.'),
           if (duty.others.isNotEmpty) Text('Listed with ${duty.others}'),
           if (duty.note.isNotEmpty) Text(duty.note),
           if (duty.tentative && appointment != null)

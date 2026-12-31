@@ -47,8 +47,8 @@ String calendarFile(List<Engagement> duties, {required DateTime now}) {
       ],
       'SUMMARY:${text('${e.tentative ? 'Asked: ' : ''}${e.label}${const {'am', 'pm'}.contains(e.time) ? ' (${e.time})' : ''}')}',
       if (e.place.isNotEmpty) 'LOCATION:${text(e.place)}',
-      if (e.subject.isNotEmpty || e.note.isNotEmpty)
-        'DESCRIPTION:${text([e.subject, e.note].where((s) => s.isNotEmpty).join('\n'))}',
+      if (e.subject.isNotEmpty || e.note.isNotEmpty || e.classToo)
+        'DESCRIPTION:${text([e.subject, if (e.classToo) Engagement.classTooLabel, e.note].where((s) => s.isNotEmpty).join('\n'))}',
       if (e.tentative) 'STATUS:TENTATIVE',
       ...alarm(1, e.label),
       if (e.studied) ...alarm(7, 'Prepare: ${e.label}'),

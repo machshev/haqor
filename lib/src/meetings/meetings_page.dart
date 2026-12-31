@@ -190,6 +190,7 @@ class _MeetingsPageState extends State<MeetingsPage>
 
   Future<void> _askTimes(Programme programme) async {
     final times = {...programme.times};
+    var week = programme.weekDuties;
     final school = programme.meetings.where(
       (m) => m.kind == MeetingKind.sundaySchool,
     );
@@ -223,6 +224,12 @@ class _MeetingsPageState extends State<MeetingsPage>
               ),
               const SizedBox(height: 12),
             ],
+            StatefulBuilder(
+              builder: (context, set) => WeekDutiesSwitch(
+                value: week,
+                onChanged: (v) => set(() => week = v),
+              ),
+            ),
           ],
         ),
         actions: [
@@ -242,7 +249,7 @@ class _MeetingsPageState extends State<MeetingsPage>
       context,
       store.saveTimes(programme, {
         for (final e in times.entries) e.key: normaliseTime(e.value),
-      }),
+      }, weekDuties: week),
     );
   }
 
@@ -492,6 +499,7 @@ class _MeetingsPageState extends State<MeetingsPage>
           if (e.time.isNotEmpty) e.time,
           if (e.place.isNotEmpty) e.place,
           if (e.subject.isNotEmpty) e.subject,
+          if (e.classToo) Engagement.classTooLabel,
           if (e.others.isNotEmpty) 'listed with ${e.others}',
           if (talk != null && talk.title != e.subject) '“${talk.title}”',
           if (talk != null && e.link.reuse != Reuse.fresh)
@@ -518,7 +526,7 @@ class _MeetingsPageState extends State<MeetingsPage>
       ]);
     }
     final today = dayOf(now);
-    final meetings = programme.meetings;
+    final meetings = programme.staffed;
     final past = meetings.where((m) => m.date.isBefore(today)).length;
     final shown = _showPast ? meetings : meetings.skip(past).toList();
     final theme = Theme.of(context);
@@ -640,7 +648,8 @@ class _MeetingsPageState extends State<MeetingsPage>
                         store: store,
                         programme: programme,
                         date: m.date,
-                        existing: m,
+                        // As written, without the week's duties.
+                        existing: programme.meeting(m.id),
                       ),
                     );
                   }),
