@@ -61,6 +61,23 @@ void main() {
     expect(namesPerson('D Smith', ''), isFalse);
   });
 
+  test('initials are only the same initials', () {
+    expect(namesPerson('XZ/QZ', 'XZ'), isTrue);
+    expect(namesPerson('XYC', 'XYc'), isTrue);
+    expect(namesPerson('X. Z.', 'XZ'), isTrue);
+    for (final other in ['XYZ', 'XQZ', 'ZZ/QZ', 'Xander Zed']) {
+      expect(namesPerson(other, 'XZ'), isFalse, reason: other);
+    }
+    expect(namesPerson('PM', 'PMc'), isFalse);
+    expect(namesPerson('XZ', 'Xander Zed'), isFalse);
+    expect(namesPerson('Peter McKay (Newtown)', 'Peter McKay'), isTrue);
+    const listed = ['PM', 'PMc', 'XY'];
+    expect(likelyInitials(['Peter McKay'], listed), 'PMc');
+    expect(likelyInitials(['Paul Mount'], listed), 'PM');
+    expect(likelyInitials(['Peter McKay'], ['PM', 'XY']), 'PM');
+    expect(likelyInitials(['Quentin Hill'], listed), '');
+  });
+
   test('times as typed', () {
     expect(normaliseTime('7.30pm'), '19:30');
     expect(normaliseTime('10:30'), '10:30');
@@ -94,8 +111,8 @@ void main() {
       expect(
         [for (final e in store.upcoming(now)) '${dayKey(e.date)} ${e.label}'],
         [
-          '2027-01-03 coffee · Memorial meeting',
           '2027-01-03 On the door · Memorial meeting',
+          '2027-01-03 coffee · Memorial meeting',
           '2027-01-10 Exhortation',
           '2027-01-24 Exhortation',
         ],

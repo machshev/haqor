@@ -436,7 +436,11 @@ class MeetingsStore extends ChangeNotifier {
     }
     return found..sort((a, b) {
       final day = a.date.compareTo(b.date);
-      return day != 0 ? day : a.time.compareTo(b.time);
+      if (day != 0) return day;
+      final time = a.time.compareTo(b.time);
+      if (time != 0) return time;
+      final kind = a.kind.index.compareTo(b.kind.index);
+      return kind != 0 ? kind : a.duty.index.compareTo(b.duty.index);
     });
   }
 

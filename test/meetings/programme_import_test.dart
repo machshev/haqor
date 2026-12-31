@@ -215,6 +215,65 @@ void main() {
     ]);
   });
 
+  const rota =
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tHost\tTable\tDoor\tCol 1\tCol 2\tCleaning\n'
+      'Jan 03\tXY\tA Brown\tOldtown\tHope\tQQ\tVX\tYV\tRed\tBlue\tXQ/ZQ\n'
+      'Jan 10\tPMc\tP McKay\tNewtown\tFaith ... and love\t\tQV\tXY\tRed\tGreen\tQQ\n';
+  // Pasted through something that makes each tab four spaces.
+  for (final (how, text) in [
+    ('tabs', rota),
+    ('spaces', rota.replaceAll('\t', '    ')),
+  ]) {
+    test('a row for the whole Sunday, between $how', () {
+      final programme = read(text);
+      expect(programme.warnings, isEmpty);
+      expect(lines(programme), [
+        '2027-01-03 memorial A Brown (Oldtown)/XY',
+        '2027-01-03 lecture A Brown (Oldtown)/XY Hope',
+        '2027-01-10 memorial P McKay (Newtown)/PMc',
+        '2027-01-10 lecture P McKay (Newtown)/PMc Faith ... and love',
+      ]);
+      final [first, _, morning, evening] = programme.meetings;
+      expect(first.person(Duty.host), 'QQ');
+      expect(morning.people, {
+        'presiding': 'PMc',
+        'speaker': 'P McKay (Newtown)',
+        'table': 'QV',
+        'door': 'XY',
+        'cleaning': 'QQ',
+      });
+      expect(morning.note, 'Col 1: Red · Col 2: Green');
+      expect(evening.people.keys, ['presiding', 'speaker', 'door']);
+      expect(evening.note, '');
+    });
+  }
+
+  test(
+    'titled talks on Sundays, with no sign of the morning, are lectures',
+    () {
+      expect(lines(read('Date\tSpeaker\tTitle\n3 Jan\tE Black\tHope\n')), [
+        '2027-01-03 lecture E Black/ Hope',
+      ]);
+    },
+  );
+
+  test('columns only lined up by spaces', () {
+    expect(
+      tableFromText('Date    Speaker\n3 Jan   J Smith\n10 Jan  A Brown\n'),
+      [
+        ['Date', 'Speaker'],
+        ['3 Jan', 'J Smith'],
+        ['10 Jan', 'A Brown'],
+      ],
+    );
+  });
+
+  test('midweek dates are a Bible class', () {
+    expect(lines(read('Date\tSpeaker\tSubject\nJan 6 2027\tE Black\tRuth\n')), [
+      '2027-01-06 bibleClass E Black/ Ruth',
+    ]);
+  });
+
   test('files that hold no table say what to do instead', () {
     for (final (name, bytes) in [
       ('programme.pdf', utf8.encode('%PDF-1.7')),

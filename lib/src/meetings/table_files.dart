@@ -86,14 +86,31 @@ List<List<String>> tableFromText(String text) {
               .toList(),
     ];
   } else if (holding(RegExp(r'\S {2,}\S')) >= most) {
-    rows = [
-      for (final line in lines)
-        line.trim().split(RegExp(r' {2,}')).map(_tidy).toList(),
-    ];
+    rows =
+        _spaced(lines) ??
+        [
+          for (final line in lines)
+            line.trim().split(RegExp(r' {2,}')).map(_tidy).toList(),
+        ];
   } else {
     rows = _delimited(plain, ',');
   }
   return rows.where((row) => row.any((cell) => cell.isNotEmpty)).toList();
+}
+
+/// The cells of [lines] whose tabs were each made the same number of spaces,
+/// blank ones kept; null where the spaces only line the columns up.
+List<List<String>>? _spaced(List<String> lines) {
+  final gaps = [
+    for (final line in lines)
+      for (final m in RegExp(r' {2,}').allMatches(line)) m.group(0)!.length,
+  ];
+  final tab = gaps.reduce((a, b) => a < b ? a : b);
+  if (gaps.any((g) => g % tab != 0)) return null;
+  final rows = [
+    for (final line in lines) line.split(' ' * tab).map(_tidy).toList(),
+  ];
+  return rows.every((r) => r.length == rows.first.length) ? rows : null;
 }
 
 List<List<String>> _delimited(String text, String delimiter) {

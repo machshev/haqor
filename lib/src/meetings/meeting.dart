@@ -23,6 +23,9 @@ enum Duty {
   door('On the door'),
   tech('Tech'),
   music('Music'),
+  host('Hosting'),
+  table('Table'),
+  cleaning('Cleaning'),
   other('Other duty');
 
   const Duty(this.label);
@@ -456,6 +459,9 @@ class Engagement {
   /// "Exhortation", "Presiding · Lecture".
   String get label => speaking
       ? (kind == MeetingKind.other && title.isNotEmpty ? title : kind.talk)
+      // Done in the week, and not at the meeting it is listed with.
+      : duty == Duty.cleaning
+      ? duty.label
       : '${dutyLabel.isEmpty ? duty.label : dutyLabel} · $meetingLabel';
 }
 
@@ -504,15 +510,72 @@ bool _forenames(List<String> a, List<String> b) {
   return true;
 }
 
+/// [text] in lower case without its stops where it is initials alone ("XY",
+/// "X.Mc"), and null for a name.
+String? initialsOf(String text) {
+  final plain = text
+      .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+      .replaceAll(RegExp(r'[.\s]+'), ' ')
+      .trim();
+  return RegExp(
+        r'^((?:[A-Z]c?){2,4}|(?:[A-Z]c? ){1,3}[A-Z]c?)$',
+      ).hasMatch(plain)
+      ? plain.replaceAll(' ', '').toLowerCase()
+      : null;
+}
+
+final _between = RegExp(r'[/&;+\n]|\band\b', caseSensitive: false);
+
+/// The initials people are listed by in [meetings], each once.
+List<String> initialsIn(Iterable<Meeting> meetings) {
+  final found = <String, String>{};
+  for (final meeting in meetings) {
+    for (final cell in meeting.people.values) {
+      for (final part in cell.split(_between).expand((p) => p.split(','))) {
+        final initials = initialsOf(part);
+        if (initials != null) found[initials] ??= part.trim();
+      }
+    }
+  }
+  return found.values.toList()..sort();
+}
+
+/// Which of [listed] are likely those of someone called one of [names]; empty
+/// when none are.
+String likelyInitials(List<String> names, List<String> listed) {
+  final marksMc = listed.any((i) => i.contains('Mc'));
+  for (final name in names) {
+    final words = [
+      for (final w in name.replaceAll('.', ' ').split(RegExp(r'\s+')))
+        if (w.isNotEmpty && !_titles.contains(w.toLowerCase())) w,
+    ];
+    if (words.length < 2 || initialsOf(name) != null) continue;
+    // Where some are written "XMc", "XM" is somebody else.
+    final mc = marksMc && words.last.startsWith('Mc');
+    final last = mc ? 'mc' : words.last[0].toLowerCase();
+    String first(Iterable<String> of) =>
+        of.map((w) => w[0].toLowerCase()).join();
+    final forenames = words.take(words.length - 1);
+    for (final wanted in {
+      '${first(forenames)}$last',
+      '${first(forenames.take(1))}$last',
+    }) {
+      for (final initials in listed) {
+        if (initialsOf(initials) == wanted) return initials;
+      }
+    }
+  }
+  return '';
+}
+
 /// Whether a programme's [cell] names the person called [name], however it
 /// shortens it: "Bro. D. Smith (Bedford)", "D J Smith / A Brown", "Smith".
+/// Initials alone are only ever the same initials: "XZ" is not "XYZ".
 bool namesPerson(String cell, String name) {
   final me = _nameWords(name);
   if (me.isEmpty) return false;
   final parts = <String>[];
-  for (final part in cell.split(
-    RegExp(r'[/&;+\n]|\band\b', caseSensitive: false),
-  )) {
+  for (final part in cell.split(_between)) {
     final listed = part.split(',').map((p) => p.trim()).toList();
     // "Smith, David" is one name and "D Smith, A Brown" two.
     if (listed.length == 2 && listed.every((p) => !p.contains(' '))) {
@@ -521,7 +584,10 @@ bool namesPerson(String cell, String name) {
       parts.addAll(listed);
     }
   }
+  final myInitials = initialsOf(name);
   return parts.any((part) {
+    final initials = initialsOf(part);
+    if (initials != null || myInitials != null) return initials == myInitials;
     final words = _nameWords(part);
     if (words.isEmpty || words.last != me.last) return false;
     final theirs = words.sublist(0, words.length - 1);

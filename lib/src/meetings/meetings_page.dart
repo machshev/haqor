@@ -83,7 +83,8 @@ class _MeetingsPageState extends State<MeetingsPage>
     if (slug == null || !mounted) return;
     setState(() => _slug = slug);
     _tabs.animateTo(1);
-    if (store.myNames.isEmpty) await _askWho();
+    // Initials are not how a visiting speaker is listed.
+    if (store.myNames.every((n) => initialsOf(n) != null)) await _askWho();
   }
 
   Future<void> _addMeeting() async {
@@ -148,7 +149,8 @@ class _MeetingsPageState extends State<MeetingsPage>
                 'My name',
                 helper:
                     'As programmes write it, in full: “D Smith” is '
-                    'found from “David Smith”. One name a line.',
+                    'found from “David Smith”. Where a programme has only '
+                    'initials, add yours too. One a line.',
               ),
               onChanged: (v) => names = v,
             ),
@@ -459,6 +461,9 @@ class _MeetingsPageState extends State<MeetingsPage>
     Duty.door => Icons.door_front_door_outlined,
     Duty.tech => Icons.settings_input_component_outlined,
     Duty.music => Icons.music_note_outlined,
+    Duty.host => Icons.restaurant_outlined,
+    Duty.table => Icons.table_restaurant_outlined,
+    Duty.cleaning => Icons.cleaning_services_outlined,
     Duty.other => Icons.event_outlined,
   };
 

@@ -41,6 +41,9 @@ class _ImportPageState extends State<ImportPage> {
   ImportPlan? _plan;
   String? _problem;
   bool _saving = false;
+
+  /// The user's own initials in the table, once chosen: empty for none.
+  String? _initials;
   late final List<Programme> _editable = [
     for (final p in widget.store.programmes)
       if (p.editor) p,
@@ -63,6 +66,7 @@ class _ImportPageState extends State<ImportPage> {
     ];
     _table = 0;
     _problem = null;
+    _initials = null;
     _guess();
   });
 
@@ -105,7 +109,21 @@ class _ImportPageState extends State<ImportPage> {
     ],
   );
 
+  /// The initials to ask which are the user's: none where they are known.
+  List<String> _unknownInitials(List<Meeting> meetings) {
+    final listed = initialsIn(meetings);
+    final known = widget.store.myNames.map(initialsOf).nonNulls.toSet();
+    return listed.any((i) => known.contains(initialsOf(i))) ? const [] : listed;
+  }
+
+  String _mine(List<String> listed) => listed.contains(_initials)
+      ? _initials!
+      : _initials == null
+      ? likelyInitials(widget.store.myNames, listed)
+      : '';
+
   Future<void> _import(List<Meeting> meetings) async {
+    final mine = _mine(_unknownInitials(meetings));
     setState(() => _saving = true);
     final saved = await saving(context, () async {
       final programme =
@@ -114,6 +132,9 @@ class _ImportPageState extends State<ImportPage> {
       await widget.store.saveMeetings(programme, [
         for (final m in meetings) programme.meeting(m.id)?.updatedBy(m) ?? m,
       ]);
+      if (mine.isNotEmpty) {
+        await widget.store.saveMe(names: [...widget.store.myNames, mine]);
+      }
     }());
     if (!mounted) return;
     if (saved) {
@@ -176,6 +197,7 @@ class _ImportPageState extends State<ImportPage> {
         changed++;
       }
     }
+    final initials = _unknownInitials(read.meetings);
     final named = _into.isNotEmpty || _name.text.trim().isNotEmpty;
     void set(ImportPlan next) => setState(() => _plan = next);
     return [
@@ -190,6 +212,7 @@ class _ImportPageState extends State<ImportPage> {
               : _tables[i].title.replaceAll('\n', ' '),
           onChanged: (i) => setState(() {
             _table = i;
+            _initials = null;
             _guess();
           }),
         ),
@@ -241,12 +264,12 @@ class _ImportPageState extends State<ImportPage> {
         ],
       ),
       if (plan.needsKind)
-        ChoiceField<MeetingKind>(
+        ChoiceField<MeetingKind?>(
           name: 'Meeting, where the table does not say',
-          value: plan.kind,
-          values: MeetingKind.values,
-          label: (k) => k.label,
-          onChanged: (k) => set(plan.copyWith(kind: k)),
+          value: plan.sunday ? null : plan.kind,
+          values: const [null, ...MeetingKind.values],
+          label: (k) => k?.label ?? 'Sunday: exhortation and lecture',
+          onChanged: (k) => set(plan.copyWith(kind: k, sunday: k == null)),
         ),
       if (plan.classByWeek)
         ChoiceField<int?>(
@@ -265,6 +288,14 @@ class _ImportPageState extends State<ImportPage> {
                   'Sunday',
                 ][d - 1],
           onChanged: (d) => set(plan.copyWith(classWeekday: () => d)),
+        ),
+      if (initials.isNotEmpty)
+        ChoiceField<String>(
+          name: 'My initials in this programme',
+          value: _mine(initials),
+          values: ['', ...initials],
+          label: (i) => i.isEmpty ? 'Not chosen' : i,
+          onChanged: (i) => setState(() => _initials = i),
         ),
       for (final warning in read.warnings.take(8))
         Row(
@@ -298,6 +329,7 @@ class _ImportPageState extends State<ImportPage> {
               for (final e in m.people.entries)
                 '${Duty.of(e.key).label}: ${e.value}',
               if (m.subject.isNotEmpty) m.subject,
+              if (m.note.isNotEmpty) m.note,
             ].join(' · '),
           ),
         ),
@@ -361,7 +393,14 @@ class _ImportPageState extends State<ImportPage> {
                   name: 'For',
                   value: use.kind,
                   values: const [null, ...MeetingKind.values],
-                  label: (k) => k?.label ?? 'The row’s meeting',
+                  label: (k) =>
+                      k?.label ??
+                      (!plan.sunday
+                          ? 'The row’s meeting'
+                          : switch (ImportPlan.sundayMeeting(use.field)) {
+                              null => 'Both meetings',
+                              final usual => 'Usual (${usual.label})',
+                            }),
                   onChanged: (k) => replace(ColumnUse(use.field, k)),
                 ),
               ),

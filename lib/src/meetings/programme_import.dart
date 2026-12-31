@@ -8,6 +8,7 @@ enum ColumnField {
   time('Time'),
   meeting('Which meeting'),
   speaker('Speaker', Duty.speaker),
+  from('Speaker’s ecclesia'),
   subject('Subject'),
   presiding('Presiding', Duty.presiding),
   reading('Reading', Duty.reading),
@@ -15,6 +16,9 @@ enum ColumnField {
   door('Door', Duty.door),
   tech('Tech', Duty.tech),
   music('Music', Duty.music),
+  host('Host', Duty.host),
+  table('Table', Duty.table),
+  cleaning('Cleaning', Duty.cleaning),
   note('Note');
 
   const ColumnField(this.label, [this.duty]);
@@ -46,6 +50,7 @@ class ImportPlan {
     required this.columns,
     required this.year,
     this.kind = MeetingKind.memorial,
+    this.sunday = false,
     this.classWeekday,
   });
 
@@ -59,6 +64,11 @@ class ImportPlan {
   /// The meeting of a column or row that does not say which it is for.
   final MeetingKind kind;
 
+  /// Whether a row is instead a whole Sunday: one speaker gives both the
+  /// exhortation and the lecture, and whoever presides, or is on the door,
+  /// does so at both.
+  final bool sunday;
+
   /// The weekday of the Bible class where its row gives only the week's
   /// Sunday; null for the row's own date.
   final int? classWeekday;
@@ -68,12 +78,14 @@ class ImportPlan {
     List<ColumnUse>? columns,
     int? year,
     MeetingKind? kind,
+    bool? sunday,
     int? Function()? classWeekday,
   }) => ImportPlan(
     headerRows: headerRows ?? this.headerRows,
     columns: columns ?? this.columns,
     year: year ?? this.year,
     kind: kind ?? this.kind,
+    sunday: sunday ?? this.sunday,
     classWeekday: classWeekday == null ? this.classWeekday : classWeekday(),
   );
 
@@ -84,6 +96,40 @@ class ImportPlan {
       !columns.contains(
         const ColumnUse(ColumnField.date, MeetingKind.bibleClass),
       );
+
+  /// Which of a Sunday's meetings a column that does not say is about; null
+  /// for both. The title is the lecture's, for an exhortation has none, and
+  /// what is done once in the day is listed with the memorial meeting.
+  static MeetingKind? sundayMeeting(ColumnField field) => switch (field) {
+    ColumnField.subject => MeetingKind.lecture,
+    ColumnField.table ||
+    ColumnField.host ||
+    ColumnField.cleaning ||
+    ColumnField.time ||
+    ColumnField.note => MeetingKind.memorial,
+    _ => null,
+  };
+
+  /// This plan for one meeting of its Sundays.
+  ImportPlan _sundays(MeetingKind meeting) => copyWith(
+    sunday: false,
+    kind: meeting,
+    columns: [
+      for (final c in columns)
+        if (c.field == ColumnField.ignore || c.field == ColumnField.date)
+          c
+        else if (c.kind == null)
+          (sundayMeeting(c.field) ?? meeting) == meeting
+              ? ColumnUse(c.field, meeting)
+              : const ColumnUse(ColumnField.ignore)
+        // Other meetings' columns are read once, with the memorial's.
+        else if (c.kind == meeting ||
+            (meeting == MeetingKind.memorial && c.kind != MeetingKind.lecture))
+          c
+        else
+          const ColumnUse(ColumnField.ignore),
+    ],
+  );
 
   static bool _content(ColumnUse c) =>
       c.field.duty != null || c.field == ColumnField.subject;
@@ -192,7 +238,12 @@ class ImportPlan {
       headerRows: headers,
       columns: columns,
       year: year == null ? now.year : int.parse(year.group(1)!),
-      kind: kindNamed(said) ?? MeetingKind.memorial,
+      // Lectures are given titles, and exhortations seldom are.
+      kind:
+          kindNamed(said) ??
+          (columns.any((c) => c.field == ColumnField.subject)
+              ? MeetingKind.lecture
+              : MeetingKind.memorial),
     );
     if (plan.classByWeek) plan = plan.copyWith(classWeekday: () => 3);
     if (year == null) {
@@ -215,6 +266,26 @@ class ImportPlan {
         return days != 0 ? days : distance(a).compareTo(distance(b));
       });
       plan = plan.copyWith(year: years.first);
+    }
+    if (plan.needsKind && !byRow && kindNamed(said) == null) {
+      final days = readProgramme(
+        rows,
+        plan,
+      ).meetings.map((m) => m.date.weekday);
+      bool has(ColumnField field) => columns.any((c) => c.field == field);
+      if (days.isEmpty) {
+        // Nothing to go by.
+      } else if (days.every((d) => d < DateTime.saturday)) {
+        plan = plan.copyWith(kind: MeetingKind.bibleClass);
+      } else if (has(ColumnField.subject) &&
+          days.every((d) => d == DateTime.sunday) &&
+          (has(ColumnField.table) ||
+              has(ColumnField.host) ||
+              _has(said, r'\bsundays?\b'))) {
+        // Lectures with the emblems to set, or a visitor to have to lunch,
+        // are the whole day's.
+        plan = plan.copyWith(sunday: true);
+      }
     }
     return plan;
   }
@@ -252,7 +323,11 @@ ColumnField? fieldNamed(String text) {
     (ColumnField.speaker, r'speak|exhorter|lecturer|\bleader|led by'),
     (ColumnField.date, r'\bdate|week (beginning|commencing)|\bw/[bc]\b|^day$'),
     (ColumnField.time, r'\btime\b'),
-    (ColumnField.note, r'note|remark|comment|collection|event'),
+    (ColumnField.from, r'^ecclesia$|^from$|(speaker|visitor).s ecclesia'),
+    (ColumnField.host, r'\bhost|hospitality'),
+    (ColumnField.table, r'^table$|emblems'),
+    (ColumnField.cleaning, r'\bclean'),
+    (ColumnField.note, r'note|remark|comment|\bcol(lection)?s?\b|event'),
     (ColumnField.meeting, r'^(type|meeting|service|type of meeting)$'),
   ];
   for (final (field, pattern) in names) {
@@ -370,6 +445,14 @@ typedef ProgrammeRead = ({List<Meeting> meetings, List<String> warnings});
 
 /// The meetings of [rows] as [plan] reads them.
 ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
+  if (plan.sunday) {
+    final morning = readProgramme(rows, plan._sundays(MeetingKind.memorial));
+    final evening = readProgramme(rows, plan._sundays(MeetingKind.lecture));
+    return (
+      meetings: [...morning.meetings, ...evening.meetings]..sort(_inOrder),
+      warnings: {...morning.warnings, ...evening.warnings}.toList(),
+    );
+  }
   final meetings = <String, Meeting>{};
   final warnings = <String>[];
   DateTime? last;
@@ -424,6 +507,10 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     for (final c in plan.columns)
       if (c.field == ColumnField.subject) c.kind,
   };
+  final notes = plan.columns.where((c) => c.field == ColumnField.note).length;
+  String heading(int x) => plan.headerRows == 0
+      ? ''
+      : _at(rows[plan.headerRows - 1], x).replaceAll('\n', ' ');
   DateTime? rowDate;
   final ownDates = <MeetingKind, DateTime>{};
   for (final (y, row) in rows.indexed) {
@@ -443,11 +530,11 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     MeetingKind? rowKind;
     var rowTitle = '';
     var rowTime = '';
-    var rowNote = '';
     final people = <MeetingKind?, Map<String, String>>{};
     final subject = <MeetingKind?, String>{};
     final time = <MeetingKind, String>{};
-    final note = <MeetingKind, String>{};
+    final note = <MeetingKind?, String>{};
+    final from = <MeetingKind?, String>{};
     // Any month column first: "January | 3 | …".
     for (final (x, use) in plan.columns.indexed) {
       if (use.field != ColumnField.date) continue;
@@ -492,11 +579,14 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
             cell.replaceAll('\n', ' '),
           ].join(' · ');
         case ColumnField.note:
-          if (use.kind == null) {
-            rowNote = cell;
-          } else {
-            note[use.kind!] = cell;
-          }
+          // One of several is told by its heading: "1st collection: Building".
+          final over = notes > 1 ? heading(x) : '';
+          note[use.kind] = [
+            ?note[use.kind],
+            over.isEmpty ? cell : '$over: $cell',
+          ].join(' · ');
+        case ColumnField.from:
+          from[use.kind] = cell.replaceAll('\n', ' ');
         default:
           var name = cell;
           // A speaker with the subject written beneath, where no column
@@ -516,6 +606,11 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     }
     for (final columnKind in contentKinds) {
       final who = people[columnKind] ?? const <String, String>{};
+      final speaker = who[Duty.speaker.name];
+      final home = from[columnKind];
+      if (speaker != null && home != null) {
+        who[Duty.speaker.name] = '$speaker ($home)';
+      }
       final about = subject[columnKind] ?? '';
       if (who.isEmpty && about.isEmpty) continue;
       final kind = columnKind ?? rowKind ?? plan.kind;
@@ -536,7 +631,7 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
         title: columnKind == null ? rowTitle : '',
         time: time[kind] ?? (columnKind == null ? rowTime : ''),
         subject: about,
-        note: note[kind] ?? (columnKind == null ? rowNote : ''),
+        note: note[kind] ?? (columnKind == null ? note[null] ?? '' : ''),
         people: who,
       );
       final before = meetings[meeting.id];
@@ -544,13 +639,14 @@ ProgrammeRead readProgramme(List<List<String>> rows, ImportPlan plan) {
     }
   }
   return (
-    meetings: meetings.values.toList()
-      ..sort((a, b) {
-        final day = a.date.compareTo(b.date);
-        return day != 0 ? day : a.kind.index.compareTo(b.kind.index);
-      }),
+    meetings: meetings.values.toList()..sort(_inOrder),
     warnings: warnings.toSet().toList(),
   );
+}
+
+int _inOrder(Meeting a, Meeting b) {
+  final day = a.date.compareTo(b.date);
+  return day != 0 ? day : a.kind.index.compareTo(b.kind.index);
 }
 
 const _dayNames = [

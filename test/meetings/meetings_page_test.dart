@@ -119,6 +119,48 @@ void main() {
     expect(store.upcoming(now), hasLength(4));
   });
 
+  testWidgets('the user is found by name and by initials, all Sunday', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await store.saveMe(names: ['Peter McKay']);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ImportPage(store: store, now: now),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Or paste the table'),
+      'Date\tPres\tSpeaker\tEcclesia\tTitle\tTable\tCleaning\n'
+      'Jan 10\tPMc\tA Brown\tOldtown\tHope\tXY\tPM/QM\n'
+      'Jan 17\tPM\tPeter McKay\tNewtown\tFaith\tXY\tPMc/VM\n',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('My initials in this programme'), findsOne);
+    expect(find.text('Sunday: exhortation and lecture'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name of the ecclesia'),
+      'Newtown',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import 4 meetings'));
+    await tester.pumpAndSettle();
+    expect(store.myNames, ['Peter McKay', 'PMc']);
+    expect(
+      [
+        for (final e in store.engagements)
+          '${e.date.day} ${e.label} ${e.subject}'.trim(),
+      ],
+      [
+        '10 Presiding · Memorial meeting',
+        '10 Presiding · Lecture Hope',
+        '17 Exhortation',
+        '17 Cleaning',
+        '17 Lecture Faith',
+      ],
+    );
+  });
+
   testWidgets('importing again says what is new and keeps what it leaves out', (
     tester,
   ) async {
