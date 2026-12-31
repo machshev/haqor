@@ -1,0 +1,386 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart' show XFile;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/meetings/calendar.dart';
+import 'package:haqor/src/meetings/duty_links.dart';
+import 'package:haqor/src/meetings/duty_reminder.dart';
+import 'package:haqor/src/meetings/import_page.dart';
+import 'package:haqor/src/meetings/meeting.dart';
+import 'package:haqor/src/meetings/meetings_page.dart';
+import 'package:haqor/src/meetings/meetings_store.dart';
+import 'package:haqor/src/presiding/presiding_store.dart';
+import 'package:haqor/src/presiding/service.dart';
+import 'package:haqor/src/study_workspace_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// A Sunday.
+final now = DateTime(2027, 1, 3, 9);
+
+const table =
+    'Date\tPresiding\tExhortation\tPresiding\tLecture\tSubject\n'
+    '3 Jan\tA Brown\tJ Jones\tC Green\tD Smith\tThe hope of Israel\n'
+    '10 Jan\tD Smith\tJ Jones\tA Brown\tC Green\tThe way\n'
+    '17 Jan\tD Smith\tC Green\tD Smith\tJ Jones\tThe truth\n'
+    '24 Jan\tA Brown\tC Green\tA Brown\tJ Jones\tThe life\n';
+
+Future<MeetingsStore> start(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(420, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  return MeetingsStore.load();
+}
+
+Future<StudyWorkspaceStore> open(WidgetTester tester) async {
+  final studies = StudyWorkspaceStore(sendRequest: (_) {}, save: (_) {});
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MeetingsPage(now: now, studies: studies),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return studies;
+}
+
+/// Bedford's programme, and the user in it as David Smith.
+Future<Programme> bedford(MeetingsStore store) async {
+  final p = await store.addProgramme('Bedford');
+  Meeting at(int day, MeetingKind kind, String who, String chair, String on) =>
+      Meeting(
+        date: DateTime(2027, 1, day),
+        kind: kind,
+        subject: on,
+        people: {'speaker': who, 'presiding': chair},
+      );
+  await store.saveMeetings(p, [
+    at(3, MeetingKind.lecture, 'D Smith', 'C Green', 'The hope of Israel'),
+    at(10, MeetingKind.memorial, 'J Jones', 'D Smith', ''),
+    at(17, MeetingKind.lecture, 'J Jones', 'D Smith', 'The truth'),
+    at(24, MeetingKind.lecture, 'C Green', 'A Brown', 'The life'),
+  ]);
+  await store.saveMe(names: ['David Smith']);
+  return p;
+}
+
+Future<void> choose(WidgetTester tester, String field, String option) async {
+  await tester.tap(
+    find.descendant(
+      of: find.widgetWithText(InputDecorator, field),
+      matching: find.byWidgetPredicate((w) => w is DropdownButton),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a pasted programme gives the user their duties', (tester) async {
+    final store = await start(tester);
+    await open(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Import a programme'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Or paste the table'),
+      table,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Name the ecclesia to import'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Name of the ecclesia'),
+      'Bedford',
+    );
+    await tester.pumpAndSettle();
+    final button = find.text('Import 8 meetings');
+    await tester.scrollUntilVisible(
+      button,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    // Not knowing who they are, it asks.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'My name'),
+      'David Smith',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lecture · D Smith'), findsOne);
+
+    await tester.tap(find.text('My duties'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 3 Jan · Lecture'), findsOne);
+    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
+    expect(find.text('Sun 17 Jan · Presiding · Lecture'), findsOne);
+    expect(find.text('Today: Exhortation, J Jones'), findsOne);
+    expect(store.upcoming(now), hasLength(4));
+  });
+
+  testWidgets('importing again says what is new and keeps what it leaves out', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    final p = await bedford(store);
+    await store.saveMeetings(p, [
+      p.meetings.first.copyWith(
+        people: {...p.meetings.first.people, 'door': 'F Gray'},
+      ),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ImportPage(
+          store: store,
+          now: now,
+          programme: p,
+          pickFile: () async => XFile.fromData(
+            utf8.encode(
+              'Date,Lecture,Subject\n3 Jan,A Brown,\n24 Jan,C Green,The life\n'
+              '31 Jan,J Jones,Hope\n',
+            ),
+            path: 'programme.csv',
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Choose a Word, Excel or CSV file'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('3 meetings · 1 new · 1 changed'), findsOne);
+    await tester.tap(find.text('Import 3 meetings'));
+    await tester.pumpAndSettle();
+    final first = p.meetings.first;
+    expect(first.person(Duty.speaker), 'A Brown');
+    expect(first.person(Duty.door), 'F Gray');
+    expect(first.subject, 'The hope of Israel');
+    expect(p.meetings, hasLength(5));
+  });
+
+  testWidgets('entering an appointment shows what the date is up against', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await bedford(store);
+    await store.saveTalk(const Talk(id: 'ruth', title: 'Ruth'));
+    await store.saveAppointment(
+      Appointment(
+        id: 'luton',
+        date: DateTime(2027, 1, 24),
+        kind: MeetingKind.memorial,
+        duty: Duty.speaker,
+        place: 'Luton',
+      ),
+      link: const DutyLink(talkId: 'ruth'),
+    );
+    await open(tester);
+    await tester.tap(find.text('Appointment'));
+    await tester.pumpAndSettle();
+    // The first Sunday a fortnight off is where another duty is.
+    expect(find.text('You have something that day'), findsOne);
+    await tester.tap(find.widgetWithText(ActionChip, 'Sun 7 Feb'));
+    await tester.pumpAndSettle();
+    expect(find.text('That week is free'), findsOne);
+    expect(
+      find.text('2 weeks after Exhortation · Luton · Sun 24 Jan'),
+      findsOne,
+    );
+
+    // A talk already prepared can be given whole.
+    await choose(tester, 'Talk', 'Ruth');
+    expect(
+      tester
+          .widget<SegmentedButton<Reuse>>(find.byType(SegmentedButton<Reuse>))
+          .selected,
+      {Reuse.same},
+    );
+    expect(find.text('Also given: Luton Sun 24 Jan'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ecclesia or place'),
+      'luton',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('This talk is also down for Luton'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ecclesia or place'),
+      'Hitchin',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save appointment'));
+    await tester.pumpAndSettle();
+    final made = store.engagements.last;
+    expect((made.place, dayKey(made.date)), ('Hitchin', '2027-02-07'));
+    expect(made.tentative, isTrue);
+    expect(made.link.reuse, Reuse.same);
+
+    await tester.tap(find.text('Sun 7 Feb · Exhortation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agree'));
+    await tester.pumpAndSettle();
+    expect(store.engagements.last.tentative, isFalse);
+    expect(find.text('Not yet agreed'), findsNothing);
+  });
+
+  testWidgets('two duties giving one talk share its study', (tester) async {
+    final store = await start(tester);
+    final studies = await open(tester);
+    for (final (id, place, day) in [('a', 'Luton', 24), ('b', 'Hitchin', 31)]) {
+      await store.saveAppointment(
+        Appointment(
+          id: id,
+          date: DateTime(2027, 1, day),
+          kind: MeetingKind.memorial,
+          duty: Duty.speaker,
+          place: place,
+          subject: 'Ruth',
+        ),
+      );
+    }
+    Engagement duty(String key) =>
+        store.engagements.singleWhere((e) => e.key == key);
+    await openStudyFor(store, studies, duty('a'));
+    expect(studies.workspaces.single.name, 'Ruth');
+    // It begins with the readings of the day.
+    expect(studies.active!.passages, hasLength(3));
+    await store.saveLink(
+      'b',
+      DutyLink(talkId: duty('a').link.talkId, reuse: Reuse.adapted),
+    );
+    await openStudyFor(store, studies, duty('b'));
+    expect(studies.workspaces, hasLength(1));
+    // Deleted since, it is begun again.
+    await studies.remove(studies.workspaces.single.id);
+    await openStudyFor(store, studies, duty('b'));
+    expect(studies.workspaces, hasLength(1));
+    expect(store.talks, hasLength(1));
+  });
+
+  testWidgets('presiding opens an order filled in from the programme', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await bedford(store);
+    Engagement duty() => store.engagements.singleWhere(
+      (e) => e.date.day == 17 && e.duty == Duty.presiding,
+    );
+    await selectOrderOfService(store, duty());
+    final presiding = await PresidingStore.load();
+    final service = presiding.services[presiding.selected];
+    expect(service.name, 'Lecture, Bedford');
+    expect(service.date, DateTime(2027, 1, 17));
+    ServiceItem item(Kind kind, String label) =>
+        service.items.singleWhere((i) => i.kind == kind && i.label == label);
+    expect(item(Kind.other, 'Lecture').details, 'J Jones · The truth');
+    final next = item(Kind.lectureAnnouncements, 'Announcements');
+    expect((next.person, next.details), ('C Green', 'The life'));
+
+    // Opened again it is the same one, with what was written left alone.
+    next.details = 'The life to come';
+    final count = presiding.services.length;
+    await selectOrderOfService(store, duty());
+    expect(presiding.services, hasLength(count));
+    expect(next.details, 'The life to come');
+  });
+
+  testWidgets('notes on a talk are kept as they are typed', (tester) async {
+    final store = await start(tester);
+    final p = await bedford(store);
+    await store.saveMe(names: ['Nobody Here']);
+    await open(tester);
+    await tester.tap(find.text('Today: Lecture, D Smith'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'The hope of Israel'), findsOne);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'My notes'),
+      'Paul in chains for it, Acts 28:20',
+    );
+    await tester.pump(const Duration(seconds: 2));
+    final id = TalkNote.idFor('bedford', p.meetings.first);
+    expect(store.note(id)!.text, contains('in chains'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActionChip), findsOne);
+    // Leaving at once keeps the last words too.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'My notes'),
+      'Paul in chains for it, Acts 28:20. The promises',
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(store.note(id)!.text, endsWith('The promises'));
+    await tester.tap(find.text('Talk notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('The hope of Israel · D Smith'), findsOne);
+    // The programme is not where they are kept.
+    expect(store.programmesUpload, isNot(contains('in chains')));
+  });
+
+  testWidgets('a programme one may only read offers no changes', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    final p = await bedford(store);
+    p
+      ..shared = true
+      ..editor = false;
+    await open(tester);
+    await tester.tap(find.text('Programme'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsNothing);
+    await tester.tap(find.text('Lecture · D Smith'));
+    await tester.pumpAndSettle();
+    expect(find.text('Take notes on this talk'), findsOne);
+    expect(find.text('Edit meeting'), findsNothing);
+  });
+
+  test('duties near are mentioned once a day', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await MeetingsStore.load();
+    expect(await dutyReminder(now), isNull);
+    await bedford(store);
+    expect(
+      await dutyReminder(now),
+      'Sun 3 Jan 2027: Lecture · Bedford'.replaceAll(' 2027', ''),
+    );
+    expect(await dutyReminder(now), isNull);
+    expect(await dutyReminder(DateTime(2027, 1, 4)), isNull);
+    expect(await dutyReminder(DateTime(2027, 1, 8)), contains('Presiding'));
+  });
+
+  test('a calendar file a calendar will read', () {
+    final file = calendarFile([
+      Engagement(
+        key: 'bedford/2027-01-03/lecture/speaker',
+        date: DateTime(2027, 1, 3),
+        kind: MeetingKind.lecture,
+        duty: Duty.speaker,
+        time: '18:00',
+        place: 'Bedford',
+        subject:
+            'Hope, faith; and love, which is a subject long enough to '
+            'be carried over “a line” or two',
+      ),
+      Engagement(
+        key: 'a',
+        date: DateTime(2027, 1, 31),
+        kind: MeetingKind.memorial,
+        duty: Duty.door,
+        tentative: true,
+      ),
+    ], now: now);
+    expect(file, contains('DTSTART:20270103T180000\r\n'));
+    expect(file, contains('DTSTART;VALUE=DATE:20270131\r\n'));
+    expect(file, contains('DTEND;VALUE=DATE:20270201\r\n'));
+    expect(file, contains('TRIGGER:-P7D'));
+    expect('BEGIN:VALARM'.allMatches(file), hasLength(3));
+    for (final line in file.split('\r\n')) {
+      expect(utf8.encode(line).length, lessThanOrEqualTo(75));
+    }
+    expect(
+      file.replaceAll('\r\n ', ''),
+      contains(r'DESCRIPTION:Hope\, faith\; and love\, which'),
+    );
+  });
+}

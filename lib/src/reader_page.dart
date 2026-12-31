@@ -24,6 +24,8 @@ import 'gospel_parallels.dart';
 import 'bindings/bindings.dart' hide StudyItem;
 import 'issue_reporting.dart';
 import 'prefs_read.dart';
+import 'meetings/duty_reminder.dart';
+import 'meetings/meetings_page.dart';
 import 'presiding/presiding_page.dart';
 import 'games/games_page.dart';
 import 'games/games_store.dart';
@@ -313,6 +315,7 @@ enum _ReaderMenuAction {
   walkthroughs,
   apologetics,
   games,
+  meetings,
   presiding,
   lexiconReview,
   questionReview,
@@ -501,6 +504,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   final WordProximity _proximity = WordProximity();
   // The study workspaces every reader tab shares.
   late final StudyWorkspaceStore _studyStore;
+  late final AppLifecycleListener _lifecycle;
   // The commentary notes every reader tab shares; where there is room they
   // dock beside the reader, and they can be marked in the text.
   late final CommentaryStore _commentaryStore;
@@ -580,6 +584,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           _activeReader?._onCommentaryAction(note, action),
     );
     elementHub.value = _elementHub;
+    _lifecycle = AppLifecycleListener(onResume: _remindOfDuties);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _remindOfDuties());
     ApologeticsStore.instance.load(send: widget.sendApologeticsRequest);
     OutlinesStore.instance.load(send: widget.sendOutlinesRequest);
     commentaryInText().then((shown) {
@@ -823,6 +829,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     leftWalk.removeListener(_onAdminModeChanged);
     GamesStore.instance.removeListener(_onAdminModeChanged);
     _wordToolbarActions.dispose();
+    _lifecycle.dispose();
     _studyStore.dispose();
     if (elementHub.value == _elementHub) elementHub.value = null;
     _commentaryStore.dispose();
@@ -1659,7 +1666,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       ('Study', const [_ReaderMenuAction.commentary]),
       _learnGroup,
     ],
-    ('Meeting', const [_ReaderMenuAction.presiding]),
+    (
+      'Meeting',
+      const [_ReaderMenuAction.meetings, _ReaderMenuAction.presiding],
+    ),
     if (adminModeChanges.value)
       (
         'Admin',
@@ -1722,6 +1732,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ReaderMenuAction.tutor => (Icons.school_outlined, 'Tutor'),
     _ReaderMenuAction.memorise => (Icons.psychology_outlined, 'Memorise'),
     _ReaderMenuAction.games => (Icons.extension_outlined, 'Games'),
+    _ReaderMenuAction.meetings => (Icons.event_note_outlined, 'Meetings'),
     _ReaderMenuAction.presiding => (Icons.format_list_numbered, 'Presiding'),
     _ReaderMenuAction.reportIssue => (Icons.flag_outlined, 'Report an issue'),
     _ReaderMenuAction.settings => (Icons.settings_outlined, 'Settings'),
@@ -1834,9 +1845,47 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
   }
 
+  void _openMeetings() {
+    final reader = ModalRoute.of(context);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MeetingsPage(
+          studies: _studyStore,
+          onOpenStudy: () {
+            if (!mounted || reader == null) return;
+            Navigator.of(context).popUntil((route) => route == reader);
+            if (_mobileLayout == true) {
+              _showPage(0);
+            } else if (!(_activeReader?._studyWorkspaceVisible ?? true)) {
+              _handleWorkspaceMenuAction(_ReaderMenuAction.studyWorkspace);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Say what the user has on in the next days, as the app is opened or
+  /// returned to.
+  void _remindOfDuties() {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger != null) {
+      unawaited(
+        remindOfDuties(messenger, () {
+          if (mounted) _openMeetings();
+        }),
+      );
+    }
+  }
+
   void _handleWorkspaceMenuAction(_ReaderMenuAction action) {
     if (action == _ReaderMenuAction.studyWorkspace && _mobileLayout == true) {
       _showPage(_studyPageSelected ? _activeReaderPage : 0);
+      return;
+    }
+    if (action == _ReaderMenuAction.meetings) {
+      _openMeetings();
       return;
     }
     if (action == _ReaderMenuAction.presiding) {
@@ -8098,6 +8147,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           onNavigateToPassage: (book, chapter, verse) =>
               _navigateTo(book, chapter, verse: verse),
         );
+      case _ReaderMenuAction.meetings:
       case _ReaderMenuAction.presiding:
         return; // Handled directly by the main workspace toolbar.
       case _ReaderMenuAction.games:

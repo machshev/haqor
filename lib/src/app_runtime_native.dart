@@ -7,6 +7,7 @@ import 'bindings/bindings.dart';
 import 'boot_failure.dart';
 import 'db_installer_native.dart';
 import 'issue_reporting.dart';
+import 'meetings/meetings_store.dart';
 import 'reader_page.dart';
 import 'reading_presets.dart';
 import 'tutor/progress_sync.dart';
@@ -29,6 +30,7 @@ Future<Widget> initializeAppRuntime() async {
     onReady: () {
       unawaited(migrateLegacyFlaggedWords());
       progressSyncReady = true;
+      MeetingsStore.onEdited = scheduleProgressSync;
       unawaited(syncProgressNow());
     },
     initialFailure: failure,

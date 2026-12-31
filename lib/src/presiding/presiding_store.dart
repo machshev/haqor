@@ -155,6 +155,12 @@ class PresidingStore extends ChangeNotifier {
     return true;
   }
 
+  /// What [service] is known by on every device, once it has been captured.
+  String? idOf(Service service) => _ids[service];
+
+  Service? serviceOf(String id) =>
+      services.where((s) => _ids[s] == id).firstOrNull;
+
   String _revision(String id) {
     final previous =
         int.tryParse(_records[id]?.revision.split('-').first ?? '') ?? 0;

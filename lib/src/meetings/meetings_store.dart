@@ -300,8 +300,15 @@ class MeetingsStore extends ChangeNotifier {
   Future<void> saveTalk(Talk talk) =>
       _edit(() => diary.put(talk.id, talk.toJson()));
 
-  Future<void> saveNote(TalkNote note) =>
-      _edit(() => diary.put(note.id, note.toJson()));
+  /// With [sync] false, kept on this device alone until the next change.
+  Future<void> saveNote(TalkNote note, {bool sync = true}) async {
+    final changed = diary.put(note.id, note.toJson());
+    if (changed) {
+      notifyListeners();
+      await _save();
+    }
+    if (sync) onEdited?.call();
+  }
 
   Future<void> removeNote(String id) => _edit(() => diary.remove(id));
 
