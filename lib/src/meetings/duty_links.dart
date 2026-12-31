@@ -95,6 +95,41 @@ void _fill(Service service, MeetingsStore store, Engagement duty) {
   }
 }
 
+/// Prepare [duty]'s talk in the study [workspace] already there; null is in
+/// none, the study itself being kept. Without a talk yet it is given the one
+/// prepared there, or a new one.
+Future<void> linkStudy(
+  MeetingsStore store,
+  Engagement duty,
+  StudyWorkspace? workspace,
+) async {
+  final talk = store.talk(duty.link.talkId);
+  if (talk != null) {
+    await store.saveTalk(talk.copyWith(studyId: workspace?.id ?? ''));
+    return;
+  }
+  if (workspace == null) return;
+  var prepared = store.talks
+      .where((t) => t.studyId == workspace.id)
+      .firstOrNull;
+  final given = prepared != null && store.given(prepared.id).isNotEmpty;
+  if (prepared == null) {
+    prepared = Talk(
+      id: 'talk/${RecordBook.nonce()}',
+      title: duty.subject.isNotEmpty ? duty.subject : workspace.name,
+      studyId: workspace.id,
+    );
+    await store.saveTalk(prepared);
+  }
+  await store.saveLink(
+    duty.key,
+    duty.link.copyWith(
+      talkId: prepared.id,
+      reuse: given ? Reuse.same : Reuse.fresh,
+    ),
+  );
+}
+
 /// Open the study [duty]'s talk is prepared in, making the talk and the study
 /// where there are none yet. An exhortation's begins with the day's readings.
 Future<void> openStudyFor(

@@ -12,6 +12,7 @@ import 'package:haqor/src/meetings/meetings_page.dart';
 import 'package:haqor/src/meetings/meetings_store.dart';
 import 'package:haqor/src/presiding/presiding_store.dart';
 import 'package:haqor/src/presiding/service.dart';
+import 'package:haqor/src/study_workspace.dart';
 import 'package:haqor/src/study_workspace_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -514,7 +515,7 @@ void main() {
     await tap('Save appointment');
     expect(duties(), ['$day 18:30 Lecture Hitchin Jonah false']);
     expect(find.text('Open study'), findsNothing);
-    expect(find.text('Start a study'), findsOne);
+    expect(find.text('Start a new study'), findsOne);
 
     // And the exhortation again.
     await edit();
@@ -558,6 +559,56 @@ void main() {
     await openStudyFor(store, studies, duty('b'));
     expect(studies.workspaces, hasLength(1));
     expect(store.talks, hasLength(1));
+  });
+
+  testWidgets('a study there already is linked to a talk', (tester) async {
+    final store = await start(tester);
+    final studies = await open(tester);
+    await studies.add(const StudyWorkspace(id: 's1', name: 'Ruth'));
+    await studies.add(const StudyWorkspace(id: 's2', name: 'Jonah'));
+    for (final (id, day, subject) in [('a', 24, ''), ('b', 31, 'Mercy')]) {
+      await store.saveAppointment(
+        Appointment(
+          id: id,
+          date: DateTime(2027, 1, day),
+          kind: MeetingKind.memorial,
+          duty: Duty.speaker,
+          subject: subject,
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    DutyLink link(String key) =>
+        store.engagements.singleWhere((e) => e.key == key).link;
+
+    await tester.tap(find.text('Sun 24 Jan · Exhortation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start a new study'), findsOne);
+    await choose(tester, 'Study', 'Ruth');
+    // With no talk named, it is called after the study.
+    final talk = store.talk(link('a').talkId)!;
+    expect((talk.title, talk.studyId), ('Ruth', 's1'));
+    await tester.tap(find.text('Open study'));
+    await tester.pumpAndSettle();
+    expect(studies.active!.id, 's1');
+    expect(studies.workspaces, hasLength(2));
+
+    // Another, and none: the studies are kept.
+    await choose(tester, 'Study', 'Jonah');
+    expect(store.talk(talk.id)!.studyId, 's2');
+    await choose(tester, 'Study', 'None yet');
+    expect(store.talk(talk.id)!.studyId, '');
+    expect(find.text('Start a new study'), findsOne);
+    expect(studies.workspaces, hasLength(2));
+    await choose(tester, 'Study', 'Ruth');
+
+    // Chosen for another duty, it brings the talk prepared in it.
+    Engagement b() => store.engagements.singleWhere((e) => e.key == 'b');
+    await linkStudy(store, b(), studies.workspaces.first);
+    expect((link('b').talkId, link('b').reuse), (talk.id, Reuse.same));
+    await store.saveLink('b', const DutyLink());
+    await linkStudy(store, b(), studies.workspaces.last);
+    expect(store.talk(link('b').talkId)!.title, 'Mercy');
   });
 
   testWidgets('presiding opens an order filled in from the programme', (

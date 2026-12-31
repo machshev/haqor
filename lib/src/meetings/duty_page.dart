@@ -30,7 +30,7 @@ class DutyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
+    listenable: Listenable.merge([store, studies]),
     builder: (context, _) {
       final duty = store.engagements.where((e) => e.key == dutyKey).firstOrNull;
       if (duty == null) {
@@ -54,6 +54,9 @@ class DutyPage extends StatelessWidget {
     final appointment = duty.appointment;
     final visit = appointment == null ? null : store.sameVisit(appointment);
     final studies = this.studies;
+    final study = studies?.workspaces
+        .where((w) => w.id == talk?.studyId)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         title: Text(duty.label),
@@ -155,14 +158,27 @@ class DutyPage extends StatelessWidget {
               ),
           ],
           if (duty.studied)
-            if (studies != null)
+            if (studies != null) ...[
+              if (studies.workspaces.isNotEmpty)
+                ChoiceField<String>(
+                  name: 'Study',
+                  value: study?.id ?? '',
+                  values: ['', for (final w in studies.workspaces) w.id],
+                  label: (id) => id.isEmpty
+                      ? 'None yet'
+                      : studies.workspaces.firstWhere((w) => w.id == id).name,
+                  onChanged: (id) => saving(
+                    context,
+                    linkStudy(
+                      store,
+                      duty,
+                      studies.workspaces.where((w) => w.id == id).firstOrNull,
+                    ),
+                  ),
+                ),
               FilledButton.icon(
                 icon: const Icon(Icons.account_tree_outlined),
-                label: Text(
-                  studies.workspaces.any((w) => w.id == talk?.studyId)
-                      ? 'Open study'
-                      : 'Start a study',
-                ),
+                label: Text(study == null ? 'Start a new study' : 'Open study'),
                 onPressed: () async {
                   if (await saving(
                     context,
@@ -172,6 +188,7 @@ class DutyPage extends StatelessWidget {
                   }
                 },
               ),
+            ],
           if (duty.duty == Duty.presiding)
             FilledButton.icon(
               icon: const Icon(Icons.format_list_numbered),
