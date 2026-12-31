@@ -357,10 +357,19 @@ class MeetingsStore extends ChangeNotifier {
     _ => 14,
   };
 
-  /// [listed] has the short names for each rota it changes.
+  /// Which of the colours to choose from the user's duties are in; null for
+  /// the page's own.
+  int? get myColour => switch (diary[_meId]?['colour']) {
+    final int colour when colour >= 0 => colour,
+    _ => null,
+  };
+
+  /// [listed] has the short names for each rota it changes. A [colour] below
+  /// nothing is the page's own.
   Future<void> saveMe({
     List<String>? names,
     int? preparationDays,
+    int? colour,
     Map<(String, Rota), List<String>> listed = const {},
   }) => _edit(
     () => diary.put(_meId, {
@@ -368,6 +377,8 @@ class MeetingsStore extends ChangeNotifier {
       'names': names ?? myNames,
       'listed': _listedWith('', listed),
       'preparationDays': preparationDays ?? this.preparationDays,
+      if (colour ?? myColour case final colour? when colour >= 0)
+        'colour': colour,
     }),
   );
 

@@ -146,9 +146,9 @@ class _MeetingsPageState extends State<MeetingsPage>
   }
 
   Future<void> _addCompanion() {
-    final taken = {for (final c in store.companions) c.colour};
+    final taken = {?store.myColour, for (final c in store.companions) c.colour};
     final free = [
-      for (var i = 0; i < companionColours.length; i++)
+      for (var i = 0; i < personColours.length; i++)
         if (!taken.contains(i)) i,
     ];
     return _askWho(
@@ -427,14 +427,17 @@ class _MeetingsPageState extends State<MeetingsPage>
     child: Wrap(spacing: 8, children: chips),
   );
 
+  /// The colour of [who]'s duties, a [Companion.id] or empty for the user;
+  /// null where the user has chosen none.
+  Color? _colourOf(String who) {
+    final index = who.isEmpty ? store.myColour : store.companion(who)?.colour;
+    return index == null ? null : personColour(context, index);
+  }
+
   /// Every duty, with the clear times between them, to plan all else by; or
   /// some alone, as the talks to plan their preparation.
   Widget _duties() {
     final companions = {for (final c in store.companions) c.id: c};
-    final colours = {
-      for (final c in companions.values)
-        c.id: companionColour(context, c.colour),
-    };
     final theirs = store.household
         .where((e) => companions.isEmpty || !_hidden.contains(e.who))
         .toList();
@@ -442,7 +445,7 @@ class _MeetingsPageState extends State<MeetingsPage>
       ..sort((a, b) => a.index.compareTo(b.index));
     final all = theirs.where((e) => _only.isEmpty || _only.contains(e.duty));
     Widget tile(Engagement e) =>
-        _dutyTile(e, companions[e.who]?.name, colours[e.who]);
+        _dutyTile(e, companions[e.who]?.name, _colourOf(e.who));
     final today = dayOf(now);
     final coming = all.where((e) => !e.date.isBefore(today)).toList();
     final past = all.where((e) => e.date.isBefore(today)).toList().reversed;
@@ -461,8 +464,8 @@ class _MeetingsPageState extends State<MeetingsPage>
       if (companions.isNotEmpty)
         _filters([
           for (final (id, name, colour) in [
-            ('', 'Me', Theme.of(context).colorScheme.primary),
-            for (final c in companions.values) (c.id, c.name, colours[c.id]!),
+            ('', 'Me', _colourOf('') ?? Theme.of(context).colorScheme.primary),
+            for (final c in companions.values) (c.id, c.name, _colourOf(c.id)),
           ])
             _filter(
               name,
@@ -572,7 +575,7 @@ class _MeetingsPageState extends State<MeetingsPage>
     Duty.other => Icons.event_outlined,
   };
 
-  /// A companion's has their [name] and [colour].
+  /// A companion's has their [name]; [colour] is whose it is.
   Widget _dutyTile(Engagement e, String? name, Color? colour) {
     final talk = store.talk(e.link.talkId);
     return ListTile(
@@ -673,17 +676,31 @@ class _MeetingsPageState extends State<MeetingsPage>
   Widget _meetingTile(Programme programme, Meeting m) {
     final speaker = m.person(Duty.speaker);
     final time = programme.timeOf(m);
-    final mine = m.people.keys.any((role) => store.isMine(programme, m, role));
-    final theirs = [
-      for (final c in store.companions)
-        if (m.people.keys.any(
-          (role) => store.isMine(programme, m, role, who: c.id),
-        ))
-          c,
+    // Each duty once for each of us, in the order of the icons' own.
+    Map<Duty, String> dutiesOf(String who) => {
+      for (final duty in Duty.values)
+        for (final role in m.people.keys)
+          if (Duty.of(role) == duty &&
+              store.isMine(programme, m, role, who: who))
+            duty: Duty.labelOf(role),
+    };
+    final icons = [
+      for (final (who, name, duties) in [
+        ('', 'Me', dutiesOf('')),
+        for (final c in store.companions) (c.id, c.name, dutiesOf(c.id)),
+      ])
+        for (final MapEntry(key: duty, value: label) in duties.entries)
+          Tooltip(
+            message: '$name: $label',
+            child: Icon(
+              _icon(duty),
+              color: _colourOf(who) ?? Theme.of(context).colorScheme.primary,
+            ),
+          ),
+      if (store.note(TalkNote.idFor(programme.slug, m)) != null)
+        const Icon(Icons.sticky_note_2_outlined),
     ];
-    final noted = store.note(TalkNote.idFor(programme.slug, m)) != null;
     return ListTile(
-      selected: mine,
       title: Text([m.label, if (speaker.isNotEmpty) speaker].join(' · ')),
       subtitle: Text(
         [
@@ -693,21 +710,12 @@ class _MeetingsPageState extends State<MeetingsPage>
           if (m.note.isNotEmpty) m.note,
         ].join(' · '),
       ),
-      trailing: !noted && theirs.isEmpty
+      trailing: icons.isEmpty
           ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final c in theirs)
-                  Tooltip(
-                    message: c.name,
-                    child: Icon(
-                      Icons.person,
-                      color: companionColour(context, c.colour),
-                    ),
-                  ),
-                if (noted) const Icon(Icons.sticky_note_2_outlined),
-              ],
+          // However many there are, the words keep most of the width.
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 84),
+              child: Wrap(spacing: 4, runSpacing: 4, children: icons),
             ),
       onTap: () => _openMeeting(programme, m),
     );
@@ -723,12 +731,18 @@ class _MeetingsPageState extends State<MeetingsPage>
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) {
-        Widget item(IconData icon, String label, VoidCallback action) =>
-            ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              onTap: () => Navigator.pop(context, action),
-            );
+        Widget item(
+          IconData icon,
+          String label,
+          VoidCallback action, [
+          Color? colour,
+        ]) => ListTile(
+          iconColor: colour,
+          textColor: colour,
+          leading: Icon(icon),
+          title: Text(label),
+          onTap: () => Navigator.pop(context, action),
+        );
         return SafeArea(
           child: SingleChildScrollView(
             child: Column(
@@ -746,6 +760,7 @@ class _MeetingsPageState extends State<MeetingsPage>
                     _icon(e.duty),
                     '${store.companion(e.who)?.name ?? 'My duty'}: ${e.label}',
                     () => _openDuty(e),
+                    _colourOf(e.who),
                   ),
                 item(
                   Icons.edit_note,
@@ -867,7 +882,9 @@ class _AboutPersonState extends State<_AboutPerson> {
     text: _names.where((n) => !_short(n)).join(' / '),
   );
   late final _called = TextEditingController(text: companion?.name);
-  late int _colour = companion?.colour ?? 0;
+
+  /// Null for the page's own colour, which only the user may have.
+  late int? _colour = companion == null ? store.myColour : companion!.colour;
   late final _days = TextEditingController(text: '${store.preparationDays}');
 
   /// The rotas that list people by short names, with their meetings.
@@ -922,13 +939,14 @@ class _AboutPersonState extends State<_AboutPerson> {
             names: names,
             listed: listed,
             preparationDays: int.tryParse(_days.text.trim())?.clamp(0, 365),
+            colour: _colour ?? -1,
           )
         : store.saveCompanion(
             Companion(
               id: _who,
               name: _called.text.trim(),
               names: names,
-              colour: _colour,
+              colour: _colour ?? 0,
             ),
             listed: listed,
           );
@@ -1014,28 +1032,37 @@ class _AboutPersonState extends State<_AboutPerson> {
             _rota(programme, rota),
           ],
           gap,
-          if (companion == null)
+          if (companion == null) ...[
             TextField(
               controller: _days,
               keyboardType: TextInputType.number,
               decoration: fieldLabel('Days I like to prepare a new talk'),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final (i, (name, _)) in companionColours.indexed)
-                  ChoiceChip(
-                    label: Text(name),
-                    labelStyle: TextStyle(color: companionColour(context, i)),
-                    checkmarkColor: companionColour(context, i),
-                    side: BorderSide(color: companionColour(context, i)),
-                    selected: _colour == i,
-                    onSelected: (_) => setState(() => _colour = i),
-                  ),
-              ],
             ),
+            gap,
+          ],
+          Text(companion == null ? 'My colour' : 'Their colour'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (companion == null)
+                ChoiceChip(
+                  label: const Text('Plain'),
+                  selected: _colour == null,
+                  onSelected: (_) => setState(() => _colour = null),
+                ),
+              for (final (i, (name, _)) in personColours.indexed)
+                ChoiceChip(
+                  label: Text(name),
+                  labelStyle: TextStyle(color: personColour(context, i)),
+                  checkmarkColor: personColour(context, i),
+                  side: BorderSide(color: personColour(context, i)),
+                  selected: _colour == i,
+                  onSelected: (_) => setState(() => _colour = i),
+                ),
+            ],
+          ),
         ],
       ),
       actions: [

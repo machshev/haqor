@@ -66,7 +66,7 @@ class DutyPage extends StatelessWidget {
           companion == null ? duty.label : '${companion.name}: ${duty.label}',
           style: companion == null
               ? null
-              : TextStyle(color: companionColour(context, companion.colour)),
+              : TextStyle(color: personColour(context, companion.colour)),
         ),
         actions: [
           if (appointment != null)

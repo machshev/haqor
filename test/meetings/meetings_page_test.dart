@@ -821,7 +821,33 @@ void main() {
     await tester.pumpAndSettle();
 
     await openTab(tester, 'Programme');
-    expect(find.byTooltip('Ruthie'), findsNWidgets(2));
+    // Each duty by its own icon, in the colour of whose it is.
+    Icon icon(String tooltip) => tester.widget(
+      find.descendant(of: find.byTooltip(tooltip), matching: find.byType(Icon)),
+    );
+    expect(icon('Ruthie: Music').icon, Icons.music_note_outlined);
+    expect(icon('Ruthie: On the door').icon, Icons.door_front_door_outlined);
+    final before = icon('Me: On the door').color;
+    expect(before, isNot(icon('Ruthie: On the door').color));
+
+    // The user may choose a colour, and go back to none.
+    await menu('About me');
+    await tap(find.widgetWithText(ChoiceChip, 'Blue'));
+    await tap(find.text('Save'));
+    expect(store.myColour, 1);
+    final blue = icon('Me: On the door').color;
+    expect(blue, isNot(before));
+    await openTab(tester, 'Duties');
+    await filter(tester, 'Everything');
+    expect(colour(mine), blue);
+    // Changing something else keeps it.
+    await store.saveMe(preparationDays: 21);
+    expect(store.myColour, 1);
+    await menu('About me');
+    await tap(find.widgetWithText(ChoiceChip, 'Plain'));
+    await tap(find.text('Save'));
+    expect(store.myColour, isNull);
+    expect(colour(mine), isNull);
     await menu('Remove Ruthie');
     await tap(find.text('Remove'));
     expect(store.household, hasLength(own));

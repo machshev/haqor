@@ -26,22 +26,32 @@ String untilLabel(DateTime date, DateTime now) {
   };
 }
 
-/// The colours a companion's duties may be shown in, by [Companion.colour].
-/// The user's own are in the app's, a green.
-const companionColours = [
+/// The colours a person's duties may be shown in, by [Companion.colour] and
+/// the user's own choice.
+const personColours = [
   ('Purple', Color(0xFF7B1FA2)),
   ('Blue', Color(0xFF1565C0)),
   ('Orange', Color(0xFFE65100)),
   ('Pink', Color(0xFFC2185B)),
   ('Teal', Color(0xFF00838F)),
+  // Kept by place, so new ones go last.
+  ('Green', Color(0xFF2E7D32)),
+  ('Red', Color(0xFFC62828)),
 ];
 
-/// The [index]th of [companionColours], to be read on the theme's background.
-Color companionColour(BuildContext context, int index) => ColorScheme.fromSeed(
-  seedColor: companionColours[index % companionColours.length].$2,
-  brightness: Theme.of(context).brightness,
-  dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-).primary;
+/// The [index]th of [personColours], to be read on the theme's background.
+Color personColour(BuildContext context, int index) {
+  final brightness = Theme.of(context).brightness;
+  final seed = personColours[index % personColours.length].$2;
+  // Asked for by every line of a long list.
+  return _readable[(seed, brightness)] ??= ColorScheme.fromSeed(
+    seedColor: seed,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+  ).primary;
+}
+
+final _readable = <(Color, Brightness), Color>{};
 
 /// Await [save], telling the user if it could not be kept.
 Future<bool> saving(BuildContext context, Future<void> save) async {
