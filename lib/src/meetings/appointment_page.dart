@@ -23,11 +23,15 @@ class AppointmentPage extends StatefulWidget {
     required this.store,
     required this.now,
     this.existing,
+    this.duty = Duty.speaker,
   });
 
   final MeetingsStore store;
   final DateTime now;
   final Engagement? existing;
+
+  /// What a new one begins as.
+  final Duty duty;
 
   @override
   State<AppointmentPage> createState() => _AppointmentPageState();
@@ -43,7 +47,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
         final from = addDays(dayOf(widget.now), store.preparationDays);
         return addDays(from, (DateTime.sunday - from.weekday) % 7);
       }();
-  late Duty _duty = _was?.duty ?? Duty.speaker;
+  late Duty _duty = _was?.duty ?? widget.duty;
   late MeetingKind _kind = _was?.kind ?? MeetingKind.memorial;
 
   /// Whether both of a Sunday's talks are wanted, as they mostly are. It counts

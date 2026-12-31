@@ -64,6 +64,14 @@ Future<Programme> bedford(MeetingsStore store) async {
   return p;
 }
 
+Future<void> openTab(WidgetTester tester, String name) async {
+  final tab = find.widgetWithText(Tab, name);
+  await tester.ensureVisible(tab);
+  await tester.pumpAndSettle();
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+}
+
 Future<void> choose(WidgetTester tester, String field, String option) async {
   await tester.tap(
     find.descendant(
@@ -110,12 +118,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lecture · D Smith'), findsOne);
 
-    await tester.tap(find.text('My duties'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Speaking');
     expect(find.text('Sun 3 Jan · Lecture'), findsOne);
+    expect(find.text('Today: Exhortation, J Jones'), findsOne);
+    expect(find.textContaining('Presiding'), findsNothing);
+    await openTab(tester, 'Duties');
+    expect(find.text('Sun 3 Jan · Lecture'), findsNothing);
     expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
     expect(find.text('Sun 17 Jan · Presiding · Lecture'), findsOne);
-    expect(find.text('Today: Exhortation, J Jones'), findsOne);
+    expect(find.textContaining('Today:'), findsNothing);
     expect(store.upcoming(now), hasLength(4));
   });
 
@@ -147,8 +158,14 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.myNames, ['Peter McKay', 'PMc', 'Peter']);
-    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
     expect(find.text('Sun 17 Jan · Exhortation'), findsOne);
+    await openTab(tester, 'Duties');
+    expect(find.text('Sun 10 Jan · Presiding · Memorial meeting'), findsOne);
+    // One added here is not a talk.
+    await tester.tap(find.text('Appointment'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputDecorator, 'Talk'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Subject'), findsOne);
   });
 
   testWidgets('initials are asked for where only a forename is known', (
@@ -275,8 +292,7 @@ void main() {
     // A class may be corrected by hand.
     await tester.pumpWidget(const SizedBox());
     await open(tester);
-    await tester.tap(find.text('Programme'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Programme');
     expect(find.textContaining('Class 2: Peter, 2. Amos'), findsOne);
     await tester.tap(find.textContaining('Class 2: Peter, 2. Amos'));
     await tester.pumpAndSettle();
@@ -580,8 +596,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(store.note(id)!.text, endsWith('The promises'));
-    await tester.tap(find.text('Talk notes'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Notes');
     expect(find.text('The hope of Israel · D Smith'), findsOne);
     // The programme is not where they are kept.
     expect(store.programmesUpload, isNot(contains('in chains')));
@@ -596,8 +611,7 @@ void main() {
       ..shared = true
       ..editor = false;
     await open(tester);
-    await tester.tap(find.text('Programme'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Programme');
     expect(find.byType(FloatingActionButton), findsNothing);
     await tester.tap(find.text('Lecture · D Smith'));
     await tester.pumpAndSettle();

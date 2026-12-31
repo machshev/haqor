@@ -31,7 +31,7 @@ class MeetingsPage extends StatefulWidget {
 
 class _MeetingsPageState extends State<MeetingsPage>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 3, vsync: this)
+  late final _tabs = TabController(length: 4, vsync: this)
     ..addListener(() => setState(() {}));
   MeetingsStore? _loaded;
   MeetingsStore get store => _loaded!;
@@ -82,7 +82,7 @@ class _MeetingsPageState extends State<MeetingsPage>
     );
     if (slug == null || !mounted) return;
     setState(() => _slug = slug);
-    _tabs.animateTo(1);
+    _tabs.animateTo(2);
     // A short name is not how a visiting speaker is listed.
     if (store.myNames.every((n) => shortNameOf(n) != null)) await _askWho();
   }
@@ -341,26 +341,37 @@ class _MeetingsPageState extends State<MeetingsPage>
         ],
         bottom: TabBar(
           controller: _tabs,
+          // Four do not fit a narrow phone at a large text size.
+          isScrollable: true,
+          tabAlignment: TabAlignment.center,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 12),
           tabs: const [
-            Tab(text: 'My duties'),
+            Tab(text: 'Speaking'),
+            Tab(text: 'Duties'),
             Tab(text: 'Programme'),
-            Tab(text: 'Talk notes'),
+            Tab(text: 'Notes'),
           ],
         ),
       ),
       floatingActionButton: switch (_tabs.index) {
-        0 => FloatingActionButton.extended(
-          onPressed: () => _push<bool>(AppointmentPage(store: store, now: now)),
+        0 || 1 => FloatingActionButton.extended(
+          onPressed: () => _push<bool>(
+            AppointmentPage(
+              store: store,
+              now: now,
+              duty: _tabs.index == 0 ? Duty.speaker : Duty.presiding,
+            ),
+          ),
           icon: const Icon(Icons.add),
           label: const Text('Appointment'),
         ),
-        1 when programme == null || programme.editor =>
+        2 when programme == null || programme.editor =>
           FloatingActionButton.extended(
             onPressed: _addMeeting,
             icon: const Icon(Icons.add),
             label: const Text('Meeting'),
           ),
-        2 => FloatingActionButton.extended(
+        3 => FloatingActionButton.extended(
           onPressed: _newNote,
           icon: const Icon(Icons.edit_note),
           label: const Text('Notes'),
@@ -369,7 +380,12 @@ class _MeetingsPageState extends State<MeetingsPage>
       },
       body: TabBarView(
         controller: _tabs,
-        children: [_duties(), _programmeTab(), _notes()],
+        children: [
+          _duties(prepared: true),
+          _duties(prepared: false),
+          _programmeTab(),
+          _notes(),
+        ],
       ),
     );
   }
@@ -403,8 +419,10 @@ class _MeetingsPageState extends State<MeetingsPage>
 
   // --- duties -----------------------------------------------------------------
 
-  Widget _duties() {
-    final all = store.engagements;
+  /// The duties that want a talk or a lesson [prepared], or the others, which
+  /// can be done at short notice.
+  Widget _duties({required bool prepared}) {
+    final all = store.engagements.where((e) => e.studied == prepared);
     final today = dayOf(now);
     final coming = all.where((e) => !e.date.isBefore(today)).toList();
     final past = all.where((e) => e.date.isBefore(today)).toList().reversed;
@@ -412,7 +430,8 @@ class _MeetingsPageState extends State<MeetingsPage>
     final heard = [
       for (final p in store.programmes)
         for (final m in p.meetings)
-          if (m.date == today &&
+          if (prepared &&
+              m.date == today &&
               m.person(Duty.speaker).isNotEmpty &&
               !store.myNames.any(
                 (name) => namesPerson(m.person(Duty.speaker), name),
@@ -446,8 +465,8 @@ class _MeetingsPageState extends State<MeetingsPage>
         ),
       if (coming.isEmpty)
         _empty(
-          'Nothing coming up. Add an appointment, or import your '
-          'ecclesia’s programme.',
+          '${prepared ? 'No talks or lessons' : 'No other duties'} coming up. '
+          'Add an appointment, or import your ecclesia’s programme.',
           action: store.programmes.isEmpty ? 'Import a programme' : null,
           onPressed: _import,
         ),
