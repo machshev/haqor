@@ -32,12 +32,12 @@ class DutyPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([store, studies]),
     builder: (context, _) {
-      final duty = store.engagements.where((e) => e.key == dutyKey).firstOrNull;
+      final duty = store.household.where((e) => e.key == dutyKey).firstOrNull;
       if (duty == null) {
         // Deleted, or given to someone else by a sync.
         return Scaffold(
           appBar: AppBar(),
-          body: const Center(child: Text('This is no longer one of yours.')),
+          body: const Center(child: Text('This duty is no longer listed.')),
         );
       }
       return _page(context, duty);
@@ -46,6 +46,9 @@ class DutyPage extends StatelessWidget {
 
   Widget _page(BuildContext context, Engagement duty) {
     final theme = Theme.of(context);
+    // Someone else's is only to be seen: its preparation is theirs.
+    final mine = duty.who.isEmpty;
+    final companion = store.companion(duty.who);
     final talk = store.talk(duty.link.talkId);
     final others = store
         .given(duty.link.talkId)
@@ -59,7 +62,12 @@ class DutyPage extends StatelessWidget {
         .firstOrNull;
     return Scaffold(
       appBar: AppBar(
-        title: Text(duty.label),
+        title: Text(
+          companion == null ? duty.label : '${companion.name}: ${duty.label}',
+          style: companion == null
+              ? null
+              : TextStyle(color: companionColour(context, companion.colour)),
+        ),
         actions: [
           if (appointment != null)
             IconButton(
@@ -78,7 +86,9 @@ class DutyPage extends StatelessWidget {
                 if (await confirmed(
                       context,
                       title: 'Delete this appointment?',
-                      detail: visit == null
+                      detail: !mine
+                          ? null
+                          : visit == null
                           ? 'Its talk and study are kept.'
                           : 'Its talk and study are kept, and so is the '
                                 '${visit.label.toLowerCase()} that day.',
@@ -144,7 +154,7 @@ class DutyPage extends StatelessWidget {
                 ),
               ),
             ),
-          if (duty.speaking) ...[
+          if (mine && duty.speaking) ...[
             TalkPicker(
               store: store,
               link: duty.link,
@@ -157,7 +167,7 @@ class DutyPage extends StatelessWidget {
                 'Also given: ${others.map((e) => '${e.place.isEmpty ? e.label : e.place} ${dayLabel(e.date, now: now)}').join('; ')}',
               ),
           ],
-          if (duty.studied)
+          if (mine && duty.studied)
             if (studies != null) ...[
               if (studies.workspaces.isNotEmpty)
                 ChoiceField<String>(
@@ -189,7 +199,7 @@ class DutyPage extends StatelessWidget {
                 },
               ),
             ],
-          if (duty.duty == Duty.presiding)
+          if (mine && duty.duty == Duty.presiding)
             FilledButton.icon(
               icon: const Icon(Icons.format_list_numbered),
               label: Text(

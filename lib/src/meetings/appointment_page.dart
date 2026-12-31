@@ -40,6 +40,9 @@ class AppointmentPage extends StatefulWidget {
 class _AppointmentPageState extends State<AppointmentPage> {
   MeetingsStore get store => widget.store;
   late final Appointment? _was = widget.existing?.appointment;
+
+  /// Whose it is: a [Companion.id], or empty for the user's own.
+  late String _who = _was?.who ?? '';
   late DateTime _date =
       _was?.date ??
       // The Sunday far enough off to prepare for.
@@ -53,7 +56,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
   /// Whether both of a Sunday's talks are wanted, as they mostly are. It counts
   /// only while the duty is to speak.
   late bool _whole;
-  bool get _both => _whole && _duty == Duty.speaker;
+  bool get _both => _whole && _duty == Duty.speaker && _who.isEmpty;
 
   /// The duty, or the exhortation of both.
   late _Part _part;
@@ -129,7 +132,8 @@ class _AppointmentPageState extends State<AppointmentPage> {
       return;
     }
     setState(() => _saving = true);
-    final speaking = _duty == Duty.speaker;
+    // Only the user's own talks are kept here.
+    final speaking = _duty == Duty.speaker && _who.isEmpty;
     final spare = _both ? null : _lecture.was?.key;
     final saved = await saving(
       context,
@@ -141,6 +145,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
                   part.was?.key ??
                   (part == _part ? spare : null) ??
                   'appointment/${RecordBook.nonce()}',
+              who: _who,
               date: _date,
               kind: kind,
               duty: _duty,
@@ -171,7 +176,8 @@ class _AppointmentPageState extends State<AppointmentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final speaking = _duty == Duty.speaker;
+    final mine = _who.isEmpty;
+    final speaking = _duty == Duty.speaker && mine;
     final except = {?_part.was?.key, ?_lecture.was?.key};
     final parts = [_part, if (_both) _lecture];
     // The more there is to prepare, the longer it needs.
@@ -195,6 +201,19 @@ class _AppointmentPageState extends State<AppointmentPage> {
       ),
       body: FormBody(
         children: [
+          if (store.companions.isNotEmpty)
+            ChoiceField<String>(
+              name: 'Whose',
+              value: _who,
+              // One entered stays theirs, whose talk may be tied to it.
+              values: [
+                if (_was == null || mine) '',
+                for (final c in store.companions)
+                  if (_was == null || c.id == _who) c.id,
+              ],
+              label: (id) => store.companion(id)?.name ?? 'Mine',
+              onChanged: (id) => setState(() => _who = id),
+            ),
           ChoiceField(
             name: 'Duty',
             value: _duty,
@@ -208,7 +227,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
             values: [if (speaking) null, ...MeetingKind.values],
             label: (k) => k == null
                 ? 'Exhortation and lecture'
-                : speaking
+                : _duty == Duty.speaker
                 ? k.talk
                 : k.label,
             onChanged: _meet,
@@ -232,15 +251,16 @@ class _AppointmentPageState extends State<AppointmentPage> {
                 onChanged: (link) => setState(() => part.link = link),
               ),
           DateField(date: _date, onChanged: (d) => setState(() => _date = d)),
-          AvailabilityCard(
-            store: store,
-            now: widget.now,
-            date: _date,
-            duty: _duty,
-            reuse: speaking ? reuse : Reuse.same,
-            except: except,
-            onDate: (d) => setState(() => _date = d),
-          ),
+          if (mine)
+            AvailabilityCard(
+              store: store,
+              now: widget.now,
+              date: _date,
+              duty: _duty,
+              reuse: speaking ? reuse : Reuse.same,
+              except: except,
+              onDate: (d) => setState(() => _date = d),
+            ),
           RawAutocomplete<String>(
             textEditingController: _place,
             focusNode: _placeFocus,

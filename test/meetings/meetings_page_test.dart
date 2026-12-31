@@ -711,6 +711,107 @@ void main() {
     expect(find.text('Edit meeting'), findsNothing);
   });
 
+  testWidgets('a wife\'s duties are shown beside the user\'s, in her colour', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    final p = await bedford(store);
+    await store.saveMeetings(p, [
+      p.meetings[1].copyWith(
+        people: {...p.meetings[1].people, 'music': 'R Smith'},
+      ),
+      p.meetings[2].copyWith(
+        people: {...p.meetings[2].people, 'door': 'D Smith / R Smith'},
+      ),
+    ]);
+    final own = store.engagements.length;
+    Future<void> tap(Finder what) async {
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> menu(String item) async {
+      await tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tap(find.text(item));
+    }
+
+    await open(tester);
+    expect(find.byType(FilterChip), findsNothing);
+    await menu('Show someone else’s duties');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'What I call them'),
+      'Ruthie',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Their full name'),
+      'Ruth Smith',
+    );
+    await tester.pumpAndSettle();
+    await tap(find.widgetWithText(ChoiceChip, 'Orange'));
+    await tap(find.text('Save'));
+    expect(store.companions.single.colour, 2);
+
+    await openTab(tester, 'Duties');
+    final hers = find.text('Sun 10 Jan · Ruthie · Music · Memorial meeting');
+    final mine = find.text('Sun 10 Jan · Presiding · Memorial meeting');
+    expect(mine, findsOne);
+    expect(find.text('Sun 17 Jan · Ruthie · On the door · Lecture'), findsOne);
+    expect(find.text('Sun 17 Jan · On the door · Lecture'), findsOne);
+    Color? colour(Finder title) => tester
+        .widget<ListTile>(
+          find.ancestor(of: title, matching: find.byType(ListTile)),
+        )
+        .textColor;
+    expect(colour(hers), isNotNull);
+    expect(colour(mine), isNull);
+
+    // Hers can be put away, and are no part of the user's own.
+    await tap(find.widgetWithText(FilterChip, 'Ruthie'));
+    expect(hers, findsNothing);
+    expect(mine, findsOne);
+    await tap(find.widgetWithText(FilterChip, 'Ruthie'));
+    expect(store.engagements, hasLength(own));
+
+    await tap(hers);
+    expect(find.text('Ruthie: Music · Memorial meeting'), findsOne);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // One the programme does not list.
+    await tap(find.text('Appointment'));
+    await choose(tester, 'Whose', 'Ruthie');
+    await choose(tester, 'Duty', 'Speaking');
+    expect(find.text('Save both'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Subject'), 'Hannah');
+    await tap(find.text('Save appointment'));
+    expect(store.engagements, hasLength(own));
+    final entered = store.household.singleWhere((e) => e.appointment != null);
+    expect((entered.subject, entered.duty), ('Hannah', Duty.speaker));
+    await openTab(tester, 'Speaking');
+    await tap(find.textContaining('· Ruthie · Exhortation'));
+    expect(find.text('Start a new study'), findsNothing);
+    await tap(find.text('Agree'));
+    expect(
+      store.household.singleWhere((e) => e.appointment != null).tentative,
+      isFalse,
+    );
+    await tap(find.byTooltip('Edit'));
+    await tap(find.text('Save appointment'));
+    expect(
+      store.household.singleWhere((e) => e.appointment != null).subject,
+      'Hannah',
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Programme');
+    expect(find.byTooltip('Ruthie'), findsNWidgets(2));
+    await menu('Remove Ruthie');
+    await tap(find.text('Remove'));
+    expect(store.household, hasLength(own));
+    expect(store.diaryUpload, isNot(contains('Hannah')));
+  });
+
   test('duties near are mentioned once a day', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await MeetingsStore.load();

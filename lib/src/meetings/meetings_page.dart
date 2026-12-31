@@ -14,8 +14,8 @@ import 'meeting_ui.dart';
 import 'meetings_store.dart';
 import 'talk_note_page.dart';
 
-/// The user's duties to come, the programmes of their ecclesias, and their
-/// notes on the talks they have heard.
+/// The user's duties to come with those of their companions, the programmes of
+/// their ecclesias, and their notes on the talks they have heard.
 class MeetingsPage extends StatefulWidget {
   const MeetingsPage({super.key, this.studies, this.onOpenStudy, this.now});
 
@@ -40,6 +40,9 @@ class _MeetingsPageState extends State<MeetingsPage>
   bool _showPast = false;
   bool _showPastDuties = false;
   String _search = '';
+
+  /// Whose duties are left out for now: companions, or empty for the user.
+  final _hidden = <String>{};
 
   DateTime get now => widget.now ?? DateTime.now();
 
@@ -129,13 +132,43 @@ class _MeetingsPageState extends State<MeetingsPage>
     );
   }
 
-  Future<void> _askWho() async {
+  /// Ask about the user, or a [companion].
+  Future<void> _askWho([Companion? companion]) async {
     final save = await showDialog<Future<void> Function()>(
       context: context,
-      builder: (_) => _AboutMe(store),
+      builder: (_) => _AboutPerson(store, companion: companion),
     );
     if (save == null || !mounted) return;
     await saving(context, save());
+  }
+
+  Future<void> _addCompanion() {
+    final taken = {for (final c in store.companions) c.colour};
+    final free = [
+      for (var i = 0; i < companionColours.length; i++)
+        if (!taken.contains(i)) i,
+    ];
+    return _askWho(
+      Companion(
+        id: 'companion/${RecordBook.nonce()}',
+        name: '',
+        colour: free.firstOrNull ?? 0,
+      ),
+    );
+  }
+
+  Future<void> _removeCompanion(Companion companion) async {
+    if (await confirmed(
+          context,
+          title: 'Remove ${companion.name}?',
+          detail:
+              'The appointments you entered for ${companion.name} are deleted. '
+              'Programmes are kept as they are.',
+          action: 'Remove',
+        ) &&
+        mounted) {
+      await saving(context, store.removeCompanion(companion.id));
+    }
   }
 
   Future<void> _askTimes(Programme programme) async {
@@ -280,6 +313,20 @@ class _MeetingsPageState extends State<MeetingsPage>
                 child: const Text('Add my duties to a calendar'),
               ),
               PopupMenuItem(value: _askWho, child: const Text('About me')),
+              PopupMenuItem(
+                value: _addCompanion,
+                child: const Text('Show someone else’s duties'),
+              ),
+              for (final c in store.companions) ...[
+                PopupMenuItem(
+                  value: () => _askWho(c),
+                  child: Text('About ${c.name}'),
+                ),
+                PopupMenuItem(
+                  value: () => _removeCompanion(c),
+                  child: Text('Remove ${c.name}'),
+                ),
+              ],
             ],
           ),
         ],
@@ -366,7 +413,18 @@ class _MeetingsPageState extends State<MeetingsPage>
   /// The duties that want a talk or a lesson [prepared], or the others, which
   /// can be done at short notice.
   Widget _duties({required bool prepared}) {
-    final all = store.engagements.where((e) => e.studied == prepared);
+    final companions = {for (final c in store.companions) c.id: c};
+    final colours = {
+      for (final c in companions.values)
+        c.id: companionColour(context, c.colour),
+    };
+    final all = store.household.where(
+      (e) =>
+          e.studied == prepared &&
+          (companions.isEmpty || !_hidden.contains(e.who)),
+    );
+    Widget tile(Engagement e) =>
+        _dutyTile(e, companions[e.who]?.name, colours[e.who]);
     final today = dayOf(now);
     final coming = all.where((e) => !e.date.isBefore(today)).toList();
     final past = all.where((e) => e.date.isBefore(today)).toList().reversed;
@@ -381,6 +439,31 @@ class _MeetingsPageState extends State<MeetingsPage>
             (p, m),
     ];
     return _list([
+      // Whose is which colour, and whose to see.
+      if (companions.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (final (id, name, colour) in [
+                ('', 'Me', Theme.of(context).colorScheme.primary),
+                for (final c in companions.values)
+                  (c.id, c.name, colours[c.id]!),
+              ])
+                FilterChip(
+                  label: Text(name),
+                  labelStyle: TextStyle(color: colour),
+                  checkmarkColor: colour,
+                  side: BorderSide(color: colour),
+                  selected: !_hidden.contains(id),
+                  onSelected: (show) => setState(
+                    () => show ? _hidden.remove(id) : _hidden.add(id),
+                  ),
+                ),
+            ],
+          ),
+        ),
       for (final (p, m) in heard)
         Card(
           child: ListTile(
@@ -417,7 +500,7 @@ class _MeetingsPageState extends State<MeetingsPage>
             coming[i - 1].date.month != e.date.month ||
             coming[i - 1].date.year != e.date.year)
           _month(e.date),
-        _dutyTile(e),
+        tile(e),
       ],
       if (past.isNotEmpty)
         TextButton(
@@ -425,7 +508,7 @@ class _MeetingsPageState extends State<MeetingsPage>
           child: Text(_showPastDuties ? 'Hide past duties' : 'Past duties'),
         ),
       if (_showPastDuties)
-        for (final e in past) _dutyTile(e),
+        for (final e in past) tile(e),
     ]);
   }
 
@@ -455,11 +538,17 @@ class _MeetingsPageState extends State<MeetingsPage>
     Duty.other => Icons.event_outlined,
   };
 
-  Widget _dutyTile(Engagement e) {
+  /// A companion's has their [name] and [colour].
+  Widget _dutyTile(Engagement e, String? name, Color? colour) {
     final talk = store.talk(e.link.talkId);
     return ListTile(
+      shape: colour == null
+          ? null
+          : Border(left: BorderSide(color: colour, width: 4)),
+      iconColor: colour,
+      textColor: colour,
       leading: Icon(_icon(e.duty)),
-      title: Text('${dayLabel(e.date, now: now)} · ${e.label}'),
+      title: Text([dayLabel(e.date, now: now), ?name, e.label].join(' · ')),
       subtitle: Text(
         [
           untilLabel(e.date, now),
@@ -551,6 +640,14 @@ class _MeetingsPageState extends State<MeetingsPage>
     final speaker = m.person(Duty.speaker);
     final time = programme.timeOf(m);
     final mine = m.people.keys.any((role) => store.isMine(programme, m, role));
+    final theirs = [
+      for (final c in store.companions)
+        if (m.people.keys.any(
+          (role) => store.isMine(programme, m, role, who: c.id),
+        ))
+          c,
+    ];
+    final noted = store.note(TalkNote.idFor(programme.slug, m)) != null;
     return ListTile(
       selected: mine,
       title: Text([m.label, if (speaker.isNotEmpty) speaker].join(' · ')),
@@ -562,15 +659,28 @@ class _MeetingsPageState extends State<MeetingsPage>
           if (m.note.isNotEmpty) m.note,
         ].join(' · '),
       ),
-      trailing: store.note(TalkNote.idFor(programme.slug, m)) == null
+      trailing: !noted && theirs.isEmpty
           ? null
-          : const Icon(Icons.sticky_note_2_outlined),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final c in theirs)
+                  Tooltip(
+                    message: c.name,
+                    child: Icon(
+                      Icons.person,
+                      color: companionColour(context, c.colour),
+                    ),
+                  ),
+                if (noted) const Icon(Icons.sticky_note_2_outlined),
+              ],
+            ),
       onTap: () => _openMeeting(programme, m),
     );
   }
 
   Future<void> _openMeeting(Programme programme, Meeting m) async {
-    final mine = store.engagements.where(
+    final listed = store.household.where(
       (e) => e.programme == programme.slug && e.meeting?.id == m.id,
     );
     final noted = store.note(TalkNote.idFor(programme.slug, m)) != null;
@@ -597,10 +707,12 @@ class _MeetingsPageState extends State<MeetingsPage>
                   ),
                   subtitle: m.subject.isEmpty ? null : Text(m.subject),
                 ),
-                for (final e in mine)
-                  item(_icon(e.duty), 'My duty: ${e.label}', () {
-                    _openDuty(e);
-                  }),
+                for (final e in listed)
+                  item(
+                    _icon(e.duty),
+                    '${store.companion(e.who)?.name ?? 'My duty'}: ${e.label}',
+                    () => _openDuty(e),
+                  ),
                 item(
                   Icons.edit_note,
                   noted ? 'My notes on this talk' : 'Take notes on this talk',
@@ -697,24 +809,31 @@ class _MeetingsPageState extends State<MeetingsPage>
   }
 }
 
-/// Who the user is: their full name, and what each rota calls them.
-class _AboutMe extends StatefulWidget {
-  const _AboutMe(this.store);
+/// Who the user is, or a [companion]: their full name, and what each rota
+/// calls them.
+class _AboutPerson extends StatefulWidget {
+  const _AboutPerson(this.store, {this.companion});
 
   final MeetingsStore store;
+  final Companion? companion;
 
   @override
-  State<_AboutMe> createState() => _AboutMeState();
+  State<_AboutPerson> createState() => _AboutPersonState();
 }
 
-class _AboutMeState extends State<_AboutMe> {
+class _AboutPersonState extends State<_AboutPerson> {
   MeetingsStore get store => widget.store;
+  Companion? get companion => widget.companion;
+  String get _who => companion?.id ?? '';
   static bool _short(String name) => shortNameOf(name) != null;
 
-  late final _everywhere = store.myNames.where(_short).toList();
+  late final _names = store.namesOf(_who);
+  late final _everywhere = _names.where(_short).toList();
   late final _name = TextEditingController(
-    text: store.myNames.where((n) => !_short(n)).join(' / '),
+    text: _names.where((n) => !_short(n)).join(' / '),
   );
+  late final _called = TextEditingController(text: companion?.name);
+  late int _colour = companion?.colour ?? 0;
   late final _days = TextEditingController(text: '${store.preparationDays}');
 
   /// The rotas that list people by short names, with their meetings.
@@ -724,14 +843,14 @@ class _AboutMeState extends State<_AboutMe> {
         if (p.meetings.where((m) => m.kind.rota == rota).toList()
             case final meetings
             when shortNamesIn(meetings).isNotEmpty ||
-                store.listedAs(p.slug, rota).isNotEmpty)
+                store.listedAs(p.slug, rota, who: _who).isNotEmpty)
           (p, rota): meetings,
   };
   late final _listed = {
     for (final MapEntry(key: (p, rota), value: meetings) in _rotas.entries)
       (p, rota): TextEditingController(
         text: {
-          ...store.listedAs(p.slug, rota),
+          ...store.listedAs(p.slug, rota, who: _who),
           ..._foundIn(meetings),
         }.join(', '),
       ),
@@ -748,24 +867,38 @@ class _AboutMeState extends State<_AboutMe> {
 
   @override
   void dispose() {
-    for (final c in [_name, _days, ..._listed.values]) {
+    for (final c in [_name, _called, _days, ..._listed.values]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _save() => store.saveMe(
-    names: {
+  Future<void> _save() {
+    final names = {
       ...namesFrom(_name.text),
       // With no rota to put them to, they are kept as they were.
       if (_rotas.isEmpty) ..._everywhere,
-    }.toList(),
-    listed: {
+    }.toList();
+    final listed = {
       for (final MapEntry(key: (p, rota), value: text) in _listed.entries)
         (p.slug, rota): namesFrom(text.text),
-    },
-    preparationDays: int.tryParse(_days.text.trim())?.clamp(0, 365),
-  );
+    };
+    return companion == null
+        ? store.saveMe(
+            names: names,
+            listed: listed,
+            preparationDays: int.tryParse(_days.text.trim())?.clamp(0, 365),
+          )
+        : store.saveCompanion(
+            Companion(
+              id: _who,
+              name: _called.text.trim(),
+              names: names,
+              colour: _colour,
+            ),
+            listed: listed,
+          );
+  }
 
   Widget _rota(Programme programme, Rota rota) {
     final meetings = _rotas[(programme, rota)]!;
@@ -802,26 +935,43 @@ class _AboutMeState extends State<_AboutMe> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: 16);
+    final companion = this.companion;
     return AlertDialog(
-      title: const Text('About me'),
+      title: Text(
+        companion == null
+            ? 'About me'
+            : companion.name.isEmpty
+            ? 'Show someone else’s duties'
+            : 'About ${companion.name}',
+      ),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (companion != null) ...[
+            TextField(
+              controller: _called,
+              textCapitalization: TextCapitalization.words,
+              decoration: fieldLabel('What I call them'),
+              onChanged: (_) => setState(() {}),
+            ),
+            gap,
+          ],
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
             decoration: fieldLabel(
-              'My full name',
+              companion == null ? 'My full name' : 'Their full name',
               helper: 'Looked for in every programme, and as “D Smith” too.',
             ),
             onChanged: (_) => setState(() {}),
           ),
           if (_rotas.isNotEmpty) ...[
             gap,
-            const Text(
-              'The initials or short name each programme lists me by, with a '
+            Text(
+              'The initials or short name each programme lists '
+              '${companion == null ? 'me' : 'them'} by, with a '
               'comma between if there are several:',
             ),
           ],
@@ -830,11 +980,28 @@ class _AboutMeState extends State<_AboutMe> {
             _rota(programme, rota),
           ],
           gap,
-          TextField(
-            controller: _days,
-            keyboardType: TextInputType.number,
-            decoration: fieldLabel('Days I like to prepare a new talk'),
-          ),
+          if (companion == null)
+            TextField(
+              controller: _days,
+              keyboardType: TextInputType.number,
+              decoration: fieldLabel('Days I like to prepare a new talk'),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final (i, (name, _)) in companionColours.indexed)
+                  ChoiceChip(
+                    label: Text(name),
+                    labelStyle: TextStyle(color: companionColour(context, i)),
+                    checkmarkColor: companionColour(context, i),
+                    side: BorderSide(color: companionColour(context, i)),
+                    selected: _colour == i,
+                    onSelected: (_) => setState(() => _colour = i),
+                  ),
+              ],
+            ),
         ],
       ),
       actions: [
@@ -843,7 +1010,9 @@ class _AboutMeState extends State<_AboutMe> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, _save),
+          onPressed: companion != null && _called.text.trim().isEmpty
+              ? null
+              : () => Navigator.pop(context, _save),
           child: const Text('Save'),
         ),
       ],

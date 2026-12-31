@@ -26,6 +26,23 @@ String untilLabel(DateTime date, DateTime now) {
   };
 }
 
+/// The colours a companion's duties may be shown in, by [Companion.colour].
+/// The user's own are in the app's, a green.
+const companionColours = [
+  ('Purple', Color(0xFF7B1FA2)),
+  ('Blue', Color(0xFF1565C0)),
+  ('Orange', Color(0xFFE65100)),
+  ('Pink', Color(0xFFC2185B)),
+  ('Teal', Color(0xFF00838F)),
+];
+
+/// The [index]th of [companionColours], to be read on the theme's background.
+Color companionColour(BuildContext context, int index) => ColorScheme.fromSeed(
+  seedColor: companionColours[index % companionColours.length].$2,
+  brightness: Theme.of(context).brightness,
+  dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+).primary;
+
 /// Await [save], telling the user if it could not be kept.
 Future<bool> saving(BuildContext context, Future<void> save) async {
   final messenger = ScaffoldMessenger.maybeOf(context);

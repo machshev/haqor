@@ -310,11 +310,52 @@ class Meeting {
   }
 }
 
-/// A duty of the user's own that no programme here lists: at an ecclesia
-/// whose programme they do not have, or one only being asked about.
+/// Someone whose duties are shown beside the user's, as a wife's or
+/// husband's: the user's own record, so on no one else's devices.
+class Companion {
+  const Companion({
+    required this.id,
+    required this.name,
+    this.names = const [],
+    this.colour = 0,
+  });
+
+  final String id;
+
+  /// What the user calls them.
+  final String name;
+
+  /// The full names a programme may know them by.
+  final List<String> names;
+
+  /// Which of the colours to choose from is theirs.
+  final int colour;
+
+  factory Companion.fromJson(String id, Map<String, dynamic> data) => Companion(
+    id: id,
+    name: _text(data['name']),
+    names: [
+      for (final name in data['names'] is List ? data['names'] : const [])
+        if (name is String) name,
+    ],
+    colour: data['colour'] is int ? data['colour'] : 0,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'type': 'companion',
+    'name': name,
+    'names': names,
+    'colour': colour,
+  };
+}
+
+/// A duty of the user's own, or of a [Companion], that no programme here
+/// lists: at an ecclesia whose programme they do not have, or one only being
+/// asked about.
 class Appointment {
   const Appointment({
     required this.id,
+    this.who = '',
     required this.date,
     required this.kind,
     required this.duty,
@@ -327,6 +368,9 @@ class Appointment {
   });
 
   final String id;
+
+  /// The [Companion.id] of whose it is; empty for the user's own.
+  final String who;
   final DateTime date;
   final MeetingKind kind;
   final Duty duty;
@@ -344,6 +388,7 @@ class Appointment {
     if (date == null) return null;
     return Appointment(
       id: id,
+      who: _text(data['who']),
       date: date,
       kind: MeetingKind.of(data['kind']),
       duty: Duty.of(data['duty']),
@@ -356,8 +401,13 @@ class Appointment {
     );
   }
 
+  /// The type a [Companion]'s has. A version that knows of none leaves it
+  /// alone, rather than showing it as the user's own.
+  static const theirsType = 'companion-appointment';
+
   Map<String, dynamic> toJson() => {
-    'type': 'appointment',
+    'type': who.isEmpty ? 'appointment' : theirsType,
+    if (who.isNotEmpty) 'who': who,
     'date': dayKey(date),
     'kind': kind.name,
     'duty': duty.name,
@@ -510,10 +560,12 @@ class TalkNote {
   };
 }
 
-/// One of the user's duties, from a programme or their own entry.
+/// One of the user's duties, or a [Companion]'s, from a programme or entered
+/// by hand.
 class Engagement {
   const Engagement({
     required this.key,
+    this.who = '',
     required this.date,
     required this.kind,
     required this.duty,
@@ -534,6 +586,9 @@ class Engagement {
 
   /// What its [DutyLink] is kept under.
   final String key;
+
+  /// The [Companion.id] of whose it is; empty for the user's own.
+  final String who;
   final DateTime date;
   final MeetingKind kind;
   final Duty duty;

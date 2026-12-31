@@ -285,18 +285,24 @@ class MeetingsStore extends ChangeNotifier {
 
   static const _meId = 'me';
 
+  /// The record of [who] is meant: a [Companion.id], or empty for the user.
+  Map<String, dynamic>? _person(String who) => diary[who.isEmpty ? _meId : who];
+
   /// The names every programme may know the user by: their full name.
-  List<String> get myNames => [
-    for (final name in (diary[_meId]?['names'] as List?) ?? const [])
+  List<String> get myNames => namesOf('');
+
+  List<String> namesOf(String who) => [
+    for (final name in (_person(who)?['names'] as List?) ?? const [])
       if (name is String) ...namesFrom(name),
   ];
 
   static String _rotaKey(String slug, Rota rota) => '$slug/${rota.name}';
 
-  /// The short names the user goes by in one rota of the programme [slug], as
-  /// whoever draws it up writes them. The user's own, so not in the programme.
-  List<String> listedAs(String slug, Rota rota) =>
-      switch (diary[_meId]?['listed']) {
+  /// The short names the user, or [who], goes by in one rota of the programme
+  /// [slug], as whoever draws it up writes them. The user's own, so not in the
+  /// programme.
+  List<String> listedAs(String slug, Rota rota, {String who = ''}) =>
+      switch (_person(who)?['listed']) {
         final Map listed => [
           for (final name
               in (listed[_rotaKey(slug, rota)] as List?) ?? const [])
@@ -305,13 +311,19 @@ class MeetingsStore extends ChangeNotifier {
         _ => const [],
       };
 
-  List<String> namesFor(String slug, Rota rota) =>
-      {...myNames, ...listedAs(slug, rota)}.toList();
+  List<String> namesFor(String slug, Rota rota, {String who = ''}) =>
+      {...namesOf(who), ...listedAs(slug, rota, who: who)}.toList();
 
-  /// Whether [role] at [meeting] is the user's.
-  bool isMine(Programme programme, Meeting meeting, String role) => namesFor(
+  /// Whether [role] at [meeting] is the user's, or [who]'s.
+  bool isMine(
+    Programme programme,
+    Meeting meeting,
+    String role, {
+    String who = '',
+  }) => namesFor(
     programme.slug,
     programme.rotaOf(meeting, role),
+    who: who,
   ).any((name) => namesPerson(meeting.people[role] ?? '', name));
 
   /// Whether there is any name to find the user by.
@@ -336,14 +348,50 @@ class MeetingsStore extends ChangeNotifier {
     () => diary.put(_meId, {
       'type': 'me',
       'names': names ?? myNames,
-      'listed': {
-        ...?(diary[_meId]?['listed'] as Map?)?.cast<String, dynamic>(),
-        for (final MapEntry(key: (slug, rota), value: names) in listed.entries)
-          _rotaKey(slug, rota): names,
-      },
+      'listed': _listedWith('', listed),
       'preparationDays': preparationDays ?? this.preparationDays,
     }),
   );
+
+  Map<String, dynamic> _listedWith(
+    String who,
+    Map<(String, Rota), List<String>> changed,
+  ) => {
+    ...?(_person(who)?['listed'] as Map?)?.cast<String, dynamic>(),
+    for (final MapEntry(key: (slug, rota), value: names) in changed.entries)
+      _rotaKey(slug, rota): names,
+  };
+
+  // --- companions -------------------------------------------------------------
+
+  /// Those whose duties are shown beside the user's.
+  List<Companion> get companions => [
+    for (final (id, data) in _typed('companion')) Companion.fromJson(id, data),
+  ]..sort((a, b) => a.name.compareTo(b.name));
+
+  Companion? companion(String id) {
+    final data = diary[id];
+    return data?['type'] == 'companion' ? Companion.fromJson(id, data!) : null;
+  }
+
+  /// [listed] has the short names for each rota it changes.
+  Future<void> saveCompanion(
+    Companion companion, {
+    Map<(String, Rota), List<String>> listed = const {},
+  }) => _edit(
+    () => diary.put(companion.id, {
+      ...companion.toJson(),
+      'listed': _listedWith(companion.id, listed),
+    }),
+  );
+
+  /// Forget a companion, and the appointments entered for them.
+  Future<void> removeCompanion(String id) => _edit(() {
+    for (final a in appointmentsOf(id)) {
+      diary.remove(a.id);
+    }
+    return diary.remove(id);
+  });
 
   // --- the user's own records -------------------------------------------------
 
@@ -352,9 +400,14 @@ class MeetingsStore extends ChangeNotifier {
   Iterable<(String, Map<String, dynamic>)> _typed(String type) =>
       diary.live.where((record) => record.$2['type'] == type);
 
-  List<Appointment> get appointments => [
-    for (final (id, data) in _typed('appointment'))
-      ?Appointment.fromJson(id, data),
+  List<Appointment> get appointments => appointmentsOf('');
+
+  /// The appointments entered by hand for [who], or empty for the user's own.
+  List<Appointment> appointmentsOf(String who) => [
+    for (final (id, data) in _typed(
+      who.isEmpty ? 'appointment' : Appointment.theirsType,
+    ))
+      if (Appointment.fromJson(id, data) case final a? when a.who == who) a,
   ];
 
   List<Talk> get talks =>
@@ -410,7 +463,11 @@ class MeetingsStore extends ChangeNotifier {
       MeetingKind.lecture => MeetingKind.memorial,
       _ => null,
     };
-    if (other == null || appointment.duty != Duty.speaker) return null;
+    if (other == null ||
+        appointment.duty != Duty.speaker ||
+        appointment.who.isNotEmpty) {
+      return null;
+    }
     return engagements.where((e) {
       final a = e.appointment;
       return a != null &&
@@ -502,23 +559,38 @@ class MeetingsStore extends ChangeNotifier {
   // --- duties -----------------------------------------------------------------
 
   /// All the user's duties, past and to come, in order of time.
-  List<Engagement> get engagements {
+  List<Engagement> get engagements => engagementsOf('');
+
+  /// The user's duties and their companions' together, in order of time.
+  List<Engagement> get household =>
+      [...engagements, for (final c in companions) ...engagementsOf(c.id)]
+        ..sort(_inOrder);
+
+  /// All the duties of [who], a [Companion.id], or empty for the user.
+  List<Engagement> engagementsOf(String who) {
     final found = <Engagement>[];
-    if (!knowsMe) return _withAppointments(found);
     for (final programme in programmes) {
       final known = {
-        for (final rota in Rota.values) rota: namesFor(programme.slug, rota),
+        for (final rota in Rota.values)
+          rota: namesFor(programme.slug, rota, who: who),
       };
+      if (known.values.every((names) => names.isEmpty)) continue;
       final meetings = programme.staffed;
       for (final meeting in meetings) {
         for (final MapEntry(key: role, value: cell) in meeting.people.entries) {
           final names = known[programme.rotaOf(meeting, role)]!;
           if (!names.any((name) => namesPerson(cell, name))) continue;
           final duty = Duty.of(role);
-          final key = '${programme.slug}/${meeting.id}/$role';
+          final key = [
+            if (who.isNotEmpty) who,
+            programme.slug,
+            meeting.id,
+            role,
+          ].join('/');
           found.add(
             Engagement(
               key: key,
+              who: who,
               date: meeting.date,
               kind: meeting.kind,
               duty: duty,
@@ -543,12 +615,13 @@ class MeetingsStore extends ChangeNotifier {
         }
       }
     }
-    return _withAppointments(found);
+    return _withAppointments(found, who);
   }
 
-  /// The duties [found] in programmes and those entered by hand, in order.
-  List<Engagement> _withAppointments(List<Engagement> found) {
-    for (final a in appointments) {
+  /// The duties of [who] [found] in programmes and those entered by hand, in
+  /// order.
+  List<Engagement> _withAppointments(List<Engagement> found, String who) {
+    for (final a in appointmentsOf(who)) {
       // Entered by hand before the programme came: the same duty once, with
       // what was tied to it.
       final listed = found.indexWhere(
@@ -564,6 +637,7 @@ class MeetingsStore extends ChangeNotifier {
         final e = found[listed];
         found[listed] = Engagement(
           key: e.key,
+          who: who,
           date: e.date,
           kind: e.kind,
           duty: e.duty,
@@ -584,6 +658,7 @@ class MeetingsStore extends ChangeNotifier {
       found.add(
         Engagement(
           key: a.id,
+          who: who,
           date: a.date,
           kind: a.kind,
           duty: a.duty,
@@ -600,14 +675,19 @@ class MeetingsStore extends ChangeNotifier {
         ),
       );
     }
-    return found..sort((a, b) {
-      final day = a.date.compareTo(b.date);
-      if (day != 0) return day;
-      final time = clockOf(a.time).compareTo(clockOf(b.time));
-      if (time != 0) return time;
-      final kind = a.kind.index.compareTo(b.kind.index);
-      return kind != 0 ? kind : a.duty.index.compareTo(b.duty.index);
-    });
+    return found..sort(_inOrder);
+  }
+
+  /// In order of time, the user's own before a companion's.
+  static int _inOrder(Engagement a, Engagement b) {
+    final day = a.date.compareTo(b.date);
+    if (day != 0) return day;
+    final time = clockOf(a.time).compareTo(clockOf(b.time));
+    if (time != 0) return time;
+    final kind = a.kind.index.compareTo(b.kind.index);
+    if (kind != 0) return kind;
+    final who = a.who.compareTo(b.who);
+    return who != 0 ? who : a.duty.index.compareTo(b.duty.index);
   }
 
   static bool samePlace(String a, String b) {
