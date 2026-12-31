@@ -52,6 +52,7 @@ class DutyPage extends StatelessWidget {
         .where((e) => e.key != duty.key)
         .toList();
     final appointment = duty.appointment;
+    final visit = appointment == null ? null : store.sameVisit(appointment);
     final studies = this.studies;
     return Scaffold(
       appBar: AppBar(
@@ -74,7 +75,10 @@ class DutyPage extends StatelessWidget {
                 if (await confirmed(
                       context,
                       title: 'Delete this appointment?',
-                      detail: 'Its talk and study are kept.',
+                      detail: visit == null
+                          ? 'Its talk and study are kept.'
+                          : 'Its talk and study are kept, and so is the '
+                                '${visit.label.toLowerCase()} that day.',
                       action: 'Delete',
                     ) &&
                     context.mounted) {
@@ -116,15 +120,22 @@ class DutyPage extends StatelessWidget {
               margin: EdgeInsets.zero,
               child: ListTile(
                 title: const Text('Not yet agreed'),
+                subtitle: visit == null
+                    ? null
+                    : Text('Nor the ${visit.label.toLowerCase()} that day'),
                 trailing: FilledButton.tonal(
                   onPressed: () => saving(
                     context,
-                    store.saveAppointment(
-                      Appointment.fromJson(appointment.id, {
-                        ...appointment.toJson(),
-                        'tentative': false,
-                      })!,
-                    ),
+                    store.saveAppointments([
+                      for (final a in [appointment, ?visit?.appointment])
+                        (
+                          Appointment.fromJson(a.id, {
+                            ...a.toJson(),
+                            'tentative': false,
+                          })!,
+                          null,
+                        ),
+                    ]),
                   ),
                   child: const Text('Agree'),
                 ),
@@ -134,6 +145,7 @@ class DutyPage extends StatelessWidget {
             TalkPicker(
               store: store,
               link: duty.link,
+              undecided: talk == null ? duty.subject : '',
               onChanged: (link) =>
                   saving(context, store.saveLink(duty.key, link)),
             ),

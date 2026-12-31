@@ -240,7 +240,7 @@ void main() {
     final same = store.availability(
       parseDay('2027-02-07')!,
       now: now,
-      except: 'a2027-02-07',
+      except: {'a2027-02-07'},
     );
     expect(same.clear, isTrue);
 

@@ -4,6 +4,17 @@ import 'meeting.dart';
 import 'meeting_ui.dart';
 import 'meetings_store.dart';
 
+/// One talk of the visit being entered, or its only duty.
+class _Part {
+  _Part([this.was])
+    : link = was?.link ?? const DutyLink(),
+      time = TextEditingController(text: was?.appointment?.time);
+
+  final Engagement? was;
+  DutyLink link;
+  final TextEditingController time;
+}
+
 /// Enter an appointment, or change one: open while being asked, so what the
 /// date is up against is shown as it is chosen.
 class AppointmentPage extends StatefulWidget {
@@ -34,19 +45,64 @@ class _AppointmentPageState extends State<AppointmentPage> {
       }();
   late Duty _duty = _was?.duty ?? Duty.speaker;
   late MeetingKind _kind = _was?.kind ?? MeetingKind.memorial;
+
+  /// Whether both of a Sunday's talks are wanted, as they mostly are. It counts
+  /// only while the duty is to speak.
+  late bool _whole;
+  bool get _both => _whole && _duty == Duty.speaker;
+
+  /// The duty, or the exhortation of both.
+  late _Part _part;
+
+  /// The lecture of both.
+  late _Part _lecture;
   late bool _tentative = _was?.tentative ?? true;
-  late DutyLink _link = widget.existing?.link ?? const DutyLink();
   late final _title = TextEditingController(text: _was?.title);
   late final _place = TextEditingController(text: _was?.place);
-  late final _time = TextEditingController(text: _was?.time);
   late final _subject = TextEditingController(text: _was?.subject);
   late final _note = TextEditingController(text: _was?.note);
   final _placeFocus = FocusNode();
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    final was = _was;
+    final visit = was == null ? null : store.sameVisit(was);
+    _whole = was == null || visit != null;
+    _part = _Part(widget.existing);
+    _lecture = _Part(visit);
+    if (visit != null && was!.kind == MeetingKind.lecture) _swap();
+  }
+
+  void _swap() {
+    final part = _part;
+    _part = _lecture;
+    _lecture = part;
+  }
+
+  /// Choose the meeting; null is both of a Sunday's talks.
+  void _meet(MeetingKind? kind) => setState(() {
+    // What was entered for the lecture stays with the lecture.
+    if (kind == null
+        ? !_both && _kind == MeetingKind.lecture
+        : _both && kind == MeetingKind.lecture) {
+      _swap();
+    }
+    _whole = kind == null;
+    _kind = kind ?? MeetingKind.memorial;
+  });
+
+  @override
   void dispose() {
-    for (final c in [_title, _place, _time, _subject, _note]) {
+    for (final c in [
+      _title,
+      _place,
+      _part.time,
+      _lecture.time,
+      _subject,
+      _note,
+    ]) {
       c.dispose();
     }
     _placeFocus.dispose();
@@ -54,33 +110,52 @@ class _AppointmentPageState extends State<AppointmentPage> {
   }
 
   Future<void> _save() async {
-    final time = normaliseTime(_time.text);
-    if (_time.text.trim().isNotEmpty && time.isEmpty) {
+    final parts = [
+      (_part, _both ? MeetingKind.memorial : _kind),
+      if (_both) (_lecture, MeetingKind.lecture),
+    ];
+    if (parts.any(
+      (p) =>
+          p.$1.time.text.trim().isNotEmpty &&
+          normaliseTime(p.$1.time.text).isEmpty,
+    )) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Write the time as 10:30 or 7.30pm.')),
       );
       return;
     }
     setState(() => _saving = true);
+    final speaking = _duty == Duty.speaker;
+    final spare = _both ? null : _lecture.was?.key;
     final saved = await saving(
       context,
-      store.saveAppointment(
-        Appointment(
-          id: _was?.id ?? 'appointment/${RecordBook.nonce()}',
-          date: _date,
-          kind: _kind,
-          duty: _duty,
-          title: _kind == MeetingKind.other ? _title.text.trim() : '',
-          time: time,
-          place: _place.text.trim(),
-          subject: _subject.text.trim(),
-          note: _note.text.trim(),
-          tentative: _tentative,
-        ),
-        link: _duty == Duty.speaker
-            ? _link
-            : DutyLink(serviceId: _link.serviceId),
-      ),
+      store.saveAppointments([
+        for (final (part, kind) in parts)
+          (
+            Appointment(
+              id:
+                  part.was?.key ??
+                  (part == _part ? spare : null) ??
+                  'appointment/${RecordBook.nonce()}',
+              date: _date,
+              kind: kind,
+              duty: _duty,
+              title: kind == MeetingKind.other ? _title.text.trim() : '',
+              time: normaliseTime(part.time.text),
+              place: _place.text.trim(),
+              // A talk's subject is the talk; one written before there was
+              // a talk stands until there is.
+              subject: !speaking
+                  ? _subject.text.trim()
+                  : part.link.talkId.isEmpty
+                  ? part.was?.appointment?.subject ?? ''
+                  : '',
+              note: _note.text.trim(),
+              tentative: _tentative,
+            ),
+            speaking ? part.link : DutyLink(serviceId: part.link.serviceId),
+          ),
+      ], without: _part.was == null ? null : spare),
     );
     if (!mounted) return;
     if (saved) {
@@ -93,6 +168,12 @@ class _AppointmentPageState extends State<AppointmentPage> {
   @override
   Widget build(BuildContext context) {
     final speaking = _duty == Duty.speaker;
+    final except = {?_part.was?.key, ?_lecture.was?.key};
+    final parts = [_part, if (_both) _lecture];
+    // The more there is to prepare, the longer it needs.
+    final reuse = parts
+        .map((p) => p.link.reuse)
+        .reduce((a, b) => a.preparation >= b.preparation ? a : b);
     final places = {
       for (final e in store.engagements)
         if (e.place.isNotEmpty) e.place,
@@ -110,49 +191,50 @@ class _AppointmentPageState extends State<AppointmentPage> {
       ),
       body: FormBody(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: ChoiceField(
-                  name: 'Duty',
-                  value: _duty,
-                  values: Duty.values,
-                  label: (d) => d.label,
-                  onChanged: (d) => setState(() => _duty = d),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ChoiceField(
-                  name: 'Meeting',
-                  value: _kind,
-                  values: MeetingKind.values,
-                  label: (k) => speaking ? k.talk : k.label,
-                  onChanged: (k) => setState(() => _kind = k),
-                ),
-              ),
-            ],
+          ChoiceField(
+            name: 'Duty',
+            value: _duty,
+            values: Duty.values,
+            label: (d) => d.label,
+            onChanged: (d) => setState(() => _duty = d),
+          ),
+          ChoiceField<MeetingKind?>(
+            name: 'Meeting',
+            value: _both ? null : _kind,
+            values: [if (speaking) null, ...MeetingKind.values],
+            label: (k) => k == null
+                ? 'Exhortation and lecture'
+                : speaking
+                ? k.talk
+                : k.label,
+            onChanged: _meet,
           ),
           if (_kind == MeetingKind.other)
             TextField(
               controller: _title,
               decoration: fieldLabel('Name', hint: 'e.g. Fraternal'),
             ),
-          if (speaking) ...[
-            TalkPicker(
-              store: store,
-              link: _link,
-              onChanged: (link) => setState(() => _link = link),
-            ),
-          ],
+          if (speaking)
+            for (final part in parts)
+              TalkPicker(
+                store: store,
+                name: !_both
+                    ? 'Talk'
+                    : part == _part
+                    ? 'Exhortation'
+                    : 'Lecture',
+                link: part.link,
+                undecided: part.was?.appointment?.subject ?? '',
+                onChanged: (link) => setState(() => part.link = link),
+              ),
           DateField(date: _date, onChanged: (d) => setState(() => _date = d)),
           AvailabilityCard(
             store: store,
             now: widget.now,
             date: _date,
             duty: _duty,
-            reuse: speaking ? _link.reuse : Reuse.same,
-            except: widget.existing?.key,
+            reuse: speaking ? reuse : Reuse.same,
+            except: except,
             onDate: (d) => setState(() => _date = d),
           ),
           RawAutocomplete<String>(
@@ -197,18 +279,39 @@ class _AppointmentPageState extends State<AppointmentPage> {
             ),
           ),
           if (speaking)
-            _HeardBefore(
-              store: store,
-              talkId: _link.talkId,
-              place: _place.text,
-              now: widget.now,
-              except: widget.existing?.key,
-            ),
-          TextField(
-            controller: _time,
-            decoration: fieldLabel('Time', hint: 'e.g. 10:30'),
+            for (final talkId in {for (final p in parts) p.link.talkId})
+              if (store.given(talkId).any((e) => !except.contains(e.key)))
+                _HeardBefore(
+                  store: store,
+                  talkId: talkId,
+                  place: _place.text,
+                  now: widget.now,
+                  except: except,
+                ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _part.time,
+                  decoration: fieldLabel(
+                    _both ? 'Exhortation time' : 'Time',
+                    hint: 'e.g. 10:30',
+                  ),
+                ),
+              ),
+              if (_both) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _lecture.time,
+                    decoration: fieldLabel('Lecture time', hint: 'e.g. 18:00'),
+                  ),
+                ),
+              ],
+            ],
           ),
-          TextField(controller: _subject, decoration: fieldLabel('Subject')),
+          if (!speaking)
+            TextField(controller: _subject, decoration: fieldLabel('Subject')),
           TextField(
             controller: _note,
             minLines: 2,
@@ -227,7 +330,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
           ),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Save appointment'),
+            child: Text(_both ? 'Save both' : 'Save appointment'),
           ),
         ],
       ),
@@ -242,10 +345,16 @@ class TalkPicker extends StatelessWidget {
     required this.store,
     required this.link,
     required this.onChanged,
+    this.name = 'Talk',
+    this.undecided = '',
   });
 
   final MeetingsStore store;
   final DutyLink link;
+  final String name;
+
+  /// The subject known while no talk is chosen.
+  final String undecided;
   final ValueChanged<DutyLink> onChanged;
 
   @override
@@ -256,11 +365,11 @@ class TalkPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ChoiceField<String>(
-          name: 'Talk',
+          name: name,
           value: known,
           values: ['', for (final t in talks) t.id, 'new'],
           label: (id) => switch (id) {
-            '' => 'Not decided',
+            '' => undecided.isEmpty ? 'Not decided' : undecided,
             'new' => 'Name a new talk…',
             _ => talks.firstWhere((t) => t.id == id).title,
           },
@@ -339,18 +448,21 @@ class _HeardBefore extends StatelessWidget {
     required this.talkId,
     required this.place,
     required this.now,
-    this.except,
+    required this.except,
   });
 
   final MeetingsStore store;
   final String talkId;
   final String place;
   final DateTime now;
-  final String? except;
+  final Set<String> except;
 
   @override
   Widget build(BuildContext context) {
-    final given = store.given(talkId).where((e) => e.key != except).toList();
+    final given = store
+        .given(talkId)
+        .where((e) => !except.contains(e.key))
+        .toList();
     if (given.isEmpty) return const SizedBox.shrink();
     final here = given.where((e) => MeetingsStore.samePlace(e.place, place));
     final theme = Theme.of(context);
@@ -377,7 +489,7 @@ class AvailabilityCard extends StatelessWidget {
     required this.duty,
     required this.reuse,
     required this.onDate,
-    this.except,
+    this.except = const {},
   });
 
   final MeetingsStore store;
@@ -385,7 +497,7 @@ class AvailabilityCard extends StatelessWidget {
   final DateTime date;
   final Duty duty;
   final Reuse reuse;
-  final String? except;
+  final Set<String> except;
   final ValueChanged<DateTime> onDate;
 
   @override

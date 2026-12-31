@@ -332,10 +332,47 @@ class MeetingsStore extends ChangeNotifier {
   }
 
   Future<void> saveAppointment(Appointment appointment, {DutyLink? link}) =>
-      _edit(() {
-        final saved = diary.put(appointment.id, appointment.toJson());
-        return (link != null && _putLink(appointment.id, link)) || saved;
-      });
+      saveAppointments([(appointment, link)]);
+
+  /// Keep each of [saved] with its link, where one is given, and forget the
+  /// appointment [without].
+  Future<void> saveAppointments(
+    List<(Appointment, DutyLink?)> saved, {
+    String? without,
+  }) => _edit(() {
+    var changed = false;
+    for (final (appointment, link) in saved) {
+      if (diary.put(appointment.id, appointment.toJson())) changed = true;
+      if (link != null && _putLink(appointment.id, link)) changed = true;
+    }
+    if (without != null) {
+      diary.remove(_linkId(without));
+      if (diary.remove(without)) changed = true;
+    }
+    return changed;
+  });
+
+  /// The lecture arranged with the exhortation [appointment], or the
+  /// exhortation with the lecture: the same visit, alike in all they share.
+  Engagement? sameVisit(Appointment appointment) {
+    final other = switch (appointment.kind) {
+      MeetingKind.memorial => MeetingKind.lecture,
+      MeetingKind.lecture => MeetingKind.memorial,
+      _ => null,
+    };
+    if (other == null || appointment.duty != Duty.speaker) return null;
+    return engagements.where((e) {
+      final a = e.appointment;
+      return a != null &&
+          a.kind == other &&
+          a.duty == Duty.speaker &&
+          a.date == appointment.date &&
+          (a.place == appointment.place ||
+              samePlace(a.place, appointment.place)) &&
+          a.note == appointment.note &&
+          a.tentative == appointment.tentative;
+    }).firstOrNull;
+  }
 
   Future<void> removeAppointment(String id) => _edit(() {
     diary.remove(_linkId(id));
@@ -495,7 +532,9 @@ class MeetingsStore extends ChangeNotifier {
           title: a.title,
           time: a.time,
           place: a.place,
-          subject: a.subject,
+          subject: a.subject.isEmpty
+              ? talk(link.talkId)?.title ?? ''
+              : a.subject,
           note: a.note,
           tentative: a.tentative,
           appointment: a,
@@ -536,20 +575,20 @@ class MeetingsStore extends ChangeNotifier {
   ];
 
   /// How [date] stands for a duty: what else is on, and whether a talk
-  /// would leave time to prepare it and those around it. [except] is the key
-  /// of the appointment being changed.
+  /// would leave time to prepare it and those around it. [except] has the
+  /// keys of the appointments being changed.
   Availability availability(
     DateTime date, {
     required DateTime now,
     Duty duty = Duty.speaker,
     Reuse reuse = Reuse.fresh,
-    String? except,
+    Set<String> except = const {},
     List<Engagement>? among,
   }) {
     final day = dayOf(date);
     final others = [
       for (final e in among ?? engagements)
-        if (e.key != except) e,
+        if (!except.contains(e.key)) e,
     ];
     final monday = addDays(day, 1 - day.weekday);
     final sunday = addDays(monday, 6);
@@ -612,7 +651,7 @@ class MeetingsStore extends ChangeNotifier {
     required DateTime now,
     Duty duty = Duty.speaker,
     Reuse reuse = Reuse.fresh,
-    String? except,
+    Set<String> except = const {},
     int count = 5,
     int weeks = 52,
   }) {

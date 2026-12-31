@@ -360,6 +360,8 @@ void main() {
     );
 
     // A talk already prepared can be given whole.
+    await choose(tester, 'Meeting', 'Exhortation');
+    expect(find.widgetWithText(TextField, 'Subject'), findsNothing);
     await choose(tester, 'Talk', 'Ruth');
     expect(
       tester
@@ -392,6 +394,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.engagements.last.tentative, isFalse);
     expect(find.text('Not yet agreed'), findsNothing);
+  });
+
+  testWidgets('both of a Sunday\'s talks are entered and changed together', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await store.saveTalk(const Talk(id: 'ruth', title: 'Ruth'));
+    await store.saveTalk(const Talk(id: 'jonah', title: 'Jonah'));
+    List<String> duties() => [
+      for (final e in store.engagements)
+        '${dayKey(e.date)} ${e.time} ${e.label} ${e.place} ${e.subject} '
+            '${e.tentative}',
+    ];
+    Future<void> edit() async {
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> write(String field, String text) =>
+        tester.enterText(find.widgetWithText(TextField, field), text);
+
+    await open(tester);
+    await tap('Appointment');
+    // Both is what a Sunday mostly is.
+    await choose(tester, 'Exhortation', 'Ruth');
+    await choose(tester, 'Lecture', 'Jonah');
+    await write('Ecclesia or place', 'Luton');
+    await write('Exhortation time', '10:30');
+    await write('Lecture time', '6pm');
+    await tap('Save both');
+    final day = dayKey(store.engagements.first.date);
+    expect(duties(), [
+      '$day 10:30 Exhortation Luton Ruth true',
+      '$day 18:00 Lecture Luton Jonah true',
+    ]);
+
+    // Agreed to and moved from either.
+    await tester.tap(find.textContaining('· Lecture'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nor the exhortation that day'), findsOne);
+    await tap('Agree');
+    expect(store.engagements.any((e) => e.tentative), isFalse);
+    await edit();
+    expect(find.textContaining('That day:'), findsNothing);
+    await write('Ecclesia or place', 'Hitchin');
+    await write('Lecture time', '18:30');
+    await tap('Save both');
+    expect(duties(), [
+      '$day 10:30 Exhortation Hitchin Ruth false',
+      '$day 18:30 Lecture Hitchin Jonah false',
+    ]);
+
+    // Only the lecture after all, which stays the duty that is open.
+    await edit();
+    await choose(tester, 'Meeting', 'Lecture');
+    await tap('Save appointment');
+    expect(duties(), ['$day 18:30 Lecture Hitchin Jonah false']);
+    expect(find.text('Open study'), findsNothing);
+    expect(find.text('Start a study'), findsOne);
+
+    // And the exhortation again.
+    await edit();
+    await choose(tester, 'Meeting', 'Exhortation and lecture');
+    await tap('Save both');
+    expect(duties(), [
+      '$day  Exhortation Hitchin  false',
+      '$day 18:30 Lecture Hitchin Jonah false',
+    ]);
   });
 
   testWidgets('two duties giving one talk share its study', (tester) async {
