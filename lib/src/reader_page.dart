@@ -42,6 +42,9 @@ import 'standard_studies.dart';
 import 'statement_of_faith_page.dart';
 import 'study_workspace.dart';
 import 'study_workspace_store.dart';
+import 'talk/talk_file.dart';
+import 'talk/talk_sync.dart' show setInTalk;
+import 'talk/talk_sync_ui.dart';
 import 'syntax_tree.dart';
 import 'tutor/onboarding.dart';
 import 'tutor/progress_sync.dart' show scheduleProgressSync;
@@ -4632,6 +4635,19 @@ class _ReaderSessionState extends State<_ReaderSession>
     }
   }
 
+  Future<void> _syncStudyTalk({bool choose = false}) => syncTalk(
+    context,
+    store: widget.studyStore,
+    onReplace: _replaceStudyWorkspace,
+    choose: choose,
+  );
+
+  void _setInTalk(String id, bool include) {
+    final workspace = _activeStudyWorkspace;
+    if (workspace == null) return;
+    _replaceStudyWorkspace(setInTalk(workspace, id, include));
+  }
+
   void _toggleStudyHeadings(bool enabled) {
     final workspace = _activeStudyWorkspace;
     if (workspace == null) return;
@@ -6419,6 +6435,22 @@ class _ReaderSessionState extends State<_ReaderSession>
               await _copyViewedStudy();
               if (sheetContext.mounted) setSheetState(() {});
             },
+            onSyncTalk: talkFilesSupported
+                ? () async {
+                    await _syncStudyTalk();
+                    if (sheetContext.mounted) setSheetState(() {});
+                  }
+                : null,
+            onChooseTalkFile: talkFilesSupported
+                ? () async {
+                    await _syncStudyTalk(choose: true);
+                    if (sheetContext.mounted) setSheetState(() {});
+                  }
+                : null,
+            onSetInTalk: (id, include) {
+              _setInTalk(id, include);
+              setSheetState(() {});
+            },
             currentPassage: _currentStudyPassage,
             useEnglishBookNames: _englishBookNames,
             onCreate: () async {
@@ -7881,6 +7913,11 @@ class _ReaderSessionState extends State<_ReaderSession>
         viewed: widget.studyStore.viewed,
         onViewStandard: _viewStandardStudy,
         onCopyViewed: _copyViewedStudy,
+        onSyncTalk: talkFilesSupported ? _syncStudyTalk : null,
+        onChooseTalkFile: talkFilesSupported
+            ? () => _syncStudyTalk(choose: true)
+            : null,
+        onSetInTalk: _setInTalk,
         currentPassage: _currentStudyPassage,
         useEnglishBookNames: _englishBookNames,
         onCreate: () => _createStudyWorkspace(offerStandard: true),

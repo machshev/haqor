@@ -79,7 +79,18 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.viewed,
     this.onViewStandard,
     this.onCopyViewed,
+    this.onSyncTalk,
+    this.onChooseTalkFile,
+    this.onSetInTalk,
   });
+
+  /// Brings the active study and its Markdown talk together, and chooses
+  /// another file for it; null where the app cannot keep files.
+  final VoidCallback? onSyncTalk;
+  final VoidCallback? onChooseTalkFile;
+
+  /// Leaves a group or section out of the talk, or takes it back in.
+  final void Function(String id, bool include)? onSetInTalk;
 
   /// The studies that come with the app, each offered beside the reader's
   /// own to be read as it is.
@@ -183,6 +194,9 @@ class StudyWorkspacePanel extends StatelessWidget {
   /// its heading, and [onOpenCommentary] opens the whole of it.
   final CommentaryNote? Function(String id)? commentaryById;
   final ValueChanged<CommentaryNote>? onOpenCommentary;
+
+  static bool _inTalk(StudyWorkspace workspace, String id) =>
+      !(workspace.talk?.omitted.contains(id) ?? false);
 
   String _reference(StudyPassage passage) =>
       '${bookDisplayName(passage.bookIndex, useEnglish: useEnglishBookNames)} '
@@ -636,6 +650,11 @@ class StudyWorkspacePanel extends StatelessWidget {
                             onCreateSection?.call(group.id);
                           case _GroupAction.addTimeline:
                             onCreateTimeline?.call(group.id);
+                          case _GroupAction.inTalk:
+                            onSetInTalk?.call(
+                              group.id,
+                              !_inTalk(workspace, group.id),
+                            );
                           case _GroupAction.edit:
                             onEditGroup(group);
                           case _GroupAction.delete:
@@ -679,6 +698,12 @@ class StudyWorkspacePanel extends StatelessWidget {
                               leading: Icon(Icons.timeline),
                               title: Text('Add timeline'),
                             ),
+                          ),
+                        if (workspace.talk != null && onSetInTalk != null)
+                          CheckedPopupMenuItem(
+                            value: _GroupAction.inTalk,
+                            checked: _inTalk(workspace, group.id),
+                            child: const Text('In the talk'),
                           ),
                         const PopupMenuItem(
                           value: _GroupAction.edit,
@@ -834,6 +859,11 @@ class StudyWorkspacePanel extends StatelessWidget {
                                   showInReader: !section.showInReader,
                                 ),
                               );
+                            case _SectionAction.inTalk:
+                              onSetInTalk?.call(
+                                section.id,
+                                !_inTalk(workspace, section.id),
+                              );
                             case _SectionAction.edit:
                               onEditSection?.call(section);
                             case _SectionAction.delete:
@@ -846,6 +876,12 @@ class StudyWorkspacePanel extends StatelessWidget {
                               value: _SectionAction.showInReader,
                               checked: section.showInReader,
                               child: const Text('Show headings in reader'),
+                            ),
+                          if (workspace.talk != null && onSetInTalk != null)
+                            CheckedPopupMenuItem(
+                              value: _SectionAction.inTalk,
+                              checked: _inTalk(workspace, section.id),
+                              child: const Text('In the talk'),
                             ),
                           const PopupMenuItem(
                             value: _SectionAction.addHeading,
@@ -1972,6 +2008,13 @@ class StudyWorkspacePanel extends StatelessWidget {
                         },
                       ),
                     ),
+                    if (onSyncTalk != null && workspace != null && !readOnly)
+                      IconButton(
+                        key: const ValueKey('study-sync-talk'),
+                        onPressed: onSyncTalk,
+                        icon: const Icon(Icons.sync),
+                        tooltip: 'Sync talk with its Markdown file',
+                      ),
                     PopupMenuButton<_WorkspaceAction>(
                       tooltip: 'Workspace options',
                       onSelected: (action) {
@@ -1988,6 +2031,8 @@ class StudyWorkspacePanel extends StatelessWidget {
                                 !workspace.headingsEnabled,
                               );
                             }
+                          case _WorkspaceAction.talkFile:
+                            onChooseTalkFile?.call();
                           case _WorkspaceAction.rename:
                             onRename();
                           case _WorkspaceAction.delete:
@@ -2030,6 +2075,14 @@ class StudyWorkspacePanel extends StatelessWidget {
                           ),
                         if (workspace != null && !readOnly) ...[
                           const PopupMenuDivider(),
+                          if (onChooseTalkFile != null)
+                            const PopupMenuItem(
+                              value: _WorkspaceAction.talkFile,
+                              child: ListTile(
+                                leading: Icon(Icons.description_outlined),
+                                title: Text('Choose talk file…'),
+                              ),
+                            ),
                           const PopupMenuItem(
                             value: _WorkspaceAction.rename,
                             child: ListTile(
@@ -3132,6 +3185,7 @@ enum _WorkspaceAction {
   toggleHighlights,
   toggleHeadings,
   toggleTimelineMarkers,
+  talkFile,
   rename,
   delete,
 }
@@ -3151,6 +3205,7 @@ enum _GroupAction {
   addGroup,
   addSummary,
   addTimeline,
+  inTalk,
   edit,
   delete,
 }
@@ -3172,6 +3227,7 @@ enum _TimelineEntryAction { edit, move, remove }
 
 enum _SectionAction {
   showInReader,
+  inTalk,
   addHeading,
   addNote,
   addPassage,

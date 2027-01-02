@@ -356,6 +356,75 @@ void main() {
     expect(find.byType(SingleChildScrollView), findsOneWidget);
   });
 
+  testWidgets('a study offers its talk to sync, and a group to leave out', (
+    tester,
+  ) async {
+    const workspace = StudyWorkspace(
+      id: 'study',
+      name: 'Study',
+      groups: [StudyGroup(id: 'creation', name: 'Creation')],
+      talk: StudyTalk(),
+    );
+    var synced = 0;
+    (String, bool)? set;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: StudyWorkspacePanel(
+              workspaces: const [workspace],
+              activeWorkspace: workspace,
+              currentPassage: const StudyPassage(
+                bookIndex: 0,
+                chapter: 1,
+                verse: 1,
+              ),
+              useEnglishBookNames: true,
+              onCreate: () {},
+              onSelect: (_) {},
+              onRename: () {},
+              onDelete: () {},
+              onToggleHighlights: (_) {},
+              onCreateGroup: (_) {},
+              onEditGroup: (_) {},
+              onDeleteGroup: (_) {},
+              onBookmarkCurrent: (_) {},
+              onOpenPassage: (_) {},
+              onEditPassage: (_) {},
+              onUpdatePassage: (_) {},
+              onRemovePassage: (_) {},
+              onEditWord: (_) {},
+              onUpdateWord: (_) {},
+              onSwitchWordKind: (_) {},
+              onRemoveWord: (_) {},
+              onOpenWord: (_) {},
+              onCreateNote: (_) {},
+              onEditNote: (_) {},
+              onUpdateNote: (_) {},
+              onRemoveNote: (_) {},
+              onMoveItem: (_, _, _) {},
+              onSyncTalk: () => synced++,
+              onSetInTalk: (id, include) => set = (id, include),
+            ),
+          ),
+        ),
+      ),
+    );
+    final sync = find.byKey(const ValueKey('study-sync-talk'));
+    await tester.tap(sync);
+    expect(synced, 1);
+    expect(
+      tester.getCenter(sync).dx,
+      lessThan(tester.getCenter(find.byTooltip('Workspace options')).dx),
+    );
+    await tester.tap(find.byTooltip('Group options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In the talk'));
+    await tester.pumpAndSettle();
+    expect(set, ('creation', false));
+  });
+
   testWidgets('outline shows unfiled and grouped items and can move a word', (
     tester,
   ) async {

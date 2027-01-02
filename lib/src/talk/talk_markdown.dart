@@ -374,6 +374,7 @@ class TalkConflict {
     required this.file,
     this.heading = '',
     this.isFront = false,
+    this.added = false,
   });
 
   final List<String> app;
@@ -384,6 +385,9 @@ class TalkConflict {
 
   /// Whether it is the front matter, of which only one can be kept.
   final bool isFront;
+
+  /// Whether each side only added words here, so that both can well be kept.
+  final bool added;
 
   TalkChoice? choice;
 
@@ -434,7 +438,14 @@ TalkMerge mergeBlocks(List<String>? base, List<String> app, List<String> file) {
       }
       return;
     }
-    parts.add(TalkConflict(app: a, file: f, heading: heading));
+    parts.add(
+      TalkConflict(
+        app: a,
+        file: f,
+        heading: heading,
+        added: base != null && b.isEmpty,
+      ),
+    );
     for (final block in f) {
       if (headingLevel(block) > 0) heading = headingTitle(block);
     }
