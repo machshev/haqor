@@ -1,0 +1,220 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haqor/src/study_workspace.dart';
+import 'package:haqor/src/talk/talk_markdown.dart';
+import 'package:haqor/src/talk/talk_sync.dart';
+
+/// A study of headings at their verses, groups, and every kind of bookmark.
+StudyWorkspace _study() => const StudyWorkspace(
+  id: 's',
+  name: 'Appointed times',
+  groups: [
+    StudyGroup(id: 'g1', name: 'Opening'),
+    StudyGroup(id: 'g2', name: 'Words', parentId: 's1'),
+  ],
+  sections: [
+    StudySection(
+      id: 's1',
+      title: 'Leviticus 23',
+      bookIndex: 2,
+      chapter: 23,
+      verse: 1,
+      wholeChapter: true,
+      order: 1,
+    ),
+    StudySection(
+      id: 'h1',
+      title: 'Sabbath',
+      chapter: 23,
+      verse: 3,
+      note: 'The seventh day.',
+      parentId: 's1',
+    ),
+    StudySection(
+      id: 'h2',
+      title: 'Passover',
+      chapter: 23,
+      verse: 5,
+      parentId: 's1',
+    ),
+    StudySection(
+      id: 'h3',
+      title: 'Sabbath',
+      chapter: 23,
+      verse: 7,
+      parentId: 'h2',
+    ),
+  ],
+  passages: [
+    StudyPassage(bookIndex: 2, chapter: 23, verse: 1, wholeChapter: true),
+    StudyPassage(
+      bookIndex: 0,
+      chapter: 1,
+      verse: 14,
+      groupId: 'g2',
+      note: 'For seasons.\n\nAnd for days.',
+    ),
+  ],
+  words: [
+    StudyWord(
+      root: 'קרא',
+      surface: 'מִקְרָאֵי',
+      groupId: 'g2',
+      note: 'Callings',
+    ),
+    StudyWord(root: 'שבת', surface: 'שַׁבָּת', groupId: 'h1'),
+  ],
+  notes: [
+    StudyNote(id: 'n1', text: 'Good evening.\n\nWelcome.', groupId: 'g1'),
+    StudyNote(id: 'n2', text: '- one\n- two', groupId: 'h2'),
+  ],
+);
+
+String _prose(Random r) {
+  final words = [
+    for (var i = 0; i < 1 + r.nextInt(30); i++)
+      const [
+        'the',
+        '**feast**',
+        'of',
+        'Yahweh',
+        '1.',
+        '-',
+        'מוֹעֵד',
+        '`a  b`',
+        '#',
+        '>',
+        r'x\',
+        '|',
+      ][r.nextInt(12)],
+  ].join(' ');
+  return switch (r.nextInt(8)) {
+    0 => 'So:\n- $words\n- more',
+    1 => '> **Lev 23:${1 + r.nextInt(9)}** $words',
+    2 => '**Lev 23:${1 + r.nextInt(9)}** and $words',
+    3 => 'Line\nbroken $words\n\nthen more',
+    4 => '# Within $words',
+    5 => '```\ncode\n\n# not a heading\n```',
+    _ => 'And $words',
+  };
+}
+
+StudyWorkspace _editApp(StudyWorkspace w, Random r, String id) {
+  T? any<T>(List<T> list) => list.isEmpty ? null : list[r.nextInt(list.length)];
+  final containers = <String?>[
+    null,
+    ...w.groups.map((g) => g.id),
+    ...w.sections.map((s) => s.id),
+  ];
+  switch (r.nextInt(9)) {
+    case 0 || 1:
+      return w.putNote(
+        StudyNote(id: id, text: _prose(r), groupId: any<String?>(containers)),
+      );
+    case 2:
+      final note = any(w.notes);
+      return note == null ? w : w.putNote(note.copyWith(text: _prose(r)));
+    case 3:
+      final note = any(w.notes);
+      return note == null ? w : w.removeNote(note);
+    case 4:
+      return w.putGroup(
+        StudyGroup(
+          id: id,
+          name: 'Group ${r.nextInt(4)}',
+          parentId: any<String?>(containers),
+        ),
+      );
+    case 5:
+      final group = any(w.groups);
+      return group == null ? w : w.removeGroup(group);
+    case 6:
+      final item = any(w.itemsIn(any<String?>(containers)));
+      return item == null ? w : w.moveItem(item, any<String?>(containers));
+    case 7:
+      final section = any(w.sections);
+      return section == null
+          ? w
+          : w.putSection(section.copyWith(title: 'Title ${r.nextInt(4)}'));
+    default:
+      final id = any<String?>(containers);
+      return id == null ? w : setInTalk(w, id, r.nextBool());
+  }
+}
+
+String _editFile(String text, Random r) {
+  final doc = TalkDocument.parse(text);
+  final blocks = [...doc.blocks];
+  int at() => r.nextInt(blocks.length + 1);
+  int? one() => blocks.isEmpty ? null : r.nextInt(blocks.length);
+  switch (r.nextInt(6)) {
+    case 0:
+      blocks.insert(at(), _prose(r));
+    case 1:
+      blocks.insert(at(), '${'#' * (1 + r.nextInt(4))} New ${r.nextInt(4)}');
+    case 2:
+      if (one() case final i?) blocks.removeAt(i);
+    case 3:
+      if (one() case final i?) {
+        blocks.insert(at().clamp(0, blocks.length - 1), blocks.removeAt(i));
+      }
+    case 4:
+      if (one() case final i?) blocks[i] = '${blocks[i]} changed';
+    default:
+      if (one() case final i?) blocks[i] = _prose(r);
+  }
+  return '${doc.front}\n\n${blocks.map(fileForm).join('\n\n')}\n';
+}
+
+void main() {
+  test('any run of edits on both sides syncs, settles and keeps bookmarks', () {
+    for (var seed = 0; seed < 300; seed++) {
+      final r = Random(seed);
+      var next = 0;
+      String id() => 'new${next++}';
+      var result = planTalkSync(_study(), newId: id).finish();
+      for (var round = 0; round < 8; round++) {
+        final base = result.text;
+        var app = result.workspace;
+        var file = base;
+        for (var i = r.nextInt(4); i > 0; i--) {
+          app = _editApp(app, r, id());
+        }
+        for (var i = r.nextInt(4); i > 0; i--) {
+          file = _editFile(file, r);
+        }
+        final reason = 'seed $seed round $round';
+        final plan = planTalkSync(
+          app,
+          fileText: file,
+          base: r.nextInt(6) == 0 ? null : base,
+          newId: id,
+        );
+        for (final conflict in plan.conflicts) {
+          conflict.choice = TalkChoice.values[r.nextInt(3)];
+        }
+        try {
+          result = plan.finish();
+        } catch (error, stack) {
+          fail('$reason: $error\n$stack');
+        }
+        expect(result.workspace.words, hasLength(2), reason: reason);
+        final stored = decodeStudyWorkspaces(
+          encodeStudyWorkspaces([result.workspace]),
+        ).single;
+        final again = planTalkSync(
+          stored,
+          fileText: result.text,
+          base: result.text,
+          newId: id,
+        );
+        expect(again.conflicts, isEmpty, reason: reason);
+        final settled = again.finish();
+        expect(settled.text, result.text, reason: reason);
+        expect(settled.appChanged, isFalse, reason: reason);
+        result = settled;
+      }
+    }
+  });
+}

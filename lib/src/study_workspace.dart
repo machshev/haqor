@@ -8,10 +8,12 @@ import 'bible_data.dart';
 import 'element_ref.dart';
 import 'standard_timelines.dart';
 import 'study_timeline.dart';
+import 'talk/study_talk.dart';
 
 export 'element_ref.dart';
 export 'standard_timelines.dart';
 export 'study_timeline.dart';
+export 'talk/study_talk.dart';
 
 const studyWorkspacesKey = 'study_workspaces_v1';
 const activeStudyWorkspaceKey = 'active_study_workspace';
@@ -1074,6 +1076,7 @@ class StudyWorkspace {
     this.timelineMarkersEnabled = true,
     this.timelines = const [],
     this.timelineEntries = const [],
+    this.talk,
     this.extra = const {},
   });
 
@@ -1099,6 +1102,9 @@ class StudyWorkspace {
   final List<StudyElement> elements;
   final List<StudySection> sections;
 
+  /// What the study keeps of the Markdown talk it is synced with, if any.
+  final StudyTalk? talk;
+
   /// Keys this version does not know, kept so that saving does not erase
   /// fields a newer version wrote.
   final Map<String, Object?> extra;
@@ -1118,6 +1124,7 @@ class StudyWorkspace {
     bool? timelineMarkersEnabled,
     List<StudyTimeline>? timelines,
     List<StudyTimelineEntry>? timelineEntries,
+    StudyTalk? talk,
   }) => StudyWorkspace(
     id: id,
     name: name ?? this.name,
@@ -1135,6 +1142,7 @@ class StudyWorkspace {
         timelineMarkersEnabled ?? this.timelineMarkersEnabled,
     timelines: timelines ?? this.timelines,
     timelineEntries: timelineEntries ?? this.timelineEntries,
+    talk: talk ?? this.talk,
     extra: extra,
   );
 
@@ -1915,6 +1923,17 @@ class StudyWorkspace {
     return updated;
   }
 
+  /// Set [items] as [groupId]'s, in their order, whichever container each is
+  /// in now. What else the container holds is for the caller to include.
+  StudyWorkspace arrangeItems(String? groupId, List<StudyItem> items) {
+    var updated = this;
+    for (final (i, item) in items.indexed) {
+      if (item.groupId == groupId && item.order == i) continue;
+      updated = updated._placeItem(item, groupId, i);
+    }
+    return updated;
+  }
+
   StudyWorkspace _placeItem(StudyItem item, String? groupId, int order) =>
       switch (item.type) {
         StudyItemType.passage => copyWith(
@@ -2565,6 +2584,7 @@ class StudyWorkspace {
       'timelineEntries': timelineEntries
           .map((entry) => entry.toJson())
           .toList(),
+    if (talk != null) 'talk': talk!.toJson(),
   };
 
   static StudyWorkspace? fromJson(Object? value) {
@@ -2984,6 +3004,7 @@ class StudyWorkspace {
           value['timelineMarkers'] is! bool || value['timelineMarkers'] as bool,
       timelines: timelines,
       timelineEntries: timelineEntries,
+      talk: StudyTalk.fromJson(value['talk']),
       extra: _extraKeys(value, const {
         'id',
         'name',
@@ -3001,6 +3022,7 @@ class StudyWorkspace {
         'timelineMarkers',
         'timelines',
         'timelineEntries',
+        'talk',
         // Older shapes, migrated on load.
         'themes',
         'central',
