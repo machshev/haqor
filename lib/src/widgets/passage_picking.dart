@@ -185,6 +185,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
   bool noteRequired = false,
   bool multiple = false,
   String? Function(List<StudyPassage> passages)? validate,
+  List<StudyWord>? words,
 }) => showDialog<PassageNoteResult>(
   context: context,
   builder: (_) => _PassageNoteDialog(
@@ -199,6 +200,7 @@ Future<PassageNoteResult?> showPassageNoteDialog(
     multiple: multiple,
     useEnglishBookNames: useEnglishBookNames,
     validate: validate,
+    words: words,
   ),
 );
 
@@ -215,7 +217,10 @@ class _PassageNoteDialog extends StatefulWidget {
     required this.multiple,
     required this.useEnglishBookNames,
     required this.validate,
+    this.words,
   });
+
+  final List<StudyWord>? words;
 
   final String title;
   final String confirmLabel;
@@ -357,6 +362,7 @@ class _PassageNoteDialogState extends State<_PassageNoteDialog> {
                 ..._refs,
               ],
               contextBook: _passages.firstOrNull?.bookIndex,
+              words: widget.words,
             ),
             if (_error != null)
               Padding(

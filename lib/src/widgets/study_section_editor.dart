@@ -18,7 +18,11 @@ class StudySectionEditor extends StatefulWidget {
     required this.validate,
     this.summary,
     this.parents = const [],
+    this.words,
   });
+
+  /// The study's bookmarked words, which the note may be given.
+  final List<StudyWord>? words;
 
   final StudySection initial;
   final bool creating;
@@ -360,7 +364,12 @@ class _StudySectionEditorState extends State<StudySectionEditor> {
               Text(_referenceText),
             ],
             const SizedBox(height: 12),
-            MarkdownNoteField(controller: _note, label: 'Note', minLines: 2),
+            MarkdownNoteField(
+              controller: _note,
+              label: 'Note',
+              minLines: 2,
+              words: widget.words,
+            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),

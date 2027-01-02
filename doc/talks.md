@@ -57,6 +57,11 @@ around it; it is not highlighted in the reader unless asked. Within a sentence i
 is `[“a worm and no man”]{.verse}{Psa 22:6}`, in red as in the PDF. A passage only
 named, as Lev 23:2, is written plainly. Every reference in a note opens its verse.
 
+**Words in a sentence** (the *Insert a bookmarked word* button over a note), for
+those with no Hebrew keyboard: any word bookmarked in the study, as it was read
+but without accents, or its root. It is written as `[קֹדֶשׁ]{lang=he dir=rtl}`, which
+the PDF sets in Hebrew type, and is no item of its own.
+
 **Merging** (`lib/src/talk/`). Both sides are compared, paragraph by paragraph,
 with the file as this device last synced it. What one side changed is taken;
 what both changed is asked about. Neither side is written unless the study

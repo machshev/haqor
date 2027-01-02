@@ -134,4 +134,62 @@ void main() {
     await quote('Exod 12:2', 'Reference only');
     expect(controller.text, endsWith('\n\nExod 12:2'));
   });
+
+  testWidgets('a bookmarked word is written into the sentence', (tester) async {
+    final controller = TextEditingController(text: 'A  day');
+    addTearDown(controller.dispose);
+    Future<void> show(List<StudyWord>? words) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MarkdownNoteField(
+            controller: controller,
+            label: 'Note',
+            words: words,
+          ),
+        ),
+      ),
+    );
+    final button = find.byTooltip('Insert a bookmarked word');
+    await show(null);
+    expect(button, findsNothing);
+
+    const word = StudyWord(
+      root: 'קדש',
+      surface: 'קֹ֖דֶשׁ',
+      note: 'Set *apart*',
+    );
+    await show(const [
+      word,
+      StudyWord(
+        root: 'λόγος',
+        surface: 'λόγον',
+        language: StudyWordLanguage.greek,
+      ),
+    ]);
+    Future<void> insert(Finder choice) async {
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+    }
+
+    controller.selection = const TextSelection.collapsed(offset: 2);
+    await insert(find.text('Set apart'));
+    expect(controller.text, 'A [קֹדֶשׁ]{lang=he dir=rtl} day');
+    controller.selection = TextSelection.collapsed(
+      offset: controller.text.length,
+    );
+    await insert(find.byKey(ValueKey('insert-root-${word.key}')));
+    expect(controller.text, endsWith(' day[קדש]{lang=he dir=rtl}'));
+    await insert(find.text('λόγον'));
+    expect(controller.text, endsWith('[λόγον]{lang=el}'));
+    expect(markdownPlainText(controller.text), 'A קֹדֶשׁ dayקדשλόγον');
+
+    await show(const []);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No words are bookmarked'), findsOneWidget);
+  });
 }

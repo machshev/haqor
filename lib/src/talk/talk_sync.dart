@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bible_data.dart';
 import '../commentary_links.dart' show textReferences;
+import '../passage_quotes.dart';
 import '../study_workspace.dart';
 import 'talk_markdown.dart';
 
@@ -319,12 +320,7 @@ String _quotationBlock(StudyPassage passage) => passage.quotation!
 /// What leads the paragraph of an item that is not itself a note.
 String? _lead(Object item) => switch (item) {
   StudyPassage(isQuoted: false) => '**${item.englishReference}**',
-  StudyWord() =>
-    '[${item.surface}]${switch (item.language) {
-      StudyWordLanguage.greek => '{lang=el}',
-      StudyWordLanguage.aramaic when StudyWordLanguage.of(item.surface) == StudyWordLanguage.aramaic => '{lang=syc dir=rtl}',
-      _ => '{lang=he dir=rtl}',
-    }}',
+  StudyWord() => wordMarkdown(item.surface),
   StudyLink() =>
     '**${_verseReference(item.earlier)} ↔ ${_verseReference(item.later)}**',
   StudyName() => '**${item.name}**',

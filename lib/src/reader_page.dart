@@ -4411,6 +4411,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   Future<void> _editStudyQuotation(StudyPassage passage) async {
     final text = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'Edit quotation',
       initialValue: passage.quotedText,
       label: 'Quotation',
@@ -4465,6 +4466,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null) return;
     final note = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: word.title,
       initialValue: word.note,
       label: 'Word note',
@@ -4515,6 +4517,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null) return;
     final note = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'Cross-reference note',
       initialValue: link.note,
       label: 'Note',
@@ -4561,6 +4564,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null) return;
     final note = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'Note on ${name.name}',
       initialValue: name.note,
       label: 'Note',
@@ -4580,6 +4584,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null) return;
     final note = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'Note on ${element.ref.label}',
       initialValue: element.note,
       label: 'Note',
@@ -4620,6 +4625,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null || !mounted) return;
     final text = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'New study note',
       initialValue: '',
       label: 'Note',
@@ -4643,6 +4649,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     if (workspace == null) return;
     final text = await showMarkdownNoteDialog(
       context,
+      words: _activeStudyWorkspace?.words,
       title: 'Edit study note',
       initialValue: note.text,
       label: 'Note',
@@ -4698,6 +4705,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     return showDialog<StudySection>(
       context: context,
       builder: (_) => StudySectionEditor(
+        words: workspace.words,
         initial: section,
         creating: creating,
         useEnglishBookNames: _englishBookNames,
@@ -4862,6 +4870,7 @@ class _ReaderSessionState extends State<_ReaderSession>
   }) => showDialog<StudyTimeline>(
     context: context,
     builder: (_) => StudyTimelineEditor(
+      words: _activeStudyWorkspace?.words,
       initial: timeline,
       creating: creating,
       bases: _activeStudyWorkspace?.timelines ?? const [],
@@ -5198,6 +5207,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     final edited = await showDialog<StudyTimelineEntry>(
       context: context,
       builder: (_) => StudyTimelineEntryEditor(
+        words: workspace.words,
         initial: entry,
         creating: creating,
         timelines: [
@@ -5676,6 +5686,7 @@ class _ReaderSessionState extends State<_ReaderSession>
     while (mounted) {
       final result = await showPassageNoteDialog(
         context,
+        words: _activeStudyWorkspace?.words,
         title: title,
         confirmLabel: confirmLabel,
         passages: current,

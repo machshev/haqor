@@ -73,6 +73,20 @@ class SpanAttributesSyntax extends md.InlineSyntax {
   }
 }
 
+/// The Markdown for [word] among other words, as the studies mark it for the
+/// printed page: `[קֹדֶשׁ]{lang=he dir=rtl}`.
+String wordMarkdown(String word) =>
+    '[$word]${switch (StudyWordLanguage.of(word)) {
+      StudyWordLanguage.greek => '{lang=el}',
+      StudyWordLanguage.aramaic => '{lang=syc dir=rtl}',
+      StudyWordLanguage.hebrew => '{lang=he dir=rtl}',
+    }}';
+
+/// [word] as it is written outside its verse: pointed, but without its
+/// accents, or the maqaf or sof pasuq after it.
+String wordInProse(String word) =>
+    word.replaceAll(RegExp(r'[\u0591-\u05AF]|[\u05BE\u05C0\u05C3\s]+$'), '');
+
 List<md.InlineSyntax> noteInlineSyntaxes() => [
   InlineQuotationSyntax(),
   SpanAttributesSyntax(),

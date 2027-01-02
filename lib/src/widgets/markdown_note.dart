@@ -9,7 +9,9 @@ import '../element_link.dart';
 import '../element_ref.dart';
 import '../external_link.dart';
 import '../passage_quotes.dart';
-import '../study_workspace.dart' show StudyPassage;
+import '../study_workspace.dart'
+    show StudyPassage, StudyWord, StudyWordLanguage;
+import '../surface.dart' show wordDirection;
 import 'element_preview.dart';
 import 'side_scroll.dart';
 
@@ -225,7 +227,12 @@ class MarkdownNoteField extends StatefulWidget {
     this.linkTargets,
     this.contextBook,
     this.fetchQuotation = fetchPassageText,
+    this.words,
   });
+
+  /// The words bookmarked in the study, offered to be put in the note, as not
+  /// everyone can type them; null for a note of no study.
+  final List<StudyWord>? words;
 
   /// Gives the words of a passage to quote, for tests to replace.
   final Future<String> Function(StudyPassage passage) fetchQuotation;
@@ -385,6 +392,28 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
     _focus.requestFocus();
   }
 
+  /// Puts a bookmarked word, chosen in [WordInsertDialog], in place of the
+  /// selection.
+  Future<void> _insertWord() async {
+    final value = _controller.value;
+    final text = value.text;
+    var selection = value.selection;
+    if (!selection.isValid) {
+      selection = TextSelection.collapsed(offset: text.length);
+    }
+    final word = await showDialog<String>(
+      context: context,
+      builder: (_) => WordInsertDialog(words: widget.words!),
+    );
+    if (word == null || !mounted) return;
+    final start = text.substring(0, selection.start) + wordMarkdown(word);
+    _controller.value = TextEditingValue(
+      text: start + text.substring(selection.end),
+      selection: TextSelection.collapsed(offset: start.length),
+    );
+    _focus.requestFocus();
+  }
+
   /// Toggles [prefix] at the start of each line the selection touches;
   /// [numbered] numbers the lines instead ("1. ", "2. ", …).
   void _prefixLines(String prefix, {bool numbered = false}) {
@@ -468,6 +497,12 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
                       Icons.menu_book_outlined,
                       _quotePassage,
                     ),
+                    if (widget.words != null)
+                      _button(
+                        'Insert a bookmarked word',
+                        Icons.translate,
+                        _insertWord,
+                      ),
                     _button('Code', Icons.code, () => _wrap('`')),
                     _button('Link', Icons.link, _link),
                     if (widget.linkTargets != null)
@@ -570,6 +605,7 @@ Future<String?> showMarkdownNoteDialog(
   required String initialValue,
   required String label,
   String confirmLabel = 'Save',
+  List<StudyWord>? words,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _MarkdownNoteDialog(
@@ -577,6 +613,7 @@ Future<String?> showMarkdownNoteDialog(
     initialValue: initialValue,
     label: label,
     confirmLabel: confirmLabel,
+    words: words,
   ),
 );
 
@@ -586,9 +623,11 @@ class _MarkdownNoteDialog extends StatefulWidget {
     required this.initialValue,
     required this.label,
     required this.confirmLabel,
+    this.words,
   });
 
   final String title, initialValue, label, confirmLabel;
+  final List<StudyWord>? words;
 
   @override
   State<_MarkdownNoteDialog> createState() => _MarkdownNoteDialogState();
@@ -613,6 +652,7 @@ class _MarkdownNoteDialogState extends State<_MarkdownNoteDialog> {
         label: widget.label,
         autofocus: true,
         maxLines: 12,
+        words: widget.words,
       ),
     ),
     actions: [
@@ -950,6 +990,93 @@ class _PassageQuoteDialogState extends State<PassageQuoteDialog> {
                 ))
               : null,
           child: const Text('Quote'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks which of [words] to write in a note, and returns its letters: as it
+/// was read, or its root.
+class WordInsertDialog extends StatelessWidget {
+  const WordInsertDialog({super.key, required this.words});
+
+  final List<StudyWord> words;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget letters(String word) => Text(
+      word,
+      textDirection: wordDirection(word),
+      style: const TextStyle(
+        fontFamily: 'Cardo',
+        fontFamilyFallback: ['Noto Serif Hebrew'],
+        fontSize: 20,
+      ),
+    );
+    return AlertDialog(
+      title: const Text('Insert a bookmarked word'),
+      content: SizedBox(
+        width: 420,
+        child: words.isEmpty
+            ? const Text(
+                'No words are bookmarked in this study yet. Open a word in '
+                'the reader and bookmark it, and it can be written here.',
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final word in words)
+                    if (wordInProse(word.surface) case final surface)
+                      ListTile(
+                        key: ValueKey('insert-${word.key}'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: letters(surface),
+                        ),
+                        subtitle: word.note.trim().isEmpty
+                            ? null
+                            : Text(
+                                markdownPlainText(word.note),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        trailing: word.root.isEmpty || word.root == surface
+                            ? null
+                            : Tooltip(
+                                message:
+                                    word.language == StudyWordLanguage.greek
+                                    ? 'Insert the dictionary form'
+                                    : 'Insert the root',
+                                child: TextButton(
+                                  key: ValueKey('insert-root-${word.key}'),
+                                  onPressed: () =>
+                                      Navigator.pop(context, word.root),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.park_outlined,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      letters(word.root),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                        onTap: () => Navigator.pop(context, surface),
+                      ),
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(words.isEmpty ? 'Close' : 'Cancel'),
         ),
       ],
     );

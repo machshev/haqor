@@ -17,7 +17,11 @@ class StudyTimelineEditor extends StatefulWidget {
     required this.initial,
     required this.creating,
     this.bases = const [],
+    this.words,
   });
+
+  /// The study's bookmarked words, which the note may be given.
+  final List<StudyWord>? words;
 
   final StudyTimeline initial;
   final bool creating;
@@ -508,7 +512,12 @@ class _StudyTimelineEditorState extends State<StudyTimelineEditor> {
                   ),
               ],
               const SizedBox(height: 12),
-              MarkdownNoteField(controller: _note, label: 'Note', minLines: 2),
+              MarkdownNoteField(
+                controller: _note,
+                label: 'Note',
+                minLines: 2,
+                words: widget.words,
+              ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -614,7 +623,11 @@ class StudyTimelineEntryEditor extends StatefulWidget {
     this.loadBibleEntries,
     this.anchorsFor,
     this.variantsFor,
+    this.words,
   });
+
+  /// The study's bookmarked words, which the note may be given.
+  final List<StudyWord>? words;
 
   final StudyTimelineEntry initial;
 
@@ -1846,7 +1859,12 @@ class _StudyTimelineEntryEditorState extends State<StudyTimelineEntryEditor> {
                 ],
               ),
               const SizedBox(height: 12),
-              MarkdownNoteField(controller: _note, label: 'Note', minLines: 2),
+              MarkdownNoteField(
+                controller: _note,
+                label: 'Note',
+                minLines: 2,
+                words: widget.words,
+              ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
