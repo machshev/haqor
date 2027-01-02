@@ -420,7 +420,12 @@ void main() {
     );
     await tester.tap(find.byTooltip('Group options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('In the talk'));
+    await tester.tap(
+      find.ancestor(
+        of: find.text('In the talk'),
+        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(set, ('creation', false));
   });
