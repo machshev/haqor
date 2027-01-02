@@ -101,6 +101,45 @@ void main() {
     expect(store.active!.groups.map((g) => g.name), contains('Introduction'));
   });
 
+  testWidgets('a talk of someone else is opened as a study of its own', (
+    tester,
+  ) async {
+    const text =
+        '---\ntitle: Their talk\n---\n\n# Lev 23 {passage="Lev 23"}\n\n'
+        '## Passover {verse="Lev 23:5"}\n\nA lamb\n';
+    disk[_path] = text;
+    final theirs = TalkFiles(
+      read: files.read,
+      write: files.write,
+      pickExisting: files.pickExisting,
+      pickNew: files.pickNew,
+      pickImport: () async => (name: 'theirs.md', text: text, path: _path),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  importTalkFile(context, store: store, files: theirs),
+              child: const Text('import'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('import'));
+    await tester.pumpAndSettle();
+    expect(store.workspaces, hasLength(2));
+    expect(store.active!.name, 'Their talk');
+    expect(store.active!.sections, hasLength(2));
+    expect(disk[_path], text);
+    // The sync button goes on with the same file.
+    await sync(tester);
+    expect(find.text('Talk file'), findsNothing);
+    expect(disk[_path], text);
+  });
+
   testWidgets('a conflict waits for a choice, and cancelling changes nothing', (
     tester,
   ) async {

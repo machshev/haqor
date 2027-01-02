@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +22,7 @@ class TalkFiles {
     this.write = writeTalkFile,
     this.pickExisting = _pickExisting,
     this.pickNew = _pickNew,
+    this.pickImport = _pickImport,
   });
 
   final Future<String?> Function(String path) read;
@@ -28,9 +30,38 @@ class TalkFiles {
   final Future<String?> Function(String? directory) pickExisting;
   final Future<String?> Function(String? directory, String name) pickNew;
 
+  /// A talk to be read once, which any device can do: its name and text, and
+  /// its path where a file can be kept in step.
+  final Future<({String name, String text, String? path})?> Function()
+  pickImport;
+
   static const _types = [
     XTypeGroup(label: 'Markdown', extensions: ['md', 'markdown']),
   ];
+
+  static Future<({String name, String text, String? path})?>
+  _pickImport() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        // Android knows few Markdown files by their type, so offers all.
+        if (kIsWeb || defaultTargetPlatform != TargetPlatform.android)
+          const XTypeGroup(
+            label: 'Markdown',
+            extensions: ['md', 'markdown'],
+            uniformTypeIdentifiers: [
+              'net.daringfireball.markdown',
+              'public.text',
+            ],
+          ),
+      ],
+    );
+    if (file == null) return null;
+    return (
+      name: file.name,
+      text: await file.readAsString(),
+      path: talkFilesSupported ? file.path : null,
+    );
+  }
 
   static Future<String?> _pickExisting(String? directory) async =>
       (await openFile(
@@ -186,6 +217,49 @@ Future<String?> _sync(
       (false, true) => 'Talk synced: the file was updated',
       (false, false) => 'The talk is already in sync',
     };
+  }
+}
+
+/// Makes a study of a talk file, and opens it: of someone else's, or of one's
+/// own written elsewhere. The file itself is not changed.
+Future<StudyWorkspace?> importTalkFile(
+  BuildContext context, {
+  required StudyWorkspaceStore store,
+  TalkFiles files = const TalkFiles(),
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final file = await files.pickImport();
+    if (file == null) return null;
+    final workspace = importTalk(
+      file.text,
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      name: file.name.replaceFirst(
+        RegExp(r'\.(md|markdown)$', caseSensitive: false),
+        '',
+      ),
+    );
+    await store.add(workspace);
+    if (file.path case final path?) {
+      // The sync button then goes on with the same file.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        talkFilesKey,
+        jsonEncode({
+          ..._links(prefs),
+          workspace.id: {'path': path, 'base': file.text},
+        }),
+      );
+    }
+    return workspace;
+  } catch (error) {
+    final said = error is TalkSyncException ? error.message : '$error';
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('The talk could not be imported: $said')),
+      );
+    return null;
   }
 }
 

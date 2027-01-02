@@ -81,15 +81,21 @@ toc-depth: 2
 toc-title: Contents
 ---
 
-# Leviticus 23
+<!-- haqor passage {"book":2,"chapter":23,"verse":1,"wholeChapter":true} -->
 
-## Sabbath
+# Leviticus 23 {passage="Lev 23"}
+
+## Sabbath {verse="Lev 23:3"}
 
 The seventh day.
 
 **Gen 2:2-3** He rested
 
-## Passover
+<!-- haqor word {"root":"שבת","surface":"שַׁבָּת"} -->
+
+## Passover {verse="Lev 23:5"}
+
+<!-- haqor word {"root":"פסח","surface":"פֶּסַח"} -->
 
 [פֶּסַח]{lang=he dir=rtl} To pass over
 ''');
@@ -117,11 +123,14 @@ The seventh day.
     final plan = planTalkSync(_outline, fileText: file);
     expect(plan.joining, isTrue);
     final joined = plan.finish();
-    expect(joined.text, startsWith('$_front\n\n# Introduction\n\n'));
+    expect(joined.text, startsWith('$_front\n\n'));
     expect(joined.text, contains('Good evening   \nall, wrapped by hand.'));
     expect('## Sabbath'.allMatches(joined.text), hasLength(1));
     expect(joined.text, contains('The seventh day.'));
-    expect(joined.text, contains('# Leviticus 23\n\n## Passover'));
+    expect(
+      joined.text,
+      contains('# Leviticus 23 {passage="Lev 23"}\n\n## Passover'),
+    );
     final workspace = joined.workspace;
     // The heading stays at its verse, with its bookmarks and the new words.
     expect(workspace.sectionById('sabbath')!.parentId, 'chapter');
@@ -288,7 +297,7 @@ The seventh day.
     );
     expect(without.workspace.sectionById('passover'), isNotNull);
     expect(without.workspace.words, hasLength(2));
-    expect(without.text, isNot(contains('Passover')));
+    expect(without.text, isNot(contains('## Passover')));
     final back = _sync(
       without,
       app: setInTalk(without.workspace, 'passover', true),
@@ -332,7 +341,10 @@ The seventh day.
     ]) {
       final chosen = plan();
       chosen.conflicts.single.choice = choice;
-      expect(chosen.finish().text, contains('## Sabbath\n\n$text\n\n**Gen'));
+      expect(
+        chosen.finish().text.replaceAll('<!-- haqor note -->\n\n', ''),
+        contains('\n\n$text\n\n**Gen'),
+      );
     }
   });
 
@@ -357,5 +369,150 @@ The seventh day.
       final text = blocks.map(fileForm).join('\n\n');
       expect(TalkDocument.parse(text).blocks, blocks);
     }
+  });
+
+  group('the file is the whole of the study', () {
+    StudyWorkspace read(String text) => decodeStudyWorkspaces(
+      encodeStudyWorkspaces([importTalk(text, id: 'theirs', name: 'talk')]),
+    ).single;
+
+    test('someone else reads the same outline from it', () {
+      final theirs = read(exported.text);
+      expect(theirs.name, 'Feasts: an outline');
+      final chapter = theirs.sections.singleWhere((s) => s.isSummary);
+      expect(chapter.range!.englishReference, 'Lev 23');
+      final sabbath = theirs.sections.singleWhere((s) => s.title == 'Sabbath');
+      expect((sabbath.chapter, sabbath.verse), (23, 3));
+      expect(sabbath.parentId, chapter.id);
+      expect(sabbath.note, 'The seventh day.');
+      expect(theirs.words.map((w) => w.root), unorderedEquals(['שבת', 'פסח']));
+      expect(theirs.passages, hasLength(2));
+      expect(planTalkSync(theirs).finish().text, exported.text);
+    });
+
+    test(
+      'with colours, phrases and timelines, and what is not in the talk',
+      () {
+        var app = exported.workspace
+            .putPassage(
+              const StudyPassage(
+                bookIndex: 0,
+                chapter: 1,
+                verse: 14,
+                groupId: 'passover',
+                note: 'For seasons',
+                colorValue: 0xff112233,
+                highlightEnabled: false,
+              ),
+            )
+            .putTimeline(
+              const StudyTimeline(
+                id: 't',
+                title: 'Weeks',
+                parentId: 'passover',
+              ),
+            )
+            .putTimelineEntry(
+              const StudyTimelineEntry(
+                id: 'e',
+                title: 'Shavuot',
+                timelineId: 't',
+                start: TimelineTime(7),
+                note: 'Seven -- and one',
+              ),
+            );
+        app = setInTalk(app, 'sabbath', false);
+        final sent = _sync(exported, app: app);
+        expect(sent.text, isNot(contains('## Sabbath')));
+        final theirs = read(sent.text);
+        final coloured = theirs.passages.singleWhere((p) => p.chapter == 1);
+        expect(coloured.colorValue, 0xff112233);
+        expect(coloured.highlightEnabled, isFalse);
+        expect(coloured.note, 'For seasons');
+        expect(theirs.timelineEntries.single.note, 'Seven -- and one');
+        expect(theirs.timelines.single.parentId, isNotNull);
+        // Theirs to take into the talk, as it was here.
+        final sabbath = theirs.sections.singleWhere(
+          (s) => s.title == 'Sabbath',
+        );
+        expect(sabbath.note, 'The seventh day.');
+        expect(theirs.talk!.omitted, contains(sabbath.id));
+      },
+    );
+
+    test('items become words, and what is not used stays by', () {
+      // The bookmark worked into a sentence is no longer an item.
+      final written = exported.text.replaceFirst(
+        '**Gen 2:2-3** He rested',
+        'He rested, [“and blessed the seventh day”]{.verse}{Gen 2:3}, as '
+            'Gen 2:2 says.',
+      );
+      final prose = _sync(exported, file: written);
+      expect(prose.workspace.passages, hasLength(1));
+      expect(prose.workspace.words, hasLength(2));
+      expect(prose.text, contains('haqor word {"root":"שבת"'));
+      final again = _sync(prose);
+      expect(again.fileChanged, isFalse);
+      expect(again.workspace.passages, hasLength(1));
+      // A word's words taken out leave its bookmark.
+      final bare = _sync(
+        prose,
+        file: prose.text.replaceFirst(
+          '\n[פֶּסַח]{lang=he dir=rtl} To pass over\n',
+          '',
+        ),
+      );
+      expect(bare.workspace.words, hasLength(2));
+      expect(bare.workspace.wordForRoot('פסח')!.note, isEmpty);
+    });
+
+    test('its comments may be edited by hand', () {
+      const word = '<!-- haqor word {"root":"שבת","surface":"שַׁבָּת"} -->\n';
+      expect(exported.text, contains(word));
+      final without = _sync(
+        exported,
+        file: exported.text.replaceFirst(word, ''),
+      );
+      expect(without.workspace.wordForRoot('שבת'), isNull);
+      // Every one gone is some other program's doing.
+      final stripped = _sync(
+        exported,
+        file: exported.text.replaceAll(RegExp(r'<!-- haqor.*-->\n\n'), ''),
+      );
+      expect(stripped.workspace.words, hasLength(2));
+      // One that cannot be read is kept.
+      const broken = '<!-- haqor word {"root": -->';
+      final kept = _sync(exported, file: '${exported.text}\n$broken\n');
+      expect(kept.text, contains(broken));
+      // A heading may be given another verse.
+      final moved = _sync(
+        exported,
+        file: exported.text.replaceFirst('"Lev 23:5"', '"Lev 23:6"'),
+      );
+      expect(moved.workspace.sectionById('passover')!.verse, 6);
+    });
+
+    test('a heading written with a verse is a section heading', () {
+      final added = _sync(
+        exported,
+        file:
+            '${exported.text}\n## Firstfruits {verse="Lev 23:10"}\n\nA sheaf\n',
+      );
+      final section = added.workspace.sections.singleWhere(
+        (s) => s.title == 'Firstfruits',
+      );
+      expect(section.parentId, 'chapter');
+      expect(section.note, 'A sheaf');
+    });
+
+    test('a talk with nothing of the app in it is read as it is', () {
+      const plain = '$_front\n\n# Introduction\n\nGood evening.\n\n**All**.\n';
+      final theirs = importTalk(plain, id: 'x', name: 'x');
+      expect(theirs.name, 'The feasts');
+      expect(
+        planTalkSync(theirs, fileText: plain, base: plain).finish().text,
+        plain,
+      );
+    });
   });
 }

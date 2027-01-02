@@ -4107,6 +4107,15 @@ class _ReaderSessionState extends State<_ReaderSession>
             subtitle: Text('Of your own, empty to begin with.'),
           ),
         ),
+        SimpleDialogOption(
+          key: const ValueKey('study-kind-import'),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const ListTile(
+            leading: Icon(Icons.file_open_outlined),
+            title: Text('Import a talk'),
+            subtitle: Text('The whole outline, from a talk’s Markdown file.'),
+          ),
+        ),
         for (final standard in standardStudies)
           SimpleDialogOption(
             key: ValueKey('study-kind-${standard.id}'),
@@ -4129,9 +4138,17 @@ class _ReaderSessionState extends State<_ReaderSession>
   Future<StudyWorkspace?> _createStudyWorkspace({
     bool offerStandard = false,
   }) async {
-    if (offerStandard && standardStudies.isNotEmpty) {
+    if (offerStandard) {
       final kind = await _askForStudyKind();
       if (kind == null || !mounted) return null;
+      if (kind == true) {
+        final imported = await importTalkFile(
+          context,
+          store: widget.studyStore,
+        );
+        if (imported != null) widget.onWorkspaceTilesChanged();
+        return imported;
+      }
       if (kind case final StandardStudy standard) {
         _viewStandardStudy(standard);
         return null;

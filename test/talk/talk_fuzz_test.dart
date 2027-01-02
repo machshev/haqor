@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,20 @@ StudyWorkspace _study() => const StudyWorkspace(
       note: 'For seasons.\n\nAnd for days.',
     ),
   ],
+  links: [
+    StudyLink(
+      earlier: (bookIndex: 0, chapter: 2, verse: 2),
+      later: (bookIndex: 2, chapter: 23, verse: 3),
+      groupId: 'h1',
+      order: 4,
+    ),
+  ],
+  names: [
+    StudyName(record: 'no7a@Gen.5.29', id: 9, name: 'Noah', groupId: 'g1'),
+  ],
+  timelines: [
+    StudyTimeline(id: 't1', title: 'The week -- of days', parentId: 'h3'),
+  ],
   words: [
     StudyWord(
       root: 'קרא',
@@ -67,6 +82,13 @@ StudyWorkspace _study() => const StudyWorkspace(
   ],
   notes: [
     StudyNote(id: 'n1', text: 'Good evening.\n\nWelcome.', groupId: 'g1'),
+    StudyNote(
+      id: 'n3',
+      text: 'A comment\n\nwritten elsewhere --> here',
+      commentaryId: 'c1',
+      groupId: 'h1',
+      order: 5,
+    ),
     StudyNote(id: 'n2', text: '- one\n- two', groupId: 'h2'),
   ],
 );
@@ -143,11 +165,66 @@ StudyWorkspace _editApp(StudyWorkspace w, Random r, String id) {
   }
 }
 
-String _editFile(String text, Random r) {
+/// The outline as it reads, whatever its ids: each container's own items in
+/// order and then those within it.
+String _outline(StudyWorkspace w, [String? id, String indent = '']) {
+  final lines = <String>[];
+  final later = <String>[];
+  for (final item in w.itemsIn(id)) {
+    final value = item.value;
+    switch (value) {
+      case StudyGroup():
+        later.add(
+          '$indent# ${value.name}\n${_outline(w, value.id, '$indent  ')}',
+        );
+      case StudySection():
+        later.add(
+          '$indent# ${value.title} ${value.bookIndex} ${value.chapter} '
+          '${value.verse} ${value.wholeChapter} ${value.endVerse} '
+          '${value.showInReader} ${noteBlocks(value.note)}\n'
+          '${_outline(w, value.id, '$indent  ')}',
+        );
+      case StudyTimeline():
+        lines.add(
+          '$indent~ ${value.title}: '
+          '${w.timelineEntries.where((e) => e.timelineId == value.id).map(jsonEncode)}'
+          '\n${_outline(w, value.id, '$indent  ')}',
+        );
+      case StudyNote(commentaryId: null):
+        lines.add('$indent${noteBlocks(value.text)}');
+      default:
+        final json = (jsonDecode(jsonEncode(value)) as Map<String, Object?>)
+          ..remove('group')
+          ..remove('order')
+          ..remove('note');
+        if (value is StudyPassage && value.isQuoted) json.remove('id');
+        if (value is StudyNote || value is StudyName) json.remove('id');
+        final note = switch (value) {
+          StudyPassage(:final note) ||
+          StudyWord(:final note) ||
+          StudyLink(:final note) ||
+          StudyName(:final note) => noteBlocks(note),
+          _ => null,
+        };
+        lines.add('$indent$json $note');
+    }
+  }
+  return [...lines, ...later].join('\n');
+}
+
+/// Edits only words, or with [comments], anything at all.
+String _editFile(String text, Random r, {required bool comments}) {
   final doc = TalkDocument.parse(text);
   final blocks = [...doc.blocks];
   int at() => r.nextInt(blocks.length + 1);
-  int? one() => blocks.isEmpty ? null : r.nextInt(blocks.length);
+  int? one() {
+    final may = [
+      for (final (i, block) in blocks.indexed)
+        if (comments || !block.startsWith('<!-- haqor')) i,
+    ];
+    return may.isEmpty ? null : may[r.nextInt(may.length)];
+  }
+
   switch (r.nextInt(6)) {
     case 0:
       blocks.insert(at(), _prose(r));
@@ -168,6 +245,35 @@ String _editFile(String text, Random r) {
 }
 
 void main() {
+  test('a written outline is read back whole by someone else', () {
+    for (var seed = 0; seed < 400; seed++) {
+      final r = Random(seed);
+      var next = 0;
+      String id() => 'new${next++}';
+      var w = planTalkSync(_study(), newId: id).finish().workspace;
+      for (var i = r.nextInt(9); i > 0; i--) {
+        w = _editApp(w, r, id());
+      }
+      // Headings written in notes become headings first.
+      final sent = planTalkSync(w, newId: id).finish();
+      final read = importTalk(sent.text, id: 'x', name: 'x', newId: id);
+      final stored = decodeStudyWorkspaces(encodeStudyWorkspaces([read]));
+      expect(
+        _outline(stored.single),
+        _outline(
+          decodeStudyWorkspaces(encodeStudyWorkspaces([sent.workspace])).single,
+        ),
+        reason: 'seed $seed\n${sent.text}',
+      );
+      expect(stored.single.name, 'Appointed times');
+      expect(
+        planTalkSync(read, newId: id).finish().text,
+        sent.text,
+        reason: 'seed $seed',
+      );
+    }
+  });
+
   test('any run of edits on both sides syncs, settles and keeps bookmarks', () {
     for (var seed = 0; seed < 300; seed++) {
       final r = Random(seed);
@@ -182,7 +288,7 @@ void main() {
           app = _editApp(app, r, id());
         }
         for (var i = r.nextInt(4); i > 0; i--) {
-          file = _editFile(file, r);
+          file = _editFile(file, r, comments: seed.isOdd);
         }
         final reason = 'seed $seed round $round';
         final plan = planTalkSync(
@@ -199,7 +305,9 @@ void main() {
         } catch (error, stack) {
           fail('$reason: $error\n$stack');
         }
-        expect(result.workspace.words, hasLength(2), reason: reason);
+        if (seed.isEven) {
+          expect(result.workspace.words, hasLength(2), reason: reason);
+        }
         final stored = decodeStudyWorkspaces(
           encodeStudyWorkspaces([result.workspace]),
         ).single;

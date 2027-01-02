@@ -18,6 +18,8 @@ import 'talk_markdown.dart';
 
 export 'talk_markdown.dart' show TalkChoice, TalkConflict;
 
+part 'talk_annotations.dart';
+
 /// A sync that would have lost or changed something it should not have, and
 /// so was not made.
 class TalkSyncException implements Exception {
@@ -71,25 +73,34 @@ TalkPlan planTalkSync(
   String? base,
   String Function()? newId,
 }) {
-  final sync = _TalkSync(newId ?? _uniqueIds());
-  TalkResult result(({StudyWorkspace workspace, String text}) made) =>
-      TalkResult(
-        workspace: made.workspace,
-        text: made.text,
-        // A quotation in a note may have become a passage, in the same words.
-        appChanged:
-            workspace.passages.length != made.workspace.passages.length ||
-            !sameBlocks(
-              _render(workspace).blocks,
-              _render(made.workspace).blocks,
-            ),
-        fileChanged: made.text != fileText,
-      );
+  final read = fileText == null ? null : _Annotated.read(fileText);
+  final last = base == null ? null : _Annotated.read(base);
+  final sync = _TalkSync(
+    newId ?? _uniqueIds(),
+    hints: read?.hints ?? const {},
+    loose: read == null ? const {} : _looseIn(workspace, read, last),
+  );
+  TalkResult result(StudyWorkspace made) {
+    final updated = read == null
+        ? made
+        : _annotate(workspace, made, read, last);
+    _checkWords(updated, made.talk!.text);
+    final text = _annotatedText(updated);
+    return TalkResult(
+      workspace: updated,
+      text: text,
+      // A quotation in a note may have become a passage, in the same words.
+      appChanged:
+          workspace.passages.length != updated.passages.length ||
+          _annotatedText(workspace) != text,
+      fileChanged: text != fileText,
+    );
+  }
 
   if (fileText == null) {
     return TalkPlan._(const [], () => result(sync.write(workspace)));
   }
-  final file = TalkDocument.parse(fileText);
+  final file = read!.document;
   if (workspace.talk == null) {
     return TalkPlan._(
       const [],
@@ -98,7 +109,7 @@ TalkPlan planTalkSync(
     );
   }
   final app = _render(workspace);
-  final old = base == null ? null : TalkDocument.parse(base);
+  final old = last?.document;
   final merge = mergeBlocks(old?.blocks, app.blocks, file.blocks);
   final TalkConflict? front;
   final String settled;
@@ -118,6 +129,42 @@ TalkPlan planTalkSync(
     );
     return result(sync.take(workspace, document));
   });
+}
+
+/// A new study of the whole of a talk's [text], whoever wrote it: named by its
+/// title, or [name] where it has none.
+StudyWorkspace importTalk(
+  String text, {
+  required String id,
+  required String name,
+  String Function()? newId,
+}) => planTalkSync(
+  StudyWorkspace(id: id, name: _titleIn(text) ?? name),
+  fileText: text,
+  newId: newId,
+).finish().workspace;
+
+String? _titleIn(String text) {
+  final front = TalkDocument.parse(text).front;
+  final title = RegExp(
+    r'^title:[ \t]*(.+?)[ \t]*$',
+    multiLine: true,
+  ).firstMatch(front)?[1];
+  if (title == null) return null;
+  if (title.startsWith('"')) {
+    try {
+      if (jsonDecode(title) case final String read
+          when read.trim().isNotEmpty) {
+        return read;
+      }
+    } on FormatException {
+      // As it is written, then.
+    }
+  }
+  if (RegExp(r"^'.+'$").hasMatch(title)) {
+    return title.substring(1, title.length - 1).replaceAll("''", "'");
+  }
+  return title;
 }
 
 /// [workspace] with the group or section [id], and all within it, left out
@@ -257,7 +304,7 @@ StudyPassage? _passageQuoted(String block) {
   if (references.length != 1) return null;
   final (:start, :end, :passage) = references.single;
   final rest = lead.substring(end);
-  if (start != 0 || !RegExp(r'^\s*(?:\([^)]*\))?[\s:â-]*$').hasMatch(rest)) {
+  if (start != 0 || !RegExp(r'^\s*(?:\([^)]*\))?[\s:–-]*$').hasMatch(rest)) {
     return null;
   }
   final quoted = passage.copyWith(quotation: inner, highlightEnabled: false);
@@ -301,6 +348,14 @@ Object _withNote(Object item, String note) => switch (item) {
   StudyLink() => item.copyWith(note: note),
   StudyName() => item.copyWith(note: note),
   StudyElement() => item.copyWith(note: note),
+  // Commentary written over here is the study's own from then on.
+  StudyNote(commentaryId: _?) => StudyNote(
+    id: item.id,
+    text: note,
+    groupId: item.groupId,
+    order: item.order,
+    extra: item.extra,
+  ),
   StudyNote() => item.copyWith(text: note),
   _ => throw ArgumentError.value(item, 'item', 'has no note'),
 };
@@ -315,6 +370,7 @@ List<String> _ledBlocks(String lead, String note) {
 /// The paragraphs [item] has in a talk: none if it is study material only.
 List<String> _itemBlocks(Object item) {
   if (item is StudyNote) {
+    // Commentary is not the talk's own words, and is carried in a comment.
     return item.commentaryId == null ? noteBlocks(item.text) : const [];
   }
   if (item is StudyPassage && item.isQuoted) {
@@ -521,7 +577,9 @@ _Rendered _render(StudyWorkspace workspace) {
       ))
         (text: text, owner: _ownNote),
       for (final item in workspace.itemsIn(container))
-        if (!_isContainer(item) && !omitted.contains(item.key))
+        if (!_isContainer(item) &&
+            (!omitted.contains(item.key) ||
+                _noteOf(item.value).trim().isNotEmpty))
           for (final text in _itemBlocks(item.value))
             (text: text, owner: item.key),
     ];
@@ -541,11 +599,9 @@ _Rendered _render(StudyWorkspace workspace) {
   words(null, 0);
   for (final (:id, :level) in _layout(workspace)) {
     // As it would be read back from a heading.
-    final title = headingTitle(
-      '# ${workspace.containerName(id)!.replaceAll(RegExp(r'\s*\n\s*'), ' ')}',
-    );
+    final title = _titleOf(workspace, id);
     result.headings.add(_Heading(id, level));
-    result.blocks.add(headingBlock(level, title.isEmpty ? 'Untitled' : title));
+    result.blocks.add(headingBlock(level, title));
     words(id, level);
   }
   return result;
@@ -599,13 +655,63 @@ String? _above(List<_Part> parts, int at) {
   return null;
 }
 
+/// [workspace] with the headings [inTalk] in the talk's order wherever they
+/// are held. One left out of the talk keeps its place among them;
+/// when [joining], one only the outline has comes after the file's.
+StudyWorkspace _arranged(
+  StudyWorkspace workspace,
+  List<String> inTalk, {
+  bool joining = false,
+}) {
+  var updated = workspace;
+  for (final parent in {for (final id in inTalk) updated.containerParent(id)}) {
+    final items = updated.itemsIn(parent);
+    final here = {
+      for (final item in items) ?_TalkSync._containerId(item): item,
+    };
+    final order = [
+      for (final id in inTalk) ?here[id],
+      if (joining)
+        for (final MapEntry(key: id, value: item) in here.entries)
+          if (!inTalk.contains(id)) item,
+    ].iterator;
+    updated = updated.arrangeItems(parent, [
+      for (final item in items)
+        if (joining
+            ? _isContainer(item)
+            : inTalk.contains(_TalkSync._containerId(item)))
+          (order..moveNext()).current
+        else
+          item,
+    ]);
+  }
+  return updated;
+}
+
+void _checkWords(StudyWorkspace workspace, String text) {
+  final said = _render(workspace);
+  final meant = TalkDocument.parse(text);
+  if (!sameBlocks(said.blocks, meant.blocks) || said.front != meant.front) {
+    throw const TalkSyncException(
+      'The outline could not be made to match the talk, so neither was '
+      'changed.',
+    );
+  }
+}
+
 class _TalkSync {
-  _TalkSync(this.newId);
+  _TalkSync(this.newId, {this.hints = const {}, this.loose = const {}});
 
   final String Function() newId;
 
+  /// What the file's comments say of its paragraphs, by [_hintKey].
+  final Map<String, _Hint> hints;
+
+  /// Bookmarks the file has that the study has not yet, by key.
+  final Map<String, Object> loose;
+
   /// [workspace] written out as a new talk.
-  ({StudyWorkspace workspace, String text}) write(StudyWorkspace workspace) {
+  StudyWorkspace write(StudyWorkspace workspace) {
     final app = _render(workspace);
     return take(
       workspace.talk != null
@@ -619,10 +725,7 @@ class _TalkSync {
 
   /// [workspace] and a [file] written apart from it: headings of the same
   /// name are one, with the words of both, and the rest of each is kept.
-  ({StudyWorkspace workspace, String text}) join(
-    StudyWorkspace workspace,
-    TalkDocument file,
-  ) {
+  StudyWorkspace join(StudyWorkspace workspace, TalkDocument file) {
     final omitted = _readingIn(workspace, file.front);
     final started = workspace.copyWith(talk: StudyTalk(omitted: omitted));
     final app = _render(started);
@@ -683,10 +786,7 @@ class _TalkSync {
   }
 
   /// [workspace] changed to say what [document] does.
-  ({StudyWorkspace workspace, String text}) take(
-    StudyWorkspace workspace,
-    TalkDocument document,
-  ) {
+  StudyWorkspace take(StudyWorkspace workspace, TalkDocument document) {
     final app = _render(workspace);
     final parts = _parts(document.blocks);
     _match(app, _identified(app), parts);
@@ -699,15 +799,8 @@ class _TalkSync {
     );
     // The study must say the whole of the talk, and no more, or a later sync
     // would take the difference for an edit.
-    final check = _render(updated);
-    if (!sameBlocks(check.blocks, document.blocks) ||
-        check.front != document.front) {
-      throw const TalkSyncException(
-        'The outline could not be made to match the talk, so neither was '
-        'changed.',
-      );
-    }
-    return (workspace: updated, text: updated.talk!.text);
+    _checkWords(updated, updated.talk!.text);
+    return updated;
   }
 
   static String _plainTitle(String title) => title
@@ -823,22 +916,7 @@ class _TalkSync {
       }
     }
     final inTalk = [for (final part in parts.skip(1)) part.id!];
-    final parents = {for (final id in inTalk) updated.containerParent(id)};
-    for (final parent in parents) {
-      final items = updated.itemsIn(parent);
-      final here = {for (final item in items) ?_containerId(item): item};
-      final order = [
-        for (final id in inTalk)
-          if (here.containsKey(id)) here[id]!,
-        for (final MapEntry(key: id, value: item) in here.entries)
-          if (!inTalk.contains(id)) item,
-      ].iterator;
-      updated = updated.arrangeItems(parent, [
-        for (final item in items)
-          if (_isContainer(item)) (order..moveNext()).current else item,
-      ]);
-    }
-
+    updated = _arranged(updated, inTalk, joining: joining);
     updated = _words(updated, parts, app, joining: joining);
 
     // Headings gone from the talk: a group goes, and what it still holds
@@ -855,6 +933,8 @@ class _TalkSync {
           omitted.add(id);
         }
       }
+      // What was in a group that went is now among its neighbours.
+      updated = _arranged(updated, inTalk);
     }
 
     final places = <String, int>{
@@ -899,6 +979,7 @@ class _TalkSync {
     required bool joining,
   }) {
     final items = <String, Object>{
+      ...loose,
       for (final item in [
         ...workspace.passages,
         ...workspace.words,
@@ -914,7 +995,9 @@ class _TalkSync {
         for (final block in blocks)
           if (block.owner != _ownNote) block.owner,
     };
-    final locations = {for (final p in workspace.passages) p.locationKey};
+    final locations = {
+      for (final p in items.values.whereType<StudyPassage>()) p.locationKey,
+    };
     final created = <String, Object>{};
     String noteFor(String? container) {
       final note = StudyNote(id: newId(), text: '-', groupId: container);
@@ -922,6 +1005,9 @@ class _TalkSync {
       created[key] = note;
       return key;
     }
+
+    // Whether an item is a note of the study's own, and not commentary.
+    bool writes(Object? item) => item is StudyNote && item.commentaryId == null;
 
     // First the paragraphs unchanged, everywhere, then those changed.
     final owners = <_Part, List<String?>>{};
@@ -937,7 +1023,7 @@ class _TalkSync {
       // note went on to say after it another note.
       kept[part]!.removeWhere((pair) {
         final owner = own[pair.$1].owner;
-        return (owner == _ownNote || items[owner] is StudyNote) &&
+        return (owner == _ownNote || writes(items[owner])) &&
             _passageQuoted(part.blocks[pair.$2]) != null;
       });
       for (final (o, n) in kept[part]!) {
@@ -956,9 +1042,30 @@ class _TalkSync {
         final firstNew = edges[e].$2 + 1;
         for (var n = firstNew; n < edges[e + 1].$2; n++) {
           final text = part.blocks[n];
+          final hint = hints[_hintKey(part.title, text)];
           final quoted = _passageQuoted(text);
+          // What the file says outright goes before what a paragraph looks
+          // like, save that a quotation is never part of a note.
+          if (hint != null) {
+            final before = n == 0 ? null : of[n - 1];
+            final inNote =
+                before == null ||
+                before == _ownNote ||
+                (items[before] ?? created[before]) is StudyNote;
+            if (!inNote && hint.more) {
+              of[n] = before;
+              continue;
+            }
+            if (quoted == null) {
+              final own =
+                  before == _ownNote ||
+                  writes(items[before] ?? created[before]);
+              of[n] = hint.more && own ? before : noteFor(part.id);
+              continue;
+            }
+          }
           // Led by something bookmarked, here or under another heading.
-          final led = rendered.where((key) {
+          final led = {...rendered, ...loose.keys}.where((key) {
             if (claimed.contains(key)) return false;
             if (items[key] case StudyPassage(isQuoted: true, :final placeKey)) {
               return quoted?.placeKey == placeKey;
@@ -990,7 +1097,9 @@ class _TalkSync {
           if (!joining && old < edges[e + 1].$1) {
             final owner = own[old].owner;
             final startsItem = old == 0 || own[old - 1].owner != owner;
-            if (owner == _ownNote || items[owner] is StudyNote || !startsItem) {
+            if (owner == _ownNote ||
+                writes(items[owner]) ||
+                (!startsItem && items[owner] is! StudyNote)) {
               of[n] = owner;
               claimed.add(owner);
               continue;
@@ -999,8 +1108,8 @@ class _TalkSync {
           // Otherwise more of the note before it, or of the one after.
           final before = n == 0 ? null : of[n - 1];
           if (before != null &&
-              (created[before] is StudyNote ||
-                  (!joining && items[before] is StudyNote))) {
+              (writes(created[before]) ||
+                  (!joining && writes(items[before])))) {
             of[n] = before;
             continue;
           }
@@ -1008,7 +1117,7 @@ class _TalkSync {
           if (!joining &&
               before == null &&
               after != null &&
-              (after == _ownNote || items[after] is StudyNote)) {
+              (after == _ownNote || writes(items[after]))) {
             of[n] = after;
             continue;
           }
@@ -1066,6 +1175,24 @@ class _TalkSync {
           sequence.insert(i + 1, rest);
         }
       }
+      // A quotation is always an item, however a note came to have it.
+      for (var i = 0; i < sequence.length; i++) {
+        final (owner, blocks) = sequence[i];
+        if (owner != _ownNote && !writes(items[owner] ?? created[owner])) {
+          continue;
+        }
+        final at = blocks.indexWhere((block) => _passageQuoted(block) != null);
+        if (at < 0) continue;
+        final passage = _asItem(_passageQuoted(blocks[at])!, newId(), part.id);
+        final key = StudyItem.of(passage).key;
+        created[key] = passage;
+        sequence.replaceRange(i, i + 1, [
+          if (at > 0) (owner, blocks.sublist(0, at)),
+          (key, [blocks[at]]),
+          if (at + 1 < blocks.length)
+            (noteFor(part.id), blocks.sublist(at + 1)),
+        ]);
+      }
     }
 
     // Which items the talk still has, before any is changed.
@@ -1092,7 +1219,11 @@ class _TalkSync {
       for (final (owner, blocks) in sequence) {
         if (owner == _ownNote) continue;
         final item = items[owner];
-        if (item != null && sameBlocks(_itemBlocks(item), blocks)) continue;
+        if (item != null &&
+            !loose.containsKey(owner) &&
+            sameBlocks(_itemBlocks(item), blocks)) {
+          continue;
+        }
         final target = item ?? created[owner]!;
         final lead = _lead(target);
         updated = _put(
@@ -1153,12 +1284,16 @@ class _TalkSync {
         }
       }
       final first = following[null] ?? const <StudyItem>[];
-      bool holds(StudyItem item) =>
-          _isContainer(item) || item.type == StudyItemType.timeline;
-      final order = [
-        ...first.where((item) => !holds(item)),
+      final mixed = [
+        ...first.where((item) => !_isContainer(item)),
         for (final key in sequence) ...[now[key]!, ...?following[key]],
-        ...first.where(holds),
+        ...first.where(_isContainer),
+      ];
+      // The headings keep the order they were put in above.
+      final headings = before[part]!.where(_isContainer).iterator;
+      final order = [
+        for (final item in mixed)
+          if (_isContainer(item)) (headings..moveNext()).current else item,
       ];
       final current = updated.itemsIn(part.id);
       if (order.length == current.length &&
