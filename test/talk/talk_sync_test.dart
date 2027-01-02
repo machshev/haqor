@@ -126,10 +126,10 @@ The seventh day.
     // The heading stays at its verse, with its bookmarks and the new words.
     expect(workspace.sectionById('sabbath')!.parentId, 'chapter');
     expect(workspace.words, hasLength(2));
-    expect(
-      workspace.notes.where((note) => note.groupId == 'sabbath').single.text,
-      '> **Lev 23:3** Six days work shall be done',
-    );
+    final quoted = workspace.passages.singleWhere((p) => p.isQuoted);
+    expect(quoted.groupId, 'sabbath');
+    expect(quoted.englishReference, 'Lev 23:3');
+    expect(quoted.quotedText, 'Six days work shall be done');
   });
 
   test('edits to each side reach the other', () {
@@ -153,6 +153,84 @@ The seventh day.
       'The seventh day, a day of rest.',
     );
     expect(both.workspace.notes.map((n) => n.text), contains('> A quotation'));
+  });
+
+  test('a passage quoted in a note becomes a passage, beside its bookmark', () {
+    const quote = '> **Gen 2:2-3 (KJV)** And on the seventh day';
+    final synced = exported.workspace.putNote(
+      const StudyNote(
+        id: 'n',
+        text: 'As it says:\n\n$quote\n\nSo he rested.\n\n$quote',
+        groupId: 'passover',
+      ),
+    );
+    final made = _sync(exported, app: synced);
+    final items = made.workspace.itemsIn('passover').map((i) => i.value);
+    expect(items.whereType<StudyNote>().map((n) => n.text), [
+      'As it says:',
+      'So he rested.',
+    ]);
+    final quoted = items.whereType<StudyPassage>().toList();
+    expect(quoted, hasLength(2));
+    expect(quoted.first.quotedText, 'And on the seventh day');
+    expect(items.toList().indexOf(quoted.first), 2);
+    // The bookmark of the same verses is another item.
+    expect(made.workspace.passages, hasLength(4));
+    expect(
+      made.workspace.passages.where((p) => p.placeKey == quoted.first.placeKey),
+      hasLength(3),
+    );
+    // Each side's edits to it reach the other, and it keeps its identity.
+    final stored = decodeStudyWorkspaces(
+      encodeStudyWorkspaces([made.workspace]),
+    ).single;
+    final edited = _sync(
+      made,
+      app: stored.putPassage(quoted.first.withQuotedText('In the app')),
+    );
+    expect(edited.text, contains('> **Gen 2:2-3 (KJV)** In the app\n'));
+    final back = _sync(
+      edited,
+      file: edited.text.replaceFirst('In the app', 'In the file'),
+    );
+    expect(
+      back.workspace.passages
+          .singleWhere((p) => p.id == quoted.first.id)
+          .quotedText,
+      'In the file',
+    );
+    final moved = back.workspace.replacePassage(
+      quoted.last,
+      const StudyPassage(bookIndex: 0, chapter: 1, verse: 1),
+    );
+    expect(
+      _sync(back, app: moved).text,
+      endsWith('> **Gen 1:1** And on the seventh day\n'),
+    );
+  });
+
+  test('a note is parted at a quotation when it is saved', () {
+    var next = 0;
+    final workspace = embedQuotations(
+      exported.workspace.putNote(
+        const StudyNote(
+          id: 'n',
+          text: 'Before [“day”]{.verse}{Gen 1:5}\n\n> **Gen 1:5** Day\n\nAfter',
+          groupId: 'passover',
+        ),
+      ),
+      'n',
+      newId: () => 'q${next++}',
+    );
+    final values = workspace.itemsIn('passover').map((i) => i.value).toList();
+    expect((values[1] as StudyNote).id, 'n');
+    expect((values[1] as StudyNote).text, 'Before [“day”]{.verse}{Gen 1:5}');
+    expect((values[2] as StudyPassage).quotedText, 'Day');
+    expect((values[3] as StudyNote).text, 'After');
+    expect(
+      _sync(exported, app: workspace).text,
+      contains('\n\n> **Gen 1:5** Day\n\n'),
+    );
   });
 
   test('only a changed paragraph is wrapped again', () {

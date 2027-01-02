@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../bible_data.dart';
+import '../commentary_links.dart' show textReferences;
 import '../study_workspace.dart';
 import 'talk_markdown.dart';
 
@@ -75,10 +76,13 @@ TalkPlan planTalkSync(
       TalkResult(
         workspace: made.workspace,
         text: made.text,
-        appChanged: !sameBlocks(
-          _render(workspace).blocks,
-          _render(made.workspace).blocks,
-        ),
+        // A quotation in a note may have become a passage, in the same words.
+        appChanged:
+            workspace.passages.length != made.workspace.passages.length ||
+            !sameBlocks(
+              _render(workspace).blocks,
+              _render(made.workspace).blocks,
+            ),
         fileChanged: made.text != fileText,
       );
 
@@ -145,24 +149,68 @@ StudyWorkspace setInTalk(StudyWorkspace workspace, String id, bool include) {
   );
 }
 
+/// [workspace] with each passage the note [noteId] quotes as a paragraph made
+/// an item of its own, and the note parted where they stood.
+StudyWorkspace embedQuotations(
+  StudyWorkspace workspace,
+  String noteId, {
+  String Function()? newId,
+}) {
+  final note = workspace.notes.where((n) => n.id == noteId).firstOrNull;
+  if (note == null || note.commentaryId != null) return workspace;
+  final blocks = noteBlocks(note.text);
+  if (!blocks.any((block) => _passageQuoted(block) != null)) return workspace;
+  final id = newId ?? _uniqueIds();
+  final made = <Object>[];
+  var open = false;
+  for (final block in blocks) {
+    if (_passageQuoted(block) case final quoted?) {
+      made.add(_asItem(quoted, id(), note.groupId));
+      open = false;
+    } else if (open) {
+      final last = made.last as StudyNote;
+      made.last = last.copyWith(text: '${last.text}\n\n$block');
+    } else {
+      final first = !made.any((item) => item is StudyNote);
+      made.add(
+        StudyNote(
+          id: first ? note.id : id(),
+          text: block,
+          groupId: note.groupId,
+          extra: first ? note.extra : const {},
+        ),
+      );
+      open = true;
+    }
+  }
+  final items = workspace.itemsIn(note.groupId);
+  final at = items.indexWhere((item) => item.key == StudyItem.of(note).key);
+  return workspace
+      .copyWith(
+        notes: [
+          for (final other in workspace.notes)
+            if (other.id != note.id) other,
+          ...made.whereType<StudyNote>(),
+        ],
+        passages: [...workspace.passages, ...made.whereType<StudyPassage>()],
+      )
+      .arrangeItems(note.groupId, [
+        ...items.take(at),
+        ...made.map(StudyItem.of),
+        ...items.skip(at + 1),
+      ]);
+}
+
+/// [quoted] as an item: a quotation has an id, as a bookmark does not.
+StudyPassage _asItem(StudyPassage quoted, String id, String? groupId) =>
+    StudyPassage.fromJson({...quoted.toJson(), 'id': id, 'group': ?groupId})!;
+
 String Function() _uniqueIds() {
   var next = DateTime.now().microsecondsSinceEpoch;
   return () => '${next++}';
 }
 
 // --- the outline as a talk ---------------------------------------------------
-
-String _passageReference(StudyPassage passage) {
-  final book = kEnglishBookAbbreviations[passage.bookIndex];
-  if (passage.wholeChapter) return '$book ${passage.chapter}';
-  final start = '$book ${passage.chapter}:${passage.verse}';
-  if (passage.lastChapter != passage.chapter) {
-    return '$start-${passage.lastChapter}:${passage.lastVerse}';
-  }
-  return passage.lastVerse == passage.verse
-      ? start
-      : '$start-${passage.lastVerse}';
-}
 
 String _verseReference(StudyLinkVerse verse) =>
     '${kEnglishBookAbbreviations[verse.bookIndex]} '
@@ -194,9 +242,36 @@ StudyPassage? _passageLed(String block) {
   return passage.isValid && _lead(passage) == match[0] ? passage : null;
 }
 
+/// The passage [block] quotes, if it is a quotation led by a reference in bold,
+/// perhaps with its version: `> **Gen 1:14** And Elohim said`.
+StudyPassage? _passageQuoted(String block) {
+  final lines = block.split('\n');
+  if (!lines.every((line) => line.startsWith('>'))) return null;
+  final inner = [
+    for (final line in lines)
+      line.startsWith('> ') ? line.substring(2) : line.substring(1),
+  ].join('\n');
+  final lead = RegExp(r'^\*\*([^*\n]+)\*\*(?=\s*\S)').firstMatch(inner)?[1];
+  if (lead == null) return null;
+  final references = textReferences(lead);
+  if (references.length != 1) return null;
+  final (:start, :end, :passage) = references.single;
+  final rest = lead.substring(end);
+  if (start != 0 || !RegExp(r'^\s*(?:\([^)]*\))?[\s:â-]*$').hasMatch(rest)) {
+    return null;
+  }
+  final quoted = passage.copyWith(quotation: inner, highlightEnabled: false);
+  return sameBlocks([_quotationBlock(quoted)], [block]) ? quoted : null;
+}
+
+String _quotationBlock(StudyPassage passage) => passage.quotation!
+    .split('\n')
+    .map((line) => line.trim().isEmpty ? '>' : '> $line')
+    .join('\n');
+
 /// What leads the paragraph of an item that is not itself a note.
 String? _lead(Object item) => switch (item) {
-  StudyPassage() => '**${_passageReference(item)}**',
+  StudyPassage(isQuoted: false) => '**${item.englishReference}**',
   StudyWord() =>
     '[${item.surface}]${switch (item.language) {
       StudyWordLanguage.greek => '{lang=el}',
@@ -241,6 +316,9 @@ List<String> _ledBlocks(String lead, String note) {
 List<String> _itemBlocks(Object item) {
   if (item is StudyNote) {
     return item.commentaryId == null ? noteBlocks(item.text) : const [];
+  }
+  if (item is StudyPassage && item.isQuoted) {
+    return [...noteBlocks(_quotationBlock(item)), ...noteBlocks(item.note)];
   }
   final lead = _lead(item);
   if (lead == null) return const [];
@@ -296,7 +374,7 @@ String _newFront(StudyWorkspace workspace) {
     '---',
     'title: ${_yaml(workspace.name)}',
     'lang: en-GB',
-    if (reading != null) 'reading: ${_passageReference(reading)}',
+    if (reading != null) 'reading: ${reading.englishReference}',
     'toc: true',
     'toc-depth: 2',
     'toc-title: Contents',
@@ -325,8 +403,9 @@ Set<String> _readingIn(StudyWorkspace workspace, String front) {
   return {
     for (final item in workspace.itemsIn(null))
       if (item.value case final StudyPassage passage
-          when passage.note.trim().isEmpty &&
-              _passageReference(passage) == reading)
+          when !passage.isQuoted &&
+              passage.note.trim().isEmpty &&
+              passage.englishReference == reading)
         item.key,
   };
 }
@@ -854,6 +933,13 @@ class _TalkSync {
       kept[part] = commonPlaces([
         for (final block in own) block.text,
       ], part.blocks);
+      // A passage quoted in a note becomes an item of its own, and what the
+      // note went on to say after it another note.
+      kept[part]!.removeWhere((pair) {
+        final owner = own[pair.$1].owner;
+        return (owner == _ownNote || items[owner] is StudyNote) &&
+            _passageQuoted(part.blocks[pair.$2]) != null;
+      });
       for (final (o, n) in kept[part]!) {
         of[n] = own[o].owner;
         if (own[o].owner != _ownNote) claimed.add(own[o].owner);
@@ -870,15 +956,26 @@ class _TalkSync {
         final firstNew = edges[e].$2 + 1;
         for (var n = firstNew; n < edges[e + 1].$2; n++) {
           final text = part.blocks[n];
+          final quoted = _passageQuoted(text);
           // Led by something bookmarked, here or under another heading.
           final led = rendered.where((key) {
             if (claimed.contains(key)) return false;
+            if (items[key] case StudyPassage(isQuoted: true, :final placeKey)) {
+              return quoted?.placeKey == placeKey;
+            }
             final lead = _lead(items[key]!);
             return lead != null && (text == lead || text.startsWith('$lead '));
           }).firstOrNull;
           if (led != null) {
             claimed.add(led);
             of[n] = led;
+            continue;
+          }
+          if (quoted != null) {
+            final passage = _asItem(quoted, newId(), part.id);
+            final key = StudyItem.of(passage).key;
+            created[key] = passage;
+            of[n] = key;
             continue;
           }
           final passage = _passageLed(text);
@@ -943,10 +1040,15 @@ class _TalkSync {
       for (var i = 0; i < sequence.length; i++) {
         final (owner, blocks) = sequence[i];
         final item = items[owner] ?? created[owner];
+        final quoted = item is StudyPassage && item.isQuoted;
         final lead = item == null ? null : _lead(item);
-        if (lead == null) continue;
+        if (lead == null && !quoted) continue;
         var length = blocks.length;
-        while (length > 0 &&
+        if (quoted && _passageQuoted(blocks.first)?.placeKey != item.placeKey) {
+          length = 0;
+        }
+        while (lead != null &&
+            length > 0 &&
             !sameBlocks(
               _ledBlocks(lead, _ledNote(lead, blocks.sublist(0, length))),
               blocks.sublist(0, length),
@@ -995,10 +1097,15 @@ class _TalkSync {
         final lead = _lead(target);
         updated = _put(
           updated,
-          _withNote(
-            target,
-            lead == null ? blocks.join('\n\n') : _ledNote(lead, blocks),
-          ),
+          target is StudyPassage && target.isQuoted
+              ? target.copyWith(
+                  quotation: _passageQuoted(blocks.first)!.quotation,
+                  note: blocks.skip(1).join('\n\n'),
+                )
+              : _withNote(
+                  target,
+                  lead == null ? blocks.join('\n\n') : _ledNote(lead, blocks),
+                ),
         );
       }
     }

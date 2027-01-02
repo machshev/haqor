@@ -82,6 +82,7 @@ class StudyWorkspacePanel extends StatelessWidget {
     this.onSyncTalk,
     this.onChooseTalkFile,
     this.onSetInTalk,
+    this.onEditQuotation,
   });
 
   /// Brings the active study and its Markdown talk together, and chooses
@@ -124,6 +125,9 @@ class StudyWorkspacePanel extends StatelessWidget {
   final ValueChanged<String?> onBookmarkCurrent;
   final ValueChanged<StudyPassage> onOpenPassage;
   final ValueChanged<StudyPassage> onEditPassage;
+
+  /// Edits the words of a quoted passage.
+  final ValueChanged<StudyPassage>? onEditQuotation;
   final ValueChanged<StudyPassage> onUpdatePassage;
   final ValueChanged<StudyPassage> onRemovePassage;
   final ValueChanged<StudyWord> onEditWord;
@@ -1313,7 +1317,21 @@ class StudyWorkspacePanel extends StatelessWidget {
       _reference(passage),
       style: const TextStyle(fontWeight: FontWeight.bold),
     ),
-    subtitle: passage.note.isEmpty ? null : _OutlineNote(passage.note),
+    subtitle: !passage.isQuoted && passage.note.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (passage.isQuoted)
+                _OutlineNote(
+                  passage.quotedText
+                      .split('\n')
+                      .map((line) => '> $line')
+                      .join('\n'),
+                ),
+              if (passage.note.isNotEmpty) _OutlineNote(passage.note),
+            ],
+          ),
     onTap: () => onOpenPassage(passage),
     trailing: readOnly
         ? null
@@ -1336,6 +1354,8 @@ class StudyWorkspacePanel extends StatelessWidget {
                   );
                 case _ItemAction.note:
                   onEditPassage(passage);
+                case _ItemAction.quotation:
+                  onEditQuotation?.call(passage);
                 case _ItemAction.move:
                   await _moveTo(context, workspace, passage);
                 case _ItemAction.color:
@@ -1357,6 +1377,14 @@ class StudyWorkspacePanel extends StatelessWidget {
                 checked: passage.highlightEnabled,
                 child: const Text('Highlight passage'),
               ),
+              if (passage.isQuoted && onEditQuotation != null)
+                const PopupMenuItem(
+                  value: _ItemAction.quotation,
+                  child: ListTile(
+                    leading: Icon(Icons.format_quote),
+                    title: Text('Edit quotation'),
+                  ),
+                ),
               PopupMenuItem(
                 value: _ItemAction.note,
                 child: ListTile(
@@ -3236,7 +3264,7 @@ enum _SectionAction {
   delete,
 }
 
-enum _ItemAction { highlight, note, move, color, remove }
+enum _ItemAction { highlight, quotation, note, move, color, remove }
 
 enum _WordAction { highlight, switchKind, note, move, color, remove }
 

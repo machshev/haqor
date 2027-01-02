@@ -18,6 +18,12 @@ links to commentary, and anything unticked from *In the talk* in its menu. A
 section heading deleted from the file is left out of the talk but stays in the
 reader; a group deleted from it is deleted.
 
+**Quoting a passage** (the book button over a note). As a paragraph it becomes an
+item of its own, beside any bookmark of the same verses, and the note is parted
+around it; it is not highlighted in the reader unless asked. Within a sentence it
+is `[âa worm and no manâ]{.verse}{Psa 22:6}`, in red as in the PDF. A passage only
+named, as Lev 23:2, is written plainly. Every reference in a note opens its verse.
+
 **Merging** (`lib/src/talk/`). Both sides are compared, paragraph by paragraph,
 with the file as this device last synced it. What one side changed is taken;
 what both changed is asked about. Neither side is written unless the study

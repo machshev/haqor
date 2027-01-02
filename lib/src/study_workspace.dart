@@ -37,8 +37,32 @@ class StudyPassage {
     this.highlightEnabled = true,
     this.colorValue = defaultStudyPassageColorValue,
     this.order = 0,
+    this.id,
+    this.quotation,
     this.extra = const {},
   });
+
+  /// Tells a quoted passage from a bookmark of the same verses, and from
+  /// another quotation of them: a talk may quote a verse more than once. Null
+  /// for a bookmark, of which a study has one for each place.
+  final String? id;
+
+  /// The passage as a talk quotes it, in Markdown led by its reference in
+  /// bold (`**Gen 1:14** And Elohim saidâ¦`), or null if it is not quoted.
+  final String? quotation;
+  bool get isQuoted => quotation != null;
+
+  static final _quotationLead = RegExp(r'^\*\*[^*\n]+\*\*[ \t]*');
+
+  /// The words of [quotation], without the reference.
+  String get quotedText => quotation?.replaceFirst(_quotationLead, '') ?? '';
+
+  /// The quotation with [text] for its words.
+  StudyPassage withQuotedText(String text) => copyWith(
+    quotation:
+        '${_quotationLead.stringMatch(quotation ?? '')?.trimRight() ?? '**$englishReference**'} '
+        '${text.trim()}',
+  );
 
   /// Keys this version does not know, kept so that saving does not erase
   /// fields a newer version wrote.
@@ -107,9 +131,23 @@ class StudyPassage {
     return chapter == lastChapter && verse == lastVerse ? start : '$start–$end';
   }
 
+  /// As a talk writes it: `Lev 23:2-4`.
+  String get englishReference {
+    final book = kEnglishBookAbbreviations[bookIndex];
+    if (wholeChapter) return '$book $chapter';
+    final start = '$book $chapter:$verse';
+    if (lastChapter != chapter) return '$start-$lastChapter:$lastVerse';
+    return lastVerse == verse ? start : '$start-$lastVerse';
+  }
+
   /// Change only the reference; retain the outline item and its annotations.
+  /// A quotation keeps its words under the new reference.
   StudyPassage withReference(StudyPassage ref) => StudyPassage(
     extra: extra,
+    id: id,
+    quotation: quotation == null || ref.placeKey == placeKey
+        ? quotation
+        : '**${ref.englishReference}** $quotedText',
     bookIndex: ref.bookIndex,
     chapter: ref.chapter,
     verse: ref.verse,
@@ -130,7 +168,11 @@ class StudyPassage {
   final int colorValue;
   final int order;
 
-  String get locationKey {
+  /// What tells this from a study's other passages.
+  String get locationKey => id == null ? placeKey : '$placeKey#$id';
+
+  /// The verses or words it is of.
+  String get placeKey {
     if (wholeChapter) return '$bookIndex:$chapter';
     final start = '$bookIndex:$chapter:$verse';
     final range = lastChapter == chapter && lastVerse == verse
@@ -142,11 +184,14 @@ class StudyPassage {
   StudyPassage copyWith({
     String? Function()? groupId,
     String? note,
+    String? quotation,
     bool? highlightEnabled,
     int? colorValue,
     int? order,
   }) => StudyPassage(
     extra: extra,
+    id: id,
+    quotation: quotation ?? this.quotation,
     bookIndex: bookIndex,
     chapter: chapter,
     verse: verse,
@@ -174,6 +219,8 @@ class StudyPassage {
     if (endWord != null) 'endWord': endWord,
     if (groupId != null) 'group': groupId,
     if (note.isNotEmpty) 'note': note,
+    if (id != null) 'id': id,
+    if (quotation != null) 'quotation': quotation,
     if (!highlightEnabled) 'highlight': false,
     if (colorValue != defaultStudyPassageColorValue) 'color': colorValue,
     'order': order,
@@ -209,6 +256,8 @@ class StudyPassage {
         'endWord',
         'group',
         'note',
+        'id',
+        'quotation',
         'highlight',
         'color',
         'order',
@@ -218,6 +267,10 @@ class StudyPassage {
       endVerse: value['endVerse'] as int?,
       startWord: value['startWord'] as int?,
       endWord: value['endWord'] as int?,
+      id: value['id'] is String ? value['id'] as String : null,
+      quotation: value['quotation'] is String
+          ? value['quotation'] as String
+          : null,
       bookIndex: book,
       chapter: chapter,
       verse: verse,
@@ -1340,11 +1393,11 @@ class StudyWorkspace {
     StudyPassage original,
     StudyPassage replacement,
   ) {
+    final taken = original.withReference(replacement).locationKey;
     if (!replacement.isValid ||
         passages.any(
           (p) =>
-              p.locationKey != original.locationKey &&
-              p.locationKey == replacement.locationKey,
+              p.locationKey != original.locationKey && p.locationKey == taken,
         )) {
       return this;
     }

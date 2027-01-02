@@ -106,7 +106,7 @@ class ElementRef {
 
   factory ElementRef.passage(StudyPassage passage) => ElementRef(
     kind: ElementKind.passage.name,
-    id: passage.locationKey,
+    id: passage.placeKey,
     label: passageLabel(passage, useEnglishBookNames: true),
     data: passageJson(passage),
   );
@@ -175,7 +175,7 @@ class ElementRef {
     required StudyPassage passage,
   }) => ElementRef(
     kind: ElementKind.prophecy.name,
-    id: title.trim().isEmpty ? 'at-${passage.locationKey}' : _slug(title),
+    id: title.trim().isEmpty ? 'at-${passage.placeKey}' : _slug(title),
     label: title.trim().isEmpty
         ? 'Prophecy at ${passageLabel(passage, useEnglishBookNames: true)}'
         : title,
@@ -336,7 +336,7 @@ class ElementRef {
     String detail = '',
   }) => ElementRef(
     kind: ElementKind.outline.name,
-    id: '$outline@${start.locationKey}',
+    id: '$outline@${start.placeKey}',
     label: title,
     detail: detail,
     data: {'outline': outline, 'passage': passageJson(start)},
@@ -658,7 +658,7 @@ Map<String, Object?> passageJson(StudyPassage passage) => {
   if (passage.endWord != null) 'endWord': passage.endWord,
 };
 
-/// The passage a [StudyPassage.locationKey] names: `0:1` (a chapter),
+/// The passage a [StudyPassage.placeKey] names: `0:1` (a chapter),
 /// `0:1:3`, `0:1:3-2:4`, any of the verse forms with `@1-2` for a phrase.
 StudyPassage? passageFromLocationKey(String key) {
   final at = key.indexOf('@');

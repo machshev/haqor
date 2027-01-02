@@ -43,7 +43,7 @@ import 'statement_of_faith_page.dart';
 import 'study_workspace.dart';
 import 'study_workspace_store.dart';
 import 'talk/talk_file.dart';
-import 'talk/talk_sync.dart' show setInTalk;
+import 'talk/talk_sync.dart' show embedQuotations, setInTalk;
 import 'talk/talk_sync_ui.dart';
 import 'syntax_tree.dart';
 import 'tutor/onboarding.dart';
@@ -4337,15 +4337,19 @@ class _ReaderSessionState extends State<_ReaderSession>
       passages: [passage],
       text: passage.note,
       noteLabel: 'Passage note',
+      // A quotation may be of a verse bookmarked or quoted elsewhere too.
       validate: (passages) =>
-          (_studyWorkspaces.where((w) => w.id == workspace.id).firstOrNull ??
-                  workspace)
-              .passages
-              .any(
-                (p) =>
-                    p.locationKey == passages.single.locationKey &&
-                    (creating || p.locationKey != passage.locationKey),
-              )
+          !passage.isQuoted &&
+              (_studyWorkspaces
+                          .where((w) => w.id == workspace.id)
+                          .firstOrNull ??
+                      workspace)
+                  .passages
+                  .any(
+                    (p) =>
+                        p.locationKey == passages.single.locationKey &&
+                        (creating || p.locationKey != passage.locationKey),
+                  )
           ? 'This reference is already bookmarked in this study.'
           : null,
     );
@@ -4384,6 +4388,18 @@ class _ReaderSessionState extends State<_ReaderSession>
         .firstOrNull;
     if (current != null) {
       _replaceStudyWorkspace(current.replacePassage(passage, edited));
+    }
+  }
+
+  Future<void> _editStudyQuotation(StudyPassage passage) async {
+    final text = await showMarkdownNoteDialog(
+      context,
+      title: 'Edit quotation',
+      initialValue: passage.quotedText,
+      label: 'Quotation',
+    );
+    if (text != null && mounted) {
+      _updateStudyPassage(passage.withQuotedText(text));
     }
   }
 
@@ -4593,13 +4609,11 @@ class _ReaderSessionState extends State<_ReaderSession>
       confirmLabel: 'Add',
     );
     if (text == null || !mounted) return;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     _replaceStudyWorkspace(
-      workspace.putNote(
-        StudyNote(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
-          text: text,
-          groupId: groupId,
-        ),
+      embedQuotations(
+        workspace.putNote(StudyNote(id: id, text: text, groupId: groupId)),
+        id,
       ),
     );
   }
@@ -4617,7 +4631,9 @@ class _ReaderSessionState extends State<_ReaderSession>
       label: 'Note',
     );
     if (text != null && mounted) {
-      _replaceStudyWorkspace(workspace.putNote(note.copyWith(text: text)));
+      _replaceStudyWorkspace(
+        embedQuotations(workspace.putNote(note.copyWith(text: text)), note.id),
+      );
     }
   }
 
@@ -6498,6 +6514,10 @@ class _ReaderSessionState extends State<_ReaderSession>
                 verse: passage.wholeChapter ? null : passage.verse,
               );
             },
+            onEditQuotation: (passage) async {
+              await _editStudyQuotation(passage);
+              if (sheetContext.mounted) setSheetState(() {});
+            },
             onEditPassage: (passage) async {
               await _editStudyPassage(passage);
               if (sheetContext.mounted) setSheetState(() {});
@@ -7941,6 +7961,7 @@ class _ReaderSessionState extends State<_ReaderSession>
           onOpenReader?.call();
         },
         onEditPassage: _editStudyPassage,
+        onEditQuotation: _editStudyQuotation,
         onUpdatePassage: _updateStudyPassage,
         onRemovePassage: _removeStudyPassage,
         onEditWord: _editStudyWord,

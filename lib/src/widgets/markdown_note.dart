@@ -8,6 +8,8 @@ import '../element_hub.dart';
 import '../element_link.dart';
 import '../element_ref.dart';
 import '../external_link.dart';
+import '../passage_quotes.dart';
+import '../study_workspace.dart' show StudyPassage;
 import 'element_preview.dart';
 import 'side_scroll.dart';
 
@@ -52,8 +54,10 @@ class MarkdownNote extends StatelessWidget {
     TextStyle heading(double scale) =>
         base.copyWith(fontSize: size * scale, fontWeight: FontWeight.bold);
     return MarkdownBody(
-      data: data,
+      data: linkReferences(data),
       softLineBreak: true,
+      builders: {verseTag: _VerseBuilder()},
+      inlineSyntaxes: noteInlineSyntaxes(),
       onTapLink: (text, href, _) {
         if (href != null && (onTapHref?.call(href) ?? false)) return;
         final linked =
@@ -114,6 +118,44 @@ class MarkdownNote extends StatelessWidget {
   }
 }
 
+/// Scripture quoted in a sentence, in red as the studies print it.
+class _VerseBuilder extends MarkdownElementBuilder {
+  @override
+  Widget visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final spans = <TextSpan>[];
+    // Each run with the whole of its style: the widget joins runs to those
+    // around them, and does not keep the style of what held them.
+    void add(md.Node node, TextStyle style) {
+      if (node is! md.Element) {
+        spans.add(TextSpan(text: node.textContent, style: style));
+        return;
+      }
+      final inner = switch (node.tag) {
+        'strong' => style.copyWith(fontWeight: FontWeight.bold),
+        'em' => style.copyWith(fontStyle: FontStyle.italic),
+        _ => style,
+      };
+      for (final child in node.children ?? const <md.Node>[]) {
+        add(child, inner);
+      }
+    }
+
+    add(
+      element,
+      (parentStyle ?? DefaultTextStyle.of(context).style).copyWith(
+        color: dark ? const Color(0xfff2a09a) : const Color(0xff9d1c1c),
+      ),
+    );
+    return Text.rich(TextSpan(children: spans));
+  }
+}
+
 /// The link schemes a note may open; anything else is ignored.
 const _openableSchemes = {'http', 'https', 'mailto'};
 
@@ -147,6 +189,7 @@ String markdownPlainText(String markdown) {
   // Plain text, not HTML: quotes and ampersands stay as written.
   md.Document(
     extensionSet: md.ExtensionSet.gitHubFlavored,
+    inlineSyntaxes: noteInlineSyntaxes(),
     encodeHtml: false,
   ).parse(markdown).forEach(visit);
   return text.toString().replaceAll(RegExp(r"\s+"), ' ').trim();
@@ -181,7 +224,11 @@ class MarkdownNoteField extends StatefulWidget {
     this.autofocus = false,
     this.linkTargets,
     this.contextBook,
+    this.fetchQuotation = fetchPassageText,
   });
+
+  /// Gives the words of a passage to quote, for tests to replace.
+  final Future<String> Function(StudyPassage passage) fetchQuotation;
 
   final TextEditingController controller;
   final String label;
@@ -303,6 +350,41 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
     _focus.requestFocus();
   }
 
+  /// Quotes a passage, chosen in [PassageQuoteDialog], in place of the
+  /// selection: in the sentence, or as a paragraph parted from those around.
+  Future<void> _quotePassage() async {
+    final value = _controller.value;
+    final text = value.text;
+    var selection = value.selection;
+    if (!selection.isValid) {
+      selection = TextSelection.collapsed(offset: text.length);
+    }
+    var before = text.substring(0, selection.start);
+    var after = text.substring(selection.end);
+    final quoted = await showDialog<({String markdown, QuotationForm form})>(
+      context: context,
+      builder: (_) => PassageQuoteDialog(
+        contextBook: widget.contextBook,
+        text: text.substring(selection.start, selection.end),
+        fetch: widget.fetchQuotation,
+      ),
+    );
+    if (quoted == null || !mounted) return;
+    if (quoted.form == QuotationForm.paragraph) {
+      before = before.trimRight();
+      if (before.isNotEmpty) before += '\n\n';
+      after = '\n\n${after.trimLeft()}';
+    }
+    final start = before + quoted.markdown;
+    _controller.value = TextEditingValue(
+      text: start + after,
+      selection: TextSelection.collapsed(
+        offset: start.length + (quoted.form == QuotationForm.paragraph ? 2 : 0),
+      ),
+    );
+    _focus.requestFocus();
+  }
+
   /// Toggles [prefix] at the start of each line the selection touches;
   /// [numbered] numbers the lines instead ("1. ", "2. ", …).
   void _prefixLines(String prefix, {bool numbered = false}) {
@@ -380,6 +462,11 @@ class _MarkdownNoteFieldState extends State<MarkdownNoteField> {
                       'Quote',
                       Icons.format_quote,
                       () => _prefixLines('> '),
+                    ),
+                    _button(
+                      'Quote a passage',
+                      Icons.menu_book_outlined,
+                      _quotePassage,
                     ),
                     _button('Code', Icons.code, () => _wrap('`')),
                     _button('Link', Icons.link, _link),
@@ -716,6 +803,153 @@ class _ElementLinkDialogState extends State<ElementLinkDialog> {
           key: const ValueKey('element-link-confirm'),
           onPressed: markdown == null ? null : _done,
           child: const Text('Link'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for a passage to quote and how, and returns the Markdown for it. Its
+/// words are filled in from the English text, and may be changed.
+class PassageQuoteDialog extends StatefulWidget {
+  const PassageQuoteDialog({
+    super.key,
+    this.contextBook,
+    this.text = '',
+    this.fetch = fetchPassageText,
+  });
+
+  final int? contextBook;
+
+  /// The words of the quotation to begin with, if already written.
+  final String text;
+  final Future<String> Function(StudyPassage passage) fetch;
+
+  @override
+  State<PassageQuoteDialog> createState() => _PassageQuoteDialogState();
+}
+
+class _PassageQuoteDialogState extends State<PassageQuoteDialog> {
+  final _reference = TextEditingController();
+  late final _words = TextEditingController(text: widget.text);
+  late var _form = widget.text.isEmpty
+      ? QuotationForm.paragraph
+      : QuotationForm.inline;
+
+  /// What was last filled in, and so may be replaced.
+  String _filled = '';
+  String? _place;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    _words.dispose();
+    super.dispose();
+  }
+
+  StudyPassage? get _passage {
+    final text = _reference.text.trim();
+    final found = textReferences(text, contextBook: widget.contextBook);
+    return found.length == 1 &&
+            found.single.start == 0 &&
+            found.single.end == text.length
+        ? found.single.passage
+        : null;
+  }
+
+  Future<void> _fill() async {
+    setState(() {});
+    final passage = _passage;
+    if (passage == null || passage.placeKey == _place) return;
+    final place = _place = passage.placeKey;
+    final text = await widget.fetch(passage);
+    // Words the user has written are not replaced.
+    if (!mounted || _place != place || _words.text != _filled) return;
+    setState(() => _words.text = _filled = text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final passage = _passage;
+    final bare = _form == QuotationForm.reference;
+    final ready = passage != null && (bare || _words.text.trim().isNotEmpty);
+    return AlertDialog(
+      title: const Text('Quote a passage'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 4),
+              TextField(
+                key: const ValueKey('quote-reference'),
+                controller: _reference,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Reference',
+                  hintText: 'Gen 1:14, or Lev 23:2-4',
+                  helperText:
+                      _reference.text.trim().isNotEmpty && passage == null
+                      ? 'Not a reference this can read'
+                      : null,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (_) => _fill(),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<QuotationForm>(
+                segments: const [
+                  ButtonSegment(
+                    value: QuotationForm.paragraph,
+                    label: Text('Paragraph'),
+                  ),
+                  ButtonSegment(
+                    value: QuotationForm.inline,
+                    label: Text('In the sentence'),
+                  ),
+                  ButtonSegment(
+                    value: QuotationForm.reference,
+                    label: Text('Reference only'),
+                  ),
+                ],
+                selected: {_form},
+                onSelectionChanged: (form) =>
+                    setState(() => _form = form.single),
+              ),
+              if (!bare) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('quote-words'),
+                  controller: _words,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: const InputDecoration(
+                    labelText: 'Words',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: ready
+              ? () => Navigator.pop(context, (
+                  markdown: quotationMarkdown(passage, _words.text, _form),
+                  form: _form,
+                ))
+              : null,
+          child: const Text('Quote'),
         ),
       ],
     );
